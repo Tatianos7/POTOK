@@ -28,3 +28,15 @@ WITH required(kind, object_name, present) AS (
       to_regprocedure('public.adaptive_nutrition_read_generation_plan_v2(uuid)') IS NOT NULL)
 )
 SELECT kind, object_name, present FROM required ORDER BY kind, object_name;
+
+-- The first Adaptive migration creates this schema unconditionally. An
+-- existing schema needs a reviewed migration variant, even if empty.
+SELECT 'schema_conflict' AS kind, 'potok_nutrition' AS object_name,
+       to_regnamespace('potok_nutrition') IS NOT NULL AS present;
+
+-- These are restricted worker credentials, not generic service_role access.
+-- Existence alone does not prove grants or live TLS admission.
+SELECT 'worker_role' AS kind, role_name AS object_name,
+       to_regrole(role_name) IS NOT NULL AS present
+FROM (VALUES ('potok_generation_reader_v1'), ('potok_generation_gateway_v1')) AS roles(role_name)
+ORDER BY role_name;

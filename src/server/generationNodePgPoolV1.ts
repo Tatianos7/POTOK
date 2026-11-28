@@ -7,12 +7,13 @@ import {resolveGenerationStagingIpv6V1,generationStagingIpv6ConfigV1} from './ge
 
 export {generationStagingPgHostV1} from './generationStagingTargetV1';
 const host = generationStagingPgHostV1;
+export const generationProductionPgHostV1 = 'db.dtsdnhbcwpbfrhcazqkb.supabase.co';
 const roles = ['potok_generation_reader_v1', 'potok_generation_gateway_v1'] as const;
 const defaults = Object.freeze({acquireMs: 5000, queryMs: 35000, closeMs: 2000});
 type Bounds = {readonly acquireMs: number; readonly queryMs: number; readonly closeMs: number};
 // These startup selectors are supported by pinned pg 8.23.1 but are not yet
 // declared by @types/pg. Explicit values exclude inherited PG environment.
-type StagingPgConfig = PoolConfig & {replication: 'false'; sslnegotiation: 'postgres'; binary: false};
+type RestrictedPgConfig = PoolConfig & {replication: 'false'; sslnegotiation: 'postgres'; binary: false};
 
 function bounded<T>(work: Promise<T>, ms: number, code: string): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -29,7 +30,7 @@ export interface GenerationNodePgPoolV1<Row> extends GenerationTransactionPoolV1
 
 /** Trusted backend adapter, not a connection-admission authority. The supplied
  * pg pool is exclusive to this adapter. Fixture pools may use loopback without
- * TLS; hosted callers must use the fixed Staging factory below. No SQL retry.
+ * TLS; hosted callers must use a fixed target factory below. No SQL retry.
  */
 export function adaptGenerationNodePgPoolV1<Row>(
   pool: Pool, enabled: () => boolean = () => false, bounds: Bounds = defaults,
@@ -142,11 +143,20 @@ export interface GenerationNodePgSecretsV1 {
   readonly gatewayPassword: string;
 }
 
-/** Fixed Staging only. Secrets come from trusted server configuration, never
+/** Fixed target factories. Secrets come from trusted server configuration, never
  * browser/request arguments. Construction opens no socket, default gate is off.
  * Local CA validation is not proof of the root's provenance or live admission.
  */
-export function generationStagingPgConfigV1(channel: 'reader' | 'gateway', secrets: GenerationNodePgSecretsV1): StagingPgConfig {
+export function generationStagingPgConfigV1(channel: 'reader' | 'gateway', secrets: GenerationNodePgSecretsV1): RestrictedPgConfig {
+  return restrictedPgConfig(channel, secrets, host);
+}
+
+/** Separate, fixed Production identity. No request-controlled endpoint or role. */
+export function generationProductionPgConfigV1(channel: 'reader' | 'gateway', secrets: GenerationNodePgSecretsV1): RestrictedPgConfig {
+  return restrictedPgConfig(channel, secrets, generationProductionPgHostV1);
+}
+
+function restrictedPgConfig(channel: 'reader' | 'gateway', secrets: GenerationNodePgSecretsV1, targetHost: string): RestrictedPgConfig {
   const {ca, readerPassword, gatewayPassword} = secrets ?? ({} as GenerationNodePgSecretsV1);
   try {
     if (typeof ca !== 'string' || Buffer.byteLength(ca) > 65536 ||
@@ -158,17 +168,17 @@ export function generationStagingPgConfigV1(channel: 'reader' | 'gateway', secre
       ![readerPassword, gatewayPassword].every(p => typeof p === 'string' && p.length > 0 && !p.includes('\0')) ||
       readerPassword === gatewayPassword) throw Error();
   } catch {throw Error('GENERATION_PG_CONFIGURATION_INVALID');}
-  return stagingConfig(channel, secrets);
+  return restrictedConfig(channel, secrets, targetHost);
 }
 
-// Both explicit validation paths use these exact connection/TLS settings.
-function stagingConfig(channel: 'reader' | 'gateway', secrets: GenerationNodePgSecretsV1): StagingPgConfig {
+// Both fixed targets use these exact connection/TLS settings.
+function restrictedConfig(channel: 'reader' | 'gateway', secrets: GenerationNodePgSecretsV1, targetHost: string): RestrictedPgConfig {
   const {ca, readerPassword, gatewayPassword} = secrets;
   const user = channel === 'reader' ? roles[0] : roles[1];
   const password = channel === 'reader' ? readerPassword : gatewayPassword;
   return {
-    host, port: 5432, database: 'postgres', user, password,
-    ssl: {ca, rejectUnauthorized: true, servername: host, minVersion: 'TLSv1.2'},
+    host: targetHost, port: 5432, database: 'postgres', user, password,
+    ssl: {ca, rejectUnauthorized: true, servername: targetHost, minVersion: 'TLSv1.2'},
     sslnegotiation: 'postgres', enableChannelBinding: true,
     application_name: 'potok-generation-restricted-v1', client_encoding: 'UTF8',
     // A nonempty explicit options value also excludes inherited PGOPTIONS.
@@ -184,6 +194,12 @@ export function createStagingGenerationNodePgPoolsV1(
   secrets: GenerationNodePgSecretsV1, enabled: () => boolean = () => false,
 ) {
   return poolPair(generationStagingPgConfigV1('reader', secrets), generationStagingPgConfigV1('gateway', secrets), enabled);
+}
+
+export function createProductionGenerationNodePgPoolsV1(
+  secrets: GenerationNodePgSecretsV1, enabled: () => boolean = () => false,
+) {
+  return poolPair(generationProductionPgConfigV1('reader', secrets), generationProductionPgConfigV1('gateway', secrets), enabled);
 }
 
 /** Explicit Node AAAA preparation. Own and validate both secret/config snapshots
@@ -202,8 +218,8 @@ export async function prepareAaaaStagingGenerationNodePgPoolsV1(secrets:Generati
   return(enabled:()=>boolean=()=>false)=>{
     if(signal.aborted)throw Error('GENERATION_PG_DISABLED');
     // Recheck current CA validity after DNS and any deferred factory invocation.
-    const reader=generationStagingIpv6ConfigV1(generationStagingPgConfigV1('reader',owned),address) as StagingPgConfig;
-    const gateway=generationStagingIpv6ConfigV1(generationStagingPgConfigV1('gateway',owned),address) as StagingPgConfig;
+    const reader=generationStagingIpv6ConfigV1(generationStagingPgConfigV1('reader',owned),address) as RestrictedPgConfig;
+    const gateway=generationStagingIpv6ConfigV1(generationStagingPgConfigV1('gateway',owned),address) as RestrictedPgConfig;
     return poolPair(reader,gateway,()=>!signal.aborted&&enabled()===true);
   };
 }
@@ -219,14 +235,14 @@ export async function preparePortableStagingGenerationNodePgPoolsV1(secrets: Gen
       || owned.readerPassword === owned.gatewayPassword) throw Error();
     validity = await assertGenerationRootCaV1(owned.ca);
   } catch {throw Error('GENERATION_PG_CONFIGURATION_INVALID');}
-  const reader = stagingConfig('reader', owned), gateway = stagingConfig('gateway', owned);
+  const reader = restrictedConfig('reader', owned, host), gateway = restrictedConfig('gateway', owned, host);
   return (enabled: () => boolean = () => false) => {
     if (Date.now() < validity.notBefore || Date.now() >= validity.notAfter) throw Error('GENERATION_PG_CONFIGURATION_INVALID');
     return poolPair(reader, gateway, enabled);
   };
 }
 
-function poolPair(reader: StagingPgConfig, gateway: StagingPgConfig, enabled: () => boolean) {
+function poolPair(reader: RestrictedPgConfig, gateway: RestrictedPgConfig, enabled: () => boolean) {
   const sourcesPool = adaptGenerationNodePgPoolV1<{source_raw: string | null}>(new Pool(reader), enabled);
   const gatewayPool = adaptGenerationNodePgPoolV1<{result_raw: unknown}>(new Pool(gateway), enabled);
   return Object.freeze({sourcesPool, gatewayPool, async close() {

@@ -1,8 +1,9 @@
 import process from 'node:process';
 import {readPrivateGenerationJsonV1} from './generationPrivateConfigurationV1';
-import {createStagingGenerationRuntimeV1, createAaaaStagingGenerationRuntimeV1, type StagingGenerationRuntimeDependenciesV1} from './generationRuntimeV1';
+import {createStagingGenerationRuntimeV1, createAaaaStagingGenerationRuntimeV1, createProductionGenerationRuntimeV1, type StagingGenerationRuntimeDependenciesV1} from './generationRuntimeV1';
 
 export const generationNodeWorkerConfigContractV1 = 'potok-staging-node-worker-config-v1' as const;
+export const generationProductionNodeWorkerConfigContractV1 = 'potok-production-node-worker-config-v1' as const;
 export const generationNodeWorkerResultContractV1 = 'potok-node-worker-attempt-result-v1' as const;
 type Runtime = Awaited<ReturnType<typeof createStagingGenerationRuntimeV1>>;
 type RuntimeFactory = (config: StagingGenerationRuntimeDependenciesV1) => Promise<Runtime>;
@@ -21,9 +22,9 @@ function record(value: unknown, keys: string[]): Record<string, unknown> {
     || Object.keys(value).length !== keys.length || !keys.every(k => Object.prototype.hasOwnProperty.call(value, k))) throw Error('INVALID_CONFIG');
   return value as Record<string, unknown>;
 }
-async function readConfiguration(path: string): Promise<Omit<StagingGenerationRuntimeDependenciesV1, 'enabled'>> {
+async function readConfiguration(path: string, contract: string): Promise<Omit<StagingGenerationRuntimeDependenciesV1, 'enabled'>> {
   const config = record(await readPrivateGenerationJsonV1(path), ['contract','secrets','optimizationPolicyRaw','metricPolicyRaw','comparison','limitsRaw']);
-  if (config.contract !== generationNodeWorkerConfigContractV1 || config.comparison !== 'ROBUST_CONVENIENCE_BOUNDS'
+  if (config.contract !== contract || config.comparison !== 'ROBUST_CONVENIENCE_BOUNDS'
     || typeof config.optimizationPolicyRaw !== 'string' || typeof config.metricPolicyRaw !== 'string'
     || (config.limitsRaw !== null && typeof config.limitsRaw !== 'string')) throw Error('INVALID_CONFIG');
   const secrets = record(config.secrets, ['ca','readerPassword','gatewayPassword']);
@@ -39,8 +40,10 @@ async function readConfiguration(path: string): Promise<Omit<StagingGenerationRu
  */
 export async function runGenerationNodeWorkerOnceV1(options: {
   readonly enabled?: boolean; readonly configPath: string; readonly requestOperationId: string; readonly signal: AbortSignal; readonly dnsMode?: string;
+  readonly target?: 'STAGING' | 'PRODUCTION';
 }, factory: RuntimeFactory = createStagingGenerationRuntimeV1,
-  aaaaFactory:AaaaRuntimeFactory=createAaaaStagingGenerationRuntimeV1): Promise<GenerationNodeWorkerAttemptResultV1> {
+  aaaaFactory:AaaaRuntimeFactory=createAaaaStagingGenerationRuntimeV1,
+  productionFactory: RuntimeFactory = createProductionGenerationRuntimeV1): Promise<GenerationNodeWorkerAttemptResultV1> {
   if (options.enabled !== true) return result('DISABLED');
   const allowed = () => !options.signal.aborted;
   let runtime: Runtime | undefined, closing: Promise<void> | undefined;
@@ -53,10 +56,16 @@ export async function runGenerationNodeWorkerOnceV1(options: {
       || typeof options.requestOperationId !== 'string' || !uuid.test(options.requestOperationId)) throw Error('UNSUPPORTED_HOST_OR_REQUEST');
     const dnsMode=options.dnsMode??'SYSTEM';
     if(dnsMode!=='SYSTEM'&&dnsMode!=='DNS_AAAA')throw Error('UNSUPPORTED_DNS_MODE');
+    const target = options.target ?? 'STAGING';
+    if (target !== 'STAGING' && target !== 'PRODUCTION') throw Error('UNSUPPORTED_TARGET');
+    // The AAAA resolver is pinned to Staging; Production must use system DNS.
+    if (target === 'PRODUCTION' && dnsMode !== 'SYSTEM') throw Error('UNSUPPORTED_PRODUCTION_DNS_MODE');
     if (!allowed()) return result('STOPPED');
-    const config = await readConfiguration(options.configPath);
+    const config = await readConfiguration(options.configPath, target === 'PRODUCTION'
+      ? generationProductionNodeWorkerConfigContractV1 : generationNodeWorkerConfigContractV1);
     if (!allowed()) return result('STOPPED');
-    runtime = dnsMode==='DNS_AAAA'?await aaaaFactory({...config,enabled:allowed},options.signal):await factory({...config, enabled: allowed});
+    runtime = target === 'PRODUCTION' ? await productionFactory({...config, enabled: allowed})
+      : dnsMode==='DNS_AAAA' ? await aaaaFactory({...config,enabled:allowed},options.signal) : await factory({...config, enabled: allowed});
     options.signal.addEventListener('abort', stop, {once: true});
     if (!allowed()) stop();
     else {

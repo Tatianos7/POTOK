@@ -1,5 +1,5 @@
 import {GenerationEdgeErrorV2} from '../../supabase/functions/adaptive-nutrition-generate-v2/contracts';
-import {createStagingGenerationNodePgPoolsV1, preparePortableStagingGenerationNodePgPoolsV1, prepareAaaaStagingGenerationNodePgPoolsV1, type GenerationNodePgSecretsV1} from './generationNodePgPoolV1';
+import {createStagingGenerationNodePgPoolsV1, createProductionGenerationNodePgPoolsV1, preparePortableStagingGenerationNodePgPoolsV1, prepareAaaaStagingGenerationNodePgPoolsV1, type GenerationNodePgSecretsV1} from './generationNodePgPoolV1';
 import {resolveGenerationStagingIpv6V1} from './generationStagingDnsV1';
 import {createPooledRestrictedGenerationWorkerV1, type PooledRestrictedGenerationWorkerDependenciesV1} from './generationSqlTransportWorkerV1';
 
@@ -71,6 +71,15 @@ export function createStagingGenerationRuntimeV1(dependencies: StagingGeneration
   const {secrets, ...policies} = dependencies;
   const owned = {ca: secrets?.ca, readerPassword: secrets?.readerPassword, gatewayPassword: secrets?.gatewayPassword};
   return createManagedGenerationRuntimeV1({...policies, openPools: gate => createStagingGenerationNodePgPoolsV1(owned, gate)});
+}
+
+/** Production uses its own fixed TLS endpoint and server-held credentials.
+ * Construction is disabled by default and does not open a connection.
+ */
+export function createProductionGenerationRuntimeV1(dependencies: StagingGenerationRuntimeDependenciesV1) {
+  const {secrets, ...policies} = dependencies;
+  const owned = {ca: secrets?.ca, readerPassword: secrets?.readerPassword, gatewayPassword: secrets?.gatewayPassword};
+  return createManagedGenerationRuntimeV1({...policies, openPools: gate => createProductionGenerationNodePgPoolsV1(owned, gate)});
 }
 
 /** Separately selected Node transport; never a fallback from system DNS/Edge. */
