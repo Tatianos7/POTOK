@@ -195,9 +195,9 @@
         {
           "id": "buckwheat_chicken_liver_ing_04",
           "name": "Масло оливковое",
-          "amount": 20,
+          "amount": 10,
           "unit": "G",
-          "weightG": 20,
+          "weightG": 10,
           "foodNutritionRevision": "e2ea4db1-d580-4091-957e-8f031f3cfd4a"
         },
         {
