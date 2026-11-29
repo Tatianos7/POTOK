@@ -60,8 +60,11 @@ export function auditSelectedSources(catalog, master, oats, fruitCandidates) {
       const expected = [reference.ref_kcal_per_serving,reference.ref_protein_g,reference.ref_fat_g,
         reference.ref_carbs_g,reference.ref_fiber_g];
       const deviations = fields.map((key, index) => Math.abs(totals[key] / reference.servings - expected[index]));
+      const perServing = Object.fromEntries(fields.map(key => [key, Math.round(totals[key] / reference.servings * 1000) / 1000]));
       // Workbook display values are rounded to one decimal place; retain the exact ingredient calculation.
       recipeReferenceChecks.push({recipeId: recipe.recipeId, matchesRoundedReference: deviations.every(value => value <= 0.11),
+        calculatedReferencePerServing: {...perServing,
+          availableCarbs: Math.round((totals.totalCarbs - totals.fiber) / reference.servings * 1000) / 1000},
         availableCarbsPerServing: (totals.totalCarbs - totals.fiber) / reference.servings,
         sourceCarbsPerServing: totals.totalCarbs / reference.servings});
     }
