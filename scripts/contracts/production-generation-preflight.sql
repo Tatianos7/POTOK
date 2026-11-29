@@ -18,6 +18,46 @@ WITH required(kind, object_name, present) AS (
     ('adaptive', 'public.adaptive_nutrition_graph_revisions', to_regclass('public.adaptive_nutrition_graph_revisions') IS NOT NULL),
     ('adaptive', 'potok_nutrition.adaptive_nutrition_candidate_manifest_head_v2',
       to_regclass('potok_nutrition.adaptive_nutrition_candidate_manifest_head_v2') IS NOT NULL),
+    ('worker_source', 'potok_nutrition.generation_preparation_sources_v1',
+      to_regclass('potok_nutrition.generation_preparation_sources_v1') IS NOT NULL),
+    ('worker_source', 'potok_nutrition.generation_preparation_source_revocations_v1',
+      to_regclass('potok_nutrition.generation_preparation_source_revocations_v1') IS NOT NULL),
+    ('worker_source', 'potok_nutrition.generation_validation_inputs_v1',
+      to_regclass('potok_nutrition.generation_validation_inputs_v1') IS NOT NULL),
+    ('worker_source', 'potok_nutrition.generation_validation_warnings_v1',
+      to_regclass('potok_nutrition.generation_validation_warnings_v1') IS NOT NULL),
+    ('worker_source', 'potok_nutrition.generation_validation_receipt_bindings_v1',
+      to_regclass('potok_nutrition.generation_validation_receipt_bindings_v1') IS NOT NULL),
+    ('worker_source', 'potok_nutrition.generation_validation_receipt_revocations_v1',
+      to_regclass('potok_nutrition.generation_validation_receipt_revocations_v1') IS NOT NULL),
+    ('worker_source', 'potok_nutrition.read_admitted_generation_preparation_source_v1',
+      to_regprocedure('potok_nutrition.read_admitted_generation_preparation_source_v1(uuid)') IS NOT NULL),
+    ('worker_source', 'potok_nutrition.read_admitted_generation_goal_preparation_source_v1',
+      to_regprocedure('potok_nutrition.read_admitted_generation_goal_preparation_source_v1(uuid)') IS NOT NULL),
+    ('worker_source', 'potok_nutrition.read_admitted_generation_producer_source_v1',
+      to_regprocedure('potok_nutrition.read_admitted_generation_producer_source_v1(uuid,text,bytea,uuid,bytea,bytea,bytea)') IS NOT NULL),
+    ('worker_source', 'potok_nutrition.read_admitted_generation_validation_source_v1',
+      to_regprocedure('potok_nutrition.read_admitted_generation_validation_source_v1(uuid,bytea)') IS NOT NULL),
+    ('worker_source', 'potok_nutrition.read_generation_validation_source_v1',
+      to_regprocedure('potok_nutrition.read_generation_validation_source_v1(uuid,bytea)') IS NOT NULL),
+    ('worker_source', 'potok_nutrition.generation_producer_context_v1',
+      to_regprocedure('potok_nutrition.generation_producer_context_v1(uuid)') IS NOT NULL),
+    ('worker_source', 'potok_nutrition.assert_generation_source_current_v1',
+      to_regprocedure('potok_nutrition.assert_generation_source_current_v1(uuid,bytea)') IS NOT NULL),
+    ('worker_source', 'potok_nutrition.guard_generation_producer_source_v1',
+      to_regprocedure('potok_nutrition.guard_generation_producer_source_v1()') IS NOT NULL),
+    ('worker_source', 'potok_nutrition.guard_generation_producer_revocation_v1',
+      to_regprocedure('potok_nutrition.guard_generation_producer_revocation_v1()') IS NOT NULL),
+    ('worker_source', 'potok_nutrition.guard_generation_receipt_insert_v1',
+      to_regprocedure('potok_nutrition.guard_generation_receipt_insert_v1()') IS NOT NULL),
+    ('worker_source', 'potok_nutrition.guard_generation_receipt_revocation_v1',
+      to_regprocedure('potok_nutrition.guard_generation_receipt_revocation_v1()') IS NOT NULL),
+    ('worker_source', 'potok_nutrition.validation_store_immutable_v1',
+      to_regprocedure('potok_nutrition.validation_store_immutable_v1()') IS NOT NULL),
+    ('worker_source', 'potok_nutrition.validation_store_insert_binding_v1',
+      to_regprocedure('potok_nutrition.validation_store_insert_binding_v1()') IS NOT NULL),
+    ('worker_source', 'potok_nutrition.validation_store_json_has_duplicates_v1',
+      to_regprocedure('potok_nutrition.validation_store_json_has_duplicates_v1(json)') IS NOT NULL),
     ('authority', 'potok_control.is_effective_entitlement_v2',
       to_regprocedure('potok_control.is_effective_entitlement_v2(uuid,text,timestamp with time zone)') IS NOT NULL),
     ('api', 'public.adaptive_nutrition_provision_current_week_v1',
@@ -40,3 +80,14 @@ SELECT 'worker_role' AS kind, role_name AS object_name,
        to_regrole(role_name) IS NOT NULL AS present
 FROM (VALUES ('potok_generation_reader_v1'), ('potok_generation_gateway_v1')) AS roles(role_name)
 ORDER BY role_name;
+
+-- Publication is a separate gate: tables and RPCs can exist while the
+-- requested week remains unavailable. This query is read-only.
+SELECT 'published_content' AS kind, 'premium_recipes' AS object_name,
+       count(*) AS rows_present FROM public.premium_recipes
+UNION ALL
+SELECT 'published_content', 'candidate_manifest_heads', count(*)
+  FROM potok_nutrition.adaptive_nutrition_candidate_manifest_head_v2
+UNION ALL
+SELECT 'published_content', 'generation_policy_heads', count(*)
+  FROM potok_nutrition.adaptive_nutrition_generation_policy_head_v2;
