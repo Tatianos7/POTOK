@@ -25,6 +25,7 @@ export function auditSelectedSources(catalog, master, oats, fruitCandidates) {
   const oatsById = new Map(oats.recipes.map(row => [row.recipeId, row]));
   if (masterById.size !== master.recipes.length || oatsById.size !== oats.recipes.length) throw Error('DUPLICATE_SOURCE');
   const unresolved = [], missingNutritionSource = [], sourceProfileVariants = new Map(), recipeReferenceChecks = [];
+  const referenceCandidates = [];
   const parsedRows = new Map();
   for (const recipe of catalog.recipes) {
     const source = masterById.get(recipe.recipeId);
@@ -42,6 +43,9 @@ export function auditSelectedSources(catalog, master, oats, fruitCandidates) {
       if (!ingredient.foodNutritionRevision) {
         unresolved.push({recipeId: recipe.recipeId, ingredientId: ingredient.id, name: ingredient.name});
         if (!values) missingNutritionSource.push(ingredient.id);
+        else referenceCandidates.push({recipeId: recipe.recipeId, ingredientId: ingredient.id,
+          name: ingredient.name, per100g: {...values, availableCarbs: values.totalCarbs - values.fiber},
+          sourceNote: row.notes, status: 'REFERENCE_ONLY_NO_CANONICAL_REVISION'});
       }
       if (source && (!row || !values)) throw Error(`UNPARSEABLE_MASTER_ROW:${ingredient.id}`);
       if (!values) continue;
@@ -76,6 +80,7 @@ export function auditSelectedSources(catalog, master, oats, fruitCandidates) {
   }
   return {masterRecipes: masterById.size, oatDrafts: oatsById.size, unresolvedRows: unresolved.length,
     unresolvedNames: new Set(unresolved.map(row => row.name)).size, missingNutritionSource,
+    referenceCandidates,
     sourceProfileConflicts: [...sourceProfileVariants].filter(([, variants]) => variants.size > 1).map(([name]) => name),
     candidateDrift, recipeReferenceChecks, publishable: false};
 }
