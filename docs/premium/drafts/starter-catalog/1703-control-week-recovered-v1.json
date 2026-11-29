@@ -2,6 +2,21 @@
   "contract": "potok-control-week-1703-recovered-v1",
   "status": "CONVERSATION_RECONSTRUCTION_NOT_RUNTIME_PUBLICATION",
   "source": "POTOK conversation 2026-11-25 and 18-recipe ingredient-bindings.json",
+  "sourceReconciliation": {
+    "masterWorkbookSha256": "9986a8212872acd9c55849cdc8b6a8904ae508e3a815f85531b5ad16a59ec8f5",
+    "masterRecipeMatches": 16,
+    "recipesWithoutMasterRow": [
+      "ref_2000_banana_overnight_oats",
+      "ref_2000_lemon_poppy_seed_overnight_oats"
+    ],
+    "ingredientWeightConflicts": [
+      {
+        "ingredientRowId": "buckwheat_chicken_liver_ing_04",
+        "masterWeightG": 10,
+        "bindingWeightG": 20
+      }
+    ]
+  },
   "targetCalories": 1703,
   "days": [
     {
