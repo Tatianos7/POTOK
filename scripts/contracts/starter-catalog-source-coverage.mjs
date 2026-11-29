@@ -1,0 +1,89 @@
+import {readFile} from 'node:fs/promises';
+import {pathToFileURL} from 'node:url';
+
+const root = new URL('../../docs/premium/drafts/starter-catalog/', import.meta.url);
+const fields = ['calories', 'protein', 'fat', 'totalCarbs', 'fiber'];
+const number = '[0-9]+(?:[.,][0-9]+)?';
+const russian = new RegExp(`(${number})\\s*ккал;\\s*Б\\s*(${number})\\s*г;\\s*Ж\\s*(${number})\\s*г;\\s*У\\s*(${number})\\s*г;\\s*клетчатка\\s*(${number})\\s*г`);
+const english = new RegExp(`per 100 g:\\s*(${number})\\s*kcal;\\s*P\\s*(${number})\\s*g;\\s*F\\s*(${number})\\s*g;\\s*C\\s*(${number})\\s*g;\\s*fiber\\s*(${number})\\s*g`);
+
+/** Master annotations are reference authoring data, never a canonical revision. */
+export function parseMasterNutritionNote(note) {
+  if (typeof note !== 'string' || !note.includes('REVIEWED_REFERENCE')) return null;
+  const match = note.match(russian) ?? note.match(english);
+  if (!match) return null;
+  const values = Object.fromEntries(fields.map((key, index) => [key, Number(match[index + 1].replace(',', '.'))]));
+  if (Object.values(values).some(value => !Number.isFinite(value) || value < 0)
+    || values.fiber > values.totalCarbs) return null;
+  return values;
+}
+
+export function auditSelectedSources(catalog, master, oats, fruitCandidates) {
+  if (catalog.workbookSha256 !== master.workbookSha256 || !Array.isArray(master.recipes)
+    || oats?.contract !== 'potok-oat-source-adaptations-v1' || !Array.isArray(oats.recipes)) throw Error('INVALID_SOURCE');
+  const masterById = new Map(master.recipes.map(row => [row.recipe.recipe_id, row]));
+  const oatsById = new Map(oats.recipes.map(row => [row.recipeId, row]));
+  if (masterById.size !== master.recipes.length || oatsById.size !== oats.recipes.length) throw Error('DUPLICATE_SOURCE');
+  const unresolved = [], missingNutritionSource = [], sourceProfileVariants = new Map(), recipeReferenceChecks = [];
+  const parsedRows = new Map();
+  for (const recipe of catalog.recipes) {
+    const source = masterById.get(recipe.recipeId);
+    const oat = oatsById.get(recipe.recipeId);
+    if (!source && !oat) throw Error(`MISSING_RECIPE_SOURCE:${recipe.recipeId}`);
+    if (oat && (oat.potokServings !== recipe.servings || oat.potokNutrition !== null
+      || oat.status !== 'DRAFT_ADAPTATION_NOT_APPROVED'
+      || JSON.stringify(oat.potokIngredientRows.map(row => [row.id,row.weightG]))
+        !== JSON.stringify(recipe.ingredients.map(row => [row.id,row.weightG])))) throw Error(`INVALID_OAT_ADAPTATION:${recipe.recipeId}`);
+    const rows = new Map(source?.ingredients.map(row => [row.ingredient_row_id, row]) ?? []);
+    const totals = Object.fromEntries(fields.map(key => [key, 0]));
+    for (const ingredient of recipe.ingredients) {
+      const row = rows.get(ingredient.id);
+      const values = row ? parseMasterNutritionNote(row.notes) : null;
+      if (!ingredient.foodNutritionRevision) {
+        unresolved.push({recipeId: recipe.recipeId, ingredientId: ingredient.id, name: ingredient.name});
+        if (!values) missingNutritionSource.push(ingredient.id);
+      }
+      if (source && (!row || !values)) throw Error(`UNPARSEABLE_MASTER_ROW:${ingredient.id}`);
+      if (!values) continue;
+      parsedRows.set(ingredient.id, values);
+      const signature = fields.map(key => values[key]).join('/');
+      const variants = sourceProfileVariants.get(ingredient.name) ?? new Set();
+      variants.add(signature); sourceProfileVariants.set(ingredient.name, variants);
+      for (const key of fields) totals[key] += values[key] * row.weight_g / 100;
+    }
+    if (source) {
+      const reference = source.recipe;
+      const expected = [reference.ref_kcal_per_serving,reference.ref_protein_g,reference.ref_fat_g,
+        reference.ref_carbs_g,reference.ref_fiber_g];
+      const deviations = fields.map((key, index) => Math.abs(totals[key] / reference.servings - expected[index]));
+      // Workbook display values are rounded to one decimal place; retain the exact ingredient calculation.
+      recipeReferenceChecks.push({recipeId: recipe.recipeId, matchesRoundedReference: deviations.every(value => value <= 0.11),
+        availableCarbsPerServing: (totals.totalCarbs - totals.fiber) / reference.servings,
+        sourceCarbsPerServing: totals.totalCarbs / reference.servings});
+    }
+  }
+  const candidateDrift = [];
+  for (const record of fruitCandidates?.records ?? []) {
+    const fromMaster = parsedRows.get(record.ingredientRowId);
+    if (!fromMaster) continue;
+    const fromCandidate = record.sourceValuesPer100g;
+    for (const [key, value] of Object.entries({calories: fromCandidate.kcal, protein: fromCandidate.proteinG,
+      fat: fromCandidate.fatG, totalCarbs: fromCandidate.totalCarbohydratesG, fiber: fromCandidate.fiberG})) {
+      if (Math.abs(fromMaster[key] - Number(value)) > 0.001)
+        candidateDrift.push({ingredientId: record.ingredientRowId, field: key,
+          master: fromMaster[key], candidate: Number(value)});
+    }
+  }
+  return {masterRecipes: masterById.size, oatDrafts: oatsById.size, unresolvedRows: unresolved.length,
+    unresolvedNames: new Set(unresolved.map(row => row.name)).size, missingNutritionSource,
+    sourceProfileConflicts: [...sourceProfileVariants].filter(([, variants]) => variants.size > 1).map(([name]) => name),
+    candidateDrift, recipeReferenceChecks, publishable: false};
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const [catalog, master, oats, fruitCandidates] = await Promise.all(['ingredient-bindings.json',
+    'evidence/selected-master-recipe-evidence.json', 'evidence/oat-source-adaptations.json',
+    'evidence/fruit-and-broccoli-source-candidates.json']
+    .map(async name => JSON.parse(await readFile(new URL(name, root), 'utf8'))));
+  process.stdout.write(`${JSON.stringify(auditSelectedSources(catalog, master, oats, fruitCandidates), null, 2)}\n`);
+}
