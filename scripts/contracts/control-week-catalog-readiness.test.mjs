@@ -14,6 +14,11 @@ test('the selected week remains complete but unpublished while nutrient revision
   assert.equal(result.referencedRecipes, 18);
   assert.equal(result.missingSlots.length, 0);
   assert.equal(result.invalidIngredients.length, 0);
+  assert.deepEqual(result.sourceConflicts, [
+    'recipe_source:ref_2000_banana_overnight_oats',
+    'recipe_source:ref_2000_lemon_poppy_seed_overnight_oats',
+    'ingredient_weight:buckwheat_chicken_liver_ing_04',
+  ]);
   assert.equal(result.unresolved.length, 56);
   assert.equal(result.uniqueUnresolvedNames.length, 42);
   assert.equal(result.ready, false);
@@ -30,4 +35,18 @@ test('a missing recipe or unknown weight cannot be admitted even if status flags
   assert.equal(result.ready, false);
   assert.equal(result.missingSlots.length, 1);
   assert.equal(result.invalidIngredients.length, 1);
+});
+
+test('authoring status cannot override a conflicting master source', () => {
+  const candidate = structuredClone(week);
+  const bindings = structuredClone(catalog);
+  candidate.publicationEligible = true;
+  bindings.status = 'APPROVED';
+  for (const recipe of bindings.recipes) for (const ingredient of recipe.ingredients) {
+    ingredient.foodNutritionRevision ??= 'fa694b44-0bea-4c28-bd14-5d45c0314831';
+  }
+  const result = assessControlWeek(candidate, bindings);
+  assert.equal(result.unresolved.length, 0);
+  assert.equal(result.ready, false);
+  assert.equal(result.sourceConflicts.length, 3);
 });
