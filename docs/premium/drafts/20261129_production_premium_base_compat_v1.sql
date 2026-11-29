@@ -499,7 +499,7 @@ begin
   new.updated_at := now();
   return new;
 end;
-$$ language plpgsql;
+$$ language plpgsql set search_path = pg_catalog;
 
 drop trigger if exists update_premium_plans_updated_at
   on public.premium_plans;
