@@ -30,6 +30,14 @@ WITH required(kind, object_name, present) AS (
       to_regclass('potok_nutrition.generation_validation_receipt_bindings_v1') IS NOT NULL),
     ('worker_source', 'potok_nutrition.generation_validation_receipt_revocations_v1',
       to_regclass('potok_nutrition.generation_validation_receipt_revocations_v1') IS NOT NULL),
+    ('recipe_evidence', 'potok_food_evidence.exact_heads_v2',
+      to_regclass('potok_food_evidence.exact_heads_v2') IS NOT NULL),
+    ('recipe_evidence', 'potok_food_evidence.exact_revisions_v2',
+      to_regclass('potok_food_evidence.exact_revisions_v2') IS NOT NULL),
+    ('recipe_evidence', 'potok_nonfood.heads_v1',
+      to_regclass('potok_nonfood.heads_v1') IS NOT NULL),
+    ('recipe_evidence', 'potok_nonfood.nutrition_v1',
+      to_regclass('potok_nonfood.nutrition_v1') IS NOT NULL),
     ('worker_source', 'potok_nutrition.read_admitted_generation_preparation_source_v1',
       to_regprocedure('potok_nutrition.read_admitted_generation_preparation_source_v1(uuid)') IS NOT NULL),
     ('worker_source', 'potok_nutrition.read_admitted_generation_goal_preparation_source_v1',
@@ -80,6 +88,12 @@ SELECT 'worker_role' AS kind, role_name AS object_name,
        to_regrole(role_name) IS NOT NULL AS present
 FROM (VALUES ('potok_generation_reader_v1'), ('potok_generation_gateway_v1')) AS roles(role_name)
 ORDER BY role_name;
+
+-- Role existence is not worker connectivity. Production starts with NOLOGIN.
+SELECT 'worker_login' AS kind, rolname AS object_name, rolcanlogin AS present
+FROM pg_catalog.pg_roles
+WHERE rolname IN ('potok_generation_reader_v1', 'potok_generation_gateway_v1')
+ORDER BY rolname;
 
 -- Publication is a separate gate: tables and RPCs can exist while the
 -- requested week remains unavailable. This query is read-only.
