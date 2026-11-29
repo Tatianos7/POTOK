@@ -114,7 +114,7 @@ BEGIN
     'activation_operation_id',v_activation.operation_id,'graph_digest_hex',encode(v_graph.content_digest,'hex'),
     'graph',v_graph.graph_snapshot);
 END
-$function$
+$function$;
 
 
 REVOKE ALL ON FUNCTION public.adaptive_nutrition_read_generation_plan_v2(uuid) FROM PUBLIC, anon;
