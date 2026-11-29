@@ -3,7 +3,7 @@ import {GenerationPlanReadbackServiceV2,type GenerationPlanReadClientV2} from '.
 import {GenerationPlanEntryControllerV2,type GenerationPlanEntryStateV2} from './generationPlanEntryV2';
 
 export type GenerationFlowPhaseV2 = 'idle' | 'requesting' | 'pending' | 'checking' | 'opening'
-  | 'restricted' | 'ready' | 'unknown' | 'rejected' | 'conflict' | 'denied' | 'unavailable';
+  | 'restricted' | 'not_ready' | 'ready' | 'unknown' | 'rejected' | 'conflict' | 'denied' | 'unavailable';
 export interface GenerationFlowStateV2 {
   readonly phase: GenerationFlowPhaseV2;
   readonly requestOperationId: string | null;
@@ -141,6 +141,11 @@ export class GenerationRequestFlowV2 {
       if (error && typeof error === 'object' && 'code' in error && error.code === 'PT422'
           && 'message' in error && error.message === 'FOOD_RESTRICTIONS_UNSUPPORTED') {
         this.publish('restricted');
+        return;
+      }
+      if (error && typeof error === 'object' && 'code' in error && error.code === 'PT503'
+          && 'message' in error && error.message === 'GENERATOR_NOT_READY') {
+        this.publish('not_ready');
         return;
       }
       if(!status)throw new Error('GENERATION_REQUEST_UNKNOWN');
