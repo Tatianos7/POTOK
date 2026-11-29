@@ -493,7 +493,7 @@ create index if not exists user_premium_meal_selections_recipe_idx
 -- updated_at triggers
 -- ============================================================
 
-create or replace function public.update_premium_updated_at()
+create function public.update_premium_updated_at()
 returns trigger as $$
 begin
   new.updated_at := now();
@@ -501,36 +501,26 @@ begin
 end;
 $$ language plpgsql set search_path = pg_catalog;
 
-drop trigger if exists update_premium_plans_updated_at
-  on public.premium_plans;
 create trigger update_premium_plans_updated_at
   before update on public.premium_plans
   for each row
   execute function public.update_premium_updated_at();
 
-drop trigger if exists update_premium_plan_days_updated_at
-  on public.premium_plan_days;
 create trigger update_premium_plan_days_updated_at
   before update on public.premium_plan_days
   for each row
   execute function public.update_premium_updated_at();
 
-drop trigger if exists update_premium_recipes_updated_at
-  on public.premium_recipes;
 create trigger update_premium_recipes_updated_at
   before update on public.premium_recipes
   for each row
   execute function public.update_premium_updated_at();
 
-drop trigger if exists update_user_premium_plan_selections_updated_at
-  on public.user_premium_plan_selections;
 create trigger update_user_premium_plan_selections_updated_at
   before update on public.user_premium_plan_selections
   for each row
   execute function public.update_premium_updated_at();
 
-drop trigger if exists update_user_premium_meal_selections_updated_at
-  on public.user_premium_meal_selections;
 create trigger update_user_premium_meal_selections_updated_at
   before update on public.user_premium_meal_selections
   for each row
@@ -554,14 +544,12 @@ alter table public.user_premium_meal_selections enable row level security;
 -- Catalog read policies. Regular authenticated users can read active catalog
 -- rows only. No insert/update/delete policy is created for regular users.
 
-drop policy if exists premium_plans_select_active on public.premium_plans;
 create policy premium_plans_select_active
   on public.premium_plans
   for select
   to authenticated
   using (is_active = true);
 
-drop policy if exists premium_plan_days_select_active_plan on public.premium_plan_days;
 create policy premium_plan_days_select_active_plan
   on public.premium_plan_days
   for select
@@ -575,7 +563,6 @@ create policy premium_plan_days_select_active_plan
     )
   );
 
-drop policy if exists premium_meal_slots_select_active_plan on public.premium_meal_slots;
 create policy premium_meal_slots_select_active_plan
   on public.premium_meal_slots
   for select
@@ -590,14 +577,12 @@ create policy premium_meal_slots_select_active_plan
     )
   );
 
-drop policy if exists premium_recipes_select_active on public.premium_recipes;
 create policy premium_recipes_select_active
   on public.premium_recipes
   for select
   to authenticated
   using (is_active = true);
 
-drop policy if exists premium_recipe_ingredients_select_active_recipe on public.premium_recipe_ingredients;
 create policy premium_recipe_ingredients_select_active_recipe
   on public.premium_recipe_ingredients
   for select
@@ -611,7 +596,6 @@ create policy premium_recipe_ingredients_select_active_recipe
     )
   );
 
-drop policy if exists premium_recipe_steps_select_active_recipe on public.premium_recipe_steps;
 create policy premium_recipe_steps_select_active_recipe
   on public.premium_recipe_steps
   for select
@@ -625,7 +609,6 @@ create policy premium_recipe_steps_select_active_recipe
     )
   );
 
-drop policy if exists premium_recipe_hints_select_active_recipe on public.premium_recipe_hints;
 create policy premium_recipe_hints_select_active_recipe
   on public.premium_recipe_hints
   for select
@@ -639,7 +622,6 @@ create policy premium_recipe_hints_select_active_recipe
     )
   );
 
-drop policy if exists premium_meal_recipe_options_select_active_catalog on public.premium_meal_recipe_options;
 create policy premium_meal_recipe_options_select_active_catalog
   on public.premium_meal_recipe_options
   for select
@@ -663,14 +645,12 @@ create policy premium_meal_recipe_options_select_active_catalog
 
 -- User-owned state policies.
 
-drop policy if exists user_premium_plan_selections_select_own on public.user_premium_plan_selections;
 create policy user_premium_plan_selections_select_own
   on public.user_premium_plan_selections
   for select
   to authenticated
   using (auth.uid() = user_id);
 
-drop policy if exists user_premium_plan_selections_insert_own on public.user_premium_plan_selections;
 create policy user_premium_plan_selections_insert_own
   on public.user_premium_plan_selections
   for insert
@@ -686,7 +666,6 @@ create policy user_premium_plan_selections_insert_own
     )
   );
 
-drop policy if exists user_premium_plan_selections_update_own on public.user_premium_plan_selections;
 create policy user_premium_plan_selections_update_own
   on public.user_premium_plan_selections
   for update
@@ -703,14 +682,12 @@ create policy user_premium_plan_selections_update_own
     )
   );
 
-drop policy if exists user_premium_plan_selections_delete_own on public.user_premium_plan_selections;
 create policy user_premium_plan_selections_delete_own
   on public.user_premium_plan_selections
   for delete
   to authenticated
   using (auth.uid() = user_id);
 
-drop policy if exists user_premium_meal_selections_select_own on public.user_premium_meal_selections;
 create policy user_premium_meal_selections_select_own
   on public.user_premium_meal_selections
   for select
@@ -724,7 +701,6 @@ create policy user_premium_meal_selections_select_own
     )
   );
 
-drop policy if exists user_premium_meal_selections_insert_own on public.user_premium_meal_selections;
 create policy user_premium_meal_selections_insert_own
   on public.user_premium_meal_selections
   for insert
@@ -755,7 +731,6 @@ create policy user_premium_meal_selections_insert_own
     )
   );
 
-drop policy if exists user_premium_meal_selections_update_own on public.user_premium_meal_selections;
 create policy user_premium_meal_selections_update_own
   on public.user_premium_meal_selections
   for update
@@ -792,7 +767,6 @@ create policy user_premium_meal_selections_update_own
     )
   );
 
-drop policy if exists user_premium_meal_selections_delete_own on public.user_premium_meal_selections;
 create policy user_premium_meal_selections_delete_own
   on public.user_premium_meal_selections
   for delete
