@@ -38,11 +38,17 @@ export function assessControlWeek(week, catalog) {
       if (!uuid.test(ingredient.foodNutritionRevision ?? '')) unresolved.push({recipeId: id, ingredientId: ingredient.id, name: ingredient.name});
     }
   }
+  const source = week.sourceReconciliation;
+  const sourceConflicts = [
+    ...(source?.recipesWithoutMasterRow ?? []).map(id => `recipe_source:${id}`),
+    ...(source?.ingredientWeightConflicts ?? []).map(row => `ingredient_weight:${row.ingredientRowId}`),
+  ];
   const ready = week.days.length === 7 && days.size === 7 && [...days].every(day => day >= 1 && day <= 7)
     && week.publicationEligible === true && catalog.status === 'APPROVED'
+    && source?.masterWorkbookSha256 === catalog.workbookSha256 && sourceConflicts.length === 0
     && missingSlots.length === 0 && invalidIngredients.length === 0 && unresolved.length === 0;
   return {ready, dayCount: days.size, slotCount: week.days.length * slots.length,
-    referencedRecipes: referenced.size, missingSlots, invalidIngredients, unresolved,
+    referencedRecipes: referenced.size, missingSlots, invalidIngredients, sourceConflicts, unresolved,
     uniqueUnresolvedNames: [...new Set(unresolved.map(row => row.name))].sort((a, b) => a.localeCompare(b, 'ru')),
     sourceStatus: {week: week.status, publicationEligible: week.publicationEligible, catalog: catalog.status}};
 }
