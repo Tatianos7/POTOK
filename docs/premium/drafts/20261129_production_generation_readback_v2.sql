@@ -1,5 +1,19 @@
 -- Proposed Production migration. Exact readback contract from installed Staging.
 -- Apply only after explicit Production approval; returns PLAN, never writes FACT.
+-- Apply after the worker-source and source-guards migrations.
+BEGIN;
+SET LOCAL lock_timeout = '5s';
+SET LOCAL statement_timeout = '60s';
+DO $preflight$ BEGIN
+  IF session_user <> 'postgres' OR current_user <> 'postgres'
+    OR to_regprocedure('public.adaptive_nutrition_read_generation_plan_v2(uuid)') IS NOT NULL
+    OR to_regprocedure('potok_nutrition.assert_generation_source_current_v1(uuid,bytea)') IS NULL
+    OR (SELECT md5(p.prosrc) FROM pg_proc p
+        WHERE p.oid = to_regprocedure('public.adaptive_nutrition_read_graph_v2(uuid,uuid,text)'))
+       IS DISTINCT FROM '08eb4d4b4aff2217837abb8e966a8b2f'
+    THEN RAISE EXCEPTION 'GENERATION_READBACK_BASELINE_MISMATCH';
+  END IF;
+END $preflight$;
 CREATE FUNCTION public.adaptive_nutrition_read_generation_plan_v2(p_request_operation_id uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -105,3 +119,4 @@ $function$
 
 REVOKE ALL ON FUNCTION public.adaptive_nutrition_read_generation_plan_v2(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.adaptive_nutrition_read_generation_plan_v2(uuid) TO authenticated;
+COMMIT;
