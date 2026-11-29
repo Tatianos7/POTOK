@@ -4,11 +4,11 @@ import {readFile} from 'node:fs/promises';
 import {assessControlWeek} from './control-week-catalog-readiness.mjs';
 
 const root = new URL('../../docs/premium/drafts/starter-catalog/', import.meta.url);
-const [week, catalog] = await Promise.all(['1703-control-week-recovered-v1.json', 'ingredient-bindings.json']
+const [week, catalog, master] = await Promise.all(['1703-control-week-recovered-v1.json', 'ingredient-bindings.json', 'evidence/selected-master-recipe-evidence.json']
   .map(async name => JSON.parse(await readFile(new URL(name, root), 'utf8'))));
 
 test('the selected week remains complete but unpublished while nutrient revisions are absent', () => {
-  const result = assessControlWeek(week, catalog);
+  const result = assessControlWeek(week, catalog, master);
   assert.equal(result.dayCount, 7);
   assert.equal(result.slotCount, 28);
   assert.equal(result.referencedRecipes, 18);
@@ -17,7 +17,6 @@ test('the selected week remains complete but unpublished while nutrient revision
   assert.deepEqual(result.sourceConflicts, [
     'recipe_source:ref_2000_banana_overnight_oats',
     'recipe_source:ref_2000_lemon_poppy_seed_overnight_oats',
-    'ingredient_weight:buckwheat_chicken_liver_ing_04',
   ]);
   assert.equal(result.unresolved.length, 56);
   assert.equal(result.uniqueUnresolvedNames.length, 42);
@@ -31,7 +30,7 @@ test('a missing recipe or unknown weight cannot be admitted even if status flags
   bindings.status = 'APPROVED';
   candidate.days[0].slots.breakfast = 'not-in-catalog';
   bindings.recipes.find(r => r.recipeId === 'chicken_bulgur_zucchini').ingredients[0].weightG = null;
-  const result = assessControlWeek(candidate, bindings);
+  const result = assessControlWeek(candidate, bindings, master);
   assert.equal(result.ready, false);
   assert.equal(result.missingSlots.length, 1);
   assert.equal(result.invalidIngredients.length, 1);
@@ -45,8 +44,22 @@ test('authoring status cannot override a conflicting master source', () => {
   for (const recipe of bindings.recipes) for (const ingredient of recipe.ingredients) {
     ingredient.foodNutritionRevision ??= 'fa694b44-0bea-4c28-bd14-5d45c0314831';
   }
-  const result = assessControlWeek(candidate, bindings);
+  const result = assessControlWeek(candidate, bindings, master);
   assert.equal(result.unresolved.length, 0);
   assert.equal(result.ready, false);
-  assert.equal(result.sourceConflicts.length, 3);
+  assert.equal(result.sourceConflicts.length, 2);
+});
+
+test('master source detects forged reconciliation flags and a later ingredient drift', () => {
+  const candidate = structuredClone(week);
+  candidate.sourceReconciliation.recipesWithoutMasterRow = [];
+  const bindings = structuredClone(catalog);
+  bindings.recipes.find(r => r.recipeId === 'buckwheat_chicken_liver').ingredients
+    .find(i => i.id === 'buckwheat_chicken_liver_ing_04').weightG = 20;
+  const result = assessControlWeek(candidate, bindings, master);
+  assert.deepEqual(result.sourceConflicts.toSorted(), [
+    'recipe_source:ref_2000_banana_overnight_oats',
+    'recipe_source:ref_2000_lemon_poppy_seed_overnight_oats',
+    'ingredient_source:buckwheat_chicken_liver_ing_04',
+  ].toSorted());
 });
