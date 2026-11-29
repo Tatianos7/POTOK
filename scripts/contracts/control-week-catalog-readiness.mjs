@@ -1,0 +1,57 @@
+import {readFile} from 'node:fs/promises';
+import {pathToFileURL} from 'node:url';
+
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const slots = ['breakfast', 'lunch', 'dinner', 'snack'];
+
+/** Treat a recovered menu as a reference, never as an authority to publish recipes. */
+export function assessControlWeek(week, catalog) {
+  if (!week || !catalog || !Array.isArray(week.days) || !Array.isArray(catalog.recipes)) throw Error('INVALID_INPUT');
+  const recipes = new Map();
+  for (const recipe of catalog.recipes) {
+    if (typeof recipe.recipeId !== 'string' || recipes.has(recipe.recipeId) || !Array.isArray(recipe.ingredients)) throw Error('INVALID_RECIPE');
+    recipes.set(recipe.recipeId, recipe);
+  }
+  const referenced = new Set(), missingSlots = [], invalidIngredients = [], unresolved = [];
+  const days = new Set();
+  for (const day of week.days) {
+    if (!Number.isInteger(day.dayNumber) || days.has(day.dayNumber)) throw Error('INVALID_DAY');
+    days.add(day.dayNumber);
+    for (const slot of slots) {
+      const id = day.slots?.[slot];
+      if (typeof id !== 'string' || !recipes.has(id)) missingSlots.push(`${day.dayNumber}:${slot}:${id ?? ''}`);
+      else referenced.add(id);
+    }
+  }
+  for (const id of week.additionalSelectedAlternatives ?? []) {
+    if (typeof id !== 'string' || !recipes.has(id)) missingSlots.push(`alternative:${id ?? ''}`);
+    else referenced.add(id);
+  }
+  for (const id of referenced) {
+    const recipe = recipes.get(id);
+    if (!Number.isInteger(recipe.servings) || recipe.servings < 1 || recipe.ingredients.length === 0) invalidIngredients.push(`${id}:servings_or_ingredients`);
+    const ingredientIds = new Set();
+    for (const ingredient of recipe.ingredients) {
+      if (typeof ingredient.id !== 'string' || ingredientIds.has(ingredient.id) ||
+          !Number.isFinite(ingredient.weightG) || ingredient.weightG <= 0) invalidIngredients.push(`${id}:${ingredient.id ?? ''}:weight_or_id`);
+      ingredientIds.add(ingredient.id);
+      if (!uuid.test(ingredient.foodNutritionRevision ?? '')) unresolved.push({recipeId: id, ingredientId: ingredient.id, name: ingredient.name});
+    }
+  }
+  const ready = week.days.length === 7 && days.size === 7 && [...days].every(day => day >= 1 && day <= 7)
+    && week.publicationEligible === true && catalog.status === 'APPROVED'
+    && missingSlots.length === 0 && invalidIngredients.length === 0 && unresolved.length === 0;
+  return {ready, dayCount: days.size, slotCount: week.days.length * slots.length,
+    referencedRecipes: referenced.size, missingSlots, invalidIngredients, unresolved,
+    uniqueUnresolvedNames: [...new Set(unresolved.map(row => row.name))].sort((a, b) => a.localeCompare(b, 'ru')),
+    sourceStatus: {week: week.status, publicationEligible: week.publicationEligible, catalog: catalog.status}};
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const root = new URL('../../docs/premium/drafts/starter-catalog/', import.meta.url);
+  const [week, catalog] = await Promise.all(['1703-control-week-recovered-v1.json', 'ingredient-bindings.json']
+    .map(async name => JSON.parse(await readFile(new URL(name, root), 'utf8'))));
+  const result = assessControlWeek(week, catalog);
+  process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+  if (!result.ready) process.exitCode = 2;
+}
