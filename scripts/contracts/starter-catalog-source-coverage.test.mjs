@@ -18,6 +18,8 @@ test('all selected recipes have an identified source; only reference nutrition i
   assert.equal(result.unresolvedRows, 56);
   assert.equal(result.unresolvedNames, 42);
   assert.equal(result.missingNutritionSource.length, 17);
+  assert.equal(result.referenceCandidates.length, 39);
+  assert.ok(result.referenceCandidates.every(row => row.status === 'REFERENCE_ONLY_NO_CANONICAL_REVISION'));
   assert.deepEqual(result.sourceProfileConflicts, ['Хлеб цельнозерновой']);
   assert.deepEqual(result.candidateDrift, [{ingredientId: 'cottage_cheese_pear_ing_02', field: 'totalCarbs', master: 15.2, candidate: 15.23}]);
   assert.equal(result.publishable, false);
