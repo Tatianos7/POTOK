@@ -1,0 +1,182 @@
+{
+  "contract": "potok-oat-source-adaptations-v1",
+  "status": "REFERENCE_NOT_MASTER_OR_RUNTIME_PUBLICATION",
+  "accessedOn": "2026-11-29",
+  "recipes": [
+    {
+      "recipeId": "ref_2000_banana_overnight_oats",
+      "status": "DRAFT_ADAPTATION_NOT_APPROVED",
+      "sourceUrl": "https://www.bbcgoodfood.com/recipes/banana-overnight-oats",
+      "sourceAuthor": "Anna Glover / Good Food",
+      "sourceServings": 2,
+      "sourceOatsG": 100,
+      "sourceNutritionPerServingOriginalOnly": {
+        "calories": 557,
+        "proteinG": 20,
+        "fatG": 23,
+        "carbohydratesG": 65,
+        "fiberG": 6
+      },
+      "potokServings": 2,
+      "potokIngredientRows": [
+        {
+          "id": "ref_2000_banana_overnight_oats_i0",
+          "name": "Овсяные хлопья",
+          "amount": 120,
+          "unit": "г",
+          "weightG": 120
+        },
+        {
+          "id": "ref_2000_banana_overnight_oats_i1",
+          "name": "Банан без кожуры",
+          "amount": 240,
+          "unit": "г",
+          "weightG": 240
+        },
+        {
+          "id": "ref_2000_banana_overnight_oats_i2",
+          "name": "Корица",
+          "amount": 0.65,
+          "unit": "г",
+          "weightG": 0.65
+        },
+        {
+          "id": "ref_2000_banana_overnight_oats_i3",
+          "name": "Кленовый сироп",
+          "amount": 20,
+          "unit": "г",
+          "weightG": 20
+        },
+        {
+          "id": "ref_2000_banana_overnight_oats_i4",
+          "name": "Молоко 2%",
+          "amount": 309.3,
+          "unit": "г",
+          "weightG": 309.3
+        },
+        {
+          "id": "ref_2000_banana_overnight_oats_i5",
+          "name": "Арахисовая паста",
+          "amount": 32,
+          "unit": "г",
+          "weightG": 32
+        },
+        {
+          "id": "ref_2000_banana_overnight_oats_i6",
+          "name": "Миндаль, измельчённый",
+          "amount": 18,
+          "unit": "г",
+          "weightG": 18
+        }
+      ],
+      "potokNutrition": null,
+      "adaptationNotes": [
+        "POTOK: 60 g сухих хлопьев и 120 г очищенного банана на порцию утверждены владельцем.",
+        "POTOK: 2 порции, в черновике нет необязательного йогурта и неучтённых дополнительных добавок из оригинала.",
+        "Количество молока 309.3 г, пасты 32 г, миндаля 18 г, сиропа 20 г и корицы 0.65 г взято из черновой привязки; эти граммы и итоговые КБЖУ ещё требуют пищевой ревизии."
+      ],
+      "methodRu": [
+        "Размять один из двух бананов, смешать с хлопьями, корицей, сиропом, молоком и арахисовой пастой; выдержать в холодильнике ночь.",
+        "Разложить на две порции; распределить второй банан и миндаль. Количество жидкости и дополнительных добавок сверить при финализации карточки."
+      ]
+    },
+    {
+      "recipeId": "ref_2000_lemon_poppy_seed_overnight_oats",
+      "status": "DRAFT_ADAPTATION_NOT_APPROVED",
+      "sourceUrl": "https://www.bbcgoodfood.com/recipes/lemon-poppy-seed-overnight-oats",
+      "sourceAuthor": "Good Food",
+      "sourceServings": 1,
+      "sourceOatsG": 40,
+      "sourceNutritionPerServingOriginalOnly": {
+        "calories": 470,
+        "proteinG": 23,
+        "fatG": 18,
+        "carbohydratesG": 48,
+        "fiberG": 9
+      },
+      "potokServings": 1,
+      "potokIngredientRows": [
+        {
+          "id": "ref_2000_lemon_poppy_seed_overnight_oats_i0",
+          "name": "Овсяные хлопья",
+          "amount": 60,
+          "unit": "г",
+          "weightG": 60
+        },
+        {
+          "id": "ref_2000_lemon_poppy_seed_overnight_oats_i1",
+          "name": "Мак",
+          "amount": 8.8,
+          "unit": "г",
+          "weightG": 8.8
+        },
+        {
+          "id": "ref_2000_lemon_poppy_seed_overnight_oats_i2",
+          "name": "Семена чиа",
+          "amount": 6,
+          "unit": "г",
+          "weightG": 6
+        },
+        {
+          "id": "ref_2000_lemon_poppy_seed_overnight_oats_i3",
+          "name": "Молоко 2%",
+          "amount": 103.1,
+          "unit": "г",
+          "weightG": 103.1
+        },
+        {
+          "id": "ref_2000_lemon_poppy_seed_overnight_oats_i4",
+          "name": "Натуральный йогурт",
+          "amount": 30,
+          "unit": "г",
+          "weightG": 30
+        },
+        {
+          "id": "ref_2000_lemon_poppy_seed_overnight_oats_i5",
+          "name": "Лимонный курд",
+          "amount": 15,
+          "unit": "г",
+          "weightG": 15
+        },
+        {
+          "id": "ref_2000_lemon_poppy_seed_overnight_oats_i6",
+          "name": "Натуральный йогурт",
+          "amount": 30,
+          "unit": "г",
+          "weightG": 30
+        },
+        {
+          "id": "ref_2000_lemon_poppy_seed_overnight_oats_i7",
+          "name": "Лимонный курд",
+          "amount": 15,
+          "unit": "г",
+          "weightG": 15
+        },
+        {
+          "id": "ref_2000_lemon_poppy_seed_overnight_oats_i8",
+          "name": "Мак",
+          "amount": 1.4,
+          "unit": "г",
+          "weightG": 1.4
+        },
+        {
+          "id": "ref_2000_lemon_poppy_seed_overnight_oats_i9",
+          "name": "Фисташки",
+          "amount": 10,
+          "unit": "г",
+          "weightG": 10
+        }
+      ],
+      "potokNutrition": null,
+      "adaptationNotes": [
+        "POTOK: 60 г сухих хлопьев на порцию утверждены владельцем вместо 40 г в оригинале.",
+        "Порция в источнике одна; черновик POTOK включает фисташки 10 г, которые в оригинале необязательны.",
+        "Молоко 103.1 г, натуральный йогурт 60 г, лимонный курд 30 г, мак 10.2 г и чиа 6 г взяты из черновой привязки; итоговые КБЖУ изменённой порции ещё не подтверждены."
+      ],
+      "methodRu": [
+        "Смешать хлопья, основную часть мака, чиа, молоко, половину йогурта и курда; оставить в холодильнике на ночь.",
+        "Перед подачей добавить оставшиеся йогурт, курд и мак, затем фисташки."
+      ]
+    }
+  ]
+}
