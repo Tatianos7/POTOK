@@ -1,0 +1,2761 @@
+{
+  "contract": "potok-1703-recovered-reference-week-v1",
+  "status": "REFERENCE_ONLY_NOT_PUBLISHED",
+  "sourceCatalogSha256": "1aefcde6f99b12343dbe5581d1f5c3393be29cfe0f164955ea9cdfc8105e636b",
+  "sourceLibraryFile": "POTOK_1703_server_run_inputs_v1.json",
+  "referenceGoal": {
+    "calories": 1703,
+    "protein": 145,
+    "fat": 65,
+    "carbs": 134
+  },
+  "acceptanceInclusive": {
+    "calories": [
+      1653,
+      1753
+    ],
+    "protein": [
+      130.5,
+      159.5
+    ],
+    "fat": [
+      58.5,
+      71.5
+    ],
+    "carbs": [
+      113.9,
+      154.1
+    ]
+  },
+  "referenceScenario": {
+    "exclusions": [
+      "eggs_wholegrain_toast_cucumber",
+      "lemon_shelled_edamame",
+      "rabbit_potatoes_carrots",
+      "ref_2000_gnocchi_lemon_chive_pesto",
+      "ref_2000_healthy_gnocchi",
+      "salmon_brown_rice",
+      "salmon_frozen_spinach",
+      "shrimp_rice_vegetables",
+      "shrimp_zucchini",
+      "squid_mixed_vegetables",
+      "trout_broccoli",
+      "trout_green_beans"
+    ],
+    "maxUsesPerRecipe": 2,
+    "dinnerFallsBackToLunchSourceCategoryInPreview": true
+  },
+  "days": [
+    {
+      "date": "2026-11-23",
+      "nutrition": {
+        "calories": "1679.800",
+        "protein": "135.745",
+        "fat": "59.040",
+        "carbs": "152.150",
+        "fiber": "28.400"
+      },
+      "recipeIds": [
+        "ref_2000_lemon_poppy_seed_overnight_oats",
+        "turkey_buckwheat",
+        "beef_patties_roasted_carrot",
+        "tvorog_blueberries"
+      ]
+    },
+    {
+      "date": "2026-11-24",
+      "nutrition": {
+        "calories": "1675.200",
+        "protein": "134.817",
+        "fat": "64.247",
+        "carbs": "152.439",
+        "fiber": "25.100"
+      },
+      "recipeIds": [
+        "tofu_spinach_skillet",
+        "lean_beef_quinoa_vegetables",
+        "cod_oven_vegetables",
+        "ref_2000_baked_rice_pudding"
+      ]
+    },
+    {
+      "date": "2026-11-25",
+      "nutrition": {
+        "calories": "1679.900",
+        "protein": "149.058",
+        "fat": "58.831",
+        "carbs": "153.200",
+        "fiber": "25.430"
+      },
+      "recipeIds": [
+        "tofu_spinach_skillet",
+        "turkey_couscous_bell_pepper",
+        "tofu_rice_broccoli",
+        "berry_tvorog_cream"
+      ]
+    },
+    {
+      "date": "2026-11-26",
+      "nutrition": {
+        "calories": "1658.300",
+        "protein": "149.970",
+        "fat": "59.455",
+        "carbs": "149.783",
+        "fiber": "30.390"
+      },
+      "recipeIds": [
+        "tofu_tomato_wholegrain_toast",
+        "tofu_buckwheat_soba_pepper",
+        "turkey_stewed_cabbage",
+        "tvorog_fresh_apricot"
+      ]
+    },
+    {
+      "date": "2026-11-27",
+      "nutrition": {
+        "calories": "1656.900",
+        "protein": "130.768",
+        "fat": "62.741",
+        "carbs": "152.674",
+        "fiber": "28.850"
+      },
+      "recipeIds": [
+        "ref_2000_banana_overnight_oats",
+        "chicken_bulgur_zucchini",
+        "tofu_mushrooms_parsley",
+        "tvorog_raspberries"
+      ]
+    },
+    {
+      "date": "2026-11-28",
+      "nutrition": {
+        "calories": "1656.600",
+        "protein": "132.642",
+        "fat": "58.742",
+        "carbs": "149.814",
+        "fiber": "18.700"
+      },
+      "recipeIds": [
+        "cottage_cheese_strawberry",
+        "ref_2000_courgette_lemon_risotto",
+        "pollock_cauliflower",
+        "wholegrain_turkey_cucumber_sandwich"
+      ]
+    },
+    {
+      "date": "2026-11-29",
+      "nutrition": {
+        "calories": "1728.900",
+        "protein": "133.400",
+        "fat": "67.300",
+        "carbs": "146.100",
+        "fiber": "20.400"
+      },
+      "recipeIds": [
+        "tvorog_zucchini_casserole",
+        "turkey_kidney_beans_tomato",
+        "ref_2000_courgette_lemon_risotto",
+        "tvorog_cucumber_dill"
+      ]
+    }
+  ],
+  "candidates": [
+    {
+      "recipeId": "cottage_cheese_strawberry",
+      "name": "Творог с клубникой",
+      "sourceMealCategory": "BREAKFAST",
+      "referenceUses": 1,
+      "declaredServings": 1,
+      "confirmedServings": null,
+      "measuredYieldG": null,
+      "referenceNutrition": {
+        "basis": "SOURCE_DECLARED_PER_SERVING",
+        "verified": false,
+        "carbohydrateSemantics": "UNVERIFIED_SOURCE_REFERENCE",
+        "values": {
+          "calories": 288.5,
+          "protein": 34.9,
+          "fat": 10.3,
+          "carbs": 15,
+          "fiber": 2.7
+        }
+      },
+      "publicationEvidence": null,
+      "reviewedAllergenAndDietaryEvidence": null,
+      "allowedMealTypes": null,
+      "ingredients": [
+        {
+          "rowId": "cottage_cheese_strawberry_ing_01",
+          "name": "Творог 5%",
+          "amount": 200,
+          "unit": "G",
+          "grams": 200,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "cottage_cheese_strawberry_ing_02",
+          "name": "Клубника свежая",
+          "amount": 150,
+          "unit": "G",
+          "grams": 150,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [],
+          "admittedEvidence": null
+        }
+      ]
+    },
+    {
+      "recipeId": "tofu_spinach_skillet",
+      "name": "Тофу со шпинатом на сковороде",
+      "sourceMealCategory": "BREAKFAST",
+      "referenceUses": 2,
+      "declaredServings": 1,
+      "confirmedServings": null,
+      "measuredYieldG": null,
+      "referenceNutrition": {
+        "basis": "SOURCE_DECLARED_PER_SERVING",
+        "verified": false,
+        "carbohydrateSemantics": "UNVERIFIED_SOURCE_REFERENCE",
+        "values": {
+          "calories": 372,
+          "protein": 39.7,
+          "fat": 23.1,
+          "carbs": 11.5,
+          "fiber": 8
+        }
+      },
+      "publicationEvidence": null,
+      "reviewedAllergenAndDietaryEvidence": null,
+      "allowedMealTypes": null,
+      "ingredients": [
+        {
+          "rowId": "tofu_spinach_skillet_ing_01",
+          "name": "Тофу firm, calcium-set",
+          "amount": 200,
+          "unit": "G",
+          "grams": 200,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "tofu_spinach_skillet_ing_02",
+          "name": "Шпинат",
+          "amount": 150,
+          "unit": "G",
+          "grams": 150,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "tofu_spinach_skillet_ing_03",
+          "name": "Масло оливковое",
+          "amount": 5,
+          "unit": "G",
+          "grams": 5,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "tofu_spinach_skillet_ing_04",
+          "name": "Соевый соус shoyu",
+          "amount": 10,
+          "unit": "G",
+          "grams": 10,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [],
+          "admittedEvidence": null
+        }
+      ]
+    },
+    {
+      "recipeId": "tofu_tomato_wholegrain_toast",
+      "name": "Тофу с помидорами и цельнозерновым хлебом",
+      "sourceMealCategory": "BREAKFAST",
+      "referenceUses": 1,
+      "declaredServings": 1,
+      "confirmedServings": null,
+      "measuredYieldG": null,
+      "referenceNutrition": {
+        "basis": "SOURCE_DECLARED_PER_SERVING",
+        "verified": false,
+        "carbohydrateSemantics": "UNVERIFIED_SOURCE_REFERENCE",
+        "values": {
+          "calories": 488.8,
+          "protein": 37.23,
+          "fat": 21.18,
+          "carbs": 44.173,
+          "fiber": 10.05
+        }
+      },
+      "publicationEvidence": null,
+      "reviewedAllergenAndDietaryEvidence": null,
+      "allowedMealTypes": null,
+      "ingredients": [
+        {
+          "rowId": "tofu_tomato_wholegrain_toast_ing_01",
+          "name": "Тофу firm, calcium-set",
+          "amount": 150,
+          "unit": "G",
+          "grams": 150,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [
+            {
+              "record": "1703-source-reuse-20261119.json",
+              "source": "FDC 172475",
+              "status": "MATCHED_CANDIDATE_IDENTITY_AND_ROW_APPLICABILITY_PENDING",
+              "stagingCandidateStableId": "s4_generic_plain_firm_calcium_tofu"
+            },
+            {
+              "record": "protein-batch-review-20261119.json",
+              "source": "FDC 172475",
+              "status": "authoring_reference_only",
+              "stagingCandidateStableId": null
+            }
+          ],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "tofu_tomato_wholegrain_toast_ing_02",
+          "name": "Помидор",
+          "amount": 150,
+          "unit": "G",
+          "grams": 150,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [
+            {
+              "record": "1703-source-reuse-20261119.json",
+              "source": "SR28 NDB 11529",
+              "status": "REFERENCE_ONLY",
+              "stagingCandidateStableId": null
+            }
+          ],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "tofu_tomato_wholegrain_toast_ing_03",
+          "name": "Хлеб цельнозерновой",
+          "amount": 2,
+          "unit": "PCS",
+          "grams": 80,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [
+            {
+              "record": "1703-source-reuse-20261119.json",
+              "source": "FDC 172688",
+              "status": "MATCHED_CANDIDATE_IDENTITY_REVIEW_PENDING",
+              "stagingCandidateStableId": "s4_generic_whole_wheat_bread"
+            }
+          ],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "tofu_tomato_wholegrain_toast_ing_04",
+          "name": "Масло оливковое",
+          "amount": 5,
+          "unit": "G",
+          "grams": 5,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [
+            {
+              "record": "1703-source-reuse-20261119.json",
+              "source": "SR28 NDB 04053",
+              "status": "STAGING_CURRENT_EXACT",
+              "stagingCandidateStableId": "olive_oil"
+            }
+          ],
+          "admittedEvidence": null
+        }
+      ]
+    },
+    {
+      "recipeId": "turkey_buckwheat",
+      "name": "Индейка с гречкой",
+      "sourceMealCategory": "LUNCH",
+      "referenceUses": 1,
+      "declaredServings": 2,
+      "confirmedServings": null,
+      "measuredYieldG": null,
+      "referenceNutrition": {
+        "basis": "SOURCE_DECLARED_PER_SERVING",
+        "verified": false,
+        "carbohydrateSemantics": "UNVERIFIED_SOURCE_REFERENCE",
+        "values": {
+          "calories": 506.1,
+          "protein": 46,
+          "fat": 9.8,
+          "carbs": 62.1,
+          "fiber": 10
+        }
+      },
+      "publicationEvidence": null,
+      "reviewedAllergenAndDietaryEvidence": null,
+      "allowedMealTypes": null,
+      "ingredients": [
+        {
+          "rowId": "turkey_buckwheat_ing_01",
+          "name": "Грудка индейки без кожи",
+          "amount": 300,
+          "unit": "G",
+          "grams": 300,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "turkey_buckwheat_ing_02",
+          "name": "Крупа гречневая",
+          "amount": 140,
+          "unit": "G",
+          "grams": 140,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "turkey_buckwheat_ing_03",
+          "name": "Лук репчатый",
+          "amount": 100,
+          "unit": "G",
+          "grams": 100,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "turkey_buckwheat_ing_04",
+          "name": "Морковь",
+          "amount": 150,
+          "unit": "G",
+          "grams": 150,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "turkey_buckwheat_ing_05",
+          "name": "Масло оливковое",
+          "amount": 10,
+          "unit": "G",
+          "grams": 10,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "turkey_buckwheat_ing_06",
+          "name": "Вода",
+          "amount": 280,
+          "unit": "ML",
+          "grams": 280,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [],
+          "admittedEvidence": null
+        }
+      ]
+    },
+    {
+      "recipeId": "chicken_bulgur_zucchini",
+      "name": "Курица с булгуром и кабачком",
+      "sourceMealCategory": "LUNCH",
+      "referenceUses": 1,
+      "declaredServings": 2,
+      "confirmedServings": null,
+      "measuredYieldG": null,
+      "referenceNutrition": {
+        "basis": "SOURCE_DECLARED_PER_SERVING",
+        "verified": false,
+        "carbohydrateSemantics": "UNVERIFIED_SOURCE_REFERENCE",
+        "values": {
+          "calories": 489.1,
+          "protein": 44.168,
+          "fat": 10.341,
+          "carbs": 57.774,
+          "fiber": 10.25
+        }
+      },
+      "publicationEvidence": null,
+      "reviewedAllergenAndDietaryEvidence": null,
+      "allowedMealTypes": null,
+      "ingredients": [
+        {
+          "rowId": "chicken_bulgur_zucchini_ing_01",
+          "name": "Грудка куриная без кожи",
+          "amount": 300,
+          "unit": "G",
+          "grams": 300,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [
+            {
+              "record": "1703-source-reuse-20261119.json",
+              "source": "FDC 171077",
+              "status": "REFERENCE_ONLY",
+              "stagingCandidateStableId": null
+            },
+            {
+              "record": "protein-batch-review-20261119.json",
+              "source": "FDC 171077",
+              "status": "authoring_reference_only",
+              "stagingCandidateStableId": null
+            }
+          ],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "chicken_bulgur_zucchini_ing_02",
+          "name": "Булгур medium/coarse",
+          "amount": 140,
+          "unit": "G",
+          "grams": 140,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [
+            {
+              "record": "1703-source-reuse-20261119.json",
+              "source": "NDB 20012",
+              "status": "REFERENCE_ONLY",
+              "stagingCandidateStableId": null
+            },
+            {
+              "record": "dry-grains-batch-review-20261119.json",
+              "source": "NDB 20012",
+              "status": "REFERENCE_ONLY",
+              "stagingCandidateStableId": null
+            }
+          ],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "chicken_bulgur_zucchini_ing_03",
+          "name": "Кабачок с кожицей",
+          "amount": 300,
+          "unit": "G",
+          "grams": 300,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [
+            {
+              "record": "1703-source-reuse-20261119.json",
+              "source": "SR28 NDB 11477",
+              "status": "REFERENCE_ONLY",
+              "stagingCandidateStableId": null
+            }
+          ],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "chicken_bulgur_zucchini_ing_04",
+          "name": "Масло оливковое",
+          "amount": 10,
+          "unit": "G",
+          "grams": 10,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [
+            {
+              "record": "1703-source-reuse-20261119.json",
+              "source": "SR28 NDB 04053",
+              "status": "STAGING_CURRENT_EXACT",
+              "stagingCandidateStableId": "olive_oil"
+            }
+          ],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "chicken_bulgur_zucchini_ing_05",
+          "name": "Вода",
+          "amount": 280,
+          "unit": "ML",
+          "grams": 280,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [
+            {
+              "record": "1703-source-reuse-20261119.json",
+              "source": "SR28 NDB 14411, plain potable water",
+              "status": "REFERENCE_ONLY",
+              "stagingCandidateStableId": null
+            }
+          ],
+          "admittedEvidence": null
+        }
+      ]
+    },
+    {
+      "recipeId": "turkey_couscous_bell_pepper",
+      "name": "Индейка с кускусом и перцем",
+      "sourceMealCategory": "LUNCH",
+      "referenceUses": 1,
+      "declaredServings": 2,
+      "confirmedServings": null,
+      "measuredYieldG": null,
+      "referenceNutrition": {
+        "basis": "SOURCE_DECLARED_PER_SERVING",
+        "verified": false,
+        "carbohydrateSemantics": "UNVERIFIED_SOURCE_REFERENCE",
+        "values": {
+          "calories": 517.2,
+          "protein": 45.7,
+          "fat": 8,
+          "carbs": 61.9,
+          "fiber": 6.1
+        }
+      },
+      "publicationEvidence": null,
+      "reviewedAllergenAndDietaryEvidence": null,
+      "allowedMealTypes": null,
+      "ingredients": [
+        {
+          "rowId": "turkey_couscous_bell_pepper_ing_01",
+          "name": "Грудка индейки без кожи",
+          "amount": 300,
+          "unit": "G",
+          "grams": 300,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "turkey_couscous_bell_pepper_ing_02",
+          "name": "Кускус обычный мелкий",
+          "amount": 140,
+          "unit": "G",
+          "grams": 140,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "turkey_couscous_bell_pepper_ing_03",
+          "name": "Перец сладкий красный",
+          "amount": 250,
+          "unit": "G",
+          "grams": 250,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "turkey_couscous_bell_pepper_ing_04",
+          "name": "Масло оливковое",
+          "amount": 10,
+          "unit": "G",
+          "grams": 10,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "turkey_couscous_bell_pepper_ing_05",
+          "name": "Вода",
+          "amount": 210,
+          "unit": "ML",
+          "grams": 210,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [],
+          "admittedEvidence": null
+        }
+      ]
+    },
+    {
+      "recipeId": "turkey_kidney_beans_tomato",
+      "name": "Индейка с фасолью в томатном соусе",
+      "sourceMealCategory": "LUNCH",
+      "referenceUses": 1,
+      "declaredServings": 2,
+      "confirmedServings": null,
+      "measuredYieldG": null,
+      "referenceNutrition": {
+        "basis": "SOURCE_DECLARED_PER_SERVING",
+        "verified": false,
+        "carbohydrateSemantics": "UNVERIFIED_SOURCE_REFERENCE",
+        "values": {
+          "calories": 440.7,
+          "protein": 49.4,
+          "fat": 9,
+          "carbs": 41.3,
+          "fiber": 12.7
+        }
+      },
+      "publicationEvidence": null,
+      "reviewedAllergenAndDietaryEvidence": null,
+      "allowedMealTypes": null,
+      "ingredients": [
+        {
+          "rowId": "turkey_kidney_beans_tomato_ing_01",
+          "name": "Грудка индейки без кожи",
+          "amount": 300,
+          "unit": "G",
+          "grams": 300,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "turkey_kidney_beans_tomato_ing_02",
+          "name": "Фасоль красная консервированная, промытая",
+          "amount": 300,
+          "unit": "G",
+          "grams": 300,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "turkey_kidney_beans_tomato_ing_03",
+          "name": "Помидоры консервированные без соли в соке",
+          "amount": 300,
+          "unit": "G",
+          "grams": 300,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "turkey_kidney_beans_tomato_ing_04",
+          "name": "Лук репчатый",
+          "amount": 100,
+          "unit": "G",
+          "grams": 100,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "turkey_kidney_beans_tomato_ing_05",
+          "name": "Масло оливковое",
+          "amount": 10,
+          "unit": "G",
+          "grams": 10,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "turkey_kidney_beans_tomato_ing_06",
+          "name": "Вода",
+          "amount": 150,
+          "unit": "ML",
+          "grams": 150,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [],
+          "admittedEvidence": null
+        }
+      ]
+    },
+    {
+      "recipeId": "tofu_rice_broccoli",
+      "name": "Тофу с рисом и брокколи",
+      "sourceMealCategory": "LUNCH",
+      "referenceUses": 1,
+      "declaredServings": 2,
+      "confirmedServings": null,
+      "measuredYieldG": null,
+      "referenceNutrition": {
+        "basis": "SOURCE_DECLARED_PER_SERVING",
+        "verified": false,
+        "carbohydrateSemantics": "UNVERIFIED_SOURCE_REFERENCE",
+        "values": {
+          "calories": 530.2,
+          "protein": 34.458,
+          "fat": 19.031,
+          "carbs": 62.1,
+          "fiber": 8.13
+        }
+      },
+      "publicationEvidence": null,
+      "reviewedAllergenAndDietaryEvidence": null,
+      "allowedMealTypes": null,
+      "ingredients": [
+        {
+          "rowId": "tofu_rice_broccoli_ing_01",
+          "name": "Тофу твёрдый",
+          "amount": 300,
+          "unit": "G",
+          "grams": 300,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [
+            {
+              "record": "1703-source-reuse-20261119.json",
+              "source": "FDC 172475",
+              "status": "TOFU_COAGULANT_APPLICABILITY_PENDING",
+              "stagingCandidateStableId": "s4_generic_plain_firm_calcium_tofu"
+            },
+            {
+              "record": "protein-batch-review-20261119.json",
+              "source": "FDC 172475",
+              "status": "authoring_reference_only",
+              "stagingCandidateStableId": null
+            }
+          ],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "tofu_rice_broccoli_ing_02",
+          "name": "Рис белый длиннозёрный",
+          "amount": 120,
+          "unit": "G",
+          "grams": 120,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [
+            {
+              "record": "1703-source-reuse-20261119.json",
+              "source": "FDC 169756",
+              "status": "REFERENCE_ONLY",
+              "stagingCandidateStableId": null
+            },
+            {
+              "record": "dry-grains-batch-review-20261119.json",
+              "source": "FDC 169756",
+              "status": "REFERENCE_ONLY",
+              "stagingCandidateStableId": null
+            }
+          ],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "tofu_rice_broccoli_ing_03",
+          "name": "Брокколи",
+          "amount": 300,
+          "unit": "G",
+          "grams": 300,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [
+            {
+              "record": "1703-source-reuse-20261119.json",
+              "source": "FDC 170379",
+              "status": "REFERENCE_ONLY",
+              "stagingCandidateStableId": null
+            }
+          ],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "tofu_rice_broccoli_ing_04",
+          "name": "Масло оливковое",
+          "amount": 10,
+          "unit": "G",
+          "grams": 10,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [
+            {
+              "record": "1703-source-reuse-20261119.json",
+              "source": "SR28 NDB 04053",
+              "status": "STAGING_CURRENT_EXACT",
+              "stagingCandidateStableId": "olive_oil"
+            }
+          ],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "tofu_rice_broccoli_ing_05",
+          "name": "Вода",
+          "amount": 240,
+          "unit": "ML",
+          "grams": 240,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [
+            {
+              "record": "1703-source-reuse-20261119.json",
+              "source": "SR28 NDB 14411, plain potable water",
+              "status": "REFERENCE_ONLY",
+              "stagingCandidateStableId": null
+            }
+          ],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "tofu_rice_broccoli_ing_06",
+          "name": "Соль",
+          "amount": 2,
+          "unit": "G",
+          "grams": 2,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [
+            {
+              "record": "1703-source-reuse-20261119.json",
+              "source": "SR28 NDB 02047",
+              "status": "REFERENCE_ONLY",
+              "stagingCandidateStableId": null
+            }
+          ],
+          "admittedEvidence": null
+        }
+      ]
+    },
+    {
+      "recipeId": "lean_beef_quinoa_vegetables",
+      "name": "Говядина с киноа и овощами",
+      "sourceMealCategory": "LUNCH",
+      "referenceUses": 1,
+      "declaredServings": 2,
+      "confirmedServings": null,
+      "measuredYieldG": null,
+      "referenceNutrition": {
+        "basis": "SOURCE_DECLARED_PER_SERVING",
+        "verified": false,
+        "carbohydrateSemantics": "UNVERIFIED_SOURCE_REFERENCE",
+        "values": {
+          "calories": 511,
+          "protein": 46.617,
+          "fat": 12.947,
+          "carbs": 54.239,
+          "fiber": 8.4
+        }
+      },
+      "publicationEvidence": null,
+      "reviewedAllergenAndDietaryEvidence": null,
+      "allowedMealTypes": null,
+      "ingredients": [
+        {
+          "rowId": "lean_beef_quinoa_vegetables_ing_01",
+          "name": "Говядина постная",
+          "amount": 300,
+          "unit": "G",
+          "grams": 300,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [
+            {
+              "record": "1703-source-reuse-20261119.json",
+              "source": "FDC 173997",
+              "status": "REFERENCE_ONLY",
+              "stagingCandidateStableId": null
+            },
+            {
+              "record": "protein-batch-review-20261119.json",
+              "source": "FDC 173997",
+              "status": "authoring_reference_only",
+              "stagingCandidateStableId": null
+            }
+          ],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "lean_beef_quinoa_vegetables_ing_02",
+          "name": "Киноа белая",
+          "amount": 120,
+          "unit": "G",
+          "grams": 120,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [
+            {
+              "record": "1703-source-reuse-20261119.json",
+              "source": "FDC 168874",
+              "status": "REFERENCE_ONLY",
+              "stagingCandidateStableId": null
+            },
+            {
+              "record": "dry-grains-batch-review-20261119.json",
+              "source": "FDC 168874",
+              "status": "REFERENCE_ONLY",
+              "stagingCandidateStableId": null
+            }
+          ],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "lean_beef_quinoa_vegetables_ing_03",
+          "name": "Кабачок",
+          "amount": 250,
+          "unit": "G",
+          "grams": 250,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [
+            {
+              "record": "1703-source-reuse-20261119.json",
+              "source": "SR28 NDB 11477",
+              "status": "REFERENCE_ONLY",
+              "stagingCandidateStableId": null
+            }
+          ],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "lean_beef_quinoa_vegetables_ing_04",
+          "name": "Морковь",
+          "amount": 150,
+          "unit": "G",
+          "grams": 150,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [
+            {
+              "record": "1703-source-reuse-20261119.json",
+              "source": "SR28 NDB 11124",
+              "status": "REFERENCE_ONLY",
+              "stagingCandidateStableId": null
+            }
+          ],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "lean_beef_quinoa_vegetables_ing_05",
+          "name": "Лук репчатый",
+          "amount": 100,
+          "unit": "G",
+          "grams": 100,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [
+            {
+              "record": "1703-source-reuse-20261119.json",
+              "source": "SR28 NDB 11282",
+              "status": "REFERENCE_ONLY",
+              "stagingCandidateStableId": null
+            }
+          ],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "lean_beef_quinoa_vegetables_ing_06",
+          "name": "Масло оливковое",
+          "amount": 10,
+          "unit": "G",
+          "grams": 10,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [
+            {
+              "record": "1703-source-reuse-20261119.json",
+              "source": "SR28 NDB 04053",
+              "status": "STAGING_CURRENT_EXACT",
+              "stagingCandidateStableId": "olive_oil"
+            }
+          ],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "lean_beef_quinoa_vegetables_ing_07",
+          "name": "Вода",
+          "amount": 240,
+          "unit": "ML",
+          "grams": 240,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [
+            {
+              "record": "1703-source-reuse-20261119.json",
+              "source": "SR28 NDB 14411, plain potable water",
+              "status": "REFERENCE_ONLY",
+              "stagingCandidateStableId": null
+            }
+          ],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "lean_beef_quinoa_vegetables_ing_08",
+          "name": "Соль",
+          "amount": 2,
+          "unit": "G",
+          "grams": 2,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [
+            {
+              "record": "1703-source-reuse-20261119.json",
+              "source": "SR28 NDB 02047",
+              "status": "REFERENCE_ONLY",
+              "stagingCandidateStableId": null
+            }
+          ],
+          "admittedEvidence": null
+        }
+      ]
+    },
+    {
+      "recipeId": "turkey_stewed_cabbage",
+      "name": "Индейка, тушенная с капустой",
+      "sourceMealCategory": "LUNCH",
+      "referenceUses": 1,
+      "declaredServings": 2,
+      "confirmedServings": null,
+      "measuredYieldG": null,
+      "referenceNutrition": {
+        "basis": "SOURCE_DECLARED_PER_SERVING",
+        "verified": false,
+        "carbohydrateSemantics": "UNVERIFIED_SOURCE_REFERENCE",
+        "values": {
+          "calories": 328.5,
+          "protein": 39.9,
+          "fat": 7.7,
+          "carbs": 26.6,
+          "fiber": 9.2
+        }
+      },
+      "publicationEvidence": null,
+      "reviewedAllergenAndDietaryEvidence": null,
+      "allowedMealTypes": null,
+      "ingredients": [
+        {
+          "rowId": "turkey_stewed_cabbage_ing_01",
+          "name": "Грудка индейки без кожи",
+          "amount": 300,
+          "unit": "G",
+          "grams": 300,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "turkey_stewed_cabbage_ing_02",
+          "name": "Капуста белокочанная",
+          "amount": 500,
+          "unit": "G",
+          "grams": 500,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "turkey_stewed_cabbage_ing_03",
+          "name": "Морковь",
+          "amount": 150,
+          "unit": "G",
+          "grams": 150,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "turkey_stewed_cabbage_ing_04",
+          "name": "Лук репчатый",
+          "amount": 100,
+          "unit": "G",
+          "grams": 100,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "turkey_stewed_cabbage_ing_05",
+          "name": "Масло оливковое",
+          "amount": 10,
+          "unit": "G",
+          "grams": 10,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "turkey_stewed_cabbage_ing_06",
+          "name": "Вода",
+          "amount": 150,
+          "unit": "ML",
+          "grams": 150,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "turkey_stewed_cabbage_ing_07",
+          "name": "Соль",
+          "amount": 2,
+          "unit": "G",
+          "grams": 2,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [],
+          "admittedEvidence": null
+        }
+      ]
+    },
+    {
+      "recipeId": "cod_oven_vegetables",
+      "name": "Треска с овощами в духовке",
+      "sourceMealCategory": "LUNCH",
+      "referenceUses": 1,
+      "declaredServings": 2,
+      "confirmedServings": null,
+      "measuredYieldG": null,
+      "referenceNutrition": {
+        "basis": "SOURCE_DECLARED_PER_SERVING",
+        "verified": false,
+        "carbohydrateSemantics": "UNVERIFIED_SOURCE_REFERENCE",
+        "values": {
+          "calories": 434.2,
+          "protein": 42.5,
+          "fat": 7.2,
+          "carbs": 50.7,
+          "fiber": 8.4
+        }
+      },
+      "publicationEvidence": null,
+      "reviewedAllergenAndDietaryEvidence": null,
+      "allowedMealTypes": null,
+      "ingredients": [
+        {
+          "rowId": "cod_oven_vegetables_ing_01",
+          "name": "Филе трески",
+          "amount": 400,
+          "unit": "G",
+          "grams": 400,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "cod_oven_vegetables_ing_02",
+          "name": "Картофель",
+          "amount": 400,
+          "unit": "G",
+          "grams": 400,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "cod_oven_vegetables_ing_03",
+          "name": "Морковь",
+          "amount": 150,
+          "unit": "G",
+          "grams": 150,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "cod_oven_vegetables_ing_04",
+          "name": "Кабачок",
+          "amount": 250,
+          "unit": "G",
+          "grams": 250,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "cod_oven_vegetables_ing_05",
+          "name": "Лук репчатый",
+          "amount": 100,
+          "unit": "G",
+          "grams": 100,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "cod_oven_vegetables_ing_06",
+          "name": "Масло оливковое",
+          "amount": 10,
+          "unit": "G",
+          "grams": 10,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "cod_oven_vegetables_ing_07",
+          "name": "Соль",
+          "amount": 3,
+          "unit": "G",
+          "grams": 3,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [],
+          "admittedEvidence": null
+        }
+      ]
+    },
+    {
+      "recipeId": "tofu_buckwheat_soba_pepper",
+      "name": "Тофу с гречневой лапшой и перцем",
+      "sourceMealCategory": "LUNCH",
+      "referenceUses": 1,
+      "declaredServings": 2,
+      "confirmedServings": null,
+      "measuredYieldG": null,
+      "referenceNutrition": {
+        "basis": "SOURCE_DECLARED_PER_SERVING",
+        "verified": false,
+        "carbohydrateSemantics": "UNVERIFIED_SOURCE_REFERENCE",
+        "values": {
+          "calories": 527,
+          "protein": 36.74,
+          "fat": 19.99,
+          "carbs": 58.71,
+          "fiber": 8.14
+        }
+      },
+      "publicationEvidence": null,
+      "reviewedAllergenAndDietaryEvidence": null,
+      "allowedMealTypes": null,
+      "ingredients": [
+        {
+          "rowId": "tofu_buckwheat_soba_pepper_ing_01",
+          "name": "Тофу твёрдый",
+          "amount": 300,
+          "unit": "G",
+          "grams": 300,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [
+            {
+              "record": "1703-source-reuse-20261119.json",
+              "source": "FDC 172475",
+              "status": "TOFU_COAGULANT_APPLICABILITY_PENDING",
+              "stagingCandidateStableId": "s4_generic_plain_firm_calcium_tofu"
+            },
+            {
+              "record": "protein-batch-review-20261119.json",
+              "source": "FDC 172475",
+              "status": "authoring_reference_only",
+              "stagingCandidateStableId": null
+            }
+          ],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "tofu_buckwheat_soba_pepper_ing_02",
+          "name": "Лапша соба пшенично-гречневая",
+          "amount": 140,
+          "unit": "G",
+          "grams": 140,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [
+            {
+              "record": "1703-source-reuse-20261119.json",
+              "source": "MEXT 01129",
+              "status": "REFERENCE_ONLY",
+              "stagingCandidateStableId": null
+            },
+            {
+              "record": "dry-grains-batch-review-20261119.json",
+              "source": "MEXT 01129",
+              "status": "REFERENCE_ONLY",
+              "stagingCandidateStableId": null
+            }
+          ],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "tofu_buckwheat_soba_pepper_ing_03",
+          "name": "Перец болгарский красный",
+          "amount": 200,
+          "unit": "G",
+          "grams": 200,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [
+            {
+              "record": "1703-source-reuse-20261119.json",
+              "source": "FDC 170108",
+              "status": "REFERENCE_ONLY",
+              "stagingCandidateStableId": null
+            }
+          ],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "tofu_buckwheat_soba_pepper_ing_04",
+          "name": "Масло оливковое",
+          "amount": 10,
+          "unit": "G",
+          "grams": 10,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [
+            {
+              "record": "1703-source-reuse-20261119.json",
+              "source": "SR28 NDB 04053",
+              "status": "STAGING_CURRENT_EXACT",
+              "stagingCandidateStableId": "olive_oil"
+            }
+          ],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "tofu_buckwheat_soba_pepper_ing_05",
+          "name": "Вода",
+          "amount": 3000,
+          "unit": "ML",
+          "grams": 3000,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [
+            {
+              "record": "1703-source-reuse-20261119.json",
+              "source": "SR28 NDB 14411, plain potable water",
+              "status": "REFERENCE_ONLY",
+              "stagingCandidateStableId": null
+            }
+          ],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "tofu_buckwheat_soba_pepper_ing_06",
+          "name": "Соль",
+          "amount": 2,
+          "unit": "G",
+          "grams": 2,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [
+            {
+              "record": "1703-source-reuse-20261119.json",
+              "source": "SR28 NDB 02047",
+              "status": "REFERENCE_ONLY",
+              "stagingCandidateStableId": null
+            }
+          ],
+          "admittedEvidence": null
+        }
+      ]
+    },
+    {
+      "recipeId": "pollock_cauliflower",
+      "name": "Минтай с цветной капустой",
+      "sourceMealCategory": "LUNCH",
+      "referenceUses": 1,
+      "declaredServings": 2,
+      "confirmedServings": null,
+      "measuredYieldG": null,
+      "referenceNutrition": {
+        "basis": "SOURCE_DECLARED_PER_SERVING",
+        "verified": false,
+        "carbohydrateSemantics": "UNVERIFIED_SOURCE_REFERENCE",
+        "values": {
+          "calories": 283.7,
+          "protein": 40,
+          "fat": 7.8,
+          "carbs": 17.3,
+          "fiber": 5.9
+        }
+      },
+      "publicationEvidence": null,
+      "reviewedAllergenAndDietaryEvidence": null,
+      "allowedMealTypes": null,
+      "ingredients": [
+        {
+          "rowId": "pollock_cauliflower_ing_01",
+          "name": "Филе минтая",
+          "amount": 400,
+          "unit": "G",
+          "grams": 400,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "pollock_cauliflower_ing_02",
+          "name": "Цветная капуста свежая",
+          "amount": 500,
+          "unit": "G",
+          "grams": 500,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "pollock_cauliflower_ing_03",
+          "name": "Лук репчатый",
+          "amount": 100,
+          "unit": "G",
+          "grams": 100,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "pollock_cauliflower_ing_04",
+          "name": "Масло оливковое",
+          "amount": 10,
+          "unit": "G",
+          "grams": 10,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "pollock_cauliflower_ing_05",
+          "name": "Вода",
+          "amount": 100,
+          "unit": "ML",
+          "grams": 100,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "pollock_cauliflower_ing_06",
+          "name": "Соль",
+          "amount": 2,
+          "unit": "G",
+          "grams": 2,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [],
+          "admittedEvidence": null
+        }
+      ]
+    },
+    {
+      "recipeId": "beef_patties_roasted_carrot",
+      "name": "Говяжьи котлеты с запечённой морковью",
+      "sourceMealCategory": "LUNCH",
+      "referenceUses": 1,
+      "declaredServings": 2,
+      "confirmedServings": null,
+      "measuredYieldG": null,
+      "referenceNutrition": {
+        "basis": "SOURCE_DECLARED_PER_SERVING",
+        "verified": false,
+        "carbohydrateSemantics": "UNVERIFIED_SOURCE_REFERENCE",
+        "values": {
+          "calories": 410.7,
+          "protein": 32.325,
+          "fat": 20.6,
+          "carbs": 23.95,
+          "fiber": 7
+        }
+      },
+      "publicationEvidence": null,
+      "reviewedAllergenAndDietaryEvidence": null,
+      "allowedMealTypes": null,
+      "ingredients": [
+        {
+          "rowId": "beef_patties_roasted_carrot_ing_01",
+          "name": "Говяжий фарш нежирный",
+          "amount": 300,
+          "unit": "G",
+          "grams": 300,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [
+            {
+              "record": "1703-source-reuse-20261119.json",
+              "source": "FDC 174030 / NDB 23562",
+              "status": "REFERENCE_ONLY",
+              "stagingCandidateStableId": null
+            },
+            {
+              "record": "protein-batch-review-20261119.json",
+              "source": "FDC 174030 / NDB 23562",
+              "status": "authoring_reference_only",
+              "stagingCandidateStableId": null
+            }
+          ],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "beef_patties_roasted_carrot_ing_02",
+          "name": "Морковь",
+          "amount": 500,
+          "unit": "G",
+          "grams": 500,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [
+            {
+              "record": "1703-source-reuse-20261119.json",
+              "source": "SR28 NDB 11124",
+              "status": "REFERENCE_ONLY",
+              "stagingCandidateStableId": null
+            }
+          ],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "beef_patties_roasted_carrot_ing_03",
+          "name": "Масло оливковое",
+          "amount": 10,
+          "unit": "G",
+          "grams": 10,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [
+            {
+              "record": "1703-source-reuse-20261119.json",
+              "source": "SR28 NDB 04053",
+              "status": "STAGING_CURRENT_EXACT",
+              "stagingCandidateStableId": "olive_oil"
+            }
+          ],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "beef_patties_roasted_carrot_ing_04",
+          "name": "Соль",
+          "amount": 2,
+          "unit": "G",
+          "grams": 2,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [
+            {
+              "record": "1703-source-reuse-20261119.json",
+              "source": "SR28 NDB 02047",
+              "status": "REFERENCE_ONLY",
+              "stagingCandidateStableId": null
+            }
+          ],
+          "admittedEvidence": null
+        }
+      ]
+    },
+    {
+      "recipeId": "tvorog_zucchini_casserole",
+      "name": "Творожная запеканка с кабачком",
+      "sourceMealCategory": "BREAKFAST",
+      "referenceUses": 1,
+      "declaredServings": 3,
+      "confirmedServings": null,
+      "measuredYieldG": null,
+      "referenceNutrition": {
+        "basis": "SOURCE_DECLARED_PER_SERVING",
+        "verified": false,
+        "carbohydrateSemantics": "UNVERIFIED_SOURCE_REFERENCE",
+        "values": {
+          "calories": 282.4,
+          "protein": 29.7,
+          "fat": 12,
+          "carbs": 14.1,
+          "fiber": 1.7
+        }
+      },
+      "publicationEvidence": null,
+      "reviewedAllergenAndDietaryEvidence": null,
+      "allowedMealTypes": null,
+      "ingredients": [
+        {
+          "rowId": "tvorog_zucchini_casserole_ing_01",
+          "name": "Творог 5% сухой консистенции",
+          "amount": 400,
+          "unit": "G",
+          "grams": 400,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "tvorog_zucchini_casserole_ing_02",
+          "name": "Кабачок",
+          "amount": 400,
+          "unit": "G",
+          "grams": 400,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "tvorog_zucchini_casserole_ing_03",
+          "name": "Яйцо куриное",
+          "amount": 2,
+          "unit": "PIECE",
+          "grams": 100,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "tvorog_zucchini_casserole_ing_04",
+          "name": "Крупа манная",
+          "amount": 30,
+          "unit": "G",
+          "grams": 30,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "tvorog_zucchini_casserole_ing_05",
+          "name": "Масло оливковое",
+          "amount": 5,
+          "unit": "G",
+          "grams": 5,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "tvorog_zucchini_casserole_ing_06",
+          "name": "Соль",
+          "amount": 2,
+          "unit": "G",
+          "grams": 2,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [],
+          "admittedEvidence": null
+        }
+      ]
+    },
+    {
+      "recipeId": "tofu_mushrooms_parsley",
+      "name": "Тофу с грибами и зеленью",
+      "sourceMealCategory": "LUNCH",
+      "referenceUses": 1,
+      "declaredServings": 2,
+      "confirmedServings": null,
+      "measuredYieldG": null,
+      "referenceNutrition": {
+        "basis": "SOURCE_DECLARED_PER_SERVING",
+        "verified": false,
+        "carbohydrateSemantics": "UNVERIFIED_SOURCE_REFERENCE",
+        "values": {
+          "calories": 316.8,
+          "protein": 31.4,
+          "fat": 18.7,
+          "carbs": 14.4,
+          "fiber": 6.1
+        }
+      },
+      "publicationEvidence": null,
+      "reviewedAllergenAndDietaryEvidence": null,
+      "allowedMealTypes": null,
+      "ingredients": [
+        {
+          "rowId": "tofu_mushrooms_parsley_ing_01",
+          "name": "Тофу твёрдый",
+          "amount": 300,
+          "unit": "G",
+          "grams": 300,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "tofu_mushrooms_parsley_ing_02",
+          "name": "Шампиньоны",
+          "amount": 300,
+          "unit": "G",
+          "grams": 300,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "tofu_mushrooms_parsley_ing_03",
+          "name": "Лук репчатый",
+          "amount": 100,
+          "unit": "G",
+          "grams": 100,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "tofu_mushrooms_parsley_ing_04",
+          "name": "Петрушка свежая",
+          "amount": 20,
+          "unit": "G",
+          "grams": 20,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "tofu_mushrooms_parsley_ing_05",
+          "name": "Масло оливковое",
+          "amount": 10,
+          "unit": "G",
+          "grams": 10,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "tofu_mushrooms_parsley_ing_06",
+          "name": "Соль",
+          "amount": 2,
+          "unit": "G",
+          "grams": 2,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [],
+          "admittedEvidence": null
+        }
+      ]
+    },
+    {
+      "recipeId": "tvorog_blueberries",
+      "name": "Творог с черникой",
+      "sourceMealCategory": "SNACK",
+      "referenceUses": 1,
+      "declaredServings": 1,
+      "confirmedServings": null,
+      "measuredYieldG": null,
+      "referenceNutrition": {
+        "basis": "SOURCE_DECLARED_PER_SERVING",
+        "verified": false,
+        "carbohydrateSemantics": "UNVERIFIED_SOURCE_REFERENCE",
+        "values": {
+          "calories": 293,
+          "protein": 34.42,
+          "fat": 10.64,
+          "carbs": 18.1,
+          "fiber": 2.4
+        }
+      },
+      "publicationEvidence": null,
+      "reviewedAllergenAndDietaryEvidence": null,
+      "allowedMealTypes": null,
+      "ingredients": [
+        {
+          "rowId": "tvorog_blueberries_ing_01",
+          "name": "Творог 5% сухой консистенции",
+          "amount": 200,
+          "unit": "G",
+          "grams": 200,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [
+            {
+              "record": "1703-source-reuse-20261119.json",
+              "source": "POTOK provisional reference",
+              "status": "REFERENCE_ONLY",
+              "stagingCandidateStableId": null
+            },
+            {
+              "record": "protein-batch-review-20261119.json",
+              "source": "POTOK provisional reference",
+              "status": "authoring_reference_only",
+              "stagingCandidateStableId": null
+            }
+          ],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "tvorog_blueberries_ing_02",
+          "name": "Черника замороженная без сахара",
+          "amount": 100,
+          "unit": "G",
+          "grams": 100,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [
+            {
+              "record": "1703-source-reuse-20261119.json",
+              "source": "FDC 173950",
+              "status": "REFERENCE_ONLY",
+              "stagingCandidateStableId": null
+            }
+          ],
+          "admittedEvidence": null
+        }
+      ]
+    },
+    {
+      "recipeId": "tvorog_raspberries",
+      "name": "Творог с малиной",
+      "sourceMealCategory": "SNACK",
+      "referenceUses": 1,
+      "declaredServings": 1,
+      "confirmedServings": null,
+      "measuredYieldG": null,
+      "referenceNutrition": {
+        "basis": "SOURCE_DECLARED_PER_SERVING",
+        "verified": false,
+        "carbohydrateSemantics": "UNVERIFIED_SOURCE_REFERENCE",
+        "values": {
+          "calories": 294,
+          "protein": 35.2,
+          "fat": 10.7,
+          "carbs": 15.5,
+          "fiber": 6.5
+        }
+      },
+      "publicationEvidence": null,
+      "reviewedAllergenAndDietaryEvidence": null,
+      "allowedMealTypes": null,
+      "ingredients": [
+        {
+          "rowId": "tvorog_raspberries_ing_01",
+          "name": "Творог 5% сухой консистенции",
+          "amount": 200,
+          "unit": "G",
+          "grams": 200,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "tvorog_raspberries_ing_02",
+          "name": "Малина замороженная без сахара",
+          "amount": 100,
+          "unit": "G",
+          "grams": 100,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [],
+          "admittedEvidence": null
+        }
+      ]
+    },
+    {
+      "recipeId": "tvorog_fresh_apricot",
+      "name": "Творог с абрикосом",
+      "sourceMealCategory": "SNACK",
+      "referenceUses": 1,
+      "declaredServings": 1,
+      "confirmedServings": null,
+      "measuredYieldG": null,
+      "referenceNutrition": {
+        "basis": "SOURCE_DECLARED_PER_SERVING",
+        "verified": false,
+        "carbohydrateSemantics": "UNVERIFIED_SOURCE_REFERENCE",
+        "values": {
+          "calories": 314,
+          "protein": 36.1,
+          "fat": 10.585,
+          "carbs": 20.3,
+          "fiber": 3
+        }
+      },
+      "publicationEvidence": null,
+      "reviewedAllergenAndDietaryEvidence": null,
+      "allowedMealTypes": null,
+      "ingredients": [
+        {
+          "rowId": "tvorog_fresh_apricot_ing_01",
+          "name": "Творог 5% сухой консистенции",
+          "amount": 200,
+          "unit": "G",
+          "grams": 200,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [
+            {
+              "record": "1703-source-reuse-20261119.json",
+              "source": "POTOK provisional reference",
+              "status": "REFERENCE_ONLY",
+              "stagingCandidateStableId": null
+            },
+            {
+              "record": "protein-batch-review-20261119.json",
+              "source": "POTOK provisional reference",
+              "status": "authoring_reference_only",
+              "stagingCandidateStableId": null
+            }
+          ],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "tvorog_fresh_apricot_ing_02",
+          "name": "Абрикос свежий",
+          "amount": 150,
+          "unit": "G",
+          "grams": 150,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [
+            {
+              "record": "1703-source-reuse-20261119.json",
+              "source": "SR28 NDB 09021",
+              "status": "REFERENCE_ONLY",
+              "stagingCandidateStableId": null
+            }
+          ],
+          "admittedEvidence": null
+        }
+      ]
+    },
+    {
+      "recipeId": "tvorog_cucumber_dill",
+      "name": "Творог с огурцом и укропом",
+      "sourceMealCategory": "SNACK",
+      "referenceUses": 1,
+      "declaredServings": 1,
+      "confirmedServings": null,
+      "measuredYieldG": null,
+      "referenceNutrition": {
+        "basis": "SOURCE_DECLARED_PER_SERVING",
+        "verified": false,
+        "carbohydrateSemantics": "UNVERIFIED_SOURCE_REFERENCE",
+        "values": {
+          "calories": 268.8,
+          "protein": 35.3,
+          "fat": 10.3,
+          "carbs": 9.7,
+          "fiber": 1
+        }
+      },
+      "publicationEvidence": null,
+      "reviewedAllergenAndDietaryEvidence": null,
+      "allowedMealTypes": null,
+      "ingredients": [
+        {
+          "rowId": "tvorog_cucumber_dill_ing_01",
+          "name": "Творог 5% сухой консистенции",
+          "amount": 200,
+          "unit": "G",
+          "grams": 200,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "tvorog_cucumber_dill_ing_02",
+          "name": "Огурец с кожицей",
+          "amount": 150,
+          "unit": "G",
+          "grams": 150,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "tvorog_cucumber_dill_ing_03",
+          "name": "Укроп свежий",
+          "amount": 10,
+          "unit": "G",
+          "grams": 10,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "tvorog_cucumber_dill_ing_04",
+          "name": "Соль",
+          "amount": 1,
+          "unit": "G",
+          "grams": 1,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [],
+          "admittedEvidence": null
+        }
+      ]
+    },
+    {
+      "recipeId": "wholegrain_turkey_cucumber_sandwich",
+      "name": "Бутерброд с индейкой",
+      "sourceMealCategory": "SNACK",
+      "referenceUses": 1,
+      "declaredServings": 1,
+      "confirmedServings": null,
+      "measuredYieldG": null,
+      "referenceNutrition": {
+        "basis": "SOURCE_DECLARED_PER_SERVING",
+        "verified": false,
+        "carbohydrateSemantics": "UNVERIFIED_SOURCE_REFERENCE",
+        "values": {
+          "calories": 347.4,
+          "protein": 38.742,
+          "fat": 4.642,
+          "carbs": 36.514,
+          "fiber": 5.1
+        }
+      },
+      "publicationEvidence": null,
+      "reviewedAllergenAndDietaryEvidence": null,
+      "allowedMealTypes": null,
+      "ingredients": [
+        {
+          "rowId": "wholegrain_turkey_cucumber_sandwich_ing_01",
+          "name": "Хлеб цельнозерновой",
+          "amount": 80,
+          "unit": "G",
+          "grams": 80,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [
+            {
+              "record": "1703-source-reuse-20261119.json",
+              "source": "FDC 172688",
+              "status": "MATCHED_CANDIDATE_IDENTITY_REVIEW_PENDING",
+              "stagingCandidateStableId": "s4_generic_whole_wheat_bread"
+            }
+          ],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "wholegrain_turkey_cucumber_sandwich_ing_02",
+          "name": "Грудка индейки без кожи и костей",
+          "amount": 120,
+          "unit": "G",
+          "grams": 120,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [
+            {
+              "record": "1703-source-reuse-20261119.json",
+              "source": "FDC 171098",
+              "status": "REFERENCE_ONLY",
+              "stagingCandidateStableId": null
+            },
+            {
+              "record": "protein-batch-review-20261119.json",
+              "source": "FDC 171098",
+              "status": "authoring_reference_only",
+              "stagingCandidateStableId": null
+            }
+          ],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "wholegrain_turkey_cucumber_sandwich_ing_03",
+          "name": "Огурец свежий с кожурой",
+          "amount": 60,
+          "unit": "G",
+          "grams": 60,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [
+            {
+              "record": "1703-source-reuse-20261119.json",
+              "source": "SR28 NDB 11205",
+              "status": "REFERENCE_ONLY",
+              "stagingCandidateStableId": null
+            }
+          ],
+          "admittedEvidence": null
+        }
+      ]
+    },
+    {
+      "recipeId": "berry_tvorog_cream",
+      "name": "Ягодный творожный крем",
+      "sourceMealCategory": "SNACK",
+      "referenceUses": 1,
+      "declaredServings": 1,
+      "confirmedServings": null,
+      "measuredYieldG": null,
+      "referenceNutrition": {
+        "basis": "SOURCE_DECLARED_PER_SERVING",
+        "verified": false,
+        "carbohydrateSemantics": "UNVERIFIED_SOURCE_REFERENCE",
+        "values": {
+          "calories": 260.5,
+          "protein": 29.2,
+          "fat": 8.7,
+          "carbs": 17.7,
+          "fiber": 3.2
+        }
+      },
+      "publicationEvidence": null,
+      "reviewedAllergenAndDietaryEvidence": null,
+      "allowedMealTypes": null,
+      "ingredients": [
+        {
+          "rowId": "berry_tvorog_cream_ing_01",
+          "name": "Творог 5% сухой",
+          "amount": 150,
+          "unit": "G",
+          "grams": 150,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "berry_tvorog_cream_ing_02",
+          "name": "Йогурт натуральный 2%",
+          "amount": 50,
+          "unit": "G",
+          "grams": 50,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "berry_tvorog_cream_ing_03",
+          "name": "Клубника замороженная без сахара",
+          "amount": 50,
+          "unit": "G",
+          "grams": 50,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "berry_tvorog_cream_ing_04",
+          "name": "Смородина чёрная замороженная без сахара",
+          "amount": 50,
+          "unit": "G",
+          "grams": 50,
+          "optional": false,
+          "workbookCanonicalStatus": "UNRESOLVED",
+          "priorReview": [],
+          "admittedEvidence": null
+        }
+      ]
+    },
+    {
+      "recipeId": "ref_2000_baked_rice_pudding",
+      "name": "Запечённый рисовый пудинг",
+      "sourceMealCategory": "SNACK",
+      "referenceUses": 1,
+      "declaredServings": 6,
+      "confirmedServings": null,
+      "measuredYieldG": null,
+      "referenceNutrition": {
+        "basis": "SOURCE_DECLARED_PER_SERVING",
+        "verified": false,
+        "carbohydrateSemantics": "UNVERIFIED_SOURCE_REFERENCE",
+        "values": {
+          "calories": 358,
+          "protein": 6,
+          "fat": 21,
+          "carbs": 36,
+          "fiber": 0.3
+        }
+      },
+      "publicationEvidence": null,
+      "reviewedAllergenAndDietaryEvidence": null,
+      "allowedMealTypes": null,
+      "ingredients": [
+        {
+          "rowId": "ref_2000_baked_rice_pudding_i0",
+          "name": "Рис для пудинга",
+          "amount": 130,
+          "unit": "г",
+          "grams": 130,
+          "optional": false,
+          "workbookCanonicalStatus": null,
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "ref_2000_baked_rice_pudding_i1",
+          "name": "Мелкий сахар",
+          "amount": 70,
+          "unit": "г",
+          "grams": 70,
+          "optional": false,
+          "workbookCanonicalStatus": null,
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "ref_2000_baked_rice_pudding_i2",
+          "name": "Ванильная паста",
+          "amount": 2,
+          "unit": "ч. л.",
+          "grams": null,
+          "optional": false,
+          "workbookCanonicalStatus": null,
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "ref_2000_baked_rice_pudding_i3",
+          "name": "Цельное молоко",
+          "amount": 800,
+          "unit": "мл",
+          "grams": null,
+          "optional": false,
+          "workbookCanonicalStatus": null,
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "ref_2000_baked_rice_pudding_i4",
+          "name": "Сливки высокой жирности",
+          "amount": 170,
+          "unit": "мл",
+          "grams": null,
+          "optional": false,
+          "workbookCanonicalStatus": null,
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "ref_2000_baked_rice_pudding_i5",
+          "name": "Сливочное масло",
+          "amount": null,
+          "unit": null,
+          "grams": null,
+          "optional": false,
+          "workbookCanonicalStatus": null,
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "ref_2000_baked_rice_pudding_i6",
+          "name": "Мускатный орех",
+          "amount": null,
+          "unit": null,
+          "grams": null,
+          "optional": false,
+          "workbookCanonicalStatus": null,
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "ref_2000_baked_rice_pudding_i7",
+          "name": "Фруктовый джем",
+          "amount": null,
+          "unit": null,
+          "grams": null,
+          "optional": false,
+          "workbookCanonicalStatus": null,
+          "priorReview": [],
+          "admittedEvidence": null
+        }
+      ]
+    },
+    {
+      "recipeId": "ref_2000_banana_overnight_oats",
+      "name": "Овсянка с бананом и ореховой пастой",
+      "sourceMealCategory": "BREAKFAST",
+      "referenceUses": 1,
+      "declaredServings": 2,
+      "confirmedServings": null,
+      "measuredYieldG": null,
+      "referenceNutrition": {
+        "basis": "SOURCE_DECLARED_PER_SERVING",
+        "verified": false,
+        "carbohydrateSemantics": "UNVERIFIED_SOURCE_REFERENCE",
+        "values": {
+          "calories": 557,
+          "protein": 20,
+          "fat": 23,
+          "carbs": 65,
+          "fiber": 6
+        }
+      },
+      "publicationEvidence": null,
+      "reviewedAllergenAndDietaryEvidence": null,
+      "allowedMealTypes": null,
+      "ingredients": [
+        {
+          "rowId": "ref_2000_banana_overnight_oats_i0",
+          "name": "Овсяные хлопья",
+          "amount": 100,
+          "unit": "г",
+          "grams": 100,
+          "optional": false,
+          "workbookCanonicalStatus": null,
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "ref_2000_banana_overnight_oats_i1",
+          "name": "Бананы",
+          "amount": 2,
+          "unit": "шт.",
+          "grams": null,
+          "optional": false,
+          "workbookCanonicalStatus": null,
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "ref_2000_banana_overnight_oats_i2",
+          "name": "Корица",
+          "amount": 0.25,
+          "unit": "ч. л.",
+          "grams": null,
+          "optional": false,
+          "workbookCanonicalStatus": null,
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "ref_2000_banana_overnight_oats_i3",
+          "name": "Кленовый сироп",
+          "amount": 1,
+          "unit": "ст. л.",
+          "grams": null,
+          "optional": false,
+          "workbookCanonicalStatus": null,
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "ref_2000_banana_overnight_oats_i4",
+          "name": "Молоко",
+          "amount": 300,
+          "unit": "мл",
+          "grams": null,
+          "optional": false,
+          "workbookCanonicalStatus": null,
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "ref_2000_banana_overnight_oats_i5",
+          "name": "Арахисовая или миндальная паста",
+          "amount": 2,
+          "unit": "ст. л.",
+          "grams": null,
+          "optional": false,
+          "workbookCanonicalStatus": null,
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "ref_2000_banana_overnight_oats_i6",
+          "name": "Миндаль, измельчённый",
+          "amount": 2,
+          "unit": "ст. л.",
+          "grams": null,
+          "optional": false,
+          "workbookCanonicalStatus": null,
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "ref_2000_banana_overnight_oats_i7",
+          "name": "Натуральный йогурт",
+          "amount": null,
+          "unit": "ст. л.",
+          "grams": null,
+          "optional": true,
+          "workbookCanonicalStatus": null,
+          "priorReview": [],
+          "admittedEvidence": null
+        }
+      ]
+    },
+    {
+      "recipeId": "ref_2000_courgette_lemon_risotto",
+      "name": "Ризотто с кабачком и лимоном",
+      "sourceMealCategory": "LUNCH",
+      "referenceUses": 2,
+      "declaredServings": 2,
+      "confirmedServings": null,
+      "measuredYieldG": null,
+      "referenceNutrition": {
+        "basis": "SOURCE_DECLARED_PER_SERVING",
+        "verified": false,
+        "carbohydrateSemantics": "UNVERIFIED_SOURCE_REFERENCE",
+        "values": {
+          "calories": 737,
+          "protein": 19,
+          "fat": 36,
+          "carbs": 81,
+          "fiber": 5
+        }
+      },
+      "publicationEvidence": null,
+      "reviewedAllergenAndDietaryEvidence": null,
+      "allowedMealTypes": null,
+      "ingredients": [
+        {
+          "rowId": "ref_2000_courgette_lemon_risotto_i0",
+          "name": "Сливочное масло",
+          "amount": 50,
+          "unit": "г",
+          "grams": 50,
+          "optional": false,
+          "workbookCanonicalStatus": null,
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "ref_2000_courgette_lemon_risotto_i1",
+          "name": "Репчатый лук",
+          "amount": 1,
+          "unit": "шт.",
+          "grams": null,
+          "optional": false,
+          "workbookCanonicalStatus": null,
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "ref_2000_courgette_lemon_risotto_i2",
+          "name": "Крупный зубчик чеснока",
+          "amount": 1,
+          "unit": "шт.",
+          "grams": null,
+          "optional": false,
+          "workbookCanonicalStatus": null,
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "ref_2000_courgette_lemon_risotto_i3",
+          "name": "Рис для ризотто, сухой",
+          "amount": 180,
+          "unit": "г",
+          "grams": 180,
+          "optional": false,
+          "workbookCanonicalStatus": null,
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "ref_2000_courgette_lemon_risotto_i4",
+          "name": "Овощной бульонный кубик",
+          "amount": 1,
+          "unit": "шт.",
+          "grams": null,
+          "optional": false,
+          "workbookCanonicalStatus": null,
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "ref_2000_courgette_lemon_risotto_i5",
+          "name": "Вода для бульона",
+          "amount": 1000,
+          "unit": "мл",
+          "grams": null,
+          "optional": false,
+          "workbookCanonicalStatus": null,
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "ref_2000_courgette_lemon_risotto_i6",
+          "name": "Лимон, сок и цедра",
+          "amount": 1,
+          "unit": "шт.",
+          "grams": null,
+          "optional": false,
+          "workbookCanonicalStatus": null,
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "ref_2000_courgette_lemon_risotto_i7",
+          "name": "Лимонный тимьян",
+          "amount": 2,
+          "unit": "веточки",
+          "grams": null,
+          "optional": false,
+          "workbookCanonicalStatus": null,
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "ref_2000_courgette_lemon_risotto_i8",
+          "name": "Кабачок",
+          "amount": 250,
+          "unit": "г",
+          "grams": 250,
+          "optional": false,
+          "workbookCanonicalStatus": null,
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "ref_2000_courgette_lemon_risotto_i9",
+          "name": "Твёрдый сыр итальянского типа",
+          "amount": 50,
+          "unit": "г",
+          "grams": 50,
+          "optional": false,
+          "workbookCanonicalStatus": null,
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "ref_2000_courgette_lemon_risotto_i10",
+          "name": "Крем-фреш",
+          "amount": 2,
+          "unit": "ст. л.",
+          "grams": null,
+          "optional": false,
+          "workbookCanonicalStatus": null,
+          "priorReview": [],
+          "admittedEvidence": null
+        }
+      ]
+    },
+    {
+      "recipeId": "ref_2000_lemon_poppy_seed_overnight_oats",
+      "name": "Овсянка с лимоном и маком",
+      "sourceMealCategory": "BREAKFAST",
+      "referenceUses": 1,
+      "declaredServings": 1,
+      "confirmedServings": null,
+      "measuredYieldG": null,
+      "referenceNutrition": {
+        "basis": "SOURCE_DECLARED_PER_SERVING",
+        "verified": false,
+        "carbohydrateSemantics": "UNVERIFIED_SOURCE_REFERENCE",
+        "values": {
+          "calories": 470,
+          "protein": 23,
+          "fat": 18,
+          "carbs": 48,
+          "fiber": 9
+        }
+      },
+      "publicationEvidence": null,
+      "reviewedAllergenAndDietaryEvidence": null,
+      "allowedMealTypes": null,
+      "ingredients": [
+        {
+          "rowId": "ref_2000_lemon_poppy_seed_overnight_oats_i0",
+          "name": "Овсяные хлопья",
+          "amount": 40,
+          "unit": "г",
+          "grams": 40,
+          "optional": false,
+          "workbookCanonicalStatus": null,
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "ref_2000_lemon_poppy_seed_overnight_oats_i1",
+          "name": "Мак",
+          "amount": 1,
+          "unit": "ст. л.",
+          "grams": null,
+          "optional": false,
+          "workbookCanonicalStatus": null,
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "ref_2000_lemon_poppy_seed_overnight_oats_i2",
+          "name": "Семена чиа",
+          "amount": 0.5,
+          "unit": "ст. л.",
+          "grams": null,
+          "optional": false,
+          "workbookCanonicalStatus": null,
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "ref_2000_lemon_poppy_seed_overnight_oats_i3",
+          "name": "Молоко пониженной жирности",
+          "amount": 100,
+          "unit": "мл",
+          "grams": null,
+          "optional": false,
+          "workbookCanonicalStatus": null,
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "ref_2000_lemon_poppy_seed_overnight_oats_i4",
+          "name": "Натуральный йогурт",
+          "amount": 2,
+          "unit": "ст. л.",
+          "grams": null,
+          "optional": false,
+          "workbookCanonicalStatus": null,
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "ref_2000_lemon_poppy_seed_overnight_oats_i5",
+          "name": "Лимонный курд",
+          "amount": 1,
+          "unit": "ст. л.",
+          "grams": null,
+          "optional": false,
+          "workbookCanonicalStatus": null,
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "ref_2000_lemon_poppy_seed_overnight_oats_i6",
+          "name": "Йогурт для подачи",
+          "amount": 2,
+          "unit": "ст. л.",
+          "grams": null,
+          "optional": false,
+          "workbookCanonicalStatus": null,
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "ref_2000_lemon_poppy_seed_overnight_oats_i7",
+          "name": "Лимонный курд для подачи",
+          "amount": 1,
+          "unit": "ст. л.",
+          "grams": null,
+          "optional": false,
+          "workbookCanonicalStatus": null,
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "ref_2000_lemon_poppy_seed_overnight_oats_i8",
+          "name": "Мак для подачи",
+          "amount": 0.5,
+          "unit": "ч. л.",
+          "grams": null,
+          "optional": false,
+          "workbookCanonicalStatus": null,
+          "priorReview": [],
+          "admittedEvidence": null
+        },
+        {
+          "rowId": "ref_2000_lemon_poppy_seed_overnight_oats_i9",
+          "name": "Фисташки",
+          "amount": 10,
+          "unit": "г",
+          "grams": 10,
+          "optional": true,
+          "workbookCanonicalStatus": null,
+          "priorReview": [],
+          "admittedEvidence": null
+        }
+      ]
+    }
+  ],
+  "reviewNote": "Preserves previously selected source dishes and declared numbers. Does not assert canonical ingredient bindings, verified nutrition, servings, or runtime admission."
+}
