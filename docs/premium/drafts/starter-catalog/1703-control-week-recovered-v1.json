@@ -9,13 +9,7 @@
       "ref_2000_banana_overnight_oats",
       "ref_2000_lemon_poppy_seed_overnight_oats"
     ],
-    "ingredientWeightConflicts": [
-      {
-        "ingredientRowId": "buckwheat_chicken_liver_ing_04",
-        "masterWeightG": 10,
-        "bindingWeightG": 20
-      }
-    ]
+    "ingredientWeightConflicts": []
   },
   "targetCalories": 1703,
   "days": [
