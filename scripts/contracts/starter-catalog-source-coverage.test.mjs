@@ -42,6 +42,14 @@ test('reference total carbs cannot be silently treated as usable carbs', () => {
   assert.ok(Math.abs(pear.availableCarbsPerServing - 25.38) < 0.001);
 });
 
+test('already selected turkey and rice alternative can correct the fifth day in reference calculations', () => {
+  const candidate = structuredClone(selectedWeek);
+  candidate.days[4].slots.dinner = 'turkey_meatballs_rice';
+  const days = audit(oats,retainedOats,candidate).selectedWeekDays;
+  assert.equal(days[4].calories,1664.6);
+  assert.equal(days[4].differenceFromTarget,-38.4);
+});
+
 test('retained oat evidence must match source hash', () => {
   assert.throws(() => audit(oats,{...retainedOats, sourceText: retainedOats.sourceText + 'changed'}), /INVALID_RETAINED_OATS/);
 });
