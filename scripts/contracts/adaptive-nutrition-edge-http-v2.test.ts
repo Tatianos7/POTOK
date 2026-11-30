@@ -88,6 +88,30 @@ test('valid POST forwards bearer unchanged and preserves retry identity', async 
   })));
 });
 
+test('trusted background scheduler receives only an admitted request identity', async () => {
+  const scheduled:string[]=[];
+  const handler=createRequestStatusHandlerV2({
+    createUserClient(){return {async rpc<T>(){return {data:status as T,error:null};}};},
+    scheduleAcceptedRequest(id){scheduled.push(id);},
+  });
+  assert.equal((await handler(request())).status,202);
+  assert.deepEqual(scheduled,[requestId]);
+  assert.equal((await handler(request('', 'GET', '?requestOperationId='+requestId))).status,200);
+  assert.deepEqual(scheduled,[requestId]);
+  const terminal=createRequestStatusHandlerV2({
+    createUserClient(){return {async rpc<T>(){return {data:{...status,status:'ACTIVE'} as T,error:null};}};},
+    scheduleAcceptedRequest(id){scheduled.push(id);},
+  });
+  assert.equal((await terminal(request())).status,202);
+  assert.deepEqual(scheduled,[requestId]);
+  const resumed=createRequestStatusHandlerV2({
+    createUserClient(){return {async rpc<T>(){return {data:{...status,status:'UNKNOWN_RETRYABLE'} as T,error:null};}};},
+    scheduleAcceptedRequest(id){scheduled.push(id);},
+  });
+  assert.equal((await resumed(request())).status,202);
+  assert.deepEqual(scheduled,[requestId,requestId]);
+});
+
 test('GET status accepts exactly one opaque request identity', async () => {
   const f = fixture();
   const response = await f.handler(request('', 'GET', '?requestOperationId=' + requestId));

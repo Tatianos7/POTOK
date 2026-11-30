@@ -1,5 +1,9 @@
 {
   "imports": {
-    "@supabase/supabase-js": "npm:@supabase/supabase-js@2.88.0"
+    "@supabase/supabase-js": "npm:@supabase/supabase-js@2.88.0",
+    "pg": "npm:pg@8.23.1",
+    "reflect-metadata": "npm:reflect-metadata@0.2.2",
+    "@peculiar/x509": "npm:@peculiar/x509@3.1.0",
+    "@types/node": "npm:@types/node@24.10.2"
   }
 }

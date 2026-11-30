@@ -38,3 +38,24 @@ writers, direct tables or owner credentials is permitted.
 This HTTP adapter has no such binding or privileged factory. It does not change
 SQL, grants, exposed schemas or secrets. Generator and validator remain null;
 the existing continueGenerationV2 contract is unreachable from the entrypoint.
+
+## Explicit Edge worker candidate (not deployed)
+
+`enabled-index.ts` is a separate deployment entrypoint; the existing `index.ts`
+remains request/status only. Run `node scripts/contracts/build-generation-edge-runtime.mjs`
+before packaging this entrypoint. Its ignored bundle contains the same restricted
+SQL worker used by the Node host; package versions are pinned in `deno.json`.
+There is no user-controlled host, role, or SQL statement. An accepted POST schedules
+one background attempt in the isolate. Retrying the original POST key can resume
+nonterminal states; GET only reads status. Supabase Edge's CPU/wall limits and the
+exact driver/TLS connection must be measured on Staging before any deployment to
+Production. An isolate termination may leave a durable retryable request.
+
+Deployment needs separately installed restricted LOGIN roles, independent
+credentials and root CA, published catalog/target/policies, and the server-only
+environment values `POTOK_GENERATION_TARGET`, `POTOK_GENERATION_ENABLED`,
+`POTOK_GENERATION_ROOT_CA`, `POTOK_GENERATION_READER_PASSWORD`,
+`POTOK_GENERATION_GATEWAY_PASSWORD`, `POTOK_GENERATION_OPTIMIZATION_POLICY_RAW`,
+and `POTOK_GENERATION_METRIC_POLICY_RAW`. Setting target to `STAGING` or
+`PRODUCTION` chooses a fixed database host; the module fails closed unless the
+enabled value is exactly `true`. Never expose these values in a mobile build.
