@@ -1,0 +1,19 @@
+{
+  "contract": "potok-oat-reference-nutrition-candidates-v1",
+  "status": "CALCULATED_REFERENCE_ONLY_NOT_CANONICAL",
+  "basis": "100 g edible portion; total carbohydrate includes fiber; available carbohydrate = total minus fiber",
+  "sources": [
+    {"name":"Банан без кожуры","ndb":"09040","food":"Bananas, raw; edible portion, peel excluded","url":"https://www.ars.usda.gov/ARSUserFiles/80400525/Data/SR27/reports/sr27fg09.pdf","calories":89,"protein":1.09,"fat":0.33,"totalCarbs":22.84,"fiber":2.6},
+    {"name":"Корица","ndb":"02010","food":"Spices, cinnamon, ground","url":"https://www.ars.usda.gov/ARSUserFiles/80400535/Data/SR/SR28/reports/sr28fg02.pdf","calories":247,"protein":3.99,"fat":1.24,"totalCarbs":80.59,"fiber":53.1},
+    {"name":"Кленовый сироп","ndb":"19353","food":"Syrups, maple; pure maple, not flavoured table syrup","url":"https://www.ars.usda.gov/ARSUserFiles/80400535/Data/SR/SR28/reports/sr28fg19.pdf","calories":260,"protein":0.04,"fat":0.06,"totalCarbs":67.04,"fiber":0},
+    {"name":"Молоко 2%","ndb":"01174","food":"Milk, reduced fat, fluid, 2% milkfat, without added vitamins A and D","url":"https://www.ars.usda.gov/ARSUserFiles/80400525/Data/SR/SR28/reports/sr28fg01.pdf","calories":50,"protein":3.30,"fat":1.98,"totalCarbs":4.80,"fiber":0},
+    {"name":"Миндаль, измельчённый","ndb":"12061","food":"Nuts, almonds, edible kernels; raw, chopped without added ingredients","url":"https://www.ars.usda.gov/ARSUserFiles/80400535/Data/SR/SR28/reports/sr28fg12.pdf","calories":579,"protein":21.15,"fat":49.93,"totalCarbs":21.55,"fiber":12.5},
+    {"name":"Мак","ndb":"02033","food":"Spices, poppy seed, dry","url":"https://www.ars.usda.gov/ARSUserFiles/80400525/Data/SR/SR28/reports/sr28fg02.pdf","calories":525,"protein":17.99,"fat":41.56,"totalCarbs":28.13,"fiber":19.5},
+    {"name":"Семена чиа","ndb":"12006","food":"Seeds, chia seeds, dried","url":"https://www.ars.usda.gov/ARSUserFiles/80400535/Data/SR/SR28/reports/sr28fg12.pdf","calories":486,"protein":16.54,"fat":30.74,"totalCarbs":42.12,"fiber":34.4},
+    {"name":"Фисташки","ndb":"12151","food":"Nuts, pistachio nuts, raw; edible kernels, shells excluded","url":"https://www.ars.usda.gov/ARSUserFiles/80400535/Data/SR/SR28/reports/sr28fg12.pdf","calories":560,"protein":20.16,"fat":45.32,"totalCarbs":27.17,"fiber":10.6},
+    {"name":"Арахисовая паста","ndb":"16398","food":"Peanut butter, smooth style, without salt; generic reference, not a brand binding","url":"https://www.ars.usda.gov/ARSUserFiles/80400535/Data/SR/SR28/reports/sr28fg16.pdf","calories":598,"protein":22.21,"fat":51.36,"totalCarbs":22.31,"fiber":5.0},
+    {"name":"Натуральный йогурт","ndb":null,"food":"FAGE Total Plain Reduced Fat 2% Greek yogurt; manufacturer US label per 150 g, divided by 1.5; reference proxy, not a POTOK product or EU label","url":"https://usa.fage/products/yogurt/fage-total-2","calories":66.6666666667,"protein":10,"fat":2,"totalCarbs":3.3333333333,"fiber":0},
+    {"name":"Лимонный курд","ndb":null,"food":"Tesco Lemon Curd 411G; manufacturer own-label product proxy, not generic composition; UK label available carbohydrate 60.1 g plus fibre 0.5 g = inclusive total 60.6 g","url":"https://www.tesco.com/shop/en-GB/products/254851398?isSub=true","calories":288,"protein":0.8,"fat":4.8,"totalCarbs":60.6,"fiber":0.5}
+  ],
+  "brandedReferenceProxiesNotIngredientIdentity": ["Натуральный йогурт", "Лимонный курд"]
+}
