@@ -1,0 +1,1056 @@
+{
+  "contract": "potok-selected-prior-catalog-reference-v1",
+  "status": "AUTHORING_REFERENCE_ONLY_NOT_RUNTIME",
+  "source": {
+    "title": "POTOK_consolidated_candidate_catalog_20261104.json",
+    "sha256": "485da00522a3014c7722a7443b63b45fd3ddfcf05ec8f0186fe7d1ca704d50af",
+    "originalCatalogBytesSha256": "517386c0ec6d5bc3a4ff28a33b702f046b1862a16c342f52255789f3a3fb90b0",
+    "sourceApproved": false
+  },
+  "recipes": [
+    {
+      "recipeId": "buckwheat_porridge_mushrooms",
+      "sourceStatus": "READY_FOR_REVIEW",
+      "sourceRecipe": {
+        "recipe_id": "buckwheat_porridge_mushrooms",
+        "status": "READY_FOR_REVIEW",
+        "name_ru": "Гречневая каша с грибами",
+        "name_en": "buckwheat_porridge_with_mushrooms",
+        "description_ru": "Несладкая гречневая каша из сухой крупы с отдельно обжаренными шампиньонами и луком.",
+        "servings": 1,
+        "total_weight_g": null,
+        "serving_weight_g": "",
+        "prep_time_min": 10,
+        "cook_time_min": 20,
+        "total_time_min": 30,
+        "difficulty": "EASY",
+        "meal_type_primary": "BREAKFAST",
+        "diet_style": "BALANCED",
+        "cuisine": "INTERNATIONAL",
+        "ref_kcal_per_serving": 382.6,
+        "ref_protein_g": 17.3,
+        "ref_fat_g": 8.5,
+        "ref_carbs_g": 68.4,
+        "ref_fiber_g": 10.9,
+        "source_type": "ADAPTED",
+        "source_note": "Culinary evidence: New Zealand Vegetarian Society — Russian Buckwheat with Mushrooms: https://www.vegetarian.org.nz/veg-living/recipes/russian-buckwheat-with-mushrooms (accessed 2026-09-24) | Good Food — Mushroom buckwheat risotto: https://www.bbcgoodfood.com/recipes/mushroom-buckwheat-risotto (accessed 2026-09-24) | Forward Food — Kasha: https://www.forwardfood.org/wp-content/uploads/2025/09/Forward-Food-Main-Recipe-Packet.pdf (accessed 2026-09-24). POTOK formulation and wording are original. Nutrition basis: REVIEWED_REFERENCE only; no source is canonical. Full recipe sum divided by 1; rounded to 0.1. Finished yield remains unmeasured.",
+        "owner_notes": "[REQUIRES_TEST_COOK] READY_FOR_OWNER_REVIEW; not APPROVED; not TEST_COOKED; not canonical-ready. total_weight_g and serving_weight_g intentionally NULL pending measured yield. Goal-profile candidates: VEGAN / MAINTENANCE / HIGH_CARB. Canonical status remains UNRESOLVED; no food_stable_id/canonical UUID/recipe revision UUID assigned. Review eligibility: MAIN_COMPONENT + COMPLETE; allowedMealTypes=[BREAKFAST] only; composition metadata remains outside workbook.",
+        "validation_status": "NEEDS_REVIEW"
+      },
+      "referenceNutrition": {
+        "basis": "SOURCE_DECLARED_PER_SERVING",
+        "verified": false,
+        "carbohydrateSemantics": "UNVERIFIED_SOURCE_REFERENCE",
+        "values": {
+          "calories": 382.6,
+          "protein": 17.3,
+          "fat": 8.5,
+          "carbs": 68.4,
+          "fiber": 10.9
+        }
+      },
+      "ingredients": [
+        {
+          "ingredient_row_id": "buckwheat_porridge_mushrooms_ing_01",
+          "recipe_id": "buckwheat_porridge_mushrooms",
+          "sort_order": 1,
+          "ingredient_name_ru": "Крупа гречневая",
+          "ingredient_name_en": "buckwheat_groats",
+          "amount": 80,
+          "unit": "G",
+          "weight_g": 80,
+          "optional": false,
+          "preparation_note": "сухой вес; промыть и дать воде стечь",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE FDC 170286; на 100 г: 343 ккал; Б 13.25 г; Ж 3.4 г; У 71.5 г; клетчатка 10 г. Не canonical."
+        },
+        {
+          "ingredient_row_id": "buckwheat_porridge_mushrooms_ing_02",
+          "recipe_id": "buckwheat_porridge_mushrooms",
+          "sort_order": 2,
+          "ingredient_name_ru": "Шампиньоны",
+          "ingredient_name_en": "white_mushrooms",
+          "amount": 200,
+          "unit": "G",
+          "weight_g": 200,
+          "optional": false,
+          "preparation_note": "сырой съедобный вес; нарезать",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE FDC 169251; на 100 г: 22 ккал; Б 3.09 г; Ж 0.34 г; У 3.26 г; клетчатка 1 г. Не canonical."
+        },
+        {
+          "ingredient_row_id": "buckwheat_porridge_mushrooms_ing_03",
+          "recipe_id": "buckwheat_porridge_mushrooms",
+          "sort_order": 3,
+          "ingredient_name_ru": "Лук репчатый",
+          "ingredient_name_en": "onion",
+          "amount": 50,
+          "unit": "G",
+          "weight_g": 50,
+          "optional": false,
+          "preparation_note": "сырой съедобный вес; мелко нарезать",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE USDA SR GENERIC RAW ONION; на 100 г: 40 ккал; Б 1.1 г; Ж 0.1 г; У 9.34 г; клетчатка 1.7 г. Не canonical."
+        },
+        {
+          "ingredient_row_id": "buckwheat_porridge_mushrooms_ing_04",
+          "recipe_id": "buckwheat_porridge_mushrooms",
+          "sort_order": 4,
+          "ingredient_name_ru": "Масло оливковое",
+          "ingredient_name_en": "olive_oil",
+          "amount": 5,
+          "unit": "G",
+          "weight_g": 5,
+          "optional": false,
+          "preparation_note": "точное количество на всю сковороду; всё учтено",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE FDC 171413; на 100 г: 884 ккал; Б 0 г; Ж 100 г; У 0 г; клетчатка 0 г. Не canonical."
+        },
+        {
+          "ingredient_row_id": "buckwheat_porridge_mushrooms_ing_05",
+          "recipe_id": "buckwheat_porridge_mushrooms",
+          "sort_order": 5,
+          "ingredient_name_ru": "Вода",
+          "ingredient_name_en": "water",
+          "amount": 200,
+          "unit": "ML",
+          "weight_g": 200,
+          "optional": false,
+          "preparation_note": "жидкость для варки; должна впитаться/испариться; не сливать",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE WATER ZERO-NUTRITION AUTHORING BASIS; на 100 г: 0 ккал; Б 0 г; Ж 0 г; У 0 г; клетчатка 0 г. Не canonical."
+        }
+      ],
+      "steps": [
+        {
+          "step_id": "buckwheat_porridge_mushrooms_step_01",
+          "recipe_id": "buckwheat_porridge_mushrooms",
+          "step_number": 1,
+          "instruction_ru": "Промыть 80 г сухой гречки и дать воде стечь. Поместить крупу в кастрюлю с крышкой и добавить ровно 200 мл воды.",
+          "duration_min": null,
+          "temperature_c": null,
+          "notes": "Dry grain basis."
+        },
+        {
+          "step_id": "buckwheat_porridge_mushrooms_step_02",
+          "recipe_id": "buckwheat_porridge_mushrooms",
+          "step_number": 2,
+          "instruction_ru": "Довести до кипения, уменьшить огонь и готовить под крышкой около 15 минут до впитывания воды. Не сливать. Оставить под крышкой на 5 минут.",
+          "duration_min": 20,
+          "temperature_c": null,
+          "notes": null
+        },
+        {
+          "step_id": "buckwheat_porridge_mushrooms_step_03",
+          "recipe_id": "buckwheat_porridge_mushrooms",
+          "step_number": 3,
+          "instruction_ru": "Тем временем разогреть ровно 5 г оливкового масла в сковороде и готовить 50 г лука 2–3 минуты.",
+          "duration_min": 3,
+          "temperature_c": null,
+          "notes": null
+        },
+        {
+          "step_id": "buckwheat_porridge_mushrooms_step_04",
+          "recipe_id": "buckwheat_porridge_mushrooms",
+          "step_number": 4,
+          "instruction_ru": "Добавить 200 г сырых нарезанных шампиньонов и готовить 7–9 минут, пока выделившаяся жидкость не испарится и грибы не начнут подрумяниваться.",
+          "duration_min": 9,
+          "temperature_c": null,
+          "notes": null
+        },
+        {
+          "step_id": "buckwheat_porridge_mushrooms_step_05",
+          "recipe_id": "buckwheat_porridge_mushrooms",
+          "step_number": 5,
+          "instruction_ru": "Соединить грибную смесь с гречкой и подать как одну порцию несладкого завтрака.",
+          "duration_min": null,
+          "temperature_c": null,
+          "notes": "Review eligibility only: MAIN_COMPONENT + COMPLETE, allowed BREAKFAST only; not automatic CARB_SIDE use."
+        }
+      ],
+      "review": {
+        "sourceApproved": false,
+        "runtimePublishable": false,
+        "sourcePendingReview": [
+          "OWNER_REVIEW_NOT_APPROVED",
+          "MEASURED_YIELD_NOT_RECORDED",
+          "CANONICAL_BINDINGS_NOT_RESOLVED",
+          "STABLE_FOOD_IDS_MISSING",
+          "INDEPENDENT_RUNTIME_PUBLICATION_EVIDENCE_REQUIRED"
+        ]
+      }
+    },
+    {
+      "recipeId": "lean_beef_potatoes",
+      "sourceStatus": "READY_FOR_REVIEW",
+      "sourceRecipe": {
+        "recipe_id": "lean_beef_potatoes",
+        "status": "READY_FOR_REVIEW",
+        "name_ru": "Постная говядина с картофелем",
+        "name_en": "lean_beef_with_potatoes",
+        "description_ru": "Тонкие полоски постной говядины с картофелем и луком на сковороде, без соуса или подливы.",
+        "servings": 2,
+        "total_weight_g": null,
+        "serving_weight_g": "",
+        "prep_time_min": 15,
+        "cook_time_min": 25,
+        "total_time_min": 40,
+        "difficulty": "EASY",
+        "meal_type_primary": "LUNCH",
+        "diet_style": "HIGH_PROTEIN",
+        "cuisine": "INTERNATIONAL",
+        "ref_kcal_per_serving": 430.7,
+        "ref_protein_g": 41.1,
+        "ref_fat_g": 9,
+        "ref_carbs_g": 48.4,
+        "ref_fiber_g": 6.1,
+        "source_type": "ADAPTED",
+        "source_note": "Culinary evidence: Feel Good Foodie — Ground Beef and Potatoes: https://feelgoodfoodie.net/recipe/ground-beef-and-potatoes/ (accessed 2026-09-24) | Real Food Whole Life — Quick Ground Beef Potatoes: https://realfoodwholelife.com/recipes/ground-beef-potatoes/ (accessed 2026-09-24) | USDA — Nutrient Data Set for Retail Beef Cuts: https://www.ars.usda.gov/ARSUserFiles/80400525/Data/Beef/Retail_Beef_Cuts03.pdf (accessed 2026-09-24). POTOK formulation and wording are original. Nutrition bases are explicit raw edible meat/fish, dry grain and raw edible vegetables. USDA FDC profiles are REVIEWED_REFERENCE only and not canonical. Full recipe divided by 2; rounded to 0.1. Finished yield remains unmeasured.",
+        "owner_notes": "[REQUIRES_TEST_COOK] READY_FOR_OWNER_REVIEW; not APPROVED; not TEST_COOKED; not canonical-ready. total_weight_g and serving_weight_g intentionally NULL pending measured yield. Goal-profile candidates: HIGH_PROTEIN / MAINTENANCE / BULK / CUT. Canonical status remains UNRESOLVED; no food_stable_id/canonical UUID/recipe revision UUID assigned.",
+        "validation_status": "NEEDS_REVIEW"
+      },
+      "referenceNutrition": {
+        "basis": "SOURCE_DECLARED_PER_SERVING",
+        "verified": false,
+        "carbohydrateSemantics": "UNVERIFIED_SOURCE_REFERENCE",
+        "values": {
+          "calories": 430.7,
+          "protein": 41.1,
+          "fat": 9,
+          "carbs": 48.4,
+          "fiber": 6.1
+        }
+      },
+      "ingredients": [
+        {
+          "ingredient_row_id": "lean_beef_potatoes_ing_01",
+          "recipe_id": "lean_beef_potatoes",
+          "sort_order": 1,
+          "ingredient_name_ru": "Говядина top round постная",
+          "ingredient_name_en": "lean_beef_top_round",
+          "amount": 300,
+          "unit": "G",
+          "weight_g": 300,
+          "optional": false,
+          "preparation_note": "сырой съедобный вес; boneless separable lean only, visible fat removed; тонко нарезать поперёк волокон",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE USDA NDB 23359 / FDC LEGACY LINEAGE; на 100 г: 116 ккал; Б 23.59 г; Ж 2.45 г; У 0 г; клетчатка 0 г. Authoring basis only; not canonical."
+        },
+        {
+          "ingredient_row_id": "lean_beef_potatoes_ing_02",
+          "recipe_id": "lean_beef_potatoes",
+          "sort_order": 2,
+          "ingredient_name_ru": "Картофель",
+          "ingredient_name_en": "potato",
+          "amount": 500,
+          "unit": "G",
+          "weight_g": 500,
+          "optional": false,
+          "preparation_note": "сырой съедобный вес; вымыть и нарезать кубиками 1.5 см",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE FDC 170026; на 100 г: 77 ккал; Б 2.05 г; Ж 0.09 г; У 17.49 г; клетчатка 2.1 г. Authoring basis only; not canonical."
+        },
+        {
+          "ingredient_row_id": "lean_beef_potatoes_ing_03",
+          "recipe_id": "lean_beef_potatoes",
+          "sort_order": 3,
+          "ingredient_name_ru": "Лук репчатый",
+          "ingredient_name_en": "onion",
+          "amount": 100,
+          "unit": "G",
+          "weight_g": 100,
+          "optional": false,
+          "preparation_note": "сырой съедобный вес; нарезать",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE USDA SR GENERIC RAW ONION; на 100 г: 40 ккал; Б 1.1 г; Ж 0.1 г; У 9.34 г; клетчатка 1.7 г. Authoring basis only; not canonical."
+        },
+        {
+          "ingredient_row_id": "lean_beef_potatoes_ing_04",
+          "recipe_id": "lean_beef_potatoes",
+          "sort_order": 4,
+          "ingredient_name_ru": "Масло оливковое",
+          "ingredient_name_en": "olive_oil",
+          "amount": 10,
+          "unit": "G",
+          "weight_g": 10,
+          "optional": false,
+          "preparation_note": "точный total для всего блюда; вся масса включена",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE FDC 171413; на 100 г: 884 ккал; Б 0 г; Ж 100 г; У 0 г; клетчатка 0 г. Authoring basis only; not canonical."
+        },
+        {
+          "ingredient_row_id": "lean_beef_potatoes_ing_05",
+          "recipe_id": "lean_beef_potatoes",
+          "sort_order": 5,
+          "ingredient_name_ru": "Вода",
+          "ingredient_name_en": "water",
+          "amount": 100,
+          "unit": "ML",
+          "weight_g": 100,
+          "optional": false,
+          "preparation_note": "точный input для covered potato phase; должна испариться; не сливать",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE WATER ZERO-NUTRITION AUTHORING BASIS; на 100 г: 0 ккал; Б 0 г; Ж 0 г; У 0 г; клетчатка 0 г. Authoring basis only; not canonical."
+        }
+      ],
+      "steps": [
+        {
+          "step_id": "lean_beef_potatoes_step_01",
+          "recipe_id": "lean_beef_potatoes",
+          "step_number": 1,
+          "instruction_ru": "Удалить видимый наружный жир, взвесить 300 г сырой съедобной постной говядины top round и тонко нарезать поперёк волокон.",
+          "duration_min": null,
+          "temperature_c": null,
+          "notes": "Raw edible authority."
+        },
+        {
+          "step_id": "lean_beef_potatoes_step_02",
+          "recipe_id": "lean_beef_potatoes",
+          "step_number": 2,
+          "instruction_ru": "Вымыть 500 г картофеля, нарезать кубиками 1.5 см; взвесить и нарезать 100 г сырого съедобного лука.",
+          "duration_min": null,
+          "temperature_c": null,
+          "notes": null
+        },
+        {
+          "step_id": "lean_beef_potatoes_step_03",
+          "recipe_id": "lean_beef_potatoes",
+          "step_number": 3,
+          "instruction_ru": "Разогреть 5 г масла, добавить картофель и лук, готовить 3 минуты; добавить ровно 100 мл воды, накрыть и готовить 9–11 минут почти до мягкости.",
+          "duration_min": 11,
+          "temperature_c": null,
+          "notes": "Water is intended to evaporate; no gravy."
+        },
+        {
+          "step_id": "lean_beef_potatoes_step_04",
+          "recipe_id": "lean_beef_potatoes",
+          "step_number": 4,
+          "instruction_ru": "Снять крышку и выпарить свободную воду. Сдвинуть овощи, добавить оставшиеся 5 г масла и готовить говядину 4–6 минут до безопасной готовности.",
+          "duration_min": 6,
+          "temperature_c": null,
+          "notes": null
+        },
+        {
+          "step_id": "lean_beef_potatoes_step_05",
+          "recipe_id": "lean_beef_potatoes",
+          "step_number": 5,
+          "instruction_ru": "Соединить компоненты и подать. Не добавлять бульон, муку, сливки, масло или соус; жидкость не сливать.",
+          "duration_min": null,
+          "temperature_c": null,
+          "notes": null
+        }
+      ],
+      "review": {
+        "sourceApproved": false,
+        "runtimePublishable": false,
+        "sourcePendingReview": [
+          "OWNER_REVIEW_NOT_APPROVED",
+          "MEASURED_YIELD_NOT_RECORDED",
+          "CANONICAL_BINDINGS_NOT_RESOLVED",
+          "STABLE_FOOD_IDS_MISSING",
+          "INDEPENDENT_RUNTIME_PUBLICATION_EVIDENCE_REQUIRED"
+        ]
+      }
+    },
+    {
+      "recipeId": "chicken_roasted_beet_potato",
+      "sourceStatus": "READY_FOR_REVIEW",
+      "sourceRecipe": {
+        "recipe_id": "chicken_roasted_beet_potato",
+        "status": "READY_FOR_REVIEW",
+        "name_ru": "Курица с запечённой свёклой и картофелем",
+        "name_en": "chicken_with_roasted_beetroot_and_potato",
+        "description_ru": "Куриная грудка, свёкла, картофель и лук на одном противне.",
+        "servings": 2,
+        "total_weight_g": null,
+        "serving_weight_g": "",
+        "prep_time_min": 15,
+        "cook_time_min": 50,
+        "total_time_min": 65,
+        "difficulty": "EASY",
+        "meal_type_primary": "LUNCH",
+        "diet_style": "HIGH_PROTEIN",
+        "cuisine": "INTERNATIONAL",
+        "ref_kcal_per_serving": 484.2,
+        "ref_protein_g": 41.6,
+        "ref_fat_g": 9.5,
+        "ref_carbs_g": 58.8,
+        "ref_fiber_g": 10.7,
+        "source_type": "ADAPTED",
+        "source_note": "Culinary evidence: Waitrose — Beetroot baked chicken with roast potatoes: https://www.waitrose.com/ecom/recipe/beetroot-baked-chicken-with-roast-potatoes (accessed 2026-09-25) | AP — One-pan chicken and potato traybake: https://apnews.com/article/ec356006373a0c79840c31caa6d83b9f (accessed 2026-09-25) | USDA FSIS — Safe Minimum Internal Temperature Chart: https://www.fsis.usda.gov/food-safety/safe-food-handling-and-preparation/food-safety-basics/safe-temperature-chart (accessed 2026-09-25). POTOK formulation and wording are original. Nutrition states/bases are explicit. USDA profiles are REVIEWED_REFERENCE only and not canonical. Full recipe divided by 2; rounded to 0.1. Finished yield remains unmeasured. accessibility_review=COMMON_RU_RETAIL. PUBLICATION_BLOCKED: exact chicken/vegetable products and canonical identities remain unresolved; finished yield is unmeasured.",
+        "owner_notes": "[REQUIRES_TEST_COOK] READY_FOR_OWNER_REVIEW; not APPROVED; not TEST_COOKED; not canonical-ready. total_weight_g and serving_weight_g intentionally NULL pending measured yield. accessibility_review=COMMON_RU_RETAIL. Goal-profile candidates: HIGH_PROTEIN / HIGH_FIBER / MAINTENANCE / BULK. Canonical status remains UNRESOLVED; no food_stable_id/canonical UUID/runtime UUID/recipe revision UUID assigned. PUBLICATION_BLOCKED: exact chicken/vegetable products and canonical identities remain unresolved; finished yield is unmeasured.",
+        "validation_status": "NEEDS_REVIEW"
+      },
+      "referenceNutrition": {
+        "basis": "SOURCE_DECLARED_PER_SERVING",
+        "verified": false,
+        "carbohydrateSemantics": "UNVERIFIED_SOURCE_REFERENCE",
+        "values": {
+          "calories": 484.2,
+          "protein": 41.6,
+          "fat": 9.5,
+          "carbs": 58.8,
+          "fiber": 10.7
+        }
+      },
+      "ingredients": [
+        {
+          "ingredient_row_id": "chicken_roasted_beet_potato_ing_01",
+          "recipe_id": "chicken_roasted_beet_potato",
+          "sort_order": 1,
+          "ingredient_name_ru": "Грудка куриная без кожи",
+          "ingredient_name_en": "chicken_breast_skinless",
+          "amount": 300,
+          "unit": "G",
+          "weight_g": 300,
+          "optional": false,
+          "preparation_note": "сырой съедобный вес грудки без кожи и кости; куски 3 см",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "Every piece must reach at least 74°C. REVIEWED_REFERENCE FDC 171077 RAW BONELESS SKINLESS CHICKEN BREAST; на 100 г: 120 ккал; Б 22.5 г; Ж 2.62 г; У 0 г; клетчатка 0 г. Authoring basis only; not canonical."
+        },
+        {
+          "ingredient_row_id": "chicken_roasted_beet_potato_ing_02",
+          "recipe_id": "chicken_roasted_beet_potato",
+          "sort_order": 2,
+          "ingredient_name_ru": "Свёкла",
+          "ingredient_name_en": "beetroot",
+          "amount": 400,
+          "unit": "G",
+          "weight_g": 400,
+          "optional": false,
+          "preparation_note": "сырой очищенный съедобный вес; кубик 2 см",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE USDA RAW BEET REVIEWED REFERENCE; на 100 г: 43 ккал; Б 1.61 г; Ж 0.17 г; У 9.56 г; клетчатка 2.8 г. Authoring basis only; not canonical."
+        },
+        {
+          "ingredient_row_id": "chicken_roasted_beet_potato_ing_03",
+          "recipe_id": "chicken_roasted_beet_potato",
+          "sort_order": 3,
+          "ingredient_name_ru": "Картофель",
+          "ingredient_name_en": "potato",
+          "amount": 400,
+          "unit": "G",
+          "weight_g": 400,
+          "optional": false,
+          "preparation_note": "сырой съедобный вес; кубик 2 см",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE FDC 170026 RAW POTATO FLESH AND SKIN; на 100 г: 77 ккал; Б 2.05 г; Ж 0.09 г; У 17.49 г; клетчатка 2.1 г. Authoring basis only; not canonical."
+        },
+        {
+          "ingredient_row_id": "chicken_roasted_beet_potato_ing_04",
+          "recipe_id": "chicken_roasted_beet_potato",
+          "sort_order": 4,
+          "ingredient_name_ru": "Лук репчатый",
+          "ingredient_name_en": "onion",
+          "amount": 100,
+          "unit": "G",
+          "weight_g": 100,
+          "optional": false,
+          "preparation_note": "сырой съедобный вес; дольки",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE USDA SR RAW ONION; на 100 г: 40 ккал; Б 1.1 г; Ж 0.1 г; У 9.34 г; клетчатка 1.7 г. Authoring basis only; not canonical."
+        },
+        {
+          "ingredient_row_id": "chicken_roasted_beet_potato_ing_05",
+          "recipe_id": "chicken_roasted_beet_potato",
+          "sort_order": 5,
+          "ingredient_name_ru": "Масло оливковое",
+          "ingredient_name_en": "olive_oil",
+          "amount": 10,
+          "unit": "G",
+          "weight_g": 10,
+          "optional": false,
+          "preparation_note": "точный total; 7 г овощи + 3 г курица",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE FDC 171413; на 100 г: 884 ккал; Б 0 г; Ж 100 г; У 0 г; клетчатка 0 г. Authoring basis only; not canonical."
+        },
+        {
+          "ingredient_row_id": "chicken_roasted_beet_potato_ing_06",
+          "recipe_id": "chicken_roasted_beet_potato",
+          "sort_order": 6,
+          "ingredient_name_ru": "Соль",
+          "ingredient_name_en": "salt",
+          "amount": 2,
+          "unit": "G",
+          "weight_g": 2,
+          "optional": false,
+          "preparation_note": "точный total",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE SODIUM CHLORIDE ZERO-MACRO AUTHORING BASIS; на 100 г: 0 ккал; Б 0 г; Ж 0 г; У 0 г; клетчатка 0 г. Authoring basis only; not canonical."
+        }
+      ],
+      "steps": [
+        {
+          "step_id": "chicken_roasted_beet_potato_step_01",
+          "recipe_id": "chicken_roasted_beet_potato",
+          "step_number": 1,
+          "instruction_ru": "Разогреть духовку до 200°C без вентилятора или 180°C с вентиляцией. Нарезать свёклу и картофель кубиком 2 см, лук — дольками.",
+          "duration_min": 10,
+          "temperature_c": null,
+          "notes": null
+        },
+        {
+          "step_id": "chicken_roasted_beet_potato_step_02",
+          "recipe_id": "chicken_roasted_beet_potato",
+          "step_number": 2,
+          "instruction_ru": "Смешать овощи с 7 г масла и 1 г соли; распределить одним слоем и запекать 25 минут.",
+          "duration_min": 25,
+          "temperature_c": null,
+          "notes": null
+        },
+        {
+          "step_id": "chicken_roasted_beet_potato_step_03",
+          "recipe_id": "chicken_roasted_beet_potato",
+          "step_number": 3,
+          "instruction_ru": "Обсушить и взвесить 300 г куриной грудки; нарезать кусками 3 см, смешать с оставшимися 3 г масла и 1 г соли.",
+          "duration_min": 5,
+          "temperature_c": null,
+          "notes": null
+        },
+        {
+          "step_id": "chicken_roasted_beet_potato_step_04",
+          "recipe_id": "chicken_roasted_beet_potato",
+          "step_number": 4,
+          "instruction_ru": "Перевернуть овощи, добавить курицу и запекать ещё 15–20 минут, пока корнеплоды не станут мягкими, а каждый кусок курицы не достигнет 74°C.",
+          "duration_min": 20,
+          "temperature_c": null,
+          "notes": null
+        },
+        {
+          "step_id": "chicken_roasted_beet_potato_step_05",
+          "recipe_id": "chicken_roasted_beet_potato",
+          "step_number": 5,
+          "instruction_ru": "Оставить на 5 минут, затем взвесить готовое блюдо и разделить на две равные по массе порции.",
+          "duration_min": 5,
+          "temperature_c": null,
+          "notes": "total_weight_g and serving_weight_g remain NULL until measured."
+        }
+      ],
+      "review": {
+        "sourceApproved": false,
+        "runtimePublishable": false,
+        "sourcePendingReview": [
+          "OWNER_REVIEW_NOT_APPROVED",
+          "MEASURED_YIELD_NOT_RECORDED",
+          "CANONICAL_BINDINGS_NOT_RESOLVED",
+          "STABLE_FOOD_IDS_MISSING",
+          "INDEPENDENT_RUNTIME_PUBLICATION_EVIDENCE_REQUIRED"
+        ]
+      }
+    },
+    {
+      "recipeId": "turkey_buckwheat",
+      "sourceStatus": "READY_FOR_REVIEW",
+      "sourceRecipe": {
+        "recipe_id": "turkey_buckwheat",
+        "status": "READY_FOR_REVIEW",
+        "name_ru": "Индейка с гречкой",
+        "name_en": "turkey_with_buckwheat",
+        "description_ru": "Грудка индейки с гречкой, луком и морковью; крупа варится в точно отмеренной воде, без соуса.",
+        "servings": 2,
+        "total_weight_g": null,
+        "serving_weight_g": "",
+        "prep_time_min": 15,
+        "cook_time_min": 30,
+        "total_time_min": 45,
+        "difficulty": "EASY",
+        "meal_type_primary": "LUNCH",
+        "diet_style": "HIGH_PROTEIN",
+        "cuisine": "INTERNATIONAL",
+        "ref_kcal_per_serving": 506.1,
+        "ref_protein_g": 46,
+        "ref_fat_g": 9.8,
+        "ref_carbs_g": 62.1,
+        "ref_fiber_g": 10,
+        "source_type": "ADAPTED",
+        "source_note": "Culinary evidence: Mr. Cook — Turkey Buckwheat: https://www.mrcook.app/en/recipes/clpnyad4h001q08ifb12hgwr5 (accessed 2026-09-24) | Proborsch — Buckwheat with Turkey and Vegetables: https://proborsch.com/recipe/buckwheat-with-turkey-and-vegetables/ (accessed 2026-09-24). POTOK formulation and wording are original. Nutrition bases are explicit raw edible meat/fish, dry grain and raw edible vegetables. USDA FDC profiles are REVIEWED_REFERENCE only and not canonical. Full recipe divided by 2; rounded to 0.1. Finished yield remains unmeasured.",
+        "owner_notes": "[REQUIRES_TEST_COOK] READY_FOR_OWNER_REVIEW; not APPROVED; not TEST_COOKED; not canonical-ready. total_weight_g and serving_weight_g intentionally NULL pending measured yield. Goal-profile candidates: HIGH_PROTEIN / MAINTENANCE / BULK / HIGH_CARB. Canonical status remains UNRESOLVED; no food_stable_id/canonical UUID/recipe revision UUID assigned.",
+        "validation_status": "NEEDS_REVIEW"
+      },
+      "referenceNutrition": {
+        "basis": "SOURCE_DECLARED_PER_SERVING",
+        "verified": false,
+        "carbohydrateSemantics": "UNVERIFIED_SOURCE_REFERENCE",
+        "values": {
+          "calories": 506.1,
+          "protein": 46,
+          "fat": 9.8,
+          "carbs": 62.1,
+          "fiber": 10
+        }
+      },
+      "ingredients": [
+        {
+          "ingredient_row_id": "turkey_buckwheat_ing_01",
+          "recipe_id": "turkey_buckwheat",
+          "sort_order": 1,
+          "ingredient_name_ru": "Грудка индейки без кожи",
+          "ingredient_name_en": "turkey_breast_skinless",
+          "amount": 300,
+          "unit": "G",
+          "weight_g": 300,
+          "optional": false,
+          "preparation_note": "сырой съедобный вес, skinless meat only; нарезать 2–3 см",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE FDC 171098; на 100 г: 114 ккал; Б 23.66 г; Ж 1.48 г; У 0.14 г; клетчатка 0 г. Authoring basis only; not canonical."
+        },
+        {
+          "ingredient_row_id": "turkey_buckwheat_ing_02",
+          "recipe_id": "turkey_buckwheat",
+          "sort_order": 2,
+          "ingredient_name_ru": "Крупа гречневая",
+          "ingredient_name_en": "buckwheat_groats",
+          "amount": 140,
+          "unit": "G",
+          "weight_g": 140,
+          "optional": false,
+          "preparation_note": "сухой вес до варки; промыть и дать воде стечь",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE FDC 170286; на 100 г: 343 ккал; Б 13.25 г; Ж 3.4 г; У 71.5 г; клетчатка 10 г. Authoring basis only; not canonical."
+        },
+        {
+          "ingredient_row_id": "turkey_buckwheat_ing_03",
+          "recipe_id": "turkey_buckwheat",
+          "sort_order": 3,
+          "ingredient_name_ru": "Лук репчатый",
+          "ingredient_name_en": "onion",
+          "amount": 100,
+          "unit": "G",
+          "weight_g": 100,
+          "optional": false,
+          "preparation_note": "сырой съедобный вес; нарезать",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE USDA SR GENERIC RAW ONION; на 100 г: 40 ккал; Б 1.1 г; Ж 0.1 г; У 9.34 г; клетчатка 1.7 г. Authoring basis only; not canonical."
+        },
+        {
+          "ingredient_row_id": "turkey_buckwheat_ing_04",
+          "recipe_id": "turkey_buckwheat",
+          "sort_order": 4,
+          "ingredient_name_ru": "Морковь",
+          "ingredient_name_en": "carrot",
+          "amount": 150,
+          "unit": "G",
+          "weight_g": 150,
+          "optional": false,
+          "preparation_note": "сырой съедобный вес; мелкий кубик",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE FDC 170393; на 100 г: 41 ккал; Б 0.93 г; Ж 0.24 г; У 9.58 г; клетчатка 2.8 г. Authoring basis only; not canonical."
+        },
+        {
+          "ingredient_row_id": "turkey_buckwheat_ing_05",
+          "recipe_id": "turkey_buckwheat",
+          "sort_order": 5,
+          "ingredient_name_ru": "Масло оливковое",
+          "ingredient_name_en": "olive_oil",
+          "amount": 10,
+          "unit": "G",
+          "weight_g": 10,
+          "optional": false,
+          "preparation_note": "точный total для сковороды; вся масса включена",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE FDC 171413; на 100 г: 884 ккал; Б 0 г; Ж 100 г; У 0 г; клетчатка 0 г. Authoring basis only; not canonical."
+        },
+        {
+          "ingredient_row_id": "turkey_buckwheat_ing_06",
+          "recipe_id": "turkey_buckwheat",
+          "sort_order": 6,
+          "ingredient_name_ru": "Вода",
+          "ingredient_name_en": "water",
+          "amount": 280,
+          "unit": "ML",
+          "weight_g": 280,
+          "optional": false,
+          "preparation_note": "точная absorption liquid для гречки; не сливать",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE WATER ZERO-NUTRITION AUTHORING BASIS; на 100 г: 0 ккал; Б 0 г; Ж 0 г; У 0 г; клетчатка 0 г. Authoring basis only; not canonical."
+        }
+      ],
+      "steps": [
+        {
+          "step_id": "turkey_buckwheat_step_01",
+          "recipe_id": "turkey_buckwheat",
+          "step_number": 1,
+          "instruction_ru": "Промыть 140 г сухой гречки, дать воде стечь, добавить ровно 280 мл воды, довести до кипения и готовить под крышкой на слабом огне около 15 минут; оставить на 5 минут.",
+          "duration_min": 20,
+          "temperature_c": null,
+          "notes": "Dry grain authority; water absorbed, not drained."
+        },
+        {
+          "step_id": "turkey_buckwheat_step_02",
+          "recipe_id": "turkey_buckwheat",
+          "step_number": 2,
+          "instruction_ru": "Обсушить и взвесить 300 г сырой грудки индейки без кожи; нарезать кусочками 2–3 см.",
+          "duration_min": null,
+          "temperature_c": null,
+          "notes": "Raw edible authority."
+        },
+        {
+          "step_id": "turkey_buckwheat_step_03",
+          "recipe_id": "turkey_buckwheat",
+          "step_number": 3,
+          "instruction_ru": "Нарезать 100 г сырого съедобного лука и 150 г сырой съедобной моркови.",
+          "duration_min": null,
+          "temperature_c": null,
+          "notes": null
+        },
+        {
+          "step_id": "turkey_buckwheat_step_04",
+          "recipe_id": "turkey_buckwheat",
+          "step_number": 4,
+          "instruction_ru": "Разогреть ровно 10 г масла. Готовить лук и морковь 5–6 минут, добавить индейку и готовить 8–10 минут до безопасной готовности.",
+          "duration_min": 16,
+          "temperature_c": null,
+          "notes": null
+        },
+        {
+          "step_id": "turkey_buckwheat_step_05",
+          "recipe_id": "turkey_buckwheat",
+          "step_number": 5,
+          "instruction_ru": "Смешать с гречкой и прогреть 1–2 минуты. Не добавлять бульон, сливки или соус.",
+          "duration_min": 2,
+          "temperature_c": null,
+          "notes": null
+        }
+      ],
+      "review": {
+        "sourceApproved": false,
+        "runtimePublishable": false,
+        "sourcePendingReview": [
+          "OWNER_REVIEW_NOT_APPROVED",
+          "MEASURED_YIELD_NOT_RECORDED",
+          "CANONICAL_BINDINGS_NOT_RESOLVED",
+          "STABLE_FOOD_IDS_MISSING",
+          "INDEPENDENT_RUNTIME_PUBLICATION_EVIDENCE_REQUIRED"
+        ]
+      }
+    },
+    {
+      "recipeId": "pear_almonds",
+      "sourceStatus": "READY_FOR_REVIEW",
+      "sourceRecipe": {
+        "recipe_id": "pear_almonds",
+        "status": "READY_FOR_REVIEW",
+        "name_ru": "Груша с миндалём",
+        "name_en": "pear_with_almonds",
+        "description_ru": "Свежая груша дольками с сырым несолёным миндалём; точные граммы орехов являются расчётной основой.",
+        "servings": 1,
+        "total_weight_g": null,
+        "serving_weight_g": "",
+        "prep_time_min": 5,
+        "cook_time_min": 0,
+        "total_time_min": 5,
+        "difficulty": "EASY",
+        "meal_type_primary": "SNACK",
+        "diet_style": "VEGAN",
+        "cuisine": "INTERNATIONAL",
+        "ref_kcal_per_serving": 218.4,
+        "ref_protein_g": 4.9,
+        "ref_fat_g": 10.2,
+        "ref_carbs_g": 31.7,
+        "ref_fiber_g": 8.1,
+        "source_type": "ADAPTED",
+        "source_note": "Evidence: RTÉ — Sliced Pear and Almonds: https://www.rte.ie/lifestyle/recipes/2017/0126/847601-op-trans-sliced-pear-and-almonds/ (accessed 2026-09-26) | Beachbody nutrition plan — Almonds and Pear: https://bod-cms-assets.prod.cd.beachbodyondemand.com/bod-cms/wp-content/uploads/2019/05/21DFX_EatingPlan_BOD-1.pdf (accessed 2026-09-26) | USDA MyPlate — Protein Foods: https://www.myplate.gov/web/web/eat-healthy/protein-foods (accessed 2026-09-26). POTOK formulation/wording original. Exact raw/product state and grams. REVIEWED_REFERENCE only, not canonical. One-serving full recipe; rounded 0.1. accessibility_review=COMMON_RU_RETAIL. ALLERGEN_REVIEW_REQUIRED: TREE_NUTS / ALMOND; exact grams are nutrition authority; nut count is presentation only.",
+        "owner_notes": "[REQUIRES_ASSEMBLY_TEST] READY_FOR_OWNER_REVIEW; not APPROVED; not ASSEMBLY_TESTED; not canonical-ready. total_weight_g and serving_weight_g NULL pending measured assembly. accessibility_review=COMMON_RU_RETAIL. Goal-profile candidates: VEGAN / MAINTENANCE. Canonical status UNRESOLVED; no stable/canonical/runtime/revision UUID assigned. ALLERGEN_REVIEW_REQUIRED: TREE_NUTS / ALMOND; exact grams are nutrition authority; nut count is presentation only.",
+        "validation_status": "NEEDS_REVIEW"
+      },
+      "referenceNutrition": {
+        "basis": "SOURCE_DECLARED_PER_SERVING",
+        "verified": false,
+        "carbohydrateSemantics": "UNVERIFIED_SOURCE_REFERENCE",
+        "values": {
+          "calories": 218.4,
+          "protein": 4.9,
+          "fat": 10.2,
+          "carbs": 31.7,
+          "fiber": 8.1
+        }
+      },
+      "ingredients": [
+        {
+          "ingredient_row_id": "pear_almonds_ing_01",
+          "recipe_id": "pear_almonds",
+          "sort_order": 1,
+          "ingredient_name_ru": "Груша свежая",
+          "ingredient_name_en": "fresh_pear",
+          "amount": 180,
+          "unit": "G",
+          "weight_g": 180,
+          "optional": false,
+          "preparation_note": "свежий съедобный вес после удаления сердцевины и плодоножки; дольки",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE USDA FDC 169118 REVIEWED REFERENCE; per 100 g: 57 kcal; P 0.36 g; F 0.14 g; C 15.23 g; fiber 3.1 g. Authoring basis only; not brand, universal product authority or canonical identity."
+        },
+        {
+          "ingredient_row_id": "pear_almonds_ing_02",
+          "recipe_id": "pear_almonds",
+          "sort_order": 2,
+          "ingredient_name_ru": "Миндаль сырой несолёный",
+          "ingredient_name_en": "raw_unsalted_almonds",
+          "amount": 20,
+          "unit": "G",
+          "weight_g": 20,
+          "optional": false,
+          "preparation_note": "сырой несолёный; exact grams authoritative; количество штук только presentation guidance",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE USDA FDC 170567 REVIEWED REFERENCE; per 100 g: 579 kcal; P 21.15 g; F 49.93 g; C 21.55 g; fiber 12.5 g. Authoring basis only; not brand, universal product authority or canonical identity."
+        }
+      ],
+      "steps": [
+        {
+          "step_id": "pear_almonds_step_01",
+          "recipe_id": "pear_almonds",
+          "step_number": 1,
+          "instruction_ru": "Вымыть грушу, удалить сердцевину, плодоножку и повреждённые участки и взвесить ровно 180 г съедобной части.",
+          "duration_min": null,
+          "temperature_c": null,
+          "notes": null
+        },
+        {
+          "step_id": "pear_almonds_step_02",
+          "recipe_id": "pear_almonds",
+          "step_number": 2,
+          "instruction_ru": "Нарезать грушу дольками непосредственно перед подачей.",
+          "duration_min": null,
+          "temperature_c": null,
+          "notes": null
+        },
+        {
+          "step_id": "pear_almonds_step_03",
+          "recipe_id": "pear_almonds",
+          "step_number": 3,
+          "instruction_ru": "Взвесить ровно 20 г сырого несолёного миндаля; не заменять точный вес подсчётом орехов.",
+          "duration_min": null,
+          "temperature_c": null,
+          "notes": null
+        },
+        {
+          "step_id": "pear_almonds_step_04",
+          "recipe_id": "pear_almonds",
+          "step_number": 4,
+          "instruction_ru": "Подать миндаль рядом с грушей; не добавлять глазурь, соль, мёд или шоколад.",
+          "duration_min": null,
+          "temperature_c": null,
+          "notes": null
+        }
+      ],
+      "review": {
+        "sourceApproved": false,
+        "runtimePublishable": false,
+        "sourcePendingReview": [
+          "OWNER_REVIEW_NOT_APPROVED",
+          "MEASURED_YIELD_NOT_RECORDED",
+          "CANONICAL_BINDINGS_NOT_RESOLVED",
+          "STABLE_FOOD_IDS_MISSING",
+          "INDEPENDENT_RUNTIME_PUBLICATION_EVIDENCE_REQUIRED"
+        ]
+      }
+    },
+    {
+      "recipeId": "cannellini_spread_wholegrain_crispbread",
+      "sourceStatus": "READY_FOR_REVIEW",
+      "sourceRecipe": {
+        "recipe_id": "cannellini_spread_wholegrain_crispbread",
+        "status": "READY_FOR_REVIEW",
+        "name_ru": "Паштет из фасоли с хлебцами",
+        "name_en": "white_bean_pate_with_crispbread",
+        "description_ru": "Гладкий паштет из промытой консервированной фасоли каннеллини с лимонным соком, оливковым маслом, водой и солью, поданный с цельнозерновыми ржаными хлебцами.",
+        "servings": 1,
+        "total_weight_g": null,
+        "serving_weight_g": "",
+        "prep_time_min": 10,
+        "cook_time_min": 0,
+        "total_time_min": 10,
+        "difficulty": "EASY",
+        "meal_type_primary": "SNACK",
+        "diet_style": "VEGAN",
+        "cuisine": "INTERNATIONAL",
+        "ref_kcal_per_serving": 273.8,
+        "ref_protein_g": 11.5,
+        "ref_fat_g": 7.2,
+        "ref_carbs_g": 38.9,
+        "ref_fiber_g": 12.8,
+        "source_type": "ADAPTED",
+        "source_note": "Evidence: University of Michigan — Tuscan White Bean Spread: https://hr.umich.edu/benefits-wellness/health/mhealthy/physical-well-being/nutrition/mhealthy-recipes/tuscan-white-bean-spread (accessed 2026-09-26) | Colorado State University Extension — Lemony White Bean Dip: https://extension.colostate.edu/resource/lemony-white-bean-dip/ (accessed 2026-09-26) | RICARDO — Lemon White Bean Spread: https://www.ricardocuisine.com/en/recipes/7965-lemon-white-bean-spread (accessed 2026-09-26). POTOK formulation/wording original. Exact state and grams. REVIEWED_REFERENCE only, not canonical. One-serving full recipe; rounded 0.1. accessibility_review=COMMON_RU_RETAIL. PUBLICATION_BLOCKED: exact canned cannellini product, drained/rinsed yield and canonical mapping required. PUBLICATION_BLOCKED: exact whole-grain rye crispbread product/label/piece mass and canonical mapping required; GLUTEN label review required. BLENDER_REQUIRED_SMOOTH_PATE. ASSEMBLY_VALIDATION_REQUIRED: can-to-drained yield, 15 g water adequacy, smoothness, blender recovery loss, pâté mass, crispbread piece mass and final assembled mass.",
+        "owner_notes": "READY_FOR_OWNER_REVIEW; not APPROVED; not TEST_COOKED; not canonical-ready. total_weight_g and serving_weight_g NULL pending measured assembly/test-cooking. accessibility_review=COMMON_RU_RETAIL. Goal-profile candidates: VEGAN / VEGETARIAN / MAINTENANCE / HIGH_FIBER. Canonical status UNRESOLVED; no stable/canonical/runtime/revision UUID assigned. PUBLICATION_BLOCKED: exact canned cannellini product, drained/rinsed yield and canonical mapping required. PUBLICATION_BLOCKED: exact whole-grain rye crispbread product/label/piece mass and canonical mapping required; GLUTEN label review required. BLENDER_REQUIRED_SMOOTH_PATE. ASSEMBLY_VALIDATION_REQUIRED: can-to-drained yield, 15 g water adequacy, smoothness, blender recovery loss, pâté mass, crispbread piece mass and final assembled mass.",
+        "validation_status": "NEEDS_REVIEW"
+      },
+      "referenceNutrition": {
+        "basis": "SOURCE_DECLARED_PER_SERVING",
+        "verified": false,
+        "carbohydrateSemantics": "UNVERIFIED_SOURCE_REFERENCE",
+        "values": {
+          "calories": 273.8,
+          "protein": 11.5,
+          "fat": 7.2,
+          "carbs": 38.9,
+          "fiber": 12.8
+        }
+      },
+      "ingredients": [
+        {
+          "ingredient_row_id": "cannellini_spread_wholegrain_crispbread_ing_01",
+          "recipe_id": "cannellini_spread_wholegrain_crispbread",
+          "sort_order": 1,
+          "ingredient_name_ru": "Фасоль каннеллини консервированная",
+          "ingredient_name_en": "canned_cannellini_beans_drained_rinsed",
+          "amount": 120,
+          "unit": "G",
+          "weight_g": 120,
+          "optional": false,
+          "preparation_note": "промыть и тщательно слить; взвесить ровно 120 г твёрдой части",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "PUBLICATION_BLOCKED: exact canned cannellini product, drained/rinsed yield and canonical mapping required. REVIEWED_REFERENCE USDA FDC 2644287 DRAINED AND RINSED REVIEWED REFERENCE; per 100 g: 115 kcal; P 7.41 g; F 1.17 g; C 18.8 g; fiber 6.76 g. Authoring basis only; not brand, generic product truth or canonical identity."
+        },
+        {
+          "ingredient_row_id": "cannellini_spread_wholegrain_crispbread_ing_02",
+          "recipe_id": "cannellini_spread_wholegrain_crispbread",
+          "sort_order": 2,
+          "ingredient_name_ru": "Лимонный сок свежий",
+          "ingredient_name_en": "fresh_lemon_juice",
+          "amount": 10,
+          "unit": "G",
+          "weight_g": 10,
+          "optional": false,
+          "preparation_note": "ровно 10 г свежего сока; сохранить",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE USDA REVIEWED REFERENCE; per 100 g: 22 kcal; P 0.35 g; F 0.24 g; C 6.9 g; fiber 0.3 g. Authoring basis only; not brand, generic product truth or canonical identity."
+        },
+        {
+          "ingredient_row_id": "cannellini_spread_wholegrain_crispbread_ing_03",
+          "recipe_id": "cannellini_spread_wholegrain_crispbread",
+          "sort_order": 3,
+          "ingredient_name_ru": "Масло оливковое",
+          "ingredient_name_en": "olive_oil",
+          "amount": 5,
+          "unit": "G",
+          "weight_g": 5,
+          "optional": false,
+          "preparation_note": "ровно 5 г; полностью сохранить",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE USDA REVIEWED REFERENCE; per 100 g: 884 kcal; P 0 g; F 100 g; C 0 g; fiber 0 g. Authoring basis only; not brand, generic product truth or canonical identity."
+        },
+        {
+          "ingredient_row_id": "cannellini_spread_wholegrain_crispbread_ing_04",
+          "recipe_id": "cannellini_spread_wholegrain_crispbread",
+          "sort_order": 4,
+          "ingredient_name_ru": "Вода питьевая",
+          "ingredient_name_en": "potable_water",
+          "amount": 15,
+          "unit": "G",
+          "weight_g": 15,
+          "optional": false,
+          "preparation_note": "ровно 15 г питьевой воды; полностью сохранить в паштете",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE ZERO-NUTRITION RETAINED AUTHORING INPUT; per 100 g: 0 kcal; P 0 g; F 0 g; C 0 g; fiber 0 g. Authoring basis only; not brand, generic product truth or canonical identity."
+        },
+        {
+          "ingredient_row_id": "cannellini_spread_wholegrain_crispbread_ing_05",
+          "recipe_id": "cannellini_spread_wholegrain_crispbread",
+          "sort_order": 5,
+          "ingredient_name_ru": "Соль мелкая",
+          "ingredient_name_en": "fine_salt",
+          "amount": 0.5,
+          "unit": "G",
+          "weight_g": 0.5,
+          "optional": false,
+          "preparation_note": "ровно 0.5 г; полностью сохранить",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE ZERO-NUTRITION AUTHORING INPUT; per 100 g: 0 kcal; P 0 g; F 0 g; C 0 g; fiber 0 g. Authoring basis only; not brand, generic product truth or canonical identity."
+        },
+        {
+          "ingredient_row_id": "cannellini_spread_wholegrain_crispbread_ing_06",
+          "recipe_id": "cannellini_spread_wholegrain_crispbread",
+          "sort_order": 6,
+          "ingredient_name_ru": "Хлебцы ржаные цельнозерновые",
+          "ingredient_name_en": "wholegrain_rye_crispbread",
+          "amount": 26,
+          "unit": "G",
+          "weight_g": 26,
+          "optional": false,
+          "preparation_note": "ровно 26 г; около 2 штук только после проверки реального продукта",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "PUBLICATION_BLOCKED: exact whole-grain rye crispbread product/label/piece mass and canonical mapping required; GLUTEN label review required. REVIEWED_REFERENCE POTOK REVIEWED PRODUCT-BOUND PROXY; per 100 g: 344 kcal; P 10 g; F 2.8 g; C 60 g; fiber 18 g. Authoring basis only; not brand, generic product truth or canonical identity."
+        }
+      ],
+      "steps": [
+        {
+          "step_id": "cannellini_spread_wholegrain_crispbread_step_01",
+          "recipe_id": "cannellini_spread_wholegrain_crispbread",
+          "step_number": 1,
+          "instruction_ru": "Фасоль каннеллини тщательно промыть, дать стечь пять минут и взвесить ровно 120 г твёрдой части.",
+          "duration_min": null,
+          "temperature_c": null,
+          "notes": null
+        },
+        {
+          "step_id": "cannellini_spread_wholegrain_crispbread_step_02",
+          "recipe_id": "cannellini_spread_wholegrain_crispbread",
+          "step_number": 2,
+          "instruction_ru": "Соединить фасоль, 10 г лимонного сока, 5 г оливкового масла, 15 г питьевой воды и 0.5 г соли в небольшом блендере или процессоре.",
+          "duration_min": null,
+          "temperature_c": null,
+          "notes": null
+        },
+        {
+          "step_id": "cannellini_spread_wholegrain_crispbread_step_03",
+          "recipe_id": "cannellini_spread_wholegrain_crispbread",
+          "step_number": 3,
+          "instruction_ru": "Измельчить до гладкой намазываемой текстуры, останавливаясь для соскребания массы со стенок; не добавлять тахини, орехи, чеснок, лук, специи или дополнительное масло.",
+          "duration_min": null,
+          "temperature_c": null,
+          "notes": null
+        },
+        {
+          "step_id": "cannellini_spread_wholegrain_crispbread_step_04",
+          "recipe_id": "cannellini_spread_wholegrain_crispbread",
+          "step_number": 4,
+          "instruction_ru": "Подать весь паштет с ровно 26 г цельнозерновых ржаных хлебцев; ориентир около двух штук допустим только после проверки их реальной массы.",
+          "duration_min": null,
+          "temperature_c": null,
+          "notes": null
+        }
+      ],
+      "review": {
+        "sourceApproved": false,
+        "runtimePublishable": false,
+        "sourcePendingReview": [
+          "OWNER_REVIEW_NOT_APPROVED",
+          "MEASURED_YIELD_NOT_RECORDED",
+          "CANONICAL_BINDINGS_NOT_RESOLVED",
+          "STABLE_FOOD_IDS_MISSING",
+          "INDEPENDENT_RUNTIME_PUBLICATION_EVIDENCE_REQUIRED"
+        ]
+      }
+    }
+  ]
+}
