@@ -11,12 +11,14 @@ const selected = await auditRebalancedWeekFromFiles();
 test('seven authoring days use earlier recipes, each at most twice, without the fifth-day deficit', () => {
   assert.equal(selected.days.length,7);
   assert.deepEqual(selected.days.map(d => Math.round(d.referenceNutrition.calories*10)/10),
-    [1662.4,1669.9,1653.8,1665.8,1662.4,1654,1660]);
+    [1700.1,1700.1,1656,1706,1699.2,1693.7,1686.8]);
   assert.ok(selected.days.every(d => d.differenceFromTarget >= -50 && d.differenceFromTarget <= 50));
   assert.ok(Object.values(selected.recipeCounts).every(count => count <= 2));
   assert.equal(selected.publishable,false);
   assert.equal(selected.status,'REFERENCE_ONLY_NOT_RUNTIME_VALIDATED');
   assert.ok(selected.sourceChecks.every(x => x.canonical === false));
+  assert.deepEqual(selected.publicationBlockers,[{recipeId:'apple_peanut_butter',
+    reason:'EXACT_PEANUT_BUTTER_PRODUCT_AND_NUTRITION_REVIEW_REQUIRED'}]);
 });
 
 test('prior recipe source cannot silently become approved or lose its ingredient evidence', async () => {
@@ -30,7 +32,7 @@ test('prior recipe source cannot silently become approved or lose its ingredient
 
 test('rejects extra repeats and a substituted missing recipe', async () => {
   const repeated = structuredClone(week);
-  repeated.days[4].slots.breakfast = 'buckwheat_porridge_mushrooms';
+  repeated.days[4].slots.breakfast = 'ref_2000_lemon_poppy_seed_overnight_oats';
   await assert.rejects(auditRebalancedWeekFromFiles(repeated,prior),/EXACT_RECIPE_REPEAT_EXCEEDED/);
   const unknown = structuredClone(week);
   unknown.days[0].slots.breakfast = 'missing_recipe';

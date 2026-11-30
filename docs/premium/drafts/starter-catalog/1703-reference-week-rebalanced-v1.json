@@ -4,15 +4,71 @@
   "targetCalories": 1703,
   "sourceWeek": "1703-control-week-recovered-v1.json",
   "additionalSource": "evidence/selected-prior-catalog-reference.json",
-  "note": "Previously selected recipes and six recipes from the prior 132-recipe authoring catalog. Reference ingredient calculations only. No approved target corridor, canonical nutrition, meal-family metadata, publication eligibility, or live generator result is asserted.",
+  "note": "Previously selected recipes and five recipes from the prior 132-recipe authoring catalog. Reference ingredient calculations only. No approved target corridor, canonical nutrition, meal-family metadata, publication eligibility, or live generator result is asserted.",
   "days": [
-    {"dayNumber":1,"slots":{"breakfast":"ref_2000_lemon_poppy_seed_overnight_oats","lunch":"beef_patties_roasted_carrot","dinner":"lean_beef_potatoes","snack":"pear_almonds"}},
-    {"dayNumber":2,"slots":{"breakfast":"buckwheat_porridge_mushrooms","lunch":"chicken_bulgur_zucchini","dinner":"chicken_roasted_beet_potato","snack":"tvorog_fresh_apricot"}},
-    {"dayNumber":3,"slots":{"breakfast":"cottage_cheese_pear","lunch":"chicken_bulgur_zucchini","dinner":"turkey_buckwheat","snack":"tvorog_fresh_apricot"}},
-    {"dayNumber":4,"slots":{"breakfast":"buckwheat_porridge_mushrooms","lunch":"turkey_buckwheat","dinner":"turkey_meatballs_rice","snack":"cannellini_spread_wholegrain_crispbread"}},
-    {"dayNumber":5,"slots":{"breakfast":"ref_2000_lemon_poppy_seed_overnight_oats","lunch":"beef_patties_roasted_carrot","dinner":"lean_beef_potatoes","snack":"pear_almonds"}},
-    {"dayNumber":6,"slots":{"breakfast":"ref_2000_banana_overnight_oats","lunch":"turkey_meatballs_rice","dinner":"trout_broccoli","snack":"cannellini_spread_wholegrain_crispbread"}},
-    {"dayNumber":7,"slots":{"breakfast":"ref_2000_banana_overnight_oats","lunch":"chicken_roasted_beet_potato","dinner":"trout_broccoli","snack":"tvorog_blueberries"}}
+    {
+      "dayNumber": 1,
+      "slots": {
+        "breakfast": "ref_2000_lemon_poppy_seed_overnight_oats",
+        "lunch": "chicken_bulgur_zucchini",
+        "dinner": "buckwheat_chicken_liver",
+        "snack": "pear_almonds"
+      }
+    },
+    {
+      "dayNumber": 2,
+      "slots": {
+        "breakfast": "ref_2000_lemon_poppy_seed_overnight_oats",
+        "lunch": "chicken_bulgur_zucchini",
+        "dinner": "buckwheat_chicken_liver",
+        "snack": "pear_almonds"
+      }
+    },
+    {
+      "dayNumber": 3,
+      "slots": {
+        "breakfast": "wholegrain_toast_egg_avocado",
+        "lunch": "salmon_brown_rice",
+        "dinner": "turkey_meatballs_rice",
+        "snack": "tvorog_fresh_apricot"
+      }
+    },
+    {
+      "dayNumber": 4,
+      "slots": {
+        "breakfast": "buckwheat_porridge_mushrooms",
+        "lunch": "turkey_buckwheat",
+        "dinner": "turkey_meatballs_rice",
+        "snack": "tvorog_fresh_apricot"
+      }
+    },
+    {
+      "dayNumber": 5,
+      "slots": {
+        "breakfast": "ref_2000_banana_overnight_oats",
+        "lunch": "beef_patties_roasted_carrot",
+        "dinner": "lean_beef_potatoes",
+        "snack": "apple_peanut_butter"
+      }
+    },
+    {
+      "dayNumber": 6,
+      "slots": {
+        "breakfast": "buckwheat_porridge_mushrooms",
+        "lunch": "lean_beef_quinoa_vegetables",
+        "dinner": "turkey_buckwheat",
+        "snack": "tvorog_raspberries"
+      }
+    },
+    {
+      "dayNumber": 7,
+      "slots": {
+        "breakfast": "ref_2000_banana_overnight_oats",
+        "lunch": "lean_beef_quinoa_vegetables",
+        "dinner": "trout_broccoli",
+        "snack": "tvorog_blueberries"
+      }
+    }
   ],
   "publicationEligible": false
 }

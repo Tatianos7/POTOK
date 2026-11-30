@@ -12,10 +12,10 @@ export function auditRebalancedWeek(week, prior, selectedAudit) {
     || week.targetCalories !== 1703 || week.days?.length !== 7
     || prior.contract !== 'potok-selected-prior-catalog-reference-v1'
     || prior.status !== 'AUTHORING_REFERENCE_ONLY_NOT_RUNTIME'
-    || prior.source.sourceApproved !== false || prior.recipes?.length !== 6
+    || prior.source.sourceApproved !== false || prior.recipes?.length !== 5
     || !/^[a-f0-9]{64}$/.test(prior.source.sha256)) throw Error('INVALID_REFERENCE_PROVENANCE');
   const nutrition = new Map(selectedAudit.recipeReferenceChecks.map(row => [row.recipeId,row.selectedPerServing]));
-  const sourceChecks = [];
+  const sourceChecks = [], publicationBlockers = [];
   for (const row of prior.recipes) {
     const recipe = row.sourceRecipe;
     if (nutrition.has(row.recipeId) || recipe.recipe_id !== row.recipeId || recipe.servings !== 1 && recipe.servings !== 2
@@ -38,6 +38,8 @@ export function auditRebalancedWeek(week, prior, selectedAudit) {
       throw Error(`REFERENCE_DRIFT:${row.recipeId}`);
     nutrition.set(row.recipeId, perServing);
     sourceChecks.push({recipeId:row.recipeId, perServing, canonical:false});
+    for (const reason of recipe.owner_notes.matchAll(/PUBLICATION_BLOCKED:\s*([A-Z_]+)/g))
+      publicationBlockers.push({recipeId:row.recipeId,reason:reason[1]});
   }
   const counts = new Map();
   const days = week.days.map((day,index) => {
@@ -52,7 +54,7 @@ export function auditRebalancedWeek(week, prior, selectedAudit) {
       differenceFromTarget:round(totals.calories-week.targetCalories)};
   });
   if ([...counts.values()].some(count => count > 2)) throw Error('EXACT_RECIPE_REPEAT_EXCEEDED');
-  return {status:'REFERENCE_ONLY_NOT_RUNTIME_VALIDATED',sourceChecks,days,
+  return {status:'REFERENCE_ONLY_NOT_RUNTIME_VALIDATED',sourceChecks,publicationBlockers,days,
     recipeCounts:Object.fromEntries([...counts].sort()),publishable:false};
 }
 
