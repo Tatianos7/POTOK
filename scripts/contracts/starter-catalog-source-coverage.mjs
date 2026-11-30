@@ -19,7 +19,8 @@ export function parseMasterNutritionNote(note) {
   return values;
 }
 
-export function auditSelectedSources(catalog, master, oats, fruitCandidates, retainedOats, oatReferenceCandidates) {
+export function auditSelectedSources(catalog, master, oats, fruitCandidates, retainedOats, oatReferenceCandidates,
+  stagingBeef, selectedWeek) {
   if (catalog.workbookSha256 !== master.workbookSha256 || !Array.isArray(master.recipes)
     || oats?.contract !== 'potok-oat-source-adaptations-v1' || !Array.isArray(oats.recipes)) throw Error('INVALID_SOURCE');
   const masterById = new Map(master.recipes.map(row => [row.recipe.recipe_id, row]));
@@ -27,6 +28,15 @@ export function auditSelectedSources(catalog, master, oats, fruitCandidates, ret
   if (masterById.size !== master.recipes.length || oatsById.size !== oats.recipes.length) throw Error('DUPLICATE_SOURCE');
   const unresolved = [], missingNutritionSource = [], sourceProfileVariants = new Map(), recipeReferenceChecks = [];
   const referenceCandidates = [];
+  if (stagingBeef?.recipe !== 'beef_patties_roasted_carrot'
+    || stagingBeef.workbookRevision !== master.workbookSha256
+    || stagingBeef.ingredients?.length !== 4
+    || stagingBeef.ingredients[0].row !== 'beef_patties_roasted_carrot_ing_01'
+    || stagingBeef.ingredients[0].grams !== '300.000'
+    || stagingBeef.servings !== '2.000'
+    || stagingBeef.fullRecipe.calories !== '938.400') throw Error('INVALID_STAGING_BEEF_EVIDENCE');
+  if (selectedWeek?.contract !== 'potok-control-week-1703-recovered-v1'
+    || selectedWeek.days?.length !== 7 || selectedWeek.targetCalories !== 1703) throw Error('INVALID_SELECTED_WEEK');
   const oatCandidateRows = oatReferenceCandidates?.sources ?? [];
   if (oatReferenceCandidates?.contract !== 'potok-oat-reference-nutrition-candidates-v1'
     || oatReferenceCandidates.status !== 'CALCULATED_REFERENCE_ONLY_NOT_CANONICAL'
@@ -97,16 +107,25 @@ export function auditSelectedSources(catalog, master, oats, fruitCandidates, ret
       const deviations = fields.map((key, index) => Math.abs(totals[key] / reference.servings - expected[index]));
       const perServing = Object.fromEntries(fields.map(key => [key, Math.round(totals[key] / reference.servings * 1000) / 1000]));
       // Workbook display values are rounded to one decimal place; retain the exact ingredient calculation.
+      const stagingSelected = recipe.recipeId === stagingBeef.recipe
+        ? {calories:Number(stagingBeef.perServing.calories),protein:Number(stagingBeef.perServing.protein),
+          fat:Number(stagingBeef.perServing.fat),totalCarbs:Number(stagingBeef.perServing.carbs)+Number(stagingBeef.perServing.fiber),
+          fiber:Number(stagingBeef.perServing.fiber),availableCarbs:Number(stagingBeef.perServing.carbs)} : null;
       recipeReferenceChecks.push({recipeId: recipe.recipeId, matchesRoundedReference: deviations.every(value => value <= 0.11),
         calculatedReferencePerServing: {...perServing,
           availableCarbs: Math.round((totals.totalCarbs - totals.fiber) / reference.servings * 1000) / 1000},
+        selectedPerServing: stagingSelected ?? {...perServing,availableCarbs:Math.round((totals.totalCarbs-totals.fiber)/reference.servings*1000)/1000},
+        stagingOverride: stagingSelected !== null,
         availableCarbsPerServing: (totals.totalCarbs - totals.fiber) / reference.servings,
         sourceCarbsPerServing: totals.totalCarbs / reference.servings});
     }
     if (oat) recipeReferenceChecks.push({recipeId: recipe.recipeId,
       complete: oat.potokIngredientRows.every(ingredient => parsedRows.has(ingredient.id)),
       knownReferenceSubtotal: Object.fromEntries(fields.map(key => [key,
-        Math.round(totals[key] / oat.potokServings * 1000) / 1000]))});
+        Math.round(totals[key] / oat.potokServings * 1000) / 1000])),
+      selectedPerServing: {...Object.fromEntries(fields.map(key => [key,
+        Math.round(totals[key] / oat.potokServings * 1000) / 1000])),
+        availableCarbs:Math.round((totals.totalCarbs-totals.fiber)/oat.potokServings*1000)/1000}});
   }
   const candidateDrift = [];
   for (const record of fruitCandidates?.records ?? []) {
@@ -120,19 +139,28 @@ export function auditSelectedSources(catalog, master, oats, fruitCandidates, ret
           master: fromMaster[key], candidate: Number(value)});
     }
   }
+  const selectedById = new Map(recipeReferenceChecks.map(row => [row.recipeId,row.selectedPerServing]));
+  const selectedWeekDays = selectedWeek.days.map(day => {
+    const recipeIds = Object.values(day.slots);
+    if (recipeIds.length !== 4 || recipeIds.some(id => !selectedById.has(id))) throw Error('INVALID_WEEK_RECIPE');
+    const calories = Math.round(recipeIds.reduce((total,id) => total + selectedById.get(id).calories,0)*10)/10;
+    return {day:day.dayNumber,calories,differenceFromTarget:Math.round((calories-selectedWeek.targetCalories)*10)/10};
+  });
   return {masterRecipes: masterById.size, oatDrafts: oatsById.size, unresolvedRows: unresolved.length,
     unresolvedNames: new Set(unresolved.map(row => row.name)).size, missingNutritionSource,
     referenceCandidates,
     sourceProfileConflicts: [...sourceProfileVariants].filter(([, variants]) => variants.size > 1).map(([name]) => name),
-    candidateDrift, recipeReferenceChecks, publishable: false};
+    candidateDrift, recipeReferenceChecks, selectedWeekDays, publishable: false};
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const [catalog, master, oats, fruitCandidates, oatReferenceCandidates] = await Promise.all(['ingredient-bindings.json',
+  const [catalog, master, oats, fruitCandidates, oatReferenceCandidates, stagingBeef, selectedWeek] = await Promise.all(['ingredient-bindings.json',
     'evidence/selected-master-recipe-evidence.json', 'evidence/oat-source-adaptations.json',
-    'evidence/fruit-and-broccoli-source-candidates.json', 'evidence/oat-reference-nutrition-candidates.json']
+    'evidence/fruit-and-broccoli-source-candidates.json', 'evidence/oat-reference-nutrition-candidates.json',
+    'evidence/beef_patties_roasted_carrot-nutrition.json', '1703-control-week-recovered-v1.json']
     .map(async name => JSON.parse(await readFile(new URL(name, root), 'utf8'))));
   const retainedOats = {packageData: JSON.parse(await readFile(new URL('../../retained-sources/p5-03b/source-package-v1.json', root), 'utf8')),
     sourceText: await readFile(new URL('../../retained-sources/p5-03b/oats-usda-sr28-08120.txt', root), 'utf8')};
-  process.stdout.write(`${JSON.stringify(auditSelectedSources(catalog, master, oats, fruitCandidates, retainedOats, oatReferenceCandidates), null, 2)}\n`);
+  process.stdout.write(`${JSON.stringify(auditSelectedSources(catalog, master, oats, fruitCandidates, retainedOats, oatReferenceCandidates,
+    stagingBeef,selectedWeek), null, 2)}\n`);
 }
