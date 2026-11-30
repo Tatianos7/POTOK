@@ -19,7 +19,7 @@ export function parseMasterNutritionNote(note) {
   return values;
 }
 
-export function auditSelectedSources(catalog, master, oats, fruitCandidates, retainedOats) {
+export function auditSelectedSources(catalog, master, oats, fruitCandidates, retainedOats, oatReferenceCandidates) {
   if (catalog.workbookSha256 !== master.workbookSha256 || !Array.isArray(master.recipes)
     || oats?.contract !== 'potok-oat-source-adaptations-v1' || !Array.isArray(oats.recipes)) throw Error('INVALID_SOURCE');
   const masterById = new Map(master.recipes.map(row => [row.recipe.recipe_id, row]));
@@ -27,6 +27,15 @@ export function auditSelectedSources(catalog, master, oats, fruitCandidates, ret
   if (masterById.size !== master.recipes.length || oatsById.size !== oats.recipes.length) throw Error('DUPLICATE_SOURCE');
   const unresolved = [], missingNutritionSource = [], sourceProfileVariants = new Map(), recipeReferenceChecks = [];
   const referenceCandidates = [];
+  const oatCandidateRows = oatReferenceCandidates?.sources ?? [];
+  if (oatReferenceCandidates?.contract !== 'potok-oat-reference-nutrition-candidates-v1'
+    || oatReferenceCandidates.status !== 'CALCULATED_REFERENCE_ONLY_NOT_CANONICAL'
+    || new Set(oatCandidateRows.map(row => row.name)).size !== oatCandidateRows.length
+    || oatCandidateRows.some(row => !/^https:\/\/(www\.ars\.usda\.gov|usa\.fage|www\.tesco\.com)\//.test(row.url)
+      || (row.ndb !== null && !/^\d{5}$/.test(row.ndb))
+      || fields.some(key => !Number.isFinite(row[key]) || row[key] < 0)
+      || row.fiber > row.totalCarbs)) throw Error('INVALID_OAT_REFERENCE_CANDIDATES');
+  const oatCandidatesByName = new Map(oatCandidateRows.map(row => [row.name, row]));
   if (retainedOats) {
     const {packageData, sourceText} = retainedOats;
     const source = packageData?.oats;
@@ -57,16 +66,20 @@ export function auditSelectedSources(catalog, master, oats, fruitCandidates, ret
       const row = rows.get(ingredient.id);
       const retained = retainedOats && !row && ingredient.name === 'Овсяные хлопья'
         ? retainedOats.packageData.oats : null;
+      const candidate = !row && oatCandidatesByName.get(ingredient.name);
       const values = row ? parseMasterNutritionNote(row.notes) : retained ? {
         calories: Number(retained.sourceFacts.calories), protein: Number(retained.sourceFacts.protein),
         fat: Number(retained.sourceFacts.fat), totalCarbs: Number(retained.sourceFacts.totalCarbohydrate),
-        fiber: Number(retained.sourceFacts.fiber)} : null;
+        fiber: Number(retained.sourceFacts.fiber)} : candidate ?
+        Object.fromEntries(fields.map(key => [key, candidate[key]])) : null;
       if (!ingredient.foodNutritionRevision) {
         unresolved.push({recipeId: recipe.recipeId, ingredientId: ingredient.id, name: ingredient.name});
         if (!values) missingNutritionSource.push(ingredient.id);
         else referenceCandidates.push({recipeId: recipe.recipeId, ingredientId: ingredient.id,
           name: ingredient.name, per100g: {...values, availableCarbs: values.totalCarbs - values.fiber},
-          sourceNote: row?.notes ?? `${retained.source.provider} ${retained.source.version}; ${retained.sourceCode}; ${retained.source.sha256}`,
+          sourceNote: row?.notes ?? (retained
+            ? `${retained.source.provider} ${retained.source.version}; ${retained.sourceCode}; ${retained.source.sha256}`
+            : `${candidate.ndb ? `USDA SR; NDB ${candidate.ndb}` : 'Manufacturer label; reference proxy'}; ${candidate.food}; ${candidate.url}`),
           status: 'REFERENCE_ONLY_NO_CANONICAL_REVISION'});
       }
       if (source && (!row || !values)) throw Error(`UNPARSEABLE_MASTER_ROW:${ingredient.id}`);
@@ -115,11 +128,11 @@ export function auditSelectedSources(catalog, master, oats, fruitCandidates, ret
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const [catalog, master, oats, fruitCandidates] = await Promise.all(['ingredient-bindings.json',
+  const [catalog, master, oats, fruitCandidates, oatReferenceCandidates] = await Promise.all(['ingredient-bindings.json',
     'evidence/selected-master-recipe-evidence.json', 'evidence/oat-source-adaptations.json',
-    'evidence/fruit-and-broccoli-source-candidates.json']
+    'evidence/fruit-and-broccoli-source-candidates.json', 'evidence/oat-reference-nutrition-candidates.json']
     .map(async name => JSON.parse(await readFile(new URL(name, root), 'utf8'))));
   const retainedOats = {packageData: JSON.parse(await readFile(new URL('../../retained-sources/p5-03b/source-package-v1.json', root), 'utf8')),
     sourceText: await readFile(new URL('../../retained-sources/p5-03b/oats-usda-sr28-08120.txt', root), 'utf8')};
-  process.stdout.write(`${JSON.stringify(auditSelectedSources(catalog, master, oats, fruitCandidates, retainedOats), null, 2)}\n`);
+  process.stdout.write(`${JSON.stringify(auditSelectedSources(catalog, master, oats, fruitCandidates, retainedOats, oatReferenceCandidates), null, 2)}\n`);
 }
