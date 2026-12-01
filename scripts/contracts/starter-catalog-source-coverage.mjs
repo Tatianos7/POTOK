@@ -127,6 +127,20 @@ export function auditSelectedSources(catalog, master, oats, fruitCandidates, ret
         Math.round(totals[key] / oat.potokServings * 1000) / 1000])),
         availableCarbs:Math.round((totals.totalCarbs-totals.fiber)/oat.potokServings*1000)/1000}});
   }
+  // Group equal authoring vectors once for batch review. Matching numbers do not
+  // prove the same food identity, commercial product, or approved nutrition revision.
+  const referenceGroupsByVector = new Map();
+  for (const candidate of referenceCandidates) {
+    const vector = fields.map(key => candidate.per100g[key]).join('/');
+    const group = referenceGroupsByVector.get(vector) ?? {
+      per100g: candidate.per100g, names: [], ingredientRows: [],
+      status: 'REFERENCE_VECTOR_ONLY_NOT_CANONICAL_IDENTITY',
+    };
+    if (!group.names.includes(candidate.name)) group.names.push(candidate.name);
+    group.ingredientRows.push(candidate.ingredientId);
+    referenceGroupsByVector.set(vector, group);
+  }
+  const referenceGroups = [...referenceGroupsByVector.values()];
   const candidateDrift = [];
   for (const record of fruitCandidates?.records ?? []) {
     const fromMaster = parsedRows.get(record.ingredientRowId);
@@ -148,7 +162,7 @@ export function auditSelectedSources(catalog, master, oats, fruitCandidates, ret
   });
   return {masterRecipes: masterById.size, oatDrafts: oatsById.size, unresolvedRows: unresolved.length,
     unresolvedNames: new Set(unresolved.map(row => row.name)).size, missingNutritionSource,
-    referenceCandidates,
+    referenceCandidates, referenceGroups,
     sourceProfileConflicts: [...sourceProfileVariants].filter(([, variants]) => variants.size > 1).map(([name]) => name),
     defaultExcludedRecipes: catalog.recipes.filter(recipe => recipe.defaultWeekEligible === false).map(recipe => recipe.recipeId),
     candidateDrift, recipeReferenceChecks, selectedWeekDays, publishable: false};
