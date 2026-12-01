@@ -14,12 +14,16 @@ test('the selected week remains complete but unpublished while nutrient revision
   assert.equal(result.referencedRecipes, 18);
   assert.equal(result.missingSlots.length, 0);
   assert.equal(result.invalidIngredients.length, 0);
+  assert.deepEqual(result.disallowedDefault, [
+    '1:dinner:salmon_frozen_spinach', '2:dinner:salmon_frozen_spinach',
+    '3:lunch:salmon_brown_rice', '4:lunch:salmon_brown_rice',
+  ]);
   assert.deepEqual(result.sourceConflicts, [
     'recipe_source:ref_2000_banana_overnight_oats',
     'recipe_source:ref_2000_lemon_poppy_seed_overnight_oats',
   ]);
-  assert.equal(result.unresolved.length, 56);
-  assert.equal(result.uniqueUnresolvedNames.length, 42);
+  assert.equal(result.unresolved.length, 55);
+  assert.equal(result.uniqueUnresolvedNames.length, 41);
   assert.equal(result.ready, false);
 });
 
@@ -62,4 +66,17 @@ test('master source detects forged reconciliation flags and a later ingredient d
     'recipe_source:ref_2000_lemon_poppy_seed_overnight_oats',
     'ingredient_source:buckwheat_chicken_liver_ing_04',
   ].toSorted());
+});
+
+test('salmon stays available as an optional choice but is rejected in the default week', () => {
+  const candidate = structuredClone(week);
+  candidate.days[0].slots.dinner = 'turkey_meatballs_rice';
+  candidate.days[1].slots.dinner = 'turkey_meatballs_rice';
+  candidate.days[2].slots.lunch = 'buckwheat_chicken_liver';
+  candidate.days[3].slots.lunch = 'buckwheat_chicken_liver';
+  candidate.additionalSelectedAlternatives.push('salmon_brown_rice', 'salmon_frozen_spinach');
+  const result = assessControlWeek(candidate, catalog, master);
+  assert.deepEqual(result.disallowedDefault, []);
+  assert.deepEqual(result.missingSlots, []);
+  assert.equal(result.ready, false); // Nutrition and source approval remain separate gates.
 });
