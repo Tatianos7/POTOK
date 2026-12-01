@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {isGenerationEnabled} from '../generationAvailabilityV2';
 
-test('release gate can enable the real app without using a staging build',()=>{
-  assert.equal(isGenerationEnabled({MODE:'production',VITE_POTOK_GENERATION_ENABLED:'true'}),true);
+test('main app cannot enable generation while its recipe catalog is unpublished',()=>{
+  assert.equal(isGenerationEnabled({MODE:'production',VITE_POTOK_GENERATION_ENABLED:'true'}),false);
+  assert.equal(isGenerationEnabled({MODE:'development',VITE_POTOK_GENERATION_ENABLED:'true'}),false);
   assert.equal(isGenerationEnabled({MODE:'production',VITE_POTOK_STAGING_GENERATION_ENABLED:'true',
     VITE_POTOK_STAGING_PREVIEW:'true',VITE_SUPABASE_URL:'https://ozidryfvhkcbtpnulakq.supabase.co'}),false);
   assert.equal(isGenerationEnabled({MODE:'production'}),false);
