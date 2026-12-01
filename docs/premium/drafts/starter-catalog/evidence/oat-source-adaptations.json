@@ -78,7 +78,22 @@
       "methodRu": [
         "Размять один из двух бананов, смешать с хлопьями, корицей, сиропом, молоком и арахисовой пастой; выдержать в холодильнике ночь.",
         "Разложить на две порции; распределить второй банан и миндаль. Количество жидкости и дополнительных добавок сверить при финализации карточки."
-      ]
+      ],
+      "calculatedReferenceNutritionPerServing": {
+        "status": "SOURCE_CANDIDATE_ONLY_NOT_CANONICAL",
+        "basis": "PER_SERVING_FROM_EXACT_ADAPTED_INGREDIENT_GRAMS",
+        "sourceManifest": "oat-reference-nutrition-candidates.json",
+        "oatSource": "USDA SR28 NDB 08120 raw rolled oats",
+        "values": {
+          "calories": "586.118",
+          "protein": "19.776",
+          "fat": "20.091",
+          "availableCarbs": "76.649",
+          "fiber": "11.278"
+        },
+        "brandedReferenceProxies": [],
+        "allIngredientsRequireReviewedNutritionRevisions": true
+      }
     },
     {
       "recipeId": "ref_2000_lemon_poppy_seed_overnight_oats",
@@ -176,7 +191,25 @@
       "methodRu": [
         "Смешать хлопья, основную часть мака, чиа, молоко, половину йогурта и курда; оставить в холодильнике на ночь.",
         "Перед подачей добавить оставшиеся йогурт, курд и мак, затем фисташки."
-      ]
+      ],
+      "calculatedReferenceNutritionPerServing": {
+        "status": "SOURCE_CANDIDATE_ONLY_NOT_CANONICAL",
+        "basis": "PER_SERVING_FROM_EXACT_ADAPTED_INGREDIENT_GRAMS",
+        "sourceManifest": "oat-reference-nutrition-candidates.json",
+        "oatSource": "USDA SR28 NDB 08120 raw rolled oats",
+        "values": {
+          "calories": "544.060",
+          "protein": "22.376",
+          "fat": "19.209",
+          "availableCarbs": "62.539",
+          "fiber": "11.323"
+        },
+        "brandedReferenceProxies": [
+          "Натуральный йогурт",
+          "Лимонный курд"
+        ],
+        "allIngredientsRequireReviewedNutritionRevisions": true
+      }
     }
   ]
 }
