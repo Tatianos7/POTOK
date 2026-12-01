@@ -24,7 +24,7 @@ test('all selected recipes have an identified source; only reference nutrition i
   assert.equal(result.unresolvedNames, 41);
   assert.equal(result.missingNutritionSource.length, 0);
   assert.equal(result.referenceCandidates.length, 55);
-  assert.equal(result.referenceGroups.length, 37);
+  assert.equal(result.referenceGroups.length, 38);
   assert.equal(result.referenceGroups.reduce((count, group) => count + group.ingredientRows.length, 0), 55);
   assert.ok(result.referenceGroups.every(group => group.status === 'REFERENCE_VECTOR_ONLY_NOT_CANONICAL_IDENTITY'));
   assert.ok(result.referenceGroups.some(group => group.names.includes('Творог 5%') && group.names.includes('Творог 5% сухой консистенции')));
