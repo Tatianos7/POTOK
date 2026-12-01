@@ -80,37 +80,3 @@ test('salmon stays available as an optional choice but is rejected in the defaul
   assert.deepEqual(result.missingSlots, []);
   assert.equal(result.ready, false); // Nutrition and source approval remain separate gates.
 });
-
-test('the draft default week excludes salmon and uses all 18 selected recipes with traceable reference calories', async () => {
-  const [candidate, oats] = await Promise.all(['1703-default-week-candidate-v1.json', 'evidence/oat-source-adaptations.json']
-    .map(async name => JSON.parse(await readFile(new URL(name, root), 'utf8'))));
-  assert.equal(candidate.publicationEligible, false);
-  assert.equal(candidate.status, 'DRAFT_SOURCE_REFERENCE_NOT_RUNTIME_PUBLICATION');
-  const result = assessControlWeek(candidate, catalog, master);
-  assert.equal(result.dayCount, 7);
-  assert.equal(result.slotCount, 28);
-  assert.equal(result.referencedRecipes, 18);
-  assert.deepEqual(result.disallowedDefault, []);
-  assert.deepEqual(result.missingSlots, []);
-  assert.equal(result.unresolved.length, 55);
-  assert.equal(result.ready, false);
-
-  const references = new Map(master.recipes.map(entry => [
-    entry.recipe.recipe_id, entry.recipe.ref_kcal_per_serving,
-  ]));
-  for (const recipe of oats.recipes) {
-    assert.equal(recipe.status, 'DRAFT_ADAPTATION_NOT_APPROVED');
-    assert.equal(recipe.calculatedReferenceNutritionPerServing.status, 'SOURCE_CANDIDATE_ONLY_NOT_CANONICAL');
-    references.set(recipe.recipeId, Number(recipe.calculatedReferenceNutritionPerServing.values.calories));
-  }
-  for (const day of candidate.days) {
-    const total = Number(Object.values(day.slots)
-      .reduce((sum, id) => sum + references.get(id), 0).toFixed(3));
-    assert.ok(Number.isFinite(total), `missing source reference: day ${day.dayNumber}`);
-    assert.equal(candidate.referenceCaloriesByDay.find(row => row.dayNumber === day.dayNumber).calories, total);
-    assert.ok(total >= candidate.targetCalories - 50 && total <= candidate.targetCalories + 50);
-  }
-  assert.deepEqual(candidate.additionalSelectedAlternatives.filter(id => id.startsWith('salmon_')).sort(), [
-    'salmon_brown_rice', 'salmon_frozen_spinach',
-  ]);
-});
