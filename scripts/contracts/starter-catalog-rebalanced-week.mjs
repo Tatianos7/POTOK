@@ -14,6 +14,11 @@ export function auditRebalancedWeek(week, prior, selectedAudit) {
     || prior.status !== 'AUTHORING_REFERENCE_ONLY_NOT_RUNTIME'
     || prior.source.sourceApproved !== false || prior.recipes?.length !== 5
     || !/^[a-f0-9]{64}$/.test(prior.source.sha256)) throw Error('INVALID_REFERENCE_PROVENANCE');
+  const excluded = new Set(selectedAudit.defaultExcludedRecipes ?? []);
+  const optional = week.optionalChoices;
+  if (!Array.isArray(selectedAudit.defaultExcludedRecipes) || !Array.isArray(optional)
+    || new Set(optional).size !== optional.length || excluded.size !== optional.length
+    || optional.some(id => !excluded.has(id))) throw Error('INVALID_OPTIONAL_CHOICES');
   const nutrition = new Map(selectedAudit.recipeReferenceChecks.map(row => [row.recipeId,row.selectedPerServing]));
   const sourceChecks = [], publicationBlockers = [];
   for (const row of prior.recipes) {
@@ -47,6 +52,7 @@ export function auditRebalancedWeek(week, prior, selectedAudit) {
     if (day.dayNumber !== index+1 || Object.keys(day.slots).sort().join(',') !== 'breakfast,dinner,lunch,snack'
       || ids.length !== 4 || new Set(ids).size !== 4 || ids.some(id => !nutrition.has(id)))
       throw Error(`INVALID_DAY:${day.dayNumber}`);
+    if (ids.some(id => excluded.has(id))) throw Error(`DEFAULT_EXCLUDED_RECIPE:${day.dayNumber}`);
     for (const id of ids) counts.set(id,(counts.get(id) ?? 0)+1);
     const totals = Object.fromEntries(fields.map(key => [key, round(ids.reduce((sum,id) => sum+nutrition.get(id)[key],0))]));
     totals.availableCarbs = round(totals.totalCarbs-totals.fiber);
