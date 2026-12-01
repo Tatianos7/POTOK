@@ -37,6 +37,7 @@ test('all selected recipes have an identified source; only reference nutrition i
   assert.deepEqual(result.sourceProfileConflicts, ['Хлеб цельнозерновой']);
   assert.deepEqual(result.candidateDrift, [{ingredientId: 'cottage_cheese_pear_ing_02', field: 'totalCarbs', master: 15.2, candidate: 15.23}]);
   assert.deepEqual(result.defaultExcludedRecipes, ['salmon_brown_rice', 'salmon_frozen_spinach']);
+  assert.deepEqual(result.brandedProxyRecipes, ['ref_2000_lemon_poppy_seed_overnight_oats']);
   assert.equal(result.publishable, false);
 });
 
