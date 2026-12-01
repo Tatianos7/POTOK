@@ -45,7 +45,7 @@ export function assessControlWeek(week, catalog, masterEvidence) {
     if (typeof recipe.recipeId !== 'string' || recipes.has(recipe.recipeId) || !Array.isArray(recipe.ingredients)) throw Error('INVALID_RECIPE');
     recipes.set(recipe.recipeId, recipe);
   }
-  const referenced = new Set(), missingSlots = [], invalidIngredients = [], unresolved = [];
+  const referenced = new Set(), missingSlots = [], invalidIngredients = [], unresolved = [], disallowedDefault = [];
   const days = new Set();
   for (const day of week.days) {
     if (!Number.isInteger(day.dayNumber) || days.has(day.dayNumber)) throw Error('INVALID_DAY');
@@ -53,7 +53,10 @@ export function assessControlWeek(week, catalog, masterEvidence) {
     for (const slot of slots) {
       const id = day.slots?.[slot];
       if (typeof id !== 'string' || !recipes.has(id)) missingSlots.push(`${day.dayNumber}:${slot}:${id ?? ''}`);
-      else referenced.add(id);
+      else {
+        referenced.add(id);
+        if (recipes.get(id).defaultWeekEligible === false) disallowedDefault.push(`${day.dayNumber}:${slot}:${id}`);
+      }
     }
   }
   for (const id of week.additionalSelectedAlternatives ?? []) {
@@ -80,9 +83,9 @@ export function assessControlWeek(week, catalog, masterEvidence) {
   const ready = week.days.length === 7 && days.size === 7 && [...days].every(day => day >= 1 && day <= 7)
     && week.publicationEligible === true && catalog.status === 'APPROVED'
     && source?.masterWorkbookSha256 === catalog.workbookSha256 && sourceConflicts.length === 0
-    && missingSlots.length === 0 && invalidIngredients.length === 0 && unresolved.length === 0;
+    && missingSlots.length === 0 && disallowedDefault.length === 0 && invalidIngredients.length === 0 && unresolved.length === 0;
   return {ready, dayCount: days.size, slotCount: week.days.length * slots.length,
-    referencedRecipes: referenced.size, missingSlots, invalidIngredients, sourceConflicts, unresolved,
+    referencedRecipes: referenced.size, missingSlots, disallowedDefault, invalidIngredients, sourceConflicts, unresolved,
     uniqueUnresolvedNames: [...new Set(unresolved.map(row => row.name))].sort((a, b) => a.localeCompare(b, 'ru')),
     sourceStatus: {week: week.status, publicationEligible: week.publicationEligible, catalog: catalog.status}};
 }
