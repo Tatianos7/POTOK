@@ -249,7 +249,7 @@
           "amount": 250,
           "unit": "G",
           "weightG": 250,
-          "foodNutritionRevision": null
+          "foodNutritionRevision": "dbfcf184-7455-4ccb-a5d2-f133f6133119"
         },
         {
           "id": "lean_beef_quinoa_vegetables_ing_04",
