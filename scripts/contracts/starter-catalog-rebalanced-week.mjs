@@ -7,9 +7,15 @@ const fields = ['calories', 'protein', 'fat', 'totalCarbs', 'fiber'];
 const round = value => Math.round(value * 1000) / 1000;
 
 export function auditRebalancedWeek(week, prior, selectedAudit) {
-  if (week.contract !== 'potok-1703-reference-week-rebalanced-v1' || week.publicationEligible !== false
+  const fixed1600 = week.contract === 'potok-1600-fixed-reference-week-v1';
+  if ((!fixed1600 && week.contract !== 'potok-1703-reference-week-rebalanced-v1')
+    || week.publicationEligible !== false
     || week.status !== 'AUTHORING_REFERENCE_ONLY_NOT_RUNTIME_PUBLICATION'
-    || week.targetCalories !== 1703 || week.days?.length !== 7
+    || week.targetCalories !== (fixed1600 ? 1600 : 1703) || week.days?.length !== 7
+    || (fixed1600 && (week.calorieCorridor?.minimum !== 1550
+      || week.calorieCorridor?.maximum !== 1650
+      || week.nutritionBasis !== 'FIXED_REFERENCE_PER_100_G_WITH_SOURCE_OR_STAGING_EXACT'
+      || week.sourceWeek !== '1703-reference-week-rebalanced-v1.json'))
     || prior.contract !== 'potok-selected-prior-catalog-reference-v1'
     || prior.status !== 'AUTHORING_REFERENCE_ONLY_NOT_RUNTIME'
     || prior.source.sourceApproved !== false || prior.recipes?.length !== 5
@@ -46,20 +52,33 @@ export function auditRebalancedWeek(week, prior, selectedAudit) {
     for (const reason of recipe.owner_notes.matchAll(/PUBLICATION_BLOCKED:\s*([A-Z_]+)/g))
       publicationBlockers.push({recipeId:row.recipeId,reason:reason[1]});
   }
-  const counts = new Map();
+  const counts = new Map(), occurrences = new Map();
+  const proxyRecipes = new Set(selectedAudit.brandedProxyRecipes ?? []);
+  if (fixed1600 && !Array.isArray(selectedAudit.brandedProxyRecipes))
+    throw Error('MISSING_BRANDED_PROXY_EVIDENCE');
   const days = week.days.map((day,index) => {
     const ids = Object.values(day.slots);
     if (day.dayNumber !== index+1 || Object.keys(day.slots).sort().join(',') !== 'breakfast,dinner,lunch,snack'
       || ids.length !== 4 || new Set(ids).size !== 4 || ids.some(id => !nutrition.has(id)))
       throw Error(`INVALID_DAY:${day.dayNumber}`);
     if (ids.some(id => excluded.has(id))) throw Error(`DEFAULT_EXCLUDED_RECIPE:${day.dayNumber}`);
-    for (const id of ids) counts.set(id,(counts.get(id) ?? 0)+1);
+    if (fixed1600 && ids.some(id => proxyRecipes.has(id)))
+      throw Error(`BRANDED_PROXY_DEFAULT_RECIPE:${day.dayNumber}`);
+    for (const id of ids) {
+      counts.set(id,(counts.get(id) ?? 0)+1);
+      occurrences.set(id,[...(occurrences.get(id) ?? []),day.dayNumber]);
+    }
     const totals = Object.fromEntries(fields.map(key => [key, round(ids.reduce((sum,id) => sum+nutrition.get(id)[key],0))]));
     totals.availableCarbs = round(totals.totalCarbs-totals.fiber);
+    if (fixed1600 && (totals.calories < week.calorieCorridor.minimum
+      || totals.calories > week.calorieCorridor.maximum))
+      throw Error(`FIXED_REFERENCE_TARGET_OUT_OF_RANGE:${day.dayNumber}`);
     return {dayNumber:day.dayNumber,referenceNutrition:totals,
       differenceFromTarget:round(totals.calories-week.targetCalories)};
   });
   if ([...counts.values()].some(count => count > 2)) throw Error('EXACT_RECIPE_REPEAT_EXCEEDED');
+  if (fixed1600 && [...occurrences.values()].some(days => days.length === 2 && days[1] !== days[0]+1))
+    throw Error('TWO_DAY_BATCH_NOT_ADJACENT');
   return {status:'REFERENCE_ONLY_NOT_RUNTIME_VALIDATED',sourceChecks,publicationBlockers,days,
     recipeCounts:Object.fromEntries([...counts].sort()),publishable:false};
 }
