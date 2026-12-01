@@ -6,7 +6,7 @@ const root = new URL('../../docs/premium/drafts/starter-catalog/', import.meta.u
 const fields = ['calories', 'protein', 'fat', 'totalCarbs', 'fiber'];
 const round = value => Math.round(value * 1000) / 1000;
 
-export function auditRebalancedWeek(week, prior, selectedAudit) {
+export function auditRebalancedWeek(week, prior, selectedAudit, fixedCatalog = null) {
   const fixed1600 = week.contract === 'potok-1600-fixed-reference-week-v1';
   if ((!fixed1600 && week.contract !== 'potok-1703-reference-week-rebalanced-v1')
     || week.publicationEligible !== false
@@ -25,7 +25,16 @@ export function auditRebalancedWeek(week, prior, selectedAudit) {
   if (!Array.isArray(selectedAudit.defaultExcludedRecipes) || !Array.isArray(optional)
     || new Set(optional).size !== optional.length || excluded.size !== optional.length
     || optional.some(id => !excluded.has(id))) throw Error('INVALID_OPTIONAL_CHOICES');
+  if (fixed1600 && (fixedCatalog?.contract !== 'potok-selected-fixed-average-catalog-v1'
+    || fixedCatalog.status !== 'AUTHORING_FIXED_REFERENCE_NOT_RUNTIME_PUBLICATION'
+    || fixedCatalog.recipes?.length !== 18)) throw Error('MISSING_FIXED_REFERENCE_CATALOG');
   const nutrition = new Map(selectedAudit.recipeReferenceChecks.map(row => [row.recipeId,row.selectedPerServing]));
+  const fixedRecipes = new Map(fixedCatalog?.recipes?.map(recipe => [recipe.recipeId,recipe]) ?? []);
+  if (fixed1600 && (fixedRecipes.size !== 18 || selectedAudit.recipeReferenceChecks.some(row => {
+    const saved = fixedRecipes.get(row.recipeId)?.referencePerServing;
+    return !saved || ['calories','protein','fat','availableCarbs','fiber']
+      .some(key => saved[key] !== row.selectedPerServing[key]);
+  }))) throw Error('FIXED_REFERENCE_SOURCE_DRIFT');
   const sourceChecks = [], publicationBlockers = [];
   for (const row of prior.recipes) {
     const recipe = row.sourceRecipe;
@@ -64,6 +73,8 @@ export function auditRebalancedWeek(week, prior, selectedAudit) {
     if (ids.some(id => excluded.has(id))) throw Error(`DEFAULT_EXCLUDED_RECIPE:${day.dayNumber}`);
     if (fixed1600 && ids.some(id => proxyRecipes.has(id)))
       throw Error(`BRANDED_PROXY_DEFAULT_RECIPE:${day.dayNumber}`);
+    if (fixed1600 && ids.some(id => fixedRecipes.has(id) && fixedRecipes.get(id).defaultWeekEligible !== true))
+      throw Error(`FIXED_REFERENCE_DEFAULT_EXCLUDED:${day.dayNumber}`);
     for (const id of ids) {
       counts.set(id,(counts.get(id) ?? 0)+1);
       occurrences.set(id,[...(occurrences.get(id) ?? []),day.dayNumber]);
@@ -88,13 +99,13 @@ export async function auditRebalancedWeekFromFiles(weekOverride,priorOverride) {
     'evidence/oat-source-adaptations.json','evidence/fruit-and-broccoli-source-candidates.json',
     'evidence/oat-reference-nutrition-candidates.json','evidence/beef_patties_roasted_carrot-nutrition.json',
     '1703-control-week-recovered-v1.json','1703-reference-week-rebalanced-v1.json',
-    'evidence/selected-prior-catalog-reference.json'];
-  const [catalog,master,oats,fruit,oatCandidates,beef,original,week,prior] = await Promise.all(
+    'evidence/selected-prior-catalog-reference.json','fixed-average-selected-catalog-v1.json'];
+  const [catalog,master,oats,fruit,oatCandidates,beef,original,week,prior,fixedCatalog] = await Promise.all(
     files.map(async file => JSON.parse(await readFile(new URL(file,root),'utf8'))));
   const retained = {packageData:JSON.parse(await readFile(new URL('../../retained-sources/p5-03b/source-package-v1.json',root),'utf8')),
     sourceText:await readFile(new URL('../../retained-sources/p5-03b/oats-usda-sr28-08120.txt',root),'utf8')};
   return auditRebalancedWeek(weekOverride ?? week,priorOverride ?? prior,
-    auditSelectedSources(catalog,master,oats,fruit,retained,oatCandidates,beef,original));
+    auditSelectedSources(catalog,master,oats,fruit,retained,oatCandidates,beef,original),fixedCatalog);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
