@@ -157,7 +157,9 @@
           "weightG": 300,
           "foodNutritionRevision": "89edf89b-3751-4997-85f7-a0fcd7aa07a5"
         }
-      ]
+      ],
+      "defaultWeekEligible": false,
+      "optionalChoiceEligible": true
     },
     {
       "recipeId": "buckwheat_chicken_liver",
@@ -385,7 +387,9 @@
           "weightG": 2,
           "foodNutritionRevision": "bad490ad-05da-4b3a-921d-330c3116bc91"
         }
-      ]
+      ],
+      "defaultWeekEligible": false,
+      "optionalChoiceEligible": true
     },
     {
       "recipeId": "beef_patties_roasted_carrot",
