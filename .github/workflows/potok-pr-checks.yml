@@ -85,3 +85,13 @@ jobs:
             scripts/contracts/starter-catalog-source-coverage.test.mjs \
             scripts/contracts/starter-catalog-rebalanced-week.test.mjs \
             scripts/contracts/control-week-catalog-readiness.test.mjs
+
+      - name: Main app generation release gate
+        run: npx --no-install tsx --test src/services/__tests__/generationAvailabilityV2.test.ts
+
+      - name: Disabled runtime and readback boundary
+        run: |
+          npx --no-install tsx --test \
+            src/services/__tests__/generationRequestFlowV2.integration.test.ts \
+            src/services/__tests__/generationPlanReadbackV2.test.ts \
+            scripts/contracts/adaptive-nutrition-edge-http-v2.test.ts
