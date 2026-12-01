@@ -11,9 +11,10 @@ const selected = await auditRebalancedWeekFromFiles();
 test('seven authoring days use earlier recipes, each at most twice, without the fifth-day deficit', () => {
   assert.equal(selected.days.length,7);
   assert.deepEqual(selected.days.map(d => Math.round(d.referenceNutrition.calories*10)/10),
-    [1700.1,1700.1,1656,1706,1699.2,1693.7,1686.8]);
+    [1700.1,1700.1,1673,1706,1699.2,1693.7,1686.8]);
   assert.ok(selected.days.every(d => d.differenceFromTarget >= -50 && d.differenceFromTarget <= 50));
   assert.ok(Object.values(selected.recipeCounts).every(count => count <= 2));
+  assert.deepEqual(week.optionalChoices,['salmon_brown_rice','salmon_frozen_spinach']);
   assert.equal(selected.publishable,false);
   assert.equal(selected.status,'REFERENCE_ONLY_NOT_RUNTIME_VALIDATED');
   assert.ok(selected.sourceChecks.every(x => x.canonical === false));
@@ -37,4 +38,13 @@ test('rejects extra repeats and a substituted missing recipe', async () => {
   const unknown = structuredClone(week);
   unknown.days[0].slots.breakfast = 'missing_recipe';
   await assert.rejects(auditRebalancedWeekFromFiles(unknown,prior),/INVALID_DAY/);
+});
+
+test('salmon cannot re-enter default days or disappear from optional choices', async () => {
+  const withSalmon = structuredClone(week);
+  withSalmon.days[2].slots.lunch = 'salmon_brown_rice';
+  await assert.rejects(auditRebalancedWeekFromFiles(withSalmon,prior),/DEFAULT_EXCLUDED_RECIPE/);
+  const missingChoice = structuredClone(week);
+  missingChoice.optionalChoices.pop();
+  await assert.rejects(auditRebalancedWeekFromFiles(missingChoice,prior),/INVALID_OPTIONAL_CHOICES/);
 });
