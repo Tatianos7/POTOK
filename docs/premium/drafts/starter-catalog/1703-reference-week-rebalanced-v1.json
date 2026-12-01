@@ -4,7 +4,7 @@
   "targetCalories": 1703,
   "sourceWeek": "1703-control-week-recovered-v1.json",
   "additionalSource": "evidence/selected-prior-catalog-reference.json",
-  "note": "Previously selected recipes and five recipes from the prior 132-recipe authoring catalog. Reference ingredient calculations only. No approved target corridor, canonical nutrition, meal-family metadata, publication eligibility, or live generator result is asserted.",
+  "note": "Previously selected recipes and five recipes from the prior 132-recipe authoring catalog. Day 3 uses existing non-salmon sources; salmon is optional only. Calories use reviewed authoring references, except the already selected 15% beef revision. No canonical nutrition for all ingredients, publication eligibility, or live generator result is asserted.",
   "days": [
     {
       "dayNumber": 1,
@@ -27,8 +27,8 @@
     {
       "dayNumber": 3,
       "slots": {
-        "breakfast": "wholegrain_toast_egg_avocado",
-        "lunch": "salmon_brown_rice",
+        "breakfast": "cottage_cheese_pear",
+        "lunch": "lean_beef_quinoa_vegetables",
         "dinner": "turkey_meatballs_rice",
         "snack": "tvorog_fresh_apricot"
       }
@@ -70,5 +70,9 @@
       }
     }
   ],
-  "publicationEligible": false
+  "publicationEligible": false,
+  "optionalChoices": [
+    "salmon_brown_rice",
+    "salmon_frozen_spinach"
+  ]
 }
