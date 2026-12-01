@@ -163,6 +163,8 @@ export function auditSelectedSources(catalog, master, oats, fruitCandidates, ret
   return {masterRecipes: masterById.size, oatDrafts: oatsById.size, unresolvedRows: unresolved.length,
     unresolvedNames: new Set(unresolved.map(row => row.name)).size, missingNutritionSource,
     referenceCandidates, referenceGroups,
+    brandedProxyRecipes: oats.recipes.filter(recipe => recipe.calculatedReferenceNutritionPerServing?.brandedReferenceProxies?.length > 0)
+      .map(recipe => recipe.recipeId),
     sourceProfileConflicts: [...sourceProfileVariants].filter(([, variants]) => variants.size > 1).map(([name]) => name),
     defaultExcludedRecipes: catalog.recipes.filter(recipe => recipe.defaultWeekEligible === false).map(recipe => recipe.recipeId),
     candidateDrift, recipeReferenceChecks, selectedWeekDays, publishable: false};
