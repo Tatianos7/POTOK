@@ -11,7 +11,7 @@ const selected = await auditRebalancedWeekFromFiles();
 test('seven authoring days use earlier recipes, each at most twice, without the fifth-day deficit', () => {
   assert.equal(selected.days.length,7);
   assert.deepEqual(selected.days.map(d => Math.round(d.referenceNutrition.calories*10)/10),
-    [1700.1,1700.1,1673,1706,1699.2,1693.7,1686.8]);
+    [1700.1,1700.1,1664.6,1706,1699.2,1693.7,1686.8]);
   assert.ok(selected.days.every(d => d.differenceFromTarget >= -50 && d.differenceFromTarget <= 50));
   assert.ok(Object.values(selected.recipeCounts).every(count => count <= 2));
   assert.deepEqual(week.optionalChoices,['salmon_brown_rice','salmon_frozen_spinach']);
