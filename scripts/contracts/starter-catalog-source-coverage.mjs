@@ -150,6 +150,7 @@ export function auditSelectedSources(catalog, master, oats, fruitCandidates, ret
     unresolvedNames: new Set(unresolved.map(row => row.name)).size, missingNutritionSource,
     referenceCandidates,
     sourceProfileConflicts: [...sourceProfileVariants].filter(([, variants]) => variants.size > 1).map(([name]) => name),
+    defaultExcludedRecipes: catalog.recipes.filter(recipe => recipe.defaultWeekEligible === false).map(recipe => recipe.recipeId),
     candidateDrift, recipeReferenceChecks, selectedWeekDays, publishable: false};
 }
 
