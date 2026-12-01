@@ -68,3 +68,40 @@ test('the oats remain source adaptations with no copied nutrition after changing
   candidate.recipes[0].potokIngredientRows[0].weightG = 100;
   assert.throws(() => audit(candidate), /INVALID_OAT_ADAPTATION/);
 });
+
+
+test('fixed average catalog pins 18 source calculations without treating unknown fiber as zero', async () => {
+  const snapshot = JSON.parse(await readFile(new URL('fixed-average-selected-catalog-v1.json',root),'utf8'));
+  const current = audit();
+  assert.equal(snapshot.contract,'potok-selected-fixed-average-catalog-v1');
+  assert.equal(snapshot.status,'AUTHORING_FIXED_REFERENCE_NOT_RUNTIME_PUBLICATION');
+  assert.equal(snapshot.workbookSha256,catalog.workbookSha256);
+  assert.equal(snapshot.recipes.length,18);
+  const checks = new Map(current.recipeReferenceChecks.map(row => [row.recipeId,row.selectedPerServing]));
+  const references = new Map(current.referenceCandidates.map(row => [row.ingredientId,row]));
+  for (const recipe of snapshot.recipes) {
+    const original = catalog.recipes.find(row => row.recipeId === recipe.recipeId);
+    assert.ok(original);
+    assert.equal(recipe.servings,original.servings);
+    assert.equal(recipe.ingredients.length,original.ingredients.length);
+    const values = checks.get(recipe.recipeId);
+    assert.deepEqual(recipe.referencePerServing,{
+      calories:values.calories,protein:values.protein,fat:values.fat,
+      availableCarbs:values.availableCarbs,fiber:values.fiber,
+    });
+    for (const ingredient of recipe.ingredients) {
+      const row = original.ingredients.find(item => item.id === ingredient.rowId);
+      assert.ok(row);
+      assert.equal(ingredient.weightG,row.weightG);
+      assert.equal(ingredient.existingNutritionRevision,row.foodNutritionRevision);
+      const reference = references.get(ingredient.rowId);
+      assert.deepEqual(ingredient.referencePer100g,reference?.per100g ?? null);
+      assert.equal(ingredient.referenceSourceNote,reference?.sourceNote ?? null);
+    }
+  }
+  assert.deepEqual(snapshot.recipes.filter(recipe => !recipe.defaultWeekEligible).map(recipe => recipe.recipeId),
+    ['salmon_brown_rice','salmon_frozen_spinach','wholegrain_turkey_cucumber_sandwich',
+      'ref_2000_lemon_poppy_seed_overnight_oats','wholegrain_toast_egg_avocado']);
+  assert.equal(snapshot.recipes.find(recipe => recipe.recipeId === 'beef_patties_roasted_carrot')
+    .referencePerServing.calories,469.2);
+});
