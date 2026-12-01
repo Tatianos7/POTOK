@@ -20,10 +20,10 @@ test('all selected recipes have an identified source; only reference nutrition i
   assert.equal(result.oatDrafts, 2);
   assert.equal(result.recipeReferenceChecks.length, 18);
   assert.ok(result.recipeReferenceChecks.filter(row => 'matchesRoundedReference' in row).every(row => row.matchesRoundedReference));
-  assert.equal(result.unresolvedRows, 56);
-  assert.equal(result.unresolvedNames, 42);
+  assert.equal(result.unresolvedRows, 55);
+  assert.equal(result.unresolvedNames, 41);
   assert.equal(result.missingNutritionSource.length, 0);
-  assert.equal(result.referenceCandidates.length, 56);
+  assert.equal(result.referenceCandidates.length, 55);
   assert.ok(result.recipeReferenceChecks.filter(row => 'complete' in row).every(row => row.complete));
   const beef = result.recipeReferenceChecks.find(row => row.recipeId === 'beef_patties_roasted_carrot');
   assert.equal(beef.calculatedReferencePerServing.calories,410.7);
@@ -32,6 +32,7 @@ test('all selected recipes have an identified source; only reference nutrition i
   assert.ok(result.referenceCandidates.every(row => row.status === 'REFERENCE_ONLY_NO_CANONICAL_REVISION'));
   assert.deepEqual(result.sourceProfileConflicts, ['Хлеб цельнозерновой']);
   assert.deepEqual(result.candidateDrift, [{ingredientId: 'cottage_cheese_pear_ing_02', field: 'totalCarbs', master: 15.2, candidate: 15.23}]);
+  assert.deepEqual(result.defaultExcludedRecipes, ['salmon_brown_rice', 'salmon_frozen_spinach']);
   assert.equal(result.publishable, false);
 });
 
