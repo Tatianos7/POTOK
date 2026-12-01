@@ -1,0 +1,2357 @@
+{
+  "contract": "potok-selected-recipe-master-evidence-v1",
+  "status": "SOURCE_SNAPSHOT_NOT_PUBLICATION",
+  "workbookSha256": "9986a8212872acd9c55849cdc8b6a8904ae508e3a815f85531b5ad16a59ec8f5",
+  "recipes": [
+    {
+      "recipe": {
+        "recipe_id": "beef_patties_roasted_carrot",
+        "status": "READY_FOR_REVIEW",
+        "name_ru": "Говяжьи котлеты с запечённой морковью",
+        "name_en": "beef_patties_with_roasted_carrots",
+        "description_ru": "Две простые котлеты из нежирного говяжьего фарша с запечённой морковью; без яйца, хлеба и соуса.",
+        "servings": 2,
+        "total_weight_g": null,
+        "serving_weight_g": null,
+        "prep_time_min": 10,
+        "cook_time_min": 30,
+        "total_time_min": 40,
+        "difficulty": "EASY",
+        "meal_type_primary": "LUNCH",
+        "diet_style": "HIGH_PROTEIN",
+        "cuisine": "INTERNATIONAL",
+        "ref_kcal_per_serving": 410.7,
+        "ref_protein_g": 32.3,
+        "ref_fat_g": 20.6,
+        "ref_carbs_g": 24,
+        "ref_fiber_g": 7,
+        "source_type": "ADAPTED",
+        "source_note": "Evidence: University of Illinois Extension — Beef Burger and Vegetable Dinner: https://eat-move-save.extension.illinois.edu/eat/recipes/beef-burger-and-vegetable-dinner (accessed 2026-09-25) | Blue Apron — beef patties with roasted carrots recipe card: https://media.blueapron.com/culinary/recipe/47128/recipe_card/0824b64ef8fb940a07ee33a3256bba94.pdf (accessed 2026-09-25). POTOK formulation and wording are original. Nutrition uses explicit raw/dry ingredient bases. References are REVIEWED_REFERENCE only, not canonical. Full recipe divided by 2; rounded to 0.1. accessibility_review=COMMON_RU_RETAIL. PUBLICATION_BLOCKED: exact retail fat percentage/product, cooked yields and canonical identities require test-cooking/review; 90/10 is nutrition evidence only.",
+        "owner_notes": "[REQUIRES_TEST_COOK] READY_FOR_OWNER_REVIEW; not APPROVED; not TEST_COOKED; not canonical-ready. total_weight_g and serving_weight_g intentionally NULL pending measured yield. Raw patty mixture 301 g → 2 × approximately 150.5 g; no egg, breadcrumbs, milk, onion or sauce; 90/10 is reference only. accessibility_review=COMMON_RU_RETAIL. Goal-profile candidates: HIGH_PROTEIN / CUT / MAINTENANCE. Canonical status UNRESOLVED; no food_stable_id/canonical UUID/runtime UUID/recipe revision UUID assigned. PUBLICATION_BLOCKED: exact retail fat percentage/product, cooked yields and canonical identities require test-cooking/review; 90/10 is nutrition evidence only.",
+        "validation_status": "NEEDS_REVIEW"
+      },
+      "ingredients": [
+        {
+          "ingredient_row_id": "beef_patties_roasted_carrot_ing_01",
+          "recipe_id": "beef_patties_roasted_carrot",
+          "sort_order": 1,
+          "ingredient_name_ru": "Говяжий фарш нежирный",
+          "ingredient_name_en": "lean_ground_beef",
+          "amount": 300,
+          "unit": "G",
+          "weight_g": 300,
+          "optional": false,
+          "preparation_note": "сырой нежирный говяжий фарш; generic recipe-facing name",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "90% lean / 10% fat is REVIEWED_REFERENCE only; do not require a package labelled 90/10. REVIEWED_REFERENCE FDC 23562 RAW GROUND BEEF 90% LEAN 10% FAT PROXY; на 100 г: 176 ккал; Б 20 г; Ж 10 г; У 0 г; клетчатка 0 г. Authoring basis only; not canonical."
+        },
+        {
+          "ingredient_row_id": "beef_patties_roasted_carrot_ing_02",
+          "recipe_id": "beef_patties_roasted_carrot",
+          "sort_order": 2,
+          "ingredient_name_ru": "Морковь",
+          "ingredient_name_en": "carrot",
+          "amount": 500,
+          "unit": "G",
+          "weight_g": 500,
+          "optional": false,
+          "preparation_note": "сырой съедобный вес; одинаковые брусочки",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE FDC 170393 RAW CARROT; на 100 г: 41 ккал; Б 0.93 г; Ж 0.24 г; У 9.58 г; клетчатка 2.8 г. Authoring basis only; not canonical."
+        },
+        {
+          "ingredient_row_id": "beef_patties_roasted_carrot_ing_03",
+          "recipe_id": "beef_patties_roasted_carrot",
+          "sort_order": 3,
+          "ingredient_name_ru": "Масло оливковое",
+          "ingredient_name_en": "olive_oil",
+          "amount": 10,
+          "unit": "G",
+          "weight_g": 10,
+          "optional": false,
+          "preparation_note": "точный total: 7 г морковь + 3 г котлеты",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE FDC 171413 OLIVE OIL; на 100 г: 884 ккал; Б 0 г; Ж 100 г; У 0 г; клетчатка 0 г. Authoring basis only; not canonical."
+        },
+        {
+          "ingredient_row_id": "beef_patties_roasted_carrot_ing_04",
+          "recipe_id": "beef_patties_roasted_carrot",
+          "sort_order": 4,
+          "ingredient_name_ru": "Соль",
+          "ingredient_name_en": "salt",
+          "amount": 2,
+          "unit": "G",
+          "weight_g": 2,
+          "optional": false,
+          "preparation_note": "точный total",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE SODIUM CHLORIDE ZERO-MACRO AUTHORING BASIS; на 100 г: 0 ккал; Б 0 г; Ж 0 г; У 0 г; клетчатка 0 г. Authoring basis only; not canonical."
+        }
+      ],
+      "steps": [
+        {
+          "step_id": "beef_patties_roasted_carrot_step_01",
+          "recipe_id": "beef_patties_roasted_carrot",
+          "step_number": 1,
+          "instruction_ru": "Разогреть духовку до 210°C. Нарезать 500 г моркови одинаковыми брусочками, смешать с ровно 7 г масла и 1 г соли; запекать около 25–30 минут, один раз перевернуть.",
+          "duration_min": null,
+          "temperature_c": null,
+          "notes": null
+        },
+        {
+          "step_id": "beef_patties_roasted_carrot_step_02",
+          "recipe_id": "beef_patties_roasted_carrot",
+          "step_number": 2,
+          "instruction_ru": "Осторожно смешать 300 г нежирного говяжьего фарша только с 1 г соли. Сырая смесь котлет — 301 г; не добавлять лук, яйцо, сухари, молоко или жидкость.",
+          "duration_min": null,
+          "temperature_c": null,
+          "notes": null
+        },
+        {
+          "step_id": "beef_patties_roasted_carrot_step_03",
+          "recipe_id": "beef_patties_roasted_carrot",
+          "step_number": 3,
+          "instruction_ru": "Сформовать ровно 2 котлеты, ориентир 150,5 г каждая. Использовать оставшиеся 3 г масла на антипригарной сковороде.",
+          "duration_min": null,
+          "temperature_c": null,
+          "notes": null
+        },
+        {
+          "step_id": "beef_patties_roasted_carrot_step_04",
+          "recipe_id": "beef_patties_roasted_carrot",
+          "step_number": 4,
+          "instruction_ru": "Готовить котлеты с двух сторон до температуры в центре минимум 71°C; кратко дать отдохнуть. Не добавлять соус или масло.",
+          "duration_min": null,
+          "temperature_c": null,
+          "notes": null
+        },
+        {
+          "step_id": "beef_patties_roasted_carrot_step_05",
+          "recipe_id": "beef_patties_roasted_carrot",
+          "step_number": 5,
+          "instruction_ru": "Взвесить отдельно две готовые котлеты и морковь; одна котлета и половина моркови образуют порцию.",
+          "duration_min": null,
+          "temperature_c": null,
+          "notes": null
+        }
+      ],
+      "tags": [
+        {
+          "recipe_id": "beef_patties_roasted_carrot",
+          "tag_type": "MEAL",
+          "tag_value": "LUNCH",
+          "notes": null
+        },
+        {
+          "recipe_id": "beef_patties_roasted_carrot",
+          "tag_type": "FEATURE",
+          "tag_value": "HIGH_PROTEIN",
+          "notes": null
+        }
+      ]
+    },
+    {
+      "recipe": {
+        "recipe_id": "buckwheat_chicken_liver",
+        "status": "READY_FOR_REVIEW",
+        "name_ru": "Гречка с куриной печенью",
+        "name_en": "buckwheat_with_chicken_liver",
+        "description_ru": "Рассыпчатая гречка с полностью приготовленной куриной печенью и луком; печень взвешивается после удаления соединительной ткани.",
+        "servings": 2,
+        "total_weight_g": null,
+        "serving_weight_g": null,
+        "prep_time_min": 15,
+        "cook_time_min": 25,
+        "total_time_min": 40,
+        "difficulty": "EASY",
+        "meal_type_primary": "LUNCH",
+        "diet_style": "HIGH_PROTEIN",
+        "cuisine": "INTERNATIONAL",
+        "ref_kcal_per_serving": 448.5,
+        "ref_protein_g": 33.9,
+        "ref_fat_g": 14.3,
+        "ref_carbs_g": 48.7,
+        "ref_fiber_g": 6.9,
+        "source_type": "ADAPTED",
+        "source_note": "Culinary evidence: A Little Lunch — Buckwheat with Chicken Livers: https://alittlelunch.com/10005-buckwheat-with-chicken-liver.html (accessed 2026-09-25) | Povar.ru — Гречка с куриной печенью: https://povar.ru/recipes/grechka_s_kurinoi_pecheniu-72869.html (accessed 2026-09-25) | USDA FSIS — Chicken Liver: https://www.fsis.usda.gov/ChickenLiver (accessed 2026-09-25). POTOK formulation and wording are original. Nutrition states/bases are explicit. USDA profiles are REVIEWED_REFERENCE only and not canonical. Full recipe divided by 2; rounded to 0.1. Finished yield remains unmeasured. PUBLICATION_BLOCKED: exact liver product/source, canonical identity and reviewed organ-meat metadata/product policy remain unresolved; no clinical frequency rule is inferred.",
+        "owner_notes": "[REQUIRES_TEST_COOK] READY_FOR_OWNER_REVIEW; not APPROVED; not TEST_COOKED; not canonical-ready. total_weight_g and serving_weight_g intentionally NULL pending measured yield. Goal-profile candidates: HIGH_PROTEIN / MAINTENANCE / HIGH_CARB. Canonical status remains UNRESOLVED; no food_stable_id/canonical UUID/runtime UUID/recipe revision UUID assigned. PUBLICATION_BLOCKED: exact liver product/source, canonical identity and reviewed organ-meat metadata/product policy remain unresolved; no clinical frequency rule is inferred.",
+        "validation_status": "NEEDS_REVIEW"
+      },
+      "ingredients": [
+        {
+          "ingredient_row_id": "buckwheat_chicken_liver_ing_01",
+          "recipe_id": "buckwheat_chicken_liver",
+          "sort_order": 1,
+          "ingredient_name_ru": "Печень куриная",
+          "ingredient_name_en": "raw_chicken_liver",
+          "amount": 300,
+          "unit": "G",
+          "weight_g": 300,
+          "optional": false,
+          "preparation_note": "сырой съедобный вес ПОСЛЕ удаления видимой соединительной, повреждённой и bile-stained ткани; обсушить",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "Must reach at least 74°C throughout; exterior colour is not authority. REVIEWED_REFERENCE FDC 171060 RAW CHICKEN LIVER; на 100 г: 119 ккал; Б 16.92 г; Ж 4.83 г; У 0.73 г; клетчатка 0 г. Authoring basis only; not canonical."
+        },
+        {
+          "ingredient_row_id": "buckwheat_chicken_liver_ing_02",
+          "recipe_id": "buckwheat_chicken_liver",
+          "sort_order": 2,
+          "ingredient_name_ru": "Крупа гречневая",
+          "ingredient_name_en": "buckwheat_groats",
+          "amount": 120,
+          "unit": "G",
+          "weight_g": 120,
+          "optional": false,
+          "preparation_note": "сухой вес; промыть и дать воде стечь",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE FDC 170286; на 100 г: 343 ккал; Б 13.25 г; Ж 3.4 г; У 71.5 г; клетчатка 10 г. Authoring basis only; not canonical."
+        },
+        {
+          "ingredient_row_id": "buckwheat_chicken_liver_ing_03",
+          "recipe_id": "buckwheat_chicken_liver",
+          "sort_order": 3,
+          "ingredient_name_ru": "Лук репчатый",
+          "ingredient_name_en": "onion",
+          "amount": 100,
+          "unit": "G",
+          "weight_g": 100,
+          "optional": false,
+          "preparation_note": "сырой съедобный вес; тонкие ломтики",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE USDA SR RAW ONION; на 100 г: 40 ккал; Б 1.1 г; Ж 0.1 г; У 9.34 г; клетчатка 1.7 г. Authoring basis only; not canonical."
+        },
+        {
+          "ingredient_row_id": "buckwheat_chicken_liver_ing_04",
+          "recipe_id": "buckwheat_chicken_liver",
+          "sort_order": 4,
+          "ingredient_name_ru": "Масло оливковое",
+          "ingredient_name_en": "olive_oil",
+          "amount": 10,
+          "unit": "G",
+          "weight_g": 10,
+          "optional": false,
+          "preparation_note": "точный total для сковороды",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE FDC 171413; на 100 г: 884 ккал; Б 0 г; Ж 100 г; У 0 г; клетчатка 0 г. Authoring basis only; not canonical."
+        },
+        {
+          "ingredient_row_id": "buckwheat_chicken_liver_ing_05",
+          "recipe_id": "buckwheat_chicken_liver",
+          "sort_order": 5,
+          "ingredient_name_ru": "Вода",
+          "ingredient_name_en": "water",
+          "amount": 240,
+          "unit": "ML",
+          "weight_g": 240,
+          "optional": false,
+          "preparation_note": "точная absorption liquid для гречки; не сливать",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE WATER ZERO-NUTRITION AUTHORING BASIS; на 100 г: 0 ккал; Б 0 г; Ж 0 г; У 0 г; клетчатка 0 г. Authoring basis only; not canonical."
+        },
+        {
+          "ingredient_row_id": "buckwheat_chicken_liver_ing_06",
+          "recipe_id": "buckwheat_chicken_liver",
+          "sort_order": 6,
+          "ingredient_name_ru": "Соль",
+          "ingredient_name_en": "salt",
+          "amount": 2,
+          "unit": "G",
+          "weight_g": 2,
+          "optional": false,
+          "preparation_note": "точный total; добавить к печени в конце",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE SODIUM CHLORIDE ZERO-MACRO AUTHORING BASIS; на 100 г: 0 ккал; Б 0 г; Ж 0 г; У 0 г; клетчатка 0 г. Authoring basis only; not canonical."
+        }
+      ],
+      "steps": [
+        {
+          "step_id": "buckwheat_chicken_liver_step_01",
+          "recipe_id": "buckwheat_chicken_liver",
+          "step_number": 1,
+          "instruction_ru": "Промыть 120 г сухой гречки. Добавить ровно 240 мл воды, довести до кипения, накрыть и готовить на слабом огне 15–18 минут до впитывания; оставить под крышкой.",
+          "duration_min": 23,
+          "temperature_c": null,
+          "notes": "Do not drain."
+        },
+        {
+          "step_id": "buckwheat_chicken_liver_step_02",
+          "recipe_id": "buckwheat_chicken_liver",
+          "step_number": 2,
+          "instruction_ru": "Осмотреть и зачистить печень; удалить видимую соединительную, повреждённую и bile-stained ткань. Обсушить и только затем взвесить ровно 300 г сырого съедобного продукта.",
+          "duration_min": null,
+          "temperature_c": null,
+          "notes": "Raw edible AFTER TRIM authority."
+        },
+        {
+          "step_id": "buckwheat_chicken_liver_step_03",
+          "recipe_id": "buckwheat_chicken_liver",
+          "step_number": 3,
+          "instruction_ru": "Разогреть ровно 10 г масла и готовить 100 г лука 4–5 минут до мягкости.",
+          "duration_min": 5,
+          "temperature_c": null,
+          "notes": null
+        },
+        {
+          "step_id": "buckwheat_chicken_liver_step_04",
+          "recipe_id": "buckwheat_chicken_liver",
+          "step_number": 4,
+          "instruction_ru": "Добавить печень одним слоем, переворачивать и готовить, пока каждый проверенный кусок не достигнет минимум 74°C внутри. Не определять готовность по внешнему цвету. Добавить 2 г соли в конце и снять без длительного пересушивания.",
+          "duration_min": null,
+          "temperature_c": null,
+          "notes": "Food thermometer required for review/test-cooking."
+        },
+        {
+          "step_id": "buckwheat_chicken_liver_step_05",
+          "recipe_id": "buckwheat_chicken_liver",
+          "step_number": 5,
+          "instruction_ru": "Смешать с гречкой или подать рядом, разделив на две порции. Не добавлять соус или скрытый гарнир.",
+          "duration_min": null,
+          "temperature_c": null,
+          "notes": null
+        }
+      ],
+      "tags": [
+        {
+          "recipe_id": "buckwheat_chicken_liver",
+          "tag_type": "MEAL",
+          "tag_value": "LUNCH",
+          "notes": null
+        },
+        {
+          "recipe_id": "buckwheat_chicken_liver",
+          "tag_type": "FEATURE",
+          "tag_value": "HIGH_PROTEIN",
+          "notes": null
+        }
+      ]
+    },
+    {
+      "recipe": {
+        "recipe_id": "chicken_bulgur_zucchini",
+        "status": "READY_FOR_REVIEW",
+        "name_ru": "Курица с булгуром и кабачком",
+        "name_en": "chicken_with_bulgur_and_zucchini",
+        "description_ru": "Кусочки куриной грудки с булгуром и кабачком; крупа готовится в отмеренной воде, без соуса.",
+        "servings": 2,
+        "total_weight_g": null,
+        "serving_weight_g": null,
+        "prep_time_min": 10,
+        "cook_time_min": 25,
+        "total_time_min": 35,
+        "difficulty": "EASY",
+        "meal_type_primary": "LUNCH",
+        "diet_style": "HIGH_PROTEIN",
+        "cuisine": "INTERNATIONAL",
+        "ref_kcal_per_serving": 489.1,
+        "ref_protein_g": 44.2,
+        "ref_fat_g": 10.3,
+        "ref_carbs_g": 57.8,
+        "ref_fiber_g": 10.3,
+        "source_type": "ADAPTED",
+        "source_note": "Culinary evidence: HelloFresh — Tuscan Chicken over Bulgur Pilaf: https://www.hellofresh.com/recipes/tuscan-chicken-over-bulgur-pilaf-603f9d1d30bbe00dec25b801 (accessed 2026-09-25) | Food.com — Zucchini-Aubergine Bulgur: https://www.food.com/recipe/zucchini-aubergine-bulgur-474278 (accessed 2026-09-25) | Taste Lab — Bulgur: https://www.tastelab.food/ingredients/bulgur (accessed 2026-09-25). POTOK formulation and wording are original. Nutrition bases are explicit raw edible meat/fish, dry grain and raw edible vegetables. USDA/NOAA profiles are REVIEWED_REFERENCE only and not canonical. Full recipe divided by 2; rounded to 0.1. Finished yield remains unmeasured.",
+        "owner_notes": "[REQUIRES_TEST_COOK] READY_FOR_OWNER_REVIEW; not APPROVED; not TEST_COOKED; not canonical-ready. total_weight_g and serving_weight_g intentionally NULL pending measured yield. Goal-profile candidates: HIGH_PROTEIN / MAINTENANCE / BULK / HIGH_CARB. Canonical status remains UNRESOLVED; no food_stable_id/canonical UUID/recipe revision UUID assigned.",
+        "validation_status": "NEEDS_REVIEW"
+      },
+      "ingredients": [
+        {
+          "ingredient_row_id": "chicken_bulgur_zucchini_ing_01",
+          "recipe_id": "chicken_bulgur_zucchini",
+          "sort_order": 1,
+          "ingredient_name_ru": "Грудка куриная без кожи",
+          "ingredient_name_en": "chicken_breast_skinless",
+          "amount": 300,
+          "unit": "G",
+          "weight_g": 300,
+          "optional": false,
+          "preparation_note": "сырой съедобный вес; boneless skinless; нарезать 2–3 см",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE FDC 171077; на 100 г: 120 ккал; Б 22.5 г; Ж 2.62 г; У 0 г; клетчатка 0 г. Authoring basis only; not canonical."
+        },
+        {
+          "ingredient_row_id": "chicken_bulgur_zucchini_ing_02",
+          "recipe_id": "chicken_bulgur_zucchini",
+          "sort_order": 2,
+          "ingredient_name_ru": "Булгур medium/coarse",
+          "ingredient_name_en": "bulgur_medium_coarse",
+          "amount": 140,
+          "unit": "G",
+          "weight_g": 140,
+          "optional": false,
+          "preparation_note": "сухой medium/coarse bulgur; промыть; hydration 2:1",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE FDC 170688; на 100 г: 342 ккал; Б 12.29 г; Ж 1.33 г; У 75.87 г; клетчатка 12.5 г. Authoring basis only; not canonical."
+        },
+        {
+          "ingredient_row_id": "chicken_bulgur_zucchini_ing_03",
+          "recipe_id": "chicken_bulgur_zucchini",
+          "sort_order": 3,
+          "ingredient_name_ru": "Кабачок с кожицей",
+          "ingredient_name_en": "zucchini_with_skin",
+          "amount": 300,
+          "unit": "G",
+          "weight_g": 300,
+          "optional": false,
+          "preparation_note": "сырой съедобный вес с кожицей; кубик 1.5 см",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE FDC 169291; на 100 г: 17 ккал; Б 1.21 г; Ж 0.32 г; У 3.11 г; клетчатка 1 г. Authoring basis only; not canonical."
+        },
+        {
+          "ingredient_row_id": "chicken_bulgur_zucchini_ing_04",
+          "recipe_id": "chicken_bulgur_zucchini",
+          "sort_order": 4,
+          "ingredient_name_ru": "Масло оливковое",
+          "ingredient_name_en": "olive_oil",
+          "amount": 10,
+          "unit": "G",
+          "weight_g": 10,
+          "optional": false,
+          "preparation_note": "точный total; разделить 5 г + 5 г",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE FDC 171413; на 100 г: 884 ккал; Б 0 г; Ж 100 г; У 0 г; клетчатка 0 г. Authoring basis only; not canonical."
+        },
+        {
+          "ingredient_row_id": "chicken_bulgur_zucchini_ing_05",
+          "recipe_id": "chicken_bulgur_zucchini",
+          "sort_order": 5,
+          "ingredient_name_ru": "Вода",
+          "ingredient_name_en": "water",
+          "amount": 280,
+          "unit": "ML",
+          "weight_g": 280,
+          "optional": false,
+          "preparation_note": "точная absorption liquid для булгура; не сливать",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE WATER ZERO-NUTRITION AUTHORING BASIS; на 100 г: 0 ккал; Б 0 г; Ж 0 г; У 0 г; клетчатка 0 г. Authoring basis only; not canonical."
+        }
+      ],
+      "steps": [
+        {
+          "step_id": "chicken_bulgur_zucchini_step_01",
+          "recipe_id": "chicken_bulgur_zucchini",
+          "step_number": 1,
+          "instruction_ru": "Промыть 140 г сухого medium/coarse булгура, добавить ровно 280 мл воды, довести до кипения и готовить под крышкой 12–15 минут до впитывания; оставить на 5 минут.",
+          "duration_min": 20,
+          "temperature_c": null,
+          "notes": "TEST_COOKING_REQUIRED hydration; do not drain."
+        },
+        {
+          "step_id": "chicken_bulgur_zucchini_step_02",
+          "recipe_id": "chicken_bulgur_zucchini",
+          "step_number": 2,
+          "instruction_ru": "Обсушить и взвесить 300 г сырой куриной грудки без кожи; нарезать 2–3 см. Нарезать 300 г сырого кабачка кубиком 1.5 см.",
+          "duration_min": null,
+          "temperature_c": null,
+          "notes": "Raw edible authority."
+        },
+        {
+          "step_id": "chicken_bulgur_zucchini_step_03",
+          "recipe_id": "chicken_bulgur_zucchini",
+          "step_number": 3,
+          "instruction_ru": "Разогреть 5 г масла, готовить курицу 5–7 минут, затем переложить на чистую тарелку до финального соединения.",
+          "duration_min": 7,
+          "temperature_c": null,
+          "notes": null
+        },
+        {
+          "step_id": "chicken_bulgur_zucchini_step_04",
+          "recipe_id": "chicken_bulgur_zucchini",
+          "step_number": 4,
+          "instruction_ru": "Добавить оставшиеся 5 г масла и кабачок; готовить без крышки 6–8 минут до мягкости и испарения поверхностной жидкости.",
+          "duration_min": 8,
+          "temperature_c": null,
+          "notes": null
+        },
+        {
+          "step_id": "chicken_bulgur_zucchini_step_05",
+          "recipe_id": "chicken_bulgur_zucchini",
+          "step_number": 5,
+          "instruction_ru": "Вернуть курицу, довести до безопасной готовности, смешать с булгуром и прогреть 1–2 минуты. Не добавлять бульон или соус.",
+          "duration_min": 2,
+          "temperature_c": null,
+          "notes": null
+        }
+      ],
+      "tags": [
+        {
+          "recipe_id": "chicken_bulgur_zucchini",
+          "tag_type": "MEAL",
+          "tag_value": "LUNCH",
+          "notes": null
+        },
+        {
+          "recipe_id": "chicken_bulgur_zucchini",
+          "tag_type": "FEATURE",
+          "tag_value": "HIGH_PROTEIN",
+          "notes": null
+        }
+      ]
+    },
+    {
+      "recipe": {
+        "recipe_id": "cottage_cheese_apple_cinnamon",
+        "status": "READY_FOR_REVIEW",
+        "name_ru": "Творог с яблоком и корицей",
+        "name_en": "tvorog_with_apple_and_cinnamon",
+        "description_ru": "Творог 5% со свежим яблоком и молотой корицей без сахара и добавленной жидкости; одна порция.",
+        "servings": 1,
+        "total_weight_g": null,
+        "serving_weight_g": null,
+        "prep_time_min": 5,
+        "cook_time_min": 0,
+        "total_time_min": 5,
+        "difficulty": "EASY",
+        "meal_type_primary": "BREAKFAST",
+        "diet_style": "HIGH_PROTEIN",
+        "cuisine": "EUROPEAN",
+        "ref_kcal_per_serving": 340.5,
+        "ref_protein_g": 34.5,
+        "ref_fat_g": 10.3,
+        "ref_carbs_g": 30.1,
+        "ref_fiber_g": 5.4,
+        "source_type": "ADAPTED",
+        "source_note": "Culinary evidence: Food Network — Double-0 Cinnamon Apple Breakfast Bowl: https://www.foodnetwork.com/recipes/double-0-cinnamon-apple-breakfast-bowl-recipe-2200813 (accessed 2026-09-24) | Beyond Hunger — Apple Cinnamon Cottage Cheese Breakfast Bowl: https://www.gobeyondhunger.org/sites/default/files/resources/apple-cinnamon-cottage-cheese-bowl-2022.pdf (accessed 2026-09-24). POTOK formulation and wording are original. Nutrition basis: REVIEWED_REFERENCE only; provisional 5% tvorog profile is owner-approved for authoring, not canonical. Full recipe sum divided by 1; rounded to 0.1. Finished yield remains unmeasured.",
+        "owner_notes": "[REQUIRES_TEST_COOK] READY_FOR_OWNER_REVIEW; not APPROVED; not TEST_COOKED; not canonical-ready. total_weight_g and serving_weight_g intentionally NULL pending measured yield. Goal-profile candidates: WEIGHT_LOSS / CUT / MAINTENANCE. Canonical status remains UNRESOLVED; no food_stable_id/canonical UUID/recipe revision UUID assigned.",
+        "validation_status": "NEEDS_REVIEW"
+      },
+      "ingredients": [
+        {
+          "ingredient_row_id": "cottage_cheese_apple_cinnamon_ing_01",
+          "recipe_id": "cottage_cheese_apple_cinnamon",
+          "sort_order": 1,
+          "ingredient_name_ru": "Творог 5%",
+          "ingredient_name_en": "tvorog_5_percent",
+          "amount": 200,
+          "unit": "G",
+          "weight_g": 200,
+          "optional": false,
+          "preparation_note": "охлаждённый сухой/дренированный продукт; размять крупные зёрна ложкой",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE OWNER-APPROVED PROVISIONAL 5% TVOROG; provisional authoring profile approved by owner: 121 ккал; Б 17 г; Ж 5 г; У 1.8 г; клетчатка 0 г на 100 г. Not canonical; replace during canonical pass."
+        },
+        {
+          "ingredient_row_id": "cottage_cheese_apple_cinnamon_ing_02",
+          "recipe_id": "cottage_cheese_apple_cinnamon",
+          "sort_order": 2,
+          "ingredient_name_ru": "Яблоко",
+          "ingredient_name_en": "apple",
+          "amount": 180,
+          "unit": "G",
+          "weight_g": 180,
+          "optional": false,
+          "preparation_note": "свежее сырое съедобное яблоко после удаления сердцевины и плодоножки; кожицу сохранить; нарезать",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE FDC 171688; на 100 г: 52 ккал; Б 0.26 г; Ж 0.17 г; У 13.8 г; клетчатка 2.4 г. Не canonical."
+        },
+        {
+          "ingredient_row_id": "cottage_cheese_apple_cinnamon_ing_03",
+          "recipe_id": "cottage_cheese_apple_cinnamon",
+          "sort_order": 3,
+          "ingredient_name_ru": "Корица молотая",
+          "ingredient_name_en": "ground_cinnamon",
+          "amount": 2,
+          "unit": "G",
+          "weight_g": 2,
+          "optional": false,
+          "preparation_note": "равномерно распределить по яблоку и творогу",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE FDC 171320; на 100 г: 247 ккал; Б 3.99 г; Ж 1.24 г; У 80.6 г; клетчатка 53.1 г. Не canonical."
+        }
+      ],
+      "steps": [
+        {
+          "step_id": "cottage_cheese_apple_cinnamon_step_01",
+          "recipe_id": "cottage_cheese_apple_cinnamon",
+          "step_number": 1,
+          "instruction_ru": "Яблоко вымыть и обсушить, удалить сердцевину и плодоножку, затем взвесить 180 г съедобной части.",
+          "duration_min": null,
+          "temperature_c": null,
+          "notes": null
+        },
+        {
+          "step_id": "cottage_cheese_apple_cinnamon_step_02",
+          "recipe_id": "cottage_cheese_apple_cinnamon",
+          "step_number": 2,
+          "instruction_ru": "Нарезать свежее неочищенное яблоко небольшими кубиками.",
+          "duration_min": null,
+          "temperature_c": null,
+          "notes": "Яблоко используется свежим, не приготовленным."
+        },
+        {
+          "step_id": "cottage_cheese_apple_cinnamon_step_03",
+          "recipe_id": "cottage_cheese_apple_cinnamon",
+          "step_number": 3,
+          "instruction_ru": "Выложить 200 г охлаждённого творога 5% в миску и размять крупные зёрна.",
+          "duration_min": null,
+          "temperature_c": null,
+          "notes": null
+        },
+        {
+          "step_id": "cottage_cheese_apple_cinnamon_step_04",
+          "recipe_id": "cottage_cheese_apple_cinnamon",
+          "step_number": 4,
+          "instruction_ru": "Добавить яблоко, равномерно распределить 2 г молотой корицы и сразу подать.",
+          "duration_min": null,
+          "temperature_c": null,
+          "notes": "Сила корицы и фактическая plated mass требуют test-cooking."
+        }
+      ],
+      "tags": [
+        {
+          "recipe_id": "cottage_cheese_apple_cinnamon",
+          "tag_type": "MEAL",
+          "tag_value": "BREAKFAST",
+          "notes": null
+        },
+        {
+          "recipe_id": "cottage_cheese_apple_cinnamon",
+          "tag_type": "FEATURE",
+          "tag_value": "HIGH_PROTEIN",
+          "notes": null
+        }
+      ]
+    },
+    {
+      "recipe": {
+        "recipe_id": "cottage_cheese_pear",
+        "status": "READY_FOR_REVIEW",
+        "name_ru": "Творог с грушей",
+        "name_en": "tvorog_with_pear",
+        "description_ru": "Творог 5% со свежей грушей без сахара и добавленной жидкости; одна порция.",
+        "servings": 1,
+        "total_weight_g": null,
+        "serving_weight_g": null,
+        "prep_time_min": 5,
+        "cook_time_min": 0,
+        "total_time_min": 5,
+        "difficulty": "EASY",
+        "meal_type_primary": "BREAKFAST",
+        "diet_style": "HIGH_PROTEIN",
+        "cuisine": "EUROPEAN",
+        "ref_kcal_per_serving": 344.6,
+        "ref_protein_g": 34.6,
+        "ref_fat_g": 10.3,
+        "ref_carbs_g": 31,
+        "ref_fiber_g": 5.6,
+        "source_type": "ADAPTED",
+        "source_note": "Culinary evidence: American Liver Foundation — Pear with Cottage Cheese: https://liverfoundation.org/health-and-wellness/healthy-lifestyle/recipes/pear-with-cottage-cheese/ (accessed 2026-09-24) | American Diabetes Association — Pear and Cottage Cheese Toast: https://diabetesfoodhub.org/recipes/pear-and-cottage-cheese-toast (accessed 2026-09-24) | Almased — Pear and Nut Cottage Cheese: https://www.almased.co.uk/blog/detail/pear-and-nut-cottage-cheese (accessed 2026-09-24). POTOK formulation and wording are original. Nutrition basis: REVIEWED_REFERENCE only; provisional 5% tvorog profile is owner-approved for authoring, not canonical. Full recipe sum divided by 1; rounded to 0.1. Finished yield remains unmeasured.",
+        "owner_notes": "[REQUIRES_TEST_COOK] READY_FOR_OWNER_REVIEW; not APPROVED; not TEST_COOKED; not canonical-ready. total_weight_g and serving_weight_g intentionally NULL pending measured yield. Goal-profile candidates: WEIGHT_LOSS / CUT / MAINTENANCE. Canonical status remains UNRESOLVED; no food_stable_id/canonical UUID/recipe revision UUID assigned.",
+        "validation_status": "NEEDS_REVIEW"
+      },
+      "ingredients": [
+        {
+          "ingredient_row_id": "cottage_cheese_pear_ing_01",
+          "recipe_id": "cottage_cheese_pear",
+          "sort_order": 1,
+          "ingredient_name_ru": "Творог 5%",
+          "ingredient_name_en": "tvorog_5_percent",
+          "amount": 200,
+          "unit": "G",
+          "weight_g": 200,
+          "optional": false,
+          "preparation_note": "охлаждённый сухой/дренированный продукт; размять крупные зёрна ложкой",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE OWNER-APPROVED PROVISIONAL 5% TVOROG; provisional authoring profile approved by owner: 121 ккал; Б 17 г; Ж 5 г; У 1.8 г; клетчатка 0 г на 100 г. Not canonical; replace during canonical pass."
+        },
+        {
+          "ingredient_row_id": "cottage_cheese_pear_ing_02",
+          "recipe_id": "cottage_cheese_pear",
+          "sort_order": 2,
+          "ingredient_name_ru": "Груша",
+          "ingredient_name_en": "pear",
+          "amount": 180,
+          "unit": "G",
+          "weight_g": 180,
+          "optional": false,
+          "preparation_note": "сырой съедобный вес после удаления сердцевины и плодоножки; нарезать",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE FDC 169118; на 100 г: 57 ккал; Б 0.36 г; Ж 0.14 г; У 15.2 г; клетчатка 3.1 г. Не canonical."
+        }
+      ],
+      "steps": [
+        {
+          "step_id": "cottage_cheese_pear_step_01",
+          "recipe_id": "cottage_cheese_pear",
+          "step_number": 1,
+          "instruction_ru": "Грушу вымыть и обсушить, удалить сердцевину и плодоножку, затем взвесить 180 г съедобной части.",
+          "duration_min": null,
+          "temperature_c": null,
+          "notes": null
+        },
+        {
+          "step_id": "cottage_cheese_pear_step_02",
+          "recipe_id": "cottage_cheese_pear",
+          "step_number": 2,
+          "instruction_ru": "Нарезать грушу небольшими кубиками или тонкими ломтиками.",
+          "duration_min": null,
+          "temperature_c": null,
+          "notes": null
+        },
+        {
+          "step_id": "cottage_cheese_pear_step_03",
+          "recipe_id": "cottage_cheese_pear",
+          "step_number": 3,
+          "instruction_ru": "Выложить 200 г охлаждённого творога 5% в миску и размять крупные зёрна ложкой.",
+          "duration_min": null,
+          "temperature_c": null,
+          "notes": null
+        },
+        {
+          "step_id": "cottage_cheese_pear_step_04",
+          "recipe_id": "cottage_cheese_pear",
+          "step_number": 4,
+          "instruction_ru": "Добавить грушу и сразу подать без сахара и дополнительной жидкости.",
+          "duration_min": null,
+          "temperature_c": null,
+          "notes": "Сорт/спелость груши и фактическая plated mass требуют test-cooking."
+        }
+      ],
+      "tags": [
+        {
+          "recipe_id": "cottage_cheese_pear",
+          "tag_type": "MEAL",
+          "tag_value": "BREAKFAST",
+          "notes": null
+        },
+        {
+          "recipe_id": "cottage_cheese_pear",
+          "tag_type": "FEATURE",
+          "tag_value": "HIGH_PROTEIN",
+          "notes": null
+        }
+      ]
+    },
+    {
+      "recipe": {
+        "recipe_id": "lean_beef_quinoa_vegetables",
+        "status": "READY_FOR_REVIEW",
+        "name_ru": "Говядина с киноа и овощами",
+        "name_en": "lean_beef_with_quinoa_and_vegetables",
+        "description_ru": "Постная говядина, белая киноа, кабачок, морковь и лук без соуса.",
+        "servings": 2,
+        "total_weight_g": null,
+        "serving_weight_g": null,
+        "prep_time_min": 15,
+        "cook_time_min": 25,
+        "total_time_min": 40,
+        "difficulty": "EASY",
+        "meal_type_primary": "LUNCH",
+        "diet_style": "HIGH_PROTEIN",
+        "cuisine": "INTERNATIONAL",
+        "ref_kcal_per_serving": 511,
+        "ref_protein_g": 46.6,
+        "ref_fat_g": 13,
+        "ref_carbs_g": 54.2,
+        "ref_fiber_g": 8.4,
+        "source_type": "ADAPTED",
+        "source_note": "Culinary evidence: Heart Foundation — Cajun beef quinoa bowl: https://www.heartfoundation.org.au/Recipes/Cajun-beef-poke-bowl (accessed 2026-09-25) | MPN Alliance — Beef and vegetable stir-fry with quinoa: https://www.mpnallianceaustralia.org.au/wp-content/uploads/2018/08/hearty-hearts-ebook-HRI.pdf (accessed 2026-09-25). POTOK formulation and wording are original. Nutrition states/bases are explicit. USDA profiles are REVIEWED_REFERENCE only and not canonical. Full recipe divided by 2; rounded to 0.1. Finished yield remains unmeasured. accessibility_review=EXPENSIVE_OPTIONAL. PUBLICATION_BLOCKED: exact beef/quinoa products and canonical identities remain unresolved. LIMITED_VARIETY only; must not be required for successful Adaptive generation.",
+        "owner_notes": "[REQUIRES_TEST_COOK] READY_FOR_OWNER_REVIEW; not APPROVED; not TEST_COOKED; not canonical-ready. total_weight_g and serving_weight_g intentionally NULL pending measured yield. accessibility_review=EXPENSIVE_OPTIONAL. Goal-profile candidates: HIGH_PROTEIN / HIGH_FIBER / MAINTENANCE / BULK. Canonical status remains UNRESOLVED; no food_stable_id/canonical UUID/runtime UUID/recipe revision UUID assigned. PUBLICATION_BLOCKED: exact beef/quinoa products and canonical identities remain unresolved. LIMITED_VARIETY only; must not be required for successful Adaptive generation.",
+        "validation_status": "NEEDS_REVIEW"
+      },
+      "ingredients": [
+        {
+          "ingredient_row_id": "lean_beef_quinoa_vegetables_ing_01",
+          "recipe_id": "lean_beef_quinoa_vegetables",
+          "sort_order": 1,
+          "ingredient_name_ru": "Говядина постная",
+          "ingredient_name_en": "lean_beef_top_round",
+          "amount": 300,
+          "unit": "G",
+          "weight_g": 300,
+          "optional": false,
+          "preparation_note": "сырой съедобный вес постной верхней части бедра; видимый жир удалить; тонкие полоски поперёк волокон",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE USDA SR TOP ROUND LEAN RAW REVIEWED REFERENCE; на 100 г: 116 ккал; Б 23.6 г; Ж 2.46 г; У 0 г; клетчатка 0 г. Authoring basis only; not canonical."
+        },
+        {
+          "ingredient_row_id": "lean_beef_quinoa_vegetables_ing_02",
+          "recipe_id": "lean_beef_quinoa_vegetables",
+          "sort_order": 2,
+          "ingredient_name_ru": "Киноа белая",
+          "ingredient_name_en": "white_quinoa",
+          "amount": 120,
+          "unit": "G",
+          "weight_g": 120,
+          "optional": false,
+          "preparation_note": "сухой вес белой киноа; промыть",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE USDA RAW QUINOA REVIEWED REFERENCE; на 100 г: 368 ккал; Б 14.12 г; Ж 6.07 г; У 64.16 г; клетчатка 7 г. Authoring basis only; not canonical."
+        },
+        {
+          "ingredient_row_id": "lean_beef_quinoa_vegetables_ing_03",
+          "recipe_id": "lean_beef_quinoa_vegetables",
+          "sort_order": 3,
+          "ingredient_name_ru": "Кабачок",
+          "ingredient_name_en": "zucchini",
+          "amount": 250,
+          "unit": "G",
+          "weight_g": 250,
+          "optional": false,
+          "preparation_note": "сырой съедобный вес; кубик 1,5 см",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE FDC 169291 RAW ZUCCHINI WITH SKIN; на 100 г: 17 ккал; Б 1.21 г; Ж 0.32 г; У 3.11 г; клетчатка 1 г. Authoring basis only; not canonical."
+        },
+        {
+          "ingredient_row_id": "lean_beef_quinoa_vegetables_ing_04",
+          "recipe_id": "lean_beef_quinoa_vegetables",
+          "sort_order": 4,
+          "ingredient_name_ru": "Морковь",
+          "ingredient_name_en": "carrot",
+          "amount": 150,
+          "unit": "G",
+          "weight_g": 150,
+          "optional": false,
+          "preparation_note": "сырой съедобный вес; тонкие полоски",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE FDC 170393 RAW CARROT; на 100 г: 41 ккал; Б 0.93 г; Ж 0.24 г; У 9.58 г; клетчатка 2.8 г. Authoring basis only; not canonical."
+        },
+        {
+          "ingredient_row_id": "lean_beef_quinoa_vegetables_ing_05",
+          "recipe_id": "lean_beef_quinoa_vegetables",
+          "sort_order": 5,
+          "ingredient_name_ru": "Лук репчатый",
+          "ingredient_name_en": "onion",
+          "amount": 100,
+          "unit": "G",
+          "weight_g": 100,
+          "optional": false,
+          "preparation_note": "сырой съедобный вес; полукольца",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE USDA SR RAW ONION; на 100 г: 40 ккал; Б 1.1 г; Ж 0.1 г; У 9.34 г; клетчатка 1.7 г. Authoring basis only; not canonical."
+        },
+        {
+          "ingredient_row_id": "lean_beef_quinoa_vegetables_ing_06",
+          "recipe_id": "lean_beef_quinoa_vegetables",
+          "sort_order": 6,
+          "ingredient_name_ru": "Масло оливковое",
+          "ingredient_name_en": "olive_oil",
+          "amount": 10,
+          "unit": "G",
+          "weight_g": 10,
+          "optional": false,
+          "preparation_note": "точный total; 5 г овощи + 5 г говядина",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE FDC 171413; на 100 г: 884 ккал; Б 0 г; Ж 100 г; У 0 г; клетчатка 0 г. Authoring basis only; not canonical."
+        },
+        {
+          "ingredient_row_id": "lean_beef_quinoa_vegetables_ing_07",
+          "recipe_id": "lean_beef_quinoa_vegetables",
+          "sort_order": 7,
+          "ingredient_name_ru": "Вода",
+          "ingredient_name_en": "water",
+          "amount": 240,
+          "unit": "ML",
+          "weight_g": 240,
+          "optional": false,
+          "preparation_note": "точная absorption liquid для киноа; не сливать",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE WATER ZERO-NUTRITION AUTHORING BASIS; на 100 г: 0 ккал; Б 0 г; Ж 0 г; У 0 г; клетчатка 0 г. Authoring basis only; not canonical."
+        },
+        {
+          "ingredient_row_id": "lean_beef_quinoa_vegetables_ing_08",
+          "recipe_id": "lean_beef_quinoa_vegetables",
+          "sort_order": 8,
+          "ingredient_name_ru": "Соль",
+          "ingredient_name_en": "salt",
+          "amount": 2,
+          "unit": "G",
+          "weight_g": 2,
+          "optional": false,
+          "preparation_note": "точный total",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE SODIUM CHLORIDE ZERO-MACRO AUTHORING BASIS; на 100 г: 0 ккал; Б 0 г; Ж 0 г; У 0 г; клетчатка 0 г. Authoring basis only; not canonical."
+        }
+      ],
+      "steps": [
+        {
+          "step_id": "lean_beef_quinoa_vegetables_step_01",
+          "recipe_id": "lean_beef_quinoa_vegetables",
+          "step_number": 1,
+          "instruction_ru": "Промыть 120 г сухой киноа, добавить ровно 240 мл воды, накрыть и готовить до впитывания; снять с огня и оставить под крышкой 10 минут.",
+          "duration_min": 25,
+          "temperature_c": null,
+          "notes": "Do not drain."
+        },
+        {
+          "step_id": "lean_beef_quinoa_vegetables_step_02",
+          "recipe_id": "lean_beef_quinoa_vegetables",
+          "step_number": 2,
+          "instruction_ru": "Удалить видимый жир и взвесить 300 г сырой постной говядины; нарезать тонко поперёк волокон. Нарезать овощи.",
+          "duration_min": 10,
+          "temperature_c": null,
+          "notes": null
+        },
+        {
+          "step_id": "lean_beef_quinoa_vegetables_step_03",
+          "recipe_id": "lean_beef_quinoa_vegetables",
+          "step_number": 3,
+          "instruction_ru": "Разогреть 5 г масла; готовить лук, морковь и кабачок 6–8 минут до мягкости и испарения свободной жидкости; переложить.",
+          "duration_min": 8,
+          "temperature_c": null,
+          "notes": null
+        },
+        {
+          "step_id": "lean_beef_quinoa_vegetables_step_04",
+          "recipe_id": "lean_beef_quinoa_vegetables",
+          "step_number": 4,
+          "instruction_ru": "Добавить оставшиеся 5 г масла и обжарить говядину небольшими партиями 4–6 минут; вернуть овощи, добавить 2 г соли и прогреть.",
+          "duration_min": 6,
+          "temperature_c": null,
+          "notes": "Verify safe endpoint with the exact cut."
+        },
+        {
+          "step_id": "lean_beef_quinoa_vegetables_step_05",
+          "recipe_id": "lean_beef_quinoa_vegetables",
+          "step_number": 5,
+          "instruction_ru": "Разделить киноа и смесь говядины с овощами на две равные порции. Не добавлять соус, сыр, орехи или скрытое масло.",
+          "duration_min": null,
+          "temperature_c": null,
+          "notes": "LIMITED_VARIETY; EXPENSIVE_OPTIONAL."
+        }
+      ],
+      "tags": [
+        {
+          "recipe_id": "lean_beef_quinoa_vegetables",
+          "tag_type": "MEAL",
+          "tag_value": "LUNCH",
+          "notes": null
+        },
+        {
+          "recipe_id": "lean_beef_quinoa_vegetables",
+          "tag_type": "FEATURE",
+          "tag_value": "HIGH_PROTEIN",
+          "notes": null
+        }
+      ]
+    },
+    {
+      "recipe": {
+        "recipe_id": "salmon_brown_rice",
+        "status": "READY_FOR_REVIEW",
+        "name_ru": "Лосось с бурым рисом",
+        "name_en": "salmon_with_brown_rice",
+        "description_ru": "Запечённый атлантический лосось с длиннозёрным бурым рисом; без соуса и скрытых добавок.",
+        "servings": 2,
+        "total_weight_g": null,
+        "serving_weight_g": null,
+        "prep_time_min": 10,
+        "cook_time_min": 35,
+        "total_time_min": 45,
+        "difficulty": "EASY",
+        "meal_type_primary": "LUNCH",
+        "diet_style": "HIGH_PROTEIN",
+        "cuisine": "INTERNATIONAL",
+        "ref_kcal_per_serving": 554.3,
+        "ref_protein_g": 35.2,
+        "ref_fat_g": 24.6,
+        "ref_carbs_g": 45.8,
+        "ref_fiber_g": 2.2,
+        "source_type": "ADAPTED",
+        "source_note": "Culinary evidence: American Liver Foundation — Brown Rice and Salmon Bowl: https://liverfoundation.org/health-and-wellness/healthy-lifestyle/recipes/brown-rice-and-salmon-bowl/ (accessed 2026-09-25) | Carolina Rice — Spicy Salmon Brown Rice Bowl: https://carolinarice.com/recipes/spicy-salmon-brown-rice-bowl/ (accessed 2026-09-25). POTOK formulation and wording are original. Nutrition bases are explicit raw edible protein/vegetables and dry grain/pasta; tuna uses measured drained solids. USDA profiles are REVIEWED_REFERENCE only and not canonical. Full recipe divided by 2; rounded to 0.1. Finished yield remains unmeasured. PUBLICATION_BLOCKED: exact salmon product/species and canonical identity are unresolved; farmed Atlantic salmon is a REVIEWED_REFERENCE authoring basis only.",
+        "owner_notes": "[REQUIRES_TEST_COOK] READY_FOR_OWNER_REVIEW; not APPROVED; not TEST_COOKED; not canonical-ready. total_weight_g and serving_weight_g intentionally NULL pending measured yield. Goal-profile candidates: HIGH_PROTEIN / MAINTENANCE / BULK / HIGH_CARB. Canonical status remains UNRESOLVED; no food_stable_id/canonical UUID/runtime UUID/recipe revision UUID assigned. PUBLICATION_BLOCKED: exact salmon product/species and canonical identity are unresolved; farmed Atlantic salmon is a REVIEWED_REFERENCE authoring basis only.",
+        "validation_status": "NEEDS_REVIEW"
+      },
+      "ingredients": [
+        {
+          "ingredient_row_id": "salmon_brown_rice_ing_01",
+          "recipe_id": "salmon_brown_rice",
+          "sort_order": 1,
+          "ingredient_name_ru": "Лосось атлантический выращенный, филе",
+          "ingredient_name_en": "farmed_atlantic_salmon_fillet",
+          "amount": 300,
+          "unit": "G",
+          "weight_g": 300,
+          "optional": false,
+          "preparation_note": "сырой съедобный вес филе; skinless edible basis",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "PUBLICATION_BLOCKED: exact product/species and canonical identity unresolved; no silent substitution. REVIEWED_REFERENCE FDC 175167 FARMED ATLANTIC SALMON RAW; на 100 г: 208 ккал; Б 20.42 г; Ж 13.42 г; У 0 г; клетчатка 0 г. Authoring basis only; not canonical."
+        },
+        {
+          "ingredient_row_id": "salmon_brown_rice_ing_02",
+          "recipe_id": "salmon_brown_rice",
+          "sort_order": 2,
+          "ingredient_name_ru": "Рис бурый длиннозёрный",
+          "ingredient_name_en": "brown_long_grain_rice",
+          "amount": 120,
+          "unit": "G",
+          "weight_g": 120,
+          "optional": false,
+          "preparation_note": "сухой вес; промыть и дать воде стечь",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE FDC 169703; на 100 г: 367 ккал; Б 7.54 г; Ж 3.2 г; У 76.25 г; клетчатка 3.6 г. Authoring basis only; not canonical."
+        },
+        {
+          "ingredient_row_id": "salmon_brown_rice_ing_03",
+          "recipe_id": "salmon_brown_rice",
+          "sort_order": 3,
+          "ingredient_name_ru": "Масло оливковое",
+          "ingredient_name_en": "olive_oil",
+          "amount": 5,
+          "unit": "G",
+          "weight_g": 5,
+          "optional": false,
+          "preparation_note": "точный total для рыбы",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE FDC 171413; на 100 г: 884 ккал; Б 0 г; Ж 100 г; У 0 г; клетчатка 0 г. Authoring basis only; not canonical."
+        },
+        {
+          "ingredient_row_id": "salmon_brown_rice_ing_04",
+          "recipe_id": "salmon_brown_rice",
+          "sort_order": 4,
+          "ingredient_name_ru": "Вода",
+          "ingredient_name_en": "water",
+          "amount": 300,
+          "unit": "ML",
+          "weight_g": 300,
+          "optional": false,
+          "preparation_note": "точная absorption liquid для бурого риса; не сливать",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE WATER ZERO-NUTRITION AUTHORING BASIS; на 100 г: 0 ккал; Б 0 г; Ж 0 г; У 0 г; клетчатка 0 г. Authoring basis only; not canonical."
+        }
+      ],
+      "steps": [
+        {
+          "step_id": "salmon_brown_rice_step_01",
+          "recipe_id": "salmon_brown_rice",
+          "step_number": 1,
+          "instruction_ru": "Промыть 120 г сухого бурого риса и дать воде стечь. Добавить ровно 300 мл воды, довести до кипения, накрыть и готовить на самом слабом огне 25–35 минут до мягкости и впитывания воды; оставить под крышкой 10 минут.",
+          "duration_min": 45,
+          "temperature_c": null,
+          "notes": "TEST_COOKING_REQUIRED hydration; do not drain."
+        },
+        {
+          "step_id": "salmon_brown_rice_step_02",
+          "recipe_id": "salmon_brown_rice",
+          "step_number": 2,
+          "instruction_ru": "Разогреть духовку до 200°C. Обсушить 300 г сырого съедобного филе лосося, разделить на две равные части и смазать ровно 5 г масла.",
+          "duration_min": null,
+          "temperature_c": null,
+          "notes": "Farmed Atlantic salmon is REVIEWED_REFERENCE only."
+        },
+        {
+          "step_id": "salmon_brown_rice_step_03",
+          "recipe_id": "salmon_brown_rice",
+          "step_number": 3,
+          "instruction_ru": "Запекать 10–15 минут в зависимости от толщины до безопасной готовности без длительного пересушивания.",
+          "duration_min": 15,
+          "temperature_c": null,
+          "notes": null
+        },
+        {
+          "step_id": "salmon_brown_rice_step_04",
+          "recipe_id": "salmon_brown_rice",
+          "step_number": 4,
+          "instruction_ru": "Разрыхлить рис и разделить его и лосось на две порции. Не добавлять соус, масло или скрытый гарнир.",
+          "duration_min": null,
+          "temperature_c": null,
+          "notes": null
+        }
+      ],
+      "tags": [
+        {
+          "recipe_id": "salmon_brown_rice",
+          "tag_type": "MEAL",
+          "tag_value": "LUNCH",
+          "notes": null
+        },
+        {
+          "recipe_id": "salmon_brown_rice",
+          "tag_type": "FEATURE",
+          "tag_value": "HIGH_PROTEIN",
+          "notes": null
+        }
+      ]
+    },
+    {
+      "recipe": {
+        "recipe_id": "salmon_frozen_spinach",
+        "status": "READY_FOR_REVIEW",
+        "name_ru": "Лосось со шпинатом",
+        "name_en": "salmon_with_frozen_spinach",
+        "description_ru": "Запечённый лосось с отдельно выпаренным замороженным рубленым шпинатом и луком.",
+        "servings": 2,
+        "total_weight_g": null,
+        "serving_weight_g": null,
+        "prep_time_min": 10,
+        "cook_time_min": 20,
+        "total_time_min": 30,
+        "difficulty": "EASY",
+        "meal_type_primary": "LUNCH",
+        "diet_style": "HIGH_PROTEIN",
+        "cuisine": "INTERNATIONAL",
+        "ref_kcal_per_serving": 412.1,
+        "ref_protein_g": 38.4,
+        "ref_fat_g": 23.8,
+        "ref_carbs_g": 13.1,
+        "ref_fiber_g": 6.7,
+        "source_type": "ADAPTED",
+        "source_note": "Evidence: American Heart Association — Spinach-Stuffed Baked Salmon: https://recipes.heart.org/en/recipes/spinach-stuffed-baked-salmon (accessed 2026-09-25) | DIY Candy — Easy Salmon and Spinach: https://diycandy.com/salmon-and-spinach/ (accessed 2026-09-25). POTOK formulation and wording are original. Nutrition is dry/raw authoring basis as noted. References are REVIEWED_REFERENCE only, not canonical. Full recipe divided by 2; rounded to 0.1. accessibility_review=EXPENSIVE_OPTIONAL. LIMITED_VARIETY; NEVER_REQUIRED_FOR_GENERATION. PUBLICATION_BLOCKED: exact commercial salmon/spinach products and canonical identities remain unresolved.",
+        "owner_notes": "[REQUIRES_TEST_COOK] READY_FOR_OWNER_REVIEW; not APPROVED; not TEST_COOKED; not canonical-ready. total_weight_g and serving_weight_g intentionally NULL pending measured yield. accessibility_review=EXPENSIVE_OPTIONAL. Goal-profile candidates: HIGH_PROTEIN / MAINTENANCE / CUT. Canonical status UNRESOLVED; no food_stable_id/canonical UUID/runtime UUID/recipe revision UUID assigned. LIMITED_VARIETY; NEVER_REQUIRED_FOR_GENERATION. PUBLICATION_BLOCKED: exact commercial salmon/spinach products and canonical identities remain unresolved.",
+        "validation_status": "NEEDS_REVIEW"
+      },
+      "ingredients": [
+        {
+          "ingredient_row_id": "salmon_frozen_spinach_ing_01",
+          "recipe_id": "salmon_frozen_spinach",
+          "sort_order": 1,
+          "ingredient_name_ru": "Филе лосося",
+          "ingredient_name_en": "salmon_fillet",
+          "amount": 300,
+          "unit": "G",
+          "weight_g": 300,
+          "optional": false,
+          "preparation_note": "сырой съедобный вес; обсушить и разделить на два куска",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE FDC 175167 FARMED ATLANTIC SALMON RAW PROXY; на 100 г: 208 ккал; Б 20.42 г; Ж 13.42 г; У 0 г; клетчатка 0 г. Authoring basis only; not canonical."
+        },
+        {
+          "ingredient_row_id": "salmon_frozen_spinach_ing_02",
+          "recipe_id": "salmon_frozen_spinach",
+          "sort_order": 2,
+          "ingredient_name_ru": "Шпинат рубленый замороженный",
+          "ingredient_name_en": "frozen_chopped_spinach",
+          "amount": 400,
+          "unit": "G",
+          "weight_g": 400,
+          "optional": false,
+          "preparation_note": "замороженный вес до приготовления; после размораживания выпарить свободную воду",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE FDC 169287 FROZEN CHOPPED SPINACH UNPREPARED; на 100 г: 29 ккал; Б 3.63 г; Ж 0.57 г; У 4.21 г; клетчатка 2.9 г. Authoring basis only; not canonical."
+        },
+        {
+          "ingredient_row_id": "salmon_frozen_spinach_ing_03",
+          "recipe_id": "salmon_frozen_spinach",
+          "sort_order": 3,
+          "ingredient_name_ru": "Лук репчатый",
+          "ingredient_name_en": "onion",
+          "amount": 100,
+          "unit": "G",
+          "weight_g": 100,
+          "optional": false,
+          "preparation_note": "сырой съедобный вес; нарезать",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE USDA SR RAW ONION; на 100 г: 40 ккал; Б 1.1 г; Ж 0.1 г; У 9.34 г; клетчатка 1.7 г. Authoring basis only; not canonical."
+        },
+        {
+          "ingredient_row_id": "salmon_frozen_spinach_ing_04",
+          "recipe_id": "salmon_frozen_spinach",
+          "sort_order": 4,
+          "ingredient_name_ru": "Масло оливковое",
+          "ingredient_name_en": "olive_oil",
+          "amount": 5,
+          "unit": "G",
+          "weight_g": 5,
+          "optional": false,
+          "preparation_note": "точный total для лука и шпината",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE FDC 171413 OLIVE OIL; на 100 г: 884 ккал; Б 0 г; Ж 100 г; У 0 г; клетчатка 0 г. Authoring basis only; not canonical."
+        },
+        {
+          "ingredient_row_id": "salmon_frozen_spinach_ing_05",
+          "recipe_id": "salmon_frozen_spinach",
+          "sort_order": 5,
+          "ingredient_name_ru": "Соль",
+          "ingredient_name_en": "salt",
+          "amount": 2,
+          "unit": "G",
+          "weight_g": 2,
+          "optional": false,
+          "preparation_note": "точный total",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE SODIUM CHLORIDE ZERO-MACRO AUTHORING BASIS; на 100 г: 0 ккал; Б 0 г; Ж 0 г; У 0 г; клетчатка 0 г. Authoring basis only; not canonical."
+        }
+      ],
+      "steps": [
+        {
+          "step_id": "salmon_frozen_spinach_step_01",
+          "recipe_id": "salmon_frozen_spinach",
+          "step_number": 1,
+          "instruction_ru": "Разморозить шпинат; сохранить все твёрдые части и зафиксировать выделившуюся жидкость при test-cooking.",
+          "duration_min": null,
+          "temperature_c": null,
+          "notes": null
+        },
+        {
+          "step_id": "salmon_frozen_spinach_step_02",
+          "recipe_id": "salmon_frozen_spinach",
+          "step_number": 2,
+          "instruction_ru": "Разогреть духовку до 200°C. Обсушить и взвесить 300 г лосося, разделить на два куска.",
+          "duration_min": null,
+          "temperature_c": null,
+          "notes": null
+        },
+        {
+          "step_id": "salmon_frozen_spinach_step_03",
+          "recipe_id": "salmon_frozen_spinach",
+          "step_number": 3,
+          "instruction_ru": "Разогреть 5 г масла, размягчать 100 г лука 3 минуты, добавить шпинат и готовить до отсутствия свободной воды.",
+          "duration_min": null,
+          "temperature_c": null,
+          "notes": null
+        },
+        {
+          "step_id": "salmon_frozen_spinach_step_04",
+          "recipe_id": "salmon_frozen_spinach",
+          "step_number": 4,
+          "instruction_ru": "Выложить лосось на застеленный противень, распределить 2 г соли между рыбой и шпинатом и запекать 10–15 минут с учётом толщины до безопасной готовности.",
+          "duration_min": null,
+          "temperature_c": null,
+          "notes": null
+        },
+        {
+          "step_id": "salmon_frozen_spinach_step_05",
+          "recipe_id": "salmon_frozen_spinach",
+          "step_number": 5,
+          "instruction_ru": "Разделить рыбу и шпинатную смесь на две порции и измерить итоговый выход.",
+          "duration_min": null,
+          "temperature_c": null,
+          "notes": null
+        }
+      ],
+      "tags": [
+        {
+          "recipe_id": "salmon_frozen_spinach",
+          "tag_type": "MEAL",
+          "tag_value": "LUNCH",
+          "notes": null
+        },
+        {
+          "recipe_id": "salmon_frozen_spinach",
+          "tag_type": "FEATURE",
+          "tag_value": "HIGH_PROTEIN",
+          "notes": null
+        }
+      ]
+    },
+    {
+      "recipe": {
+        "recipe_id": "trout_broccoli",
+        "status": "READY_FOR_REVIEW",
+        "name_ru": "Форель с брокколи",
+        "name_en": "trout_with_broccoli",
+        "description_ru": "Филе радужной форели и брокколи на одном противне, с точно отмеренным маслом.",
+        "servings": 2,
+        "total_weight_g": null,
+        "serving_weight_g": null,
+        "prep_time_min": 10,
+        "cook_time_min": 20,
+        "total_time_min": 30,
+        "difficulty": "EASY",
+        "meal_type_primary": "LUNCH",
+        "diet_style": "HIGH_PROTEIN",
+        "cuisine": "INTERNATIONAL",
+        "ref_kcal_per_serving": 290.7,
+        "ref_protein_g": 36.4,
+        "ref_fat_g": 10.9,
+        "ref_carbs_g": 13.3,
+        "ref_fiber_g": 5.2,
+        "source_type": "ADAPTED",
+        "source_note": "Evidence: HelloFresh — Sheet Pan Lemon-Dill Trout and Broccoli: https://www.hellofresh.com/recipes/sheet-pan-lemon-dill-trout-and-broccoli-6798f5c435c238be91c9a6eb (accessed 2026-09-25) | United States Trout Farmers Association — handling and preparation: https://ustfa.org/recipes-handling-preparation/ (accessed 2026-09-25). POTOK formulation and wording are original. Nutrition is dry/raw authoring basis as noted. References are REVIEWED_REFERENCE only, not canonical. Full recipe divided by 2; rounded to 0.1. accessibility_review=EXPENSIVE_OPTIONAL. LIMITED_VARIETY; NEVER_REQUIRED_FOR_GENERATION. PUBLICATION_BLOCKED: exact commercial trout identity and canonical identities remain unresolved; wild-trout profile is a proxy.",
+        "owner_notes": "[REQUIRES_TEST_COOK] READY_FOR_OWNER_REVIEW; not APPROVED; not TEST_COOKED; not canonical-ready. total_weight_g and serving_weight_g intentionally NULL pending measured yield. accessibility_review=EXPENSIVE_OPTIONAL. Goal-profile candidates: HIGH_PROTEIN / CUT / MAINTENANCE. Canonical status UNRESOLVED; no food_stable_id/canonical UUID/runtime UUID/recipe revision UUID assigned. LIMITED_VARIETY; NEVER_REQUIRED_FOR_GENERATION. PUBLICATION_BLOCKED: exact commercial trout identity and canonical identities remain unresolved; wild-trout profile is a proxy.",
+        "validation_status": "NEEDS_REVIEW"
+      },
+      "ingredients": [
+        {
+          "ingredient_row_id": "trout_broccoli_ing_01",
+          "recipe_id": "trout_broccoli",
+          "sort_order": 1,
+          "ingredient_name_ru": "Филе радужной форели",
+          "ingredient_name_en": "rainbow_trout_fillet",
+          "amount": 300,
+          "unit": "G",
+          "weight_g": 300,
+          "optional": false,
+          "preparation_note": "сырой съедобный вес филе без костей и кожи",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "Wild reference only; exact commercial farmed/wild identity unresolved. REVIEWED_REFERENCE FDC 175154 WILD RAINBOW TROUT RAW PROXY; на 100 г: 119 ккал; Б 20.48 г; Ж 3.46 г; У 0 г; клетчатка 0 г. Authoring basis only; not canonical."
+        },
+        {
+          "ingredient_row_id": "trout_broccoli_ing_02",
+          "recipe_id": "trout_broccoli",
+          "sort_order": 2,
+          "ingredient_name_ru": "Брокколи",
+          "ingredient_name_en": "broccoli",
+          "amount": 400,
+          "unit": "G",
+          "weight_g": 400,
+          "optional": false,
+          "preparation_note": "сырой съедобный вес; равные соцветия",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE FDC 170379 RAW BROCCOLI; на 100 г: 34 ккал; Б 2.82 г; Ж 0.37 г; У 6.64 г; клетчатка 2.6 г. Authoring basis only; not canonical."
+        },
+        {
+          "ingredient_row_id": "trout_broccoli_ing_03",
+          "recipe_id": "trout_broccoli",
+          "sort_order": 3,
+          "ingredient_name_ru": "Масло оливковое",
+          "ingredient_name_en": "olive_oil",
+          "amount": 10,
+          "unit": "G",
+          "weight_g": 10,
+          "optional": false,
+          "preparation_note": "точный total; 6 г брокколи + 4 г рыба",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE FDC 171413 OLIVE OIL; на 100 г: 884 ккал; Б 0 г; Ж 100 г; У 0 г; клетчатка 0 г. Authoring basis only; not canonical."
+        },
+        {
+          "ingredient_row_id": "trout_broccoli_ing_04",
+          "recipe_id": "trout_broccoli",
+          "sort_order": 4,
+          "ingredient_name_ru": "Соль",
+          "ingredient_name_en": "salt",
+          "amount": 2,
+          "unit": "G",
+          "weight_g": 2,
+          "optional": false,
+          "preparation_note": "точный total",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE SODIUM CHLORIDE ZERO-MACRO AUTHORING BASIS; на 100 г: 0 ккал; Б 0 г; Ж 0 г; У 0 г; клетчатка 0 г. Authoring basis only; not canonical."
+        }
+      ],
+      "steps": [
+        {
+          "step_id": "trout_broccoli_step_01",
+          "recipe_id": "trout_broccoli",
+          "step_number": 1,
+          "instruction_ru": "Разогреть духовку до 210°C без вентилятора или 190°C с вентиляцией. Разделить брокколи на равные соцветия.",
+          "duration_min": null,
+          "temperature_c": null,
+          "notes": null
+        },
+        {
+          "step_id": "trout_broccoli_step_02",
+          "recipe_id": "trout_broccoli",
+          "step_number": 2,
+          "instruction_ru": "Смешать брокколи с 6 г масла и 1 г соли; запекать 8 минут.",
+          "duration_min": null,
+          "temperature_c": null,
+          "notes": null
+        },
+        {
+          "step_id": "trout_broccoli_step_03",
+          "recipe_id": "trout_broccoli",
+          "step_number": 3,
+          "instruction_ru": "Обсушить и взвесить 300 г форели, разделить на два куска, смазать 4 г масла и 1 г соли.",
+          "duration_min": null,
+          "temperature_c": null,
+          "notes": null
+        },
+        {
+          "step_id": "trout_broccoli_step_04",
+          "recipe_id": "trout_broccoli",
+          "step_number": 4,
+          "instruction_ru": "Добавить форель и запекать 10–12 минут до 63°C в толстой части; рыбу снять, брокколи дать до 3 дополнительных минут только при необходимости.",
+          "duration_min": null,
+          "temperature_c": null,
+          "notes": null
+        },
+        {
+          "step_id": "trout_broccoli_step_05",
+          "recipe_id": "trout_broccoli",
+          "step_number": 5,
+          "instruction_ru": "Взвесить готовое блюдо и разделить на две равные по массе порции.",
+          "duration_min": null,
+          "temperature_c": null,
+          "notes": null
+        }
+      ],
+      "tags": [
+        {
+          "recipe_id": "trout_broccoli",
+          "tag_type": "MEAL",
+          "tag_value": "LUNCH",
+          "notes": null
+        },
+        {
+          "recipe_id": "trout_broccoli",
+          "tag_type": "FEATURE",
+          "tag_value": "HIGH_PROTEIN",
+          "notes": null
+        }
+      ]
+    },
+    {
+      "recipe": {
+        "recipe_id": "turkey_meatballs_rice",
+        "status": "READY_FOR_REVIEW",
+        "name_ru": "Тефтели из индейки с рисом",
+        "name_en": "turkey_meatballs_with_rice",
+        "description_ru": "Шесть запечённых тефтелей из измельчённой грудки индейки с отдельным гарниром из белого риса.",
+        "servings": 2,
+        "total_weight_g": null,
+        "serving_weight_g": null,
+        "prep_time_min": 15,
+        "cook_time_min": 25,
+        "total_time_min": 40,
+        "difficulty": "EASY",
+        "meal_type_primary": "LUNCH",
+        "diet_style": "HIGH_PROTEIN",
+        "cuisine": "INTERNATIONAL",
+        "ref_kcal_per_serving": 503.4,
+        "ref_protein_g": 44.7,
+        "ref_fat_g": 8.1,
+        "ref_carbs_g": 59.3,
+        "ref_fiber_g": 1.9,
+        "source_type": "ADAPTED",
+        "source_note": "Evidence: Gastronom — Тефтели из индейки с рисом: https://www.gastronom.ru/recipe/64610/tefteli-iz-indejki-s-risom (accessed 2026-09-25) | National Turkey Federation — Mediterranean Baked Turkey Meatballs: https://www.eatturkey.org/recipe/mediterranean-baked-turkey-meatballs/ (accessed 2026-09-25) | Fathom Cooking — Turkey Meatballs with Rice: https://cooking.fathom.care/recipes/turkey-meatballs-rice (accessed 2026-09-25). POTOK formulation and wording are original. Nutrition uses explicit raw/dry ingredient bases. References are REVIEWED_REFERENCE only, not canonical. Full recipe divided by 2; rounded to 0.1. accessibility_review=COMMON_RU_RETAIL. PUBLICATION_BLOCKED: cooked yields, exact products and canonical identities require test-cooking/review.",
+        "owner_notes": "[REQUIRES_TEST_COOK] READY_FOR_OWNER_REVIEW; not APPROVED; not TEST_COOKED; not canonical-ready. total_weight_g and serving_weight_g intentionally NULL pending measured yield. Raw meatball mixture 452 g → 6 × approximately 75.3 g; rice is strictly a separate side; one whole egg is DISCRETE. accessibility_review=COMMON_RU_RETAIL. Goal-profile candidates: HIGH_PROTEIN / HIGH_CARB / MAINTENANCE / BULK. Canonical status UNRESOLVED; no food_stable_id/canonical UUID/runtime UUID/recipe revision UUID assigned. PUBLICATION_BLOCKED: cooked yields, exact products and canonical identities require test-cooking/review.",
+        "validation_status": "NEEDS_REVIEW"
+      },
+      "ingredients": [
+        {
+          "ingredient_row_id": "turkey_meatballs_rice_ing_01",
+          "recipe_id": "turkey_meatballs_rice",
+          "sort_order": 1,
+          "ingredient_name_ru": "Филе грудки индейки",
+          "ingredient_name_en": "turkey_breast",
+          "amount": 300,
+          "unit": "G",
+          "weight_g": 300,
+          "optional": false,
+          "preparation_note": "сырой съедобный вес грудки; измельчить дома",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE FDC 171098 RAW TURKEY BREAST MEAT ONLY; на 100 г: 114 ккал; Б 23.66 г; Ж 1.48 г; У 0.14 г; клетчатка 0 г. Authoring basis only; not canonical."
+        },
+        {
+          "ingredient_row_id": "turkey_meatballs_rice_ing_02",
+          "recipe_id": "turkey_meatballs_rice",
+          "sort_order": 2,
+          "ingredient_name_ru": "Лук репчатый",
+          "ingredient_name_en": "onion",
+          "amount": 80,
+          "unit": "G",
+          "weight_g": 80,
+          "optional": false,
+          "preparation_note": "сырой съедобный вес; мелко нарезать",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE USDA SR RAW ONION; на 100 г: 40 ккал; Б 1.1 г; Ж 0.1 г; У 9.34 г; клетчатка 1.7 г. Authoring basis only; not canonical."
+        },
+        {
+          "ingredient_row_id": "turkey_meatballs_rice_ing_03",
+          "recipe_id": "turkey_meatballs_rice",
+          "sort_order": 3,
+          "ingredient_name_ru": "Яйцо куриное",
+          "ingredient_name_en": "whole_egg",
+          "amount": 1,
+          "unit": "PIECE",
+          "weight_g": 50,
+          "optional": false,
+          "preparation_note": "1 целое яйцо; reference edible mass 50 г; DISCRETE",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "DISCRETE ingredient; reviewed Adaptive increment is one whole egg. REVIEWED_REFERENCE FDC 171287 RAW WHOLE CHICKEN EGG; 50 G EDIBLE REFERENCE PER PIECE; на 100 г: 143 ккал; Б 12.56 г; Ж 9.51 г; У 0.72 г; клетчатка 0 г. Authoring basis only; not canonical."
+        },
+        {
+          "ingredient_row_id": "turkey_meatballs_rice_ing_04",
+          "recipe_id": "turkey_meatballs_rice",
+          "sort_order": 4,
+          "ingredient_name_ru": "Сухари панировочные без добавок",
+          "ingredient_name_en": "plain_dry_breadcrumbs",
+          "amount": 20,
+          "unit": "G",
+          "weight_g": 20,
+          "optional": false,
+          "preparation_note": "точный сухой вес",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE FDC 174928 PLAIN DRY BREADCRUMBS; на 100 г: 395 ккал; Б 13.35 г; Ж 5.3 г; У 71.98 г; клетчатка 4.5 г. Authoring basis only; not canonical."
+        },
+        {
+          "ingredient_row_id": "turkey_meatballs_rice_ing_05",
+          "recipe_id": "turkey_meatballs_rice",
+          "sort_order": 5,
+          "ingredient_name_ru": "Масло оливковое",
+          "ingredient_name_en": "olive_oil",
+          "amount": 5,
+          "unit": "G",
+          "weight_g": 5,
+          "optional": false,
+          "preparation_note": "точный total для противня",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE FDC 171413 OLIVE OIL; на 100 г: 884 ккал; Б 0 г; Ж 100 г; У 0 г; клетчатка 0 г. Authoring basis only; not canonical."
+        },
+        {
+          "ingredient_row_id": "turkey_meatballs_rice_ing_06",
+          "recipe_id": "turkey_meatballs_rice",
+          "sort_order": 6,
+          "ingredient_name_ru": "Соль",
+          "ingredient_name_en": "salt",
+          "amount": 2,
+          "unit": "G",
+          "weight_g": 2,
+          "optional": false,
+          "preparation_note": "точный total",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE SODIUM CHLORIDE ZERO-MACRO AUTHORING BASIS; на 100 г: 0 ккал; Б 0 г; Ж 0 г; У 0 г; клетчатка 0 г. Authoring basis only; not canonical."
+        },
+        {
+          "ingredient_row_id": "turkey_meatballs_rice_ing_07",
+          "recipe_id": "turkey_meatballs_rice",
+          "sort_order": 7,
+          "ingredient_name_ru": "Рис белый длиннозёрный",
+          "ingredient_name_en": "long_grain_white_rice",
+          "amount": 120,
+          "unit": "G",
+          "weight_g": 120,
+          "optional": false,
+          "preparation_note": "сухой вес; строго отдельный гарнир, не класть в тефтели",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE FDC 169756 RAW LONG-GRAIN WHITE RICE; на 100 г: 365 ккал; Б 7.13 г; Ж 0.66 г; У 79.95 г; клетчатка 1.3 г. Authoring basis only; not canonical."
+        },
+        {
+          "ingredient_row_id": "turkey_meatballs_rice_ing_08",
+          "recipe_id": "turkey_meatballs_rice",
+          "sort_order": 8,
+          "ingredient_name_ru": "Вода",
+          "ingredient_name_en": "water",
+          "amount": 240,
+          "unit": "ML",
+          "weight_g": 240,
+          "optional": false,
+          "preparation_note": "точный absorption input для риса; не сливать",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE WATER ZERO-NUTRITION AUTHORING BASIS; на 100 г: 0 ккал; Б 0 г; Ж 0 г; У 0 г; клетчатка 0 г. Authoring basis only; not canonical."
+        }
+      ],
+      "steps": [
+        {
+          "step_id": "turkey_meatballs_rice_step_01",
+          "recipe_id": "turkey_meatballs_rice",
+          "step_number": 1,
+          "instruction_ru": "Соединить 120 г промытого сухого риса и 240 мл воды, довести до кипения, накрыть и готовить на слабом огне до впитывания; оставить под крышкой 10 минут. Рис — только отдельный гарнир.",
+          "duration_min": null,
+          "temperature_c": null,
+          "notes": null
+        },
+        {
+          "step_id": "turkey_meatballs_rice_step_02",
+          "recipe_id": "turkey_meatballs_rice",
+          "step_number": 2,
+          "instruction_ru": "Измельчить дома 300 г грудки индейки; смешать с 80 г лука, одним целым яйцом 50 г, 20 г сухарей и 2 г соли.",
+          "duration_min": null,
+          "temperature_c": null,
+          "notes": null
+        },
+        {
+          "step_id": "turkey_meatballs_rice_step_03",
+          "recipe_id": "turkey_meatballs_rice",
+          "step_number": 3,
+          "instruction_ru": "Сырая смесь тефтелей — 452 г. Сформовать ровно 6 тефтелей, ориентир 75,3 г каждая; записать фактические веса.",
+          "duration_min": null,
+          "temperature_c": null,
+          "notes": null
+        },
+        {
+          "step_id": "turkey_meatballs_rice_step_04",
+          "recipe_id": "turkey_meatballs_rice",
+          "step_number": 4,
+          "instruction_ru": "Распределить ровно 5 г масла по пергаменту или противню и запекать при 200°C примерно 18–22 минуты, пока каждая тефтеля не достигнет минимум 74°C.",
+          "duration_min": null,
+          "temperature_c": null,
+          "notes": null
+        },
+        {
+          "step_id": "turkey_meatballs_rice_step_05",
+          "recipe_id": "turkey_meatballs_rice",
+          "step_number": 5,
+          "instruction_ru": "Взвесить отдельно готовые шесть тефтелей и рис; разделить каждый компонент на две равные порции.",
+          "duration_min": null,
+          "temperature_c": null,
+          "notes": null
+        }
+      ],
+      "tags": [
+        {
+          "recipe_id": "turkey_meatballs_rice",
+          "tag_type": "MEAL",
+          "tag_value": "LUNCH",
+          "notes": null
+        },
+        {
+          "recipe_id": "turkey_meatballs_rice",
+          "tag_type": "FEATURE",
+          "tag_value": "HIGH_PROTEIN",
+          "notes": null
+        }
+      ]
+    },
+    {
+      "recipe": {
+        "recipe_id": "tvorog_blueberries",
+        "status": "READY_FOR_REVIEW",
+        "name_ru": "Творог с черникой",
+        "name_en": "tvorog_with_blueberries",
+        "description_ru": "Обычный творог 5% с размороженной черникой и всем выделившимся соком; без сахара и топпингов.",
+        "servings": 1,
+        "total_weight_g": null,
+        "serving_weight_g": null,
+        "prep_time_min": 3,
+        "cook_time_min": 0,
+        "total_time_min": 3,
+        "difficulty": "EASY",
+        "meal_type_primary": "SNACK",
+        "diet_style": "HIGH_PROTEIN",
+        "cuisine": "INTERNATIONAL",
+        "ref_kcal_per_serving": 299,
+        "ref_protein_g": 34.7,
+        "ref_fat_g": 10.3,
+        "ref_carbs_g": 18.1,
+        "ref_fiber_g": 2.4,
+        "source_type": "ADAPTED",
+        "source_note": "Evidence: Utah State University Extension — Ready, Set, Snack: https://extension.usu.edu/createbetterhealth/kids-create-blog/AfterSchoolSnack (accessed 2026-09-26) | Virginia Tech Extension — Eat Smart, Move More: Blueberries: https://www.soiltest.vt.edu/content/pubs_ext_vt_edu/en/HNFE/HNFE-320/HNFE-320-13/HNFE-320-13.html (accessed 2026-09-26) | UC San Diego / USDA SNAP-Ed — Cottage Crunch Berries: https://communityhealth.ucsd.edu/sites/default/files/resources/2025-04/Tasting-Trio-Booklet.pdf.pdf (accessed 2026-09-26). POTOK formulation/wording original. Exact edible fruit/berry/vegetable state and grams. REVIEWED_REFERENCE only, not canonical. One-serving full recipe; rounded 0.1. accessibility_review=COMMON_RU_RETAIL. PUBLICATION_BLOCKED: EXACT_TVOROG_PRODUCT_AND_NUTRITION_REVIEW_REQUIRED; current 5% vector is PROVISIONAL REVIEWED_REFERENCE only; measured assembly and canonical identities remain required.",
+        "owner_notes": "[REQUIRES_ASSEMBLY_TEST] READY_FOR_OWNER_REVIEW; not APPROVED; not ASSEMBLY_TESTED; not canonical-ready. total_weight_g and serving_weight_g NULL pending measured assembly. accessibility_review=COMMON_RU_RETAIL. Goal-profile candidates: HIGH_PROTEIN / VEGETARIAN / MAINTENANCE. Canonical status UNRESOLVED; no stable/canonical/runtime/revision UUID assigned. PUBLICATION_BLOCKED: EXACT_TVOROG_PRODUCT_AND_NUTRITION_REVIEW_REQUIRED; current 5% vector is PROVISIONAL REVIEWED_REFERENCE only; measured assembly and canonical identities remain required.",
+        "validation_status": "NEEDS_REVIEW"
+      },
+      "ingredients": [
+        {
+          "ingredient_row_id": "tvorog_blueberries_ing_01",
+          "recipe_id": "tvorog_blueberries",
+          "sort_order": 1,
+          "ingredient_name_ru": "Творог 5% сухой консистенции",
+          "ingredient_name_en": "dry_style_tvorog_5_percent",
+          "amount": 200,
+          "unit": "G",
+          "weight_g": 200,
+          "optional": false,
+          "preparation_note": "generic ordinary dry-style 5%; свободную сыворотку слить до взвешивания",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "PUBLICATION_BLOCKED: EXACT_TVOROG_PRODUCT_AND_NUTRITION_REVIEW_REQUIRED; current 5% vector is PROVISIONAL REVIEWED_REFERENCE only; measured assembly and canonical identities remain required. REVIEWED_REFERENCE POTOK PROVISIONAL DRY-STYLE 5% TVOROG REVIEWED REFERENCE; на 100 г: 121 ккал; Б 17 г; Ж 5 г; У 1.8 г; клетчатка 0 г. Authoring basis only; not brand, Russian retail authority or canonical identity."
+        },
+        {
+          "ingredient_row_id": "tvorog_blueberries_ing_02",
+          "recipe_id": "tvorog_blueberries",
+          "sort_order": 2,
+          "ingredient_name_ru": "Черника замороженная без сахара",
+          "ingredient_name_en": "frozen_unsweetened_blueberries",
+          "amount": 100,
+          "unit": "G",
+          "weight_g": 100,
+          "optional": false,
+          "preparation_note": "замороженная без сахара; разморозить; весь выделившийся сок сохранить",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE USDA BLUEBERRIES REVIEWED REFERENCE; на 100 г: 57 ккал; Б 0.74 г; Ж 0.33 г; У 14.49 г; клетчатка 2.4 г. Authoring basis only; not brand, Russian retail authority or canonical identity."
+        }
+      ],
+      "steps": [
+        {
+          "step_id": "tvorog_blueberries_step_01",
+          "recipe_id": "tvorog_blueberries",
+          "step_number": 1,
+          "instruction_ru": "Разморозить 100 г черники без сахара в закрытом пищевом контейнере в холодильнике; весь выделившийся сок сохранить.",
+          "duration_min": null,
+          "temperature_c": null,
+          "notes": null
+        },
+        {
+          "step_id": "tvorog_blueberries_step_02",
+          "recipe_id": "tvorog_blueberries",
+          "step_number": 2,
+          "instruction_ru": "Слить только свободную сыворотку из творога и взвесить ровно 200 г в миску.",
+          "duration_min": null,
+          "temperature_c": null,
+          "notes": null
+        },
+        {
+          "step_id": "tvorog_blueberries_step_03",
+          "recipe_id": "tvorog_blueberries",
+          "step_number": 3,
+          "instruction_ru": "Добавить ягоды и сок после размораживания, осторожно перемешать; не добавлять сахар, мёд, гранолу, орехи или сироп.",
+          "duration_min": null,
+          "temperature_c": null,
+          "notes": null
+        },
+        {
+          "step_id": "tvorog_blueberries_step_04",
+          "recipe_id": "tvorog_blueberries",
+          "step_number": 4,
+          "instruction_ru": "Взвесить собранную порцию и подать охлаждённой.",
+          "duration_min": null,
+          "temperature_c": null,
+          "notes": null
+        }
+      ],
+      "tags": [
+        {
+          "recipe_id": "tvorog_blueberries",
+          "tag_type": "MEAL",
+          "tag_value": "SNACK",
+          "notes": null
+        },
+        {
+          "recipe_id": "tvorog_blueberries",
+          "tag_type": "FEATURE",
+          "tag_value": "HIGH_PROTEIN",
+          "notes": null
+        }
+      ]
+    },
+    {
+      "recipe": {
+        "recipe_id": "tvorog_cucumber_dill",
+        "status": "READY_FOR_REVIEW",
+        "name_ru": "Творог с огурцом и укропом",
+        "name_en": "tvorog_with_cucumber_and_dill",
+        "description_ru": "Обычный творог 5% со свежим огурцом, укропом и точно отмеренной солью; без сливок, майонеза и чеснока.",
+        "servings": 1,
+        "total_weight_g": null,
+        "serving_weight_g": null,
+        "prep_time_min": 5,
+        "cook_time_min": 0,
+        "total_time_min": 5,
+        "difficulty": "EASY",
+        "meal_type_primary": "SNACK",
+        "diet_style": "HIGH_PROTEIN",
+        "cuisine": "INTERNATIONAL",
+        "ref_kcal_per_serving": 268.8,
+        "ref_protein_g": 35.3,
+        "ref_fat_g": 10.3,
+        "ref_carbs_g": 9.7,
+        "ref_fiber_g": 1,
+        "source_type": "ADAPTED",
+        "source_note": "Evidence: University of Maine Cooperative Extension — Cucumber Canoes: https://extension.umaine.edu/food-health/recipes/cucumber-canoes/ (accessed 2026-09-26) | U.S. Dairy — Cottage Cheese Toast with Cucumber and Dill: https://www.usdairy.com/recipes/cottage-cheese-toast (accessed 2026-09-26) | Food.com — Cucumber Cottage Cheese Dip: https://www.food.com/recipe/cucumber-cottage-cheese-dip-500557 (accessed 2026-09-26). POTOK formulation/wording original. Exact edible fruit/berry/vegetable state and grams. REVIEWED_REFERENCE only, not canonical. One-serving full recipe; rounded 0.1. accessibility_review=COMMON_RU_RETAIL. PUBLICATION_BLOCKED: EXACT_TVOROG_PRODUCT_AND_NUTRITION_REVIEW_REQUIRED; current 5% vector is PROVISIONAL REVIEWED_REFERENCE only; measured assembly and canonical identities remain required.",
+        "owner_notes": "[REQUIRES_ASSEMBLY_TEST] READY_FOR_OWNER_REVIEW; not APPROVED; not ASSEMBLY_TESTED; not canonical-ready. total_weight_g and serving_weight_g NULL pending measured assembly. accessibility_review=COMMON_RU_RETAIL. Goal-profile candidates: HIGH_PROTEIN / VEGETARIAN / MAINTENANCE. Canonical status UNRESOLVED; no stable/canonical/runtime/revision UUID assigned. PUBLICATION_BLOCKED: EXACT_TVOROG_PRODUCT_AND_NUTRITION_REVIEW_REQUIRED; current 5% vector is PROVISIONAL REVIEWED_REFERENCE only; measured assembly and canonical identities remain required.",
+        "validation_status": "NEEDS_REVIEW"
+      },
+      "ingredients": [
+        {
+          "ingredient_row_id": "tvorog_cucumber_dill_ing_01",
+          "recipe_id": "tvorog_cucumber_dill",
+          "sort_order": 1,
+          "ingredient_name_ru": "Творог 5% сухой консистенции",
+          "ingredient_name_en": "dry_style_tvorog_5_percent",
+          "amount": 200,
+          "unit": "G",
+          "weight_g": 200,
+          "optional": false,
+          "preparation_note": "generic ordinary dry-style 5%; свободную сыворотку слить до взвешивания",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "PUBLICATION_BLOCKED: EXACT_TVOROG_PRODUCT_AND_NUTRITION_REVIEW_REQUIRED; current 5% vector is PROVISIONAL REVIEWED_REFERENCE only; measured assembly and canonical identities remain required. REVIEWED_REFERENCE POTOK PROVISIONAL DRY-STYLE 5% TVOROG REVIEWED REFERENCE; на 100 г: 121 ккал; Б 17 г; Ж 5 г; У 1.8 г; клетчатка 0 г. Authoring basis only; not brand, Russian retail authority or canonical identity."
+        },
+        {
+          "ingredient_row_id": "tvorog_cucumber_dill_ing_02",
+          "recipe_id": "tvorog_cucumber_dill",
+          "sort_order": 2,
+          "ingredient_name_ru": "Огурец с кожицей",
+          "ingredient_name_en": "cucumber_with_peel",
+          "amount": 150,
+          "unit": "G",
+          "weight_g": 150,
+          "optional": false,
+          "preparation_note": "свежий съедобный вес с целой кожицей; мелкие кубики",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE USDA RAW CUCUMBER WITH PEEL REVIEWED REFERENCE; на 100 г: 15 ккал; Б 0.65 г; Ж 0.11 г; У 3.63 г; клетчатка 0.5 г. Authoring basis only; not brand, Russian retail authority or canonical identity."
+        },
+        {
+          "ingredient_row_id": "tvorog_cucumber_dill_ing_03",
+          "recipe_id": "tvorog_cucumber_dill",
+          "sort_order": 3,
+          "ingredient_name_ru": "Укроп свежий",
+          "ingredient_name_en": "fresh_dill",
+          "amount": 10,
+          "unit": "G",
+          "weight_g": 10,
+          "optional": false,
+          "preparation_note": "свежий съедобный вес; мелко нарезать",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE USDA RAW DILL REVIEWED REFERENCE; на 100 г: 43 ккал; Б 3.46 г; Ж 1.12 г; У 7.02 г; клетчатка 2.1 г. Authoring basis only; not brand, Russian retail authority or canonical identity."
+        },
+        {
+          "ingredient_row_id": "tvorog_cucumber_dill_ing_04",
+          "recipe_id": "tvorog_cucumber_dill",
+          "sort_order": 4,
+          "ingredient_name_ru": "Соль",
+          "ingredient_name_en": "salt",
+          "amount": 1,
+          "unit": "G",
+          "weight_g": 1,
+          "optional": false,
+          "preparation_note": "точный total; больше не добавлять",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE SODIUM CHLORIDE ZERO-MACRO BASIS; на 100 г: 0 ккал; Б 0 г; Ж 0 г; У 0 г; клетчатка 0 г. Authoring basis only; not brand, Russian retail authority or canonical identity."
+        }
+      ],
+      "steps": [
+        {
+          "step_id": "tvorog_cucumber_dill_step_01",
+          "recipe_id": "tvorog_cucumber_dill",
+          "step_number": 1,
+          "instruction_ru": "Вымыть и обсушить огурец и укроп; взвесить 150 г огурца с целой кожицей, нарезать мелкими кубиками и измельчить 10 г укропа.",
+          "duration_min": null,
+          "temperature_c": null,
+          "notes": null
+        },
+        {
+          "step_id": "tvorog_cucumber_dill_step_02",
+          "recipe_id": "tvorog_cucumber_dill",
+          "step_number": 2,
+          "instruction_ru": "Слить только свободную сыворотку из творога и взвесить ровно 200 г в миску.",
+          "duration_min": null,
+          "temperature_c": null,
+          "notes": null
+        },
+        {
+          "step_id": "tvorog_cucumber_dill_step_03",
+          "recipe_id": "tvorog_cucumber_dill",
+          "step_number": 3,
+          "instruction_ru": "Добавить огурец, укроп и ровно 1 г соли, перемешать; не добавлять сливки, майонез, чеснок, масло или специальный сыр.",
+          "duration_min": null,
+          "temperature_c": null,
+          "notes": null
+        },
+        {
+          "step_id": "tvorog_cucumber_dill_step_04",
+          "recipe_id": "tvorog_cucumber_dill",
+          "step_number": 4,
+          "instruction_ru": "Взвесить собранную порцию и подать охлаждённой без долгого хранения.",
+          "duration_min": null,
+          "temperature_c": null,
+          "notes": null
+        }
+      ],
+      "tags": [
+        {
+          "recipe_id": "tvorog_cucumber_dill",
+          "tag_type": "MEAL",
+          "tag_value": "SNACK",
+          "notes": null
+        },
+        {
+          "recipe_id": "tvorog_cucumber_dill",
+          "tag_type": "FEATURE",
+          "tag_value": "HIGH_PROTEIN",
+          "notes": null
+        }
+      ]
+    },
+    {
+      "recipe": {
+        "recipe_id": "tvorog_fresh_apricot",
+        "status": "READY_FOR_REVIEW",
+        "name_ru": "Творог с абрикосом",
+        "name_en": "tvorog_with_fresh_apricot",
+        "description_ru": "Обычный творог 5% со свежим абрикосом; без варенья, сахара и топпингов.",
+        "servings": 1,
+        "total_weight_g": null,
+        "serving_weight_g": null,
+        "prep_time_min": 5,
+        "cook_time_min": 0,
+        "total_time_min": 5,
+        "difficulty": "EASY",
+        "meal_type_primary": "SNACK",
+        "diet_style": "HIGH_PROTEIN",
+        "cuisine": "INTERNATIONAL",
+        "ref_kcal_per_serving": 314,
+        "ref_protein_g": 36.1,
+        "ref_fat_g": 10.6,
+        "ref_carbs_g": 20.3,
+        "ref_fiber_g": 3,
+        "source_type": "ADAPTED",
+        "source_note": "Evidence: South Dakota State University Extension / USDA SNAP — Apricot lesson and recipe: https://extension.sdstate.edu/sites/default/files/2024-06/S-0001-02-Apricot-Schools_Adults.pdf (accessed 2026-09-26) | Utah State University Extension — Ready, Set, Snack: https://extension.usu.edu/createbetterhealth/kids-create-blog/AfterSchoolSnack (accessed 2026-09-26) | Penn State Extension — How to Make Cottage Cheese Work for You: https://extension.psu.edu/how-to-make-cottage-cheese-work-for-you (accessed 2026-09-26). POTOK formulation/wording original. Exact edible fruit/berry/vegetable state and grams. REVIEWED_REFERENCE only, not canonical. One-serving full recipe; rounded 0.1. accessibility_review=SEASONAL_BUT_COMMON. PUBLICATION_BLOCKED: EXACT_TVOROG_PRODUCT_AND_NUTRITION_REVIEW_REQUIRED; current 5% vector is PROVISIONAL REVIEWED_REFERENCE only; measured assembly and canonical identities remain required. Fresh apricot accessibility is SEASONAL_BUT_COMMON; no jam/preserve substitution.",
+        "owner_notes": "[REQUIRES_ASSEMBLY_TEST] READY_FOR_OWNER_REVIEW; not APPROVED; not ASSEMBLY_TESTED; not canonical-ready. total_weight_g and serving_weight_g NULL pending measured assembly. accessibility_review=SEASONAL_BUT_COMMON. Goal-profile candidates: HIGH_PROTEIN / VEGETARIAN / MAINTENANCE. Canonical status UNRESOLVED; no stable/canonical/runtime/revision UUID assigned. PUBLICATION_BLOCKED: EXACT_TVOROG_PRODUCT_AND_NUTRITION_REVIEW_REQUIRED; current 5% vector is PROVISIONAL REVIEWED_REFERENCE only; measured assembly and canonical identities remain required. Fresh apricot accessibility is SEASONAL_BUT_COMMON; no jam/preserve substitution.",
+        "validation_status": "NEEDS_REVIEW"
+      },
+      "ingredients": [
+        {
+          "ingredient_row_id": "tvorog_fresh_apricot_ing_01",
+          "recipe_id": "tvorog_fresh_apricot",
+          "sort_order": 1,
+          "ingredient_name_ru": "Творог 5% сухой консистенции",
+          "ingredient_name_en": "dry_style_tvorog_5_percent",
+          "amount": 200,
+          "unit": "G",
+          "weight_g": 200,
+          "optional": false,
+          "preparation_note": "generic ordinary dry-style 5%; свободную сыворотку слить до взвешивания",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "PUBLICATION_BLOCKED: EXACT_TVOROG_PRODUCT_AND_NUTRITION_REVIEW_REQUIRED; current 5% vector is PROVISIONAL REVIEWED_REFERENCE only; measured assembly and canonical identities remain required. REVIEWED_REFERENCE POTOK PROVISIONAL DRY-STYLE 5% TVOROG REVIEWED REFERENCE; на 100 г: 121 ккал; Б 17 г; Ж 5 г; У 1.8 г; клетчатка 0 г. Authoring basis only; not brand, Russian retail authority or canonical identity."
+        },
+        {
+          "ingredient_row_id": "tvorog_fresh_apricot_ing_02",
+          "recipe_id": "tvorog_fresh_apricot",
+          "sort_order": 2,
+          "ingredient_name_ru": "Абрикос свежий",
+          "ingredient_name_en": "fresh_apricot",
+          "amount": 150,
+          "unit": "G",
+          "weight_g": 150,
+          "optional": false,
+          "preparation_note": "свежий съедобный вес после удаления косточек; нарезать",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE USDA RAW APRICOT REVIEWED REFERENCE; на 100 г: 48 ккал; Б 1.4 г; Ж 0.39 г; У 11.12 г; клетчатка 2 г. Authoring basis only; not brand, Russian retail authority or canonical identity."
+        }
+      ],
+      "steps": [
+        {
+          "step_id": "tvorog_fresh_apricot_step_01",
+          "recipe_id": "tvorog_fresh_apricot",
+          "step_number": 1,
+          "instruction_ru": "Вымыть абрикосы, удалить косточки и повреждённые участки и взвесить ровно 150 г съедобной части.",
+          "duration_min": null,
+          "temperature_c": null,
+          "notes": null
+        },
+        {
+          "step_id": "tvorog_fresh_apricot_step_02",
+          "recipe_id": "tvorog_fresh_apricot",
+          "step_number": 2,
+          "instruction_ru": "Слить только свободную сыворотку из творога и взвесить ровно 200 г в миску.",
+          "duration_min": null,
+          "temperature_c": null,
+          "notes": null
+        },
+        {
+          "step_id": "tvorog_fresh_apricot_step_03",
+          "recipe_id": "tvorog_fresh_apricot",
+          "step_number": 3,
+          "instruction_ru": "Нарезать абрикос и добавить к творогу; не использовать варенье, джем, сахар, мёд, гранолу или орехи.",
+          "duration_min": null,
+          "temperature_c": null,
+          "notes": null
+        },
+        {
+          "step_id": "tvorog_fresh_apricot_step_04",
+          "recipe_id": "tvorog_fresh_apricot",
+          "step_number": 4,
+          "instruction_ru": "Взвесить собранную порцию и подать сразу.",
+          "duration_min": null,
+          "temperature_c": null,
+          "notes": null
+        }
+      ],
+      "tags": [
+        {
+          "recipe_id": "tvorog_fresh_apricot",
+          "tag_type": "MEAL",
+          "tag_value": "SNACK",
+          "notes": null
+        },
+        {
+          "recipe_id": "tvorog_fresh_apricot",
+          "tag_type": "FEATURE",
+          "tag_value": "HIGH_PROTEIN",
+          "notes": null
+        }
+      ]
+    },
+    {
+      "recipe": {
+        "recipe_id": "tvorog_raspberries",
+        "status": "READY_FOR_REVIEW",
+        "name_ru": "Творог с малиной",
+        "name_en": "tvorog_with_raspberries",
+        "description_ru": "Обычный творог 5% с размороженной малиной и всем выделившимся соком; без сахара и топпингов.",
+        "servings": 1,
+        "total_weight_g": null,
+        "serving_weight_g": null,
+        "prep_time_min": 3,
+        "cook_time_min": 0,
+        "total_time_min": 3,
+        "difficulty": "EASY",
+        "meal_type_primary": "SNACK",
+        "diet_style": "HIGH_PROTEIN",
+        "cuisine": "INTERNATIONAL",
+        "ref_kcal_per_serving": 294,
+        "ref_protein_g": 35.2,
+        "ref_fat_g": 10.7,
+        "ref_carbs_g": 15.5,
+        "ref_fiber_g": 6.5,
+        "source_type": "ADAPTED",
+        "source_note": "Evidence: Penn State Extension — How to Make Cottage Cheese Work for You: https://extension.psu.edu/how-to-make-cottage-cheese-work-for-you (accessed 2026-09-26) | Eatwell101 — Raspberry Cottage Cheese Parfait: https://www.eatwell101.com/raspberry-cottage-cheese-parfait-recipe (accessed 2026-09-26) | Milwaukee Workforce Health — Cottage Cheese Breakfast Bowl: https://city.milwaukee.gov/ImageLibrary/Groups/derAuthors/wellness/Recipes/CottageCheeseBreakfastBowl.pdf (accessed 2026-09-26). POTOK formulation/wording original. Exact edible fruit/berry/vegetable state and grams. REVIEWED_REFERENCE only, not canonical. One-serving full recipe; rounded 0.1. accessibility_review=COMMON_RU_RETAIL. PUBLICATION_BLOCKED: EXACT_TVOROG_PRODUCT_AND_NUTRITION_REVIEW_REQUIRED; current 5% vector is PROVISIONAL REVIEWED_REFERENCE only; measured assembly and canonical identities remain required.",
+        "owner_notes": "[REQUIRES_ASSEMBLY_TEST] READY_FOR_OWNER_REVIEW; not APPROVED; not ASSEMBLY_TESTED; not canonical-ready. total_weight_g and serving_weight_g NULL pending measured assembly. accessibility_review=COMMON_RU_RETAIL. Goal-profile candidates: HIGH_PROTEIN / VEGETARIAN / MAINTENANCE. Canonical status UNRESOLVED; no stable/canonical/runtime/revision UUID assigned. PUBLICATION_BLOCKED: EXACT_TVOROG_PRODUCT_AND_NUTRITION_REVIEW_REQUIRED; current 5% vector is PROVISIONAL REVIEWED_REFERENCE only; measured assembly and canonical identities remain required.",
+        "validation_status": "NEEDS_REVIEW"
+      },
+      "ingredients": [
+        {
+          "ingredient_row_id": "tvorog_raspberries_ing_01",
+          "recipe_id": "tvorog_raspberries",
+          "sort_order": 1,
+          "ingredient_name_ru": "Творог 5% сухой консистенции",
+          "ingredient_name_en": "dry_style_tvorog_5_percent",
+          "amount": 200,
+          "unit": "G",
+          "weight_g": 200,
+          "optional": false,
+          "preparation_note": "generic ordinary dry-style 5%; свободную сыворотку слить до взвешивания",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "PUBLICATION_BLOCKED: EXACT_TVOROG_PRODUCT_AND_NUTRITION_REVIEW_REQUIRED; current 5% vector is PROVISIONAL REVIEWED_REFERENCE only; measured assembly and canonical identities remain required. REVIEWED_REFERENCE POTOK PROVISIONAL DRY-STYLE 5% TVOROG REVIEWED REFERENCE; на 100 г: 121 ккал; Б 17 г; Ж 5 г; У 1.8 г; клетчатка 0 г. Authoring basis only; not brand, Russian retail authority or canonical identity."
+        },
+        {
+          "ingredient_row_id": "tvorog_raspberries_ing_02",
+          "recipe_id": "tvorog_raspberries",
+          "sort_order": 2,
+          "ingredient_name_ru": "Малина замороженная без сахара",
+          "ingredient_name_en": "frozen_unsweetened_raspberries",
+          "amount": 100,
+          "unit": "G",
+          "weight_g": 100,
+          "optional": false,
+          "preparation_note": "замороженная без сахара; разморозить; весь выделившийся сок сохранить",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE USDA RASPBERRIES REVIEWED REFERENCE; на 100 г: 52 ккал; Б 1.2 г; Ж 0.65 г; У 11.94 г; клетчатка 6.5 г. Authoring basis only; not brand, Russian retail authority or canonical identity."
+        }
+      ],
+      "steps": [
+        {
+          "step_id": "tvorog_raspberries_step_01",
+          "recipe_id": "tvorog_raspberries",
+          "step_number": 1,
+          "instruction_ru": "Разморозить 100 г малины без сахара в закрытом пищевом контейнере в холодильнике; весь выделившийся сок сохранить.",
+          "duration_min": null,
+          "temperature_c": null,
+          "notes": null
+        },
+        {
+          "step_id": "tvorog_raspberries_step_02",
+          "recipe_id": "tvorog_raspberries",
+          "step_number": 2,
+          "instruction_ru": "Слить только свободную сыворотку из творога и взвесить ровно 200 г в миску.",
+          "duration_min": null,
+          "temperature_c": null,
+          "notes": null
+        },
+        {
+          "step_id": "tvorog_raspberries_step_03",
+          "recipe_id": "tvorog_raspberries",
+          "step_number": 3,
+          "instruction_ru": "Добавить малину и сок после размораживания, осторожно перемешать; не добавлять сахар, мёд, гранолу, орехи или сироп.",
+          "duration_min": null,
+          "temperature_c": null,
+          "notes": null
+        },
+        {
+          "step_id": "tvorog_raspberries_step_04",
+          "recipe_id": "tvorog_raspberries",
+          "step_number": 4,
+          "instruction_ru": "Взвесить собранную порцию и подать охлаждённой.",
+          "duration_min": null,
+          "temperature_c": null,
+          "notes": null
+        }
+      ],
+      "tags": [
+        {
+          "recipe_id": "tvorog_raspberries",
+          "tag_type": "MEAL",
+          "tag_value": "SNACK",
+          "notes": null
+        },
+        {
+          "recipe_id": "tvorog_raspberries",
+          "tag_type": "FEATURE",
+          "tag_value": "HIGH_PROTEIN",
+          "notes": null
+        }
+      ]
+    },
+    {
+      "recipe": {
+        "recipe_id": "wholegrain_toast_egg_avocado",
+        "status": "READY_FOR_REVIEW",
+        "name_ru": "Тост с яйцом и авокадо",
+        "name_en": "wholegrain_toast_with_egg_and_avocado",
+        "description_ru": "Один цельнозерновой тост с авокадо и варёным яйцом без масла; одна порция.",
+        "servings": 1,
+        "total_weight_g": null,
+        "serving_weight_g": null,
+        "prep_time_min": 7,
+        "cook_time_min": 9,
+        "total_time_min": 16,
+        "difficulty": "EASY",
+        "meal_type_primary": "BREAKFAST",
+        "diet_style": "BALANCED",
+        "cuisine": "EUROPEAN",
+        "ref_kcal_per_serving": 284.3,
+        "ref_protein_g": 12.7,
+        "ref_fat_g": 16.4,
+        "ref_carbs_g": 23.6,
+        "ref_fiber_g": 7.1,
+        "source_type": "ADAPTED",
+        "source_note": "Culinary evidence: EEINA — Egg and Avocado on Wholegrain Toast: https://eeina.com/en/recipes/avocado-egg-toast.html (accessed 2026-09-24) | Dietitian Made — Avocado and Fried Egg Whole Grain Toast: https://dietitianmade.net/recipe-avocado-egg-whole-grain-toast (accessed 2026-09-24) | Rotunda Hospital — Avocado and Boiled Egg with Wholegrain Toast: https://rotunda.ie/rotunda-pdfs/Diabetes/Home-Cooking-for-Gestational-Diabetes.pdf (accessed 2026-09-24). POTOK formulation and wording are original. Nutrition basis: REVIEWED_REFERENCE only; no source is canonical. Full recipe sum divided by 1; rounded to 0.1. Finished yield remains unmeasured.",
+        "owner_notes": "[REQUIRES_TEST_COOK] READY_FOR_OWNER_REVIEW; not APPROVED; not TEST_COOKED; not canonical-ready. total_weight_g and serving_weight_g intentionally NULL pending measured yield. Goal-profile candidates: WEIGHT_LOSS / CUT / MAINTENANCE. Canonical status remains UNRESOLVED; no food_stable_id/canonical UUID/recipe revision UUID assigned.",
+        "validation_status": "NEEDS_REVIEW"
+      },
+      "ingredients": [
+        {
+          "ingredient_row_id": "wholegrain_toast_egg_avocado_ing_01",
+          "recipe_id": "wholegrain_toast_egg_avocado",
+          "sort_order": 1,
+          "ingredient_name_ru": "Хлеб цельнозерновой",
+          "ingredient_name_en": "whole_wheat_bread",
+          "amount": 1,
+          "unit": "PCS",
+          "weight_g": 40,
+          "optional": false,
+          "preparation_note": "presentation target: 1 ломтик; nutrition authority — exact 40 г; подсушить без масла",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "[DISCRETE presentation] Premium Collection scaling remains proportional. REVIEWED_REFERENCE FDC 172688; на 100 г: 252 ккал; Б 12.45 г; Ж 3.5 г; У 43.1 г; клетчатка 6 г. Не canonical."
+        },
+        {
+          "ingredient_row_id": "wholegrain_toast_egg_avocado_ing_02",
+          "recipe_id": "wholegrain_toast_egg_avocado",
+          "sort_order": 2,
+          "ingredient_name_ru": "Яйцо куриное",
+          "ingredient_name_en": "chicken_egg",
+          "amount": 1,
+          "unit": "PCS",
+          "weight_g": 50,
+          "optional": false,
+          "preparation_note": "сварить в скорлупе, охладить и очистить",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "[DISCRETE] Reference edible mass 50 г/шт. Adaptive HYBRID increment = 1.000 whole egg unless a reviewed recipe-specific portion revision permits another increment; no silent fractional rounding. REVIEWED_REFERENCE FDC 171287; на 100 г: 143 ккал; Б 12.56 г; Ж 9.51 г; У 0.72 г; клетчатка 0 г. Не canonical."
+        },
+        {
+          "ingredient_row_id": "wholegrain_toast_egg_avocado_ing_03",
+          "recipe_id": "wholegrain_toast_egg_avocado",
+          "sort_order": 3,
+          "ingredient_name_ru": "Авокадо",
+          "ingredient_name_en": "avocado",
+          "amount": 70,
+          "unit": "G",
+          "weight_g": 70,
+          "optional": false,
+          "preparation_note": "сырой съедобный вес после удаления кожуры и косточки; размять",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE FDC 171705; на 100 г: 160 ккал; Б 2 г; Ж 14.66 г; У 8.53 г; клетчатка 6.7 г. Не canonical."
+        }
+      ],
+      "steps": [
+        {
+          "step_id": "wholegrain_toast_egg_avocado_step_01",
+          "recipe_id": "wholegrain_toast_egg_avocado",
+          "step_number": 1,
+          "instruction_ru": "Сварить 1 яйцо в скорлупе 7–9 минут после возобновления слабого кипения, охладить и очистить.",
+          "duration_min": 9,
+          "temperature_c": null,
+          "notes": "Egg remains DISCRETE."
+        },
+        {
+          "step_id": "wholegrain_toast_egg_avocado_step_02",
+          "recipe_id": "wholegrain_toast_egg_avocado",
+          "step_number": 2,
+          "instruction_ru": "Взвесить ровно 40 г цельнозернового хлеба, ориентир — 1 ломтик, и подсушить без масла.",
+          "duration_min": 3,
+          "temperature_c": null,
+          "notes": "Nutrition authority — exact 40 г."
+        },
+        {
+          "step_id": "wholegrain_toast_egg_avocado_step_03",
+          "recipe_id": "wholegrain_toast_egg_avocado",
+          "step_number": 3,
+          "instruction_ru": "Удалить кожуру и косточку авокадо, взвесить 70 г съедобной части и крупно размять.",
+          "duration_min": null,
+          "temperature_c": null,
+          "notes": null
+        },
+        {
+          "step_id": "wholegrain_toast_egg_avocado_step_04",
+          "recipe_id": "wholegrain_toast_egg_avocado",
+          "step_number": 4,
+          "instruction_ru": "Распределить авокадо по тосту, нарезать яйцо и выложить сверху; сразу подать без масла.",
+          "duration_min": null,
+          "temperature_c": null,
+          "notes": "Фактическая plated mass требует test-cooking."
+        }
+      ],
+      "tags": [
+        {
+          "recipe_id": "wholegrain_toast_egg_avocado",
+          "tag_type": "MEAL",
+          "tag_value": "BREAKFAST",
+          "notes": null
+        },
+        {
+          "recipe_id": "wholegrain_toast_egg_avocado",
+          "tag_type": "FEATURE",
+          "tag_value": "BALANCED",
+          "notes": null
+        }
+      ]
+    },
+    {
+      "recipe": {
+        "recipe_id": "wholegrain_turkey_cucumber_sandwich",
+        "status": "READY_FOR_REVIEW",
+        "name_ru": "Бутерброд с индейкой",
+        "name_en": "turkey_sandwich",
+        "description_ru": "Два ломтика цельнозернового хлеба с приготовленной дома грудкой индейки и свежим огурцом; без майонеза и соуса.",
+        "servings": 1,
+        "total_weight_g": null,
+        "serving_weight_g": null,
+        "prep_time_min": 10,
+        "cook_time_min": 12,
+        "total_time_min": 22,
+        "difficulty": "EASY",
+        "meal_type_primary": "SNACK",
+        "diet_style": "HIGH_PROTEIN",
+        "cuisine": "INTERNATIONAL",
+        "ref_kcal_per_serving": 347.4,
+        "ref_protein_g": 38.8,
+        "ref_fat_g": 4.6,
+        "ref_carbs_g": 36.8,
+        "ref_fiber_g": 5.1,
+        "source_type": "ADAPTED",
+        "source_note": "Evidence: Mayo Clinic Diet — Healthy food can be convenient: https://diet.mayoclinic.org/us/blog/2021/healthy-food-can-be-convenient-too/ (accessed 2026-09-26) | Health Canada — Turkey and vegetable pita: https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/turkey-vegetable-pita.html (accessed 2026-09-26) | USDA FSIS — Safe Minimum Internal Temperature Chart: https://www.fsis.usda.gov/food-safety/safe-food-handling-and-preparation/food-safety-basics/safe-temperature-chart (accessed 2026-09-26). POTOK formulation/wording original. Exact state and grams. REVIEWED_REFERENCE only, not canonical. One-serving full recipe; rounded 0.1. accessibility_review=COMMON_RU_RETAIL. PUBLICATION_BLOCKED: exact whole-grain bread and raw turkey mappings plus measured raw-to-cooked yield required; deli turkey path unselected. ASSEMBLY_REVIEW_REQUIRED: cooked yield, tenderness, dry-pan sticking, sandwich dryness, cucumber leakage and final mass.",
+        "owner_notes": "[REQUIRES_ASSEMBLY_TEST] READY_FOR_OWNER_REVIEW; not APPROVED; not ASSEMBLY_TESTED; not canonical-ready. total_weight_g and serving_weight_g NULL pending measured assembly. accessibility_review=COMMON_RU_RETAIL. Goal-profile candidates: HIGH_PROTEIN / CUT / MAINTENANCE. Canonical status UNRESOLVED; no stable/canonical/runtime/revision UUID assigned. PUBLICATION_BLOCKED: exact whole-grain bread and raw turkey mappings plus measured raw-to-cooked yield required; deli turkey path unselected. ASSEMBLY_REVIEW_REQUIRED: cooked yield, tenderness, dry-pan sticking, sandwich dryness, cucumber leakage and final mass.",
+        "validation_status": "NEEDS_REVIEW"
+      },
+      "ingredients": [
+        {
+          "ingredient_row_id": "wholegrain_turkey_cucumber_sandwich_ing_01",
+          "recipe_id": "wholegrain_turkey_cucumber_sandwich",
+          "sort_order": 1,
+          "ingredient_name_ru": "Хлеб цельнозерновой",
+          "ingredient_name_en": "wholegrain_bread",
+          "amount": 80,
+          "unit": "G",
+          "weight_g": 80,
+          "optional": false,
+          "preparation_note": "ровно 80 г; target 2 slices только presentation guidance; не поджаривать с жиром",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "PUBLICATION_BLOCKED: exact whole-grain bread and raw turkey mappings plus measured raw-to-cooked yield required; deli turkey path unselected. REVIEWED_REFERENCE USDA FDC 172688 REVIEWED REFERENCE; per 100 g: 252 kcal; P 12.5 g; F 3.5 g; C 43.1 g; fiber 6 g. Authoring basis only; not brand, generic product truth or canonical identity."
+        },
+        {
+          "ingredient_row_id": "wholegrain_turkey_cucumber_sandwich_ing_02",
+          "recipe_id": "wholegrain_turkey_cucumber_sandwich",
+          "sort_order": 2,
+          "ingredient_name_ru": "Грудка индейки без кожи и костей",
+          "ingredient_name_en": "raw_boneless_skinless_turkey_breast",
+          "amount": 120,
+          "unit": "G",
+          "weight_g": 120,
+          "optional": false,
+          "preparation_note": "сырой съедобный вес без кожи и костей; всё приготовленное мясо сохранить; минимум 74°C",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "PUBLICATION_BLOCKED: exact whole-grain bread and raw turkey mappings plus measured raw-to-cooked yield required; deli turkey path unselected. REVIEWED_REFERENCE USDA FDC 171098 RAW EDIBLE REVIEWED REFERENCE; per 100 g: 114 kcal; P 23.66 g; F 1.48 g; C 0.14 g; fiber 0 g. Authoring basis only; not brand, generic product truth or canonical identity."
+        },
+        {
+          "ingredient_row_id": "wholegrain_turkey_cucumber_sandwich_ing_03",
+          "recipe_id": "wholegrain_turkey_cucumber_sandwich",
+          "sort_order": 3,
+          "ingredient_name_ru": "Огурец свежий с кожурой",
+          "ingredient_name_en": "fresh_cucumber_with_peel",
+          "amount": 60,
+          "unit": "G",
+          "weight_g": 60,
+          "optional": false,
+          "preparation_note": "сырой съедобный вес с кожурой; тонкие ломтики",
+          "food_stable_id": null,
+          "canonical_status": "UNRESOLVED",
+          "notes": "REVIEWED_REFERENCE USDA RAW CUCUMBER REVIEWED REFERENCE; per 100 g: 15 kcal; P 0.65 g; F 0.11 g; C 3.63 g; fiber 0.5 g. Authoring basis only; not brand, generic product truth or canonical identity."
+        }
+      ],
+      "steps": [
+        {
+          "step_id": "wholegrain_turkey_cucumber_sandwich_step_01",
+          "recipe_id": "wholegrain_turkey_cucumber_sandwich",
+          "step_number": 1,
+          "instruction_ru": "Обсушить и взвесить ровно 120 г сырой грудки индейки без кожи и костей; нарезать поперёк волокон на два–три равномерных тонких куска.",
+          "duration_min": null,
+          "temperature_c": null,
+          "notes": null
+        },
+        {
+          "step_id": "wholegrain_turkey_cucumber_sandwich_step_02",
+          "recipe_id": "wholegrain_turkey_cucumber_sandwich",
+          "step_number": 2,
+          "instruction_ru": "Готовить на разогретой антипригарной сковороде без масла, переворачивая по необходимости, пока каждый кусок не достигнет минимум 74°C; дать отдохнуть 3 минуты, сохранить всё мясо и записать приготовленный вес.",
+          "duration_min": null,
+          "temperature_c": null,
+          "notes": null
+        },
+        {
+          "step_id": "wholegrain_turkey_cucumber_sandwich_step_03",
+          "recipe_id": "wholegrain_turkey_cucumber_sandwich",
+          "step_number": 3,
+          "instruction_ru": "Взвесить ровно 80 г цельнозернового хлеба, ориентир — два ломтика; вымыть, обсушить и тонко нарезать ровно 60 г съедобного огурца.",
+          "duration_min": null,
+          "temperature_c": null,
+          "notes": null
+        },
+        {
+          "step_id": "wholegrain_turkey_cucumber_sandwich_step_04",
+          "recipe_id": "wholegrain_turkey_cucumber_sandwich",
+          "step_number": 4,
+          "instruction_ru": "Положить всё приготовленное мясо и огурец между ломтиками хлеба и сразу подать; не добавлять майонез, сыр, масло или соус.",
+          "duration_min": null,
+          "temperature_c": null,
+          "notes": null
+        }
+      ],
+      "tags": [
+        {
+          "recipe_id": "wholegrain_turkey_cucumber_sandwich",
+          "tag_type": "MEAL",
+          "tag_value": "SNACK",
+          "notes": null
+        },
+        {
+          "recipe_id": "wholegrain_turkey_cucumber_sandwich",
+          "tag_type": "FEATURE",
+          "tag_value": "HIGH_PROTEIN",
+          "notes": null
+        }
+      ]
+    }
+  ]
+}

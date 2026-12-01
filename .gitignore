@@ -57,3 +57,4 @@ supabase/.temp/
 scripts/smoke-*.png
 scripts/smoke-results.json
 scripts/smoke_playwright.mjs
+supabase/functions/adaptive-nutrition-generate-v2/worker-runtime.bundle.mjs

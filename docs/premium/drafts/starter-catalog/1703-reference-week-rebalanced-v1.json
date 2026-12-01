@@ -1,0 +1,78 @@
+{
+  "contract": "potok-1703-reference-week-rebalanced-v1",
+  "status": "AUTHORING_REFERENCE_ONLY_NOT_RUNTIME_PUBLICATION",
+  "targetCalories": 1703,
+  "sourceWeek": "1703-control-week-recovered-v1.json",
+  "additionalSource": "evidence/selected-prior-catalog-reference.json",
+  "note": "Previously selected recipes and five recipes from the prior 132-recipe authoring catalog. Day 3 uses existing non-salmon sources; salmon is optional only. Calories use reviewed authoring references, except the already selected 15% beef revision. No canonical nutrition for all ingredients, publication eligibility, or live generator result is asserted.",
+  "days": [
+    {
+      "dayNumber": 1,
+      "slots": {
+        "breakfast": "ref_2000_lemon_poppy_seed_overnight_oats",
+        "lunch": "chicken_bulgur_zucchini",
+        "dinner": "buckwheat_chicken_liver",
+        "snack": "pear_almonds"
+      }
+    },
+    {
+      "dayNumber": 2,
+      "slots": {
+        "breakfast": "ref_2000_lemon_poppy_seed_overnight_oats",
+        "lunch": "chicken_bulgur_zucchini",
+        "dinner": "buckwheat_chicken_liver",
+        "snack": "pear_almonds"
+      }
+    },
+    {
+      "dayNumber": 3,
+      "slots": {
+        "breakfast": "cottage_cheese_pear",
+        "lunch": "beef_patties_roasted_carrot",
+        "dinner": "turkey_meatballs_rice",
+        "snack": "wholegrain_turkey_cucumber_sandwich"
+      }
+    },
+    {
+      "dayNumber": 4,
+      "slots": {
+        "breakfast": "buckwheat_porridge_mushrooms",
+        "lunch": "turkey_buckwheat",
+        "dinner": "turkey_meatballs_rice",
+        "snack": "tvorog_fresh_apricot"
+      }
+    },
+    {
+      "dayNumber": 5,
+      "slots": {
+        "breakfast": "ref_2000_banana_overnight_oats",
+        "lunch": "beef_patties_roasted_carrot",
+        "dinner": "lean_beef_potatoes",
+        "snack": "apple_peanut_butter"
+      }
+    },
+    {
+      "dayNumber": 6,
+      "slots": {
+        "breakfast": "buckwheat_porridge_mushrooms",
+        "lunch": "lean_beef_quinoa_vegetables",
+        "dinner": "turkey_buckwheat",
+        "snack": "tvorog_raspberries"
+      }
+    },
+    {
+      "dayNumber": 7,
+      "slots": {
+        "breakfast": "ref_2000_banana_overnight_oats",
+        "lunch": "lean_beef_quinoa_vegetables",
+        "dinner": "trout_broccoli",
+        "snack": "tvorog_blueberries"
+      }
+    }
+  ],
+  "publicationEligible": false,
+  "optionalChoices": [
+    "salmon_brown_rice",
+    "salmon_frozen_spinach"
+  ]
+}

@@ -1,0 +1,90 @@
+{
+  "contract": "potok-control-week-1703-recovered-v1",
+  "status": "CONVERSATION_RECONSTRUCTION_NOT_RUNTIME_PUBLICATION",
+  "source": "POTOK conversation 2026-11-25 and 18-recipe ingredient-bindings.json",
+  "sourceReconciliation": {
+    "masterWorkbookSha256": "9986a8212872acd9c55849cdc8b6a8904ae508e3a815f85531b5ad16a59ec8f5",
+    "masterRecipeMatches": 16,
+    "recipesWithoutMasterRow": [
+      "ref_2000_banana_overnight_oats",
+      "ref_2000_lemon_poppy_seed_overnight_oats"
+    ],
+    "ingredientWeightConflicts": []
+  },
+  "targetCalories": 1703,
+  "days": [
+    {
+      "dayNumber": 1,
+      "slots": {
+        "breakfast": "ref_2000_lemon_poppy_seed_overnight_oats",
+        "lunch": "chicken_bulgur_zucchini",
+        "dinner": "salmon_frozen_spinach",
+        "snack": "tvorog_cucumber_dill"
+      }
+    },
+    {
+      "dayNumber": 2,
+      "slots": {
+        "breakfast": "ref_2000_lemon_poppy_seed_overnight_oats",
+        "lunch": "chicken_bulgur_zucchini",
+        "dinner": "salmon_frozen_spinach",
+        "snack": "tvorog_raspberries"
+      }
+    },
+    {
+      "dayNumber": 3,
+      "slots": {
+        "breakfast": "cottage_cheese_pear",
+        "lunch": "salmon_brown_rice",
+        "dinner": "buckwheat_chicken_liver",
+        "snack": "tvorog_fresh_apricot"
+      }
+    },
+    {
+      "dayNumber": 4,
+      "slots": {
+        "breakfast": "cottage_cheese_apple_cinnamon",
+        "lunch": "salmon_brown_rice",
+        "dinner": "beef_patties_roasted_carrot",
+        "snack": "wholegrain_turkey_cucumber_sandwich"
+      }
+    },
+    {
+      "dayNumber": 5,
+      "slots": {
+        "breakfast": "cottage_cheese_pear",
+        "lunch": "beef_patties_roasted_carrot",
+        "dinner": "buckwheat_chicken_liver",
+        "snack": "wholegrain_turkey_cucumber_sandwich"
+      }
+    },
+    {
+      "dayNumber": 6,
+      "slots": {
+        "breakfast": "ref_2000_banana_overnight_oats",
+        "lunch": "lean_beef_quinoa_vegetables",
+        "dinner": "trout_broccoli",
+        "snack": "tvorog_raspberries"
+      }
+    },
+    {
+      "dayNumber": 7,
+      "slots": {
+        "breakfast": "ref_2000_banana_overnight_oats",
+        "lunch": "lean_beef_quinoa_vegetables",
+        "dinner": "trout_broccoli",
+        "snack": "tvorog_blueberries"
+      }
+    }
+  ],
+  "additionalSelectedAlternatives": [
+    "wholegrain_toast_egg_avocado",
+    "turkey_meatballs_rice"
+  ],
+  "confirmedReplacementNotes": [
+    "Chicken to turkey substitution is a two-day batch replacement",
+    "Bulgur to dry white quinoa 65 g substitution affects selected day only"
+  ],
+  "publicationEligible": false,
+  "nutritionNote": "No daily macro totals or canonical evidence are asserted by this recovered menu. Read the current authoritative recipe revisions before publication."
+}

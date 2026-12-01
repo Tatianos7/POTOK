@@ -5,6 +5,8 @@ import {
 
 export interface RequestStatusDependenciesV2 {
   createUserClient(authorization: string): RequestStatusRpcClientV2;
+  /** Server-owned scheduler. Never accepts client-supplied worker credentials. */
+  scheduleAcceptedRequest?(requestOperationId: string): void;
 }
 
 /** Preserve HTTP auth status locally without changing the accepted generation contract. */
@@ -95,6 +97,11 @@ export function createRequestStatusHandlerV2(deps: RequestStatusDependenciesV2) 
       const response = 'idempotencyKey' in input
         ? await requestGenerationV2(restricted, input)
         : await lookupGenerationStatusV2(restricted, input);
+      if (request.method === 'POST' && response.retryable &&
+          ['REQUESTED','GENERATING','GENERATED','ACTIVATING','UNKNOWN_RETRYABLE'].includes(response.status)) {
+        // A retry with the original key also resumes an interrupted attempt.
+        deps.scheduleAcceptedRequest?.(response.requestOperationId);
+      }
       return json(request.method === 'POST' ? 202 : 200, response);
     } catch (error) {
       if (error instanceof GenerationEdgeErrorV2) {

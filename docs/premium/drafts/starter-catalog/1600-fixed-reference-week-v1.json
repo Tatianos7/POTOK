@@ -1,0 +1,83 @@
+{
+  "contract": "potok-1600-fixed-reference-week-v1",
+  "status": "AUTHORING_REFERENCE_ONLY_NOT_RUNTIME_PUBLICATION",
+  "targetCalories": 1600,
+  "calorieCorridor": {
+    "minimum": 1550,
+    "maximum": 1650
+  },
+  "sourceWeek": "1703-reference-week-rebalanced-v1.json",
+  "additionalSource": "evidence/selected-prior-catalog-reference.json",
+  "nutritionBasis": "FIXED_REFERENCE_PER_100_G_WITH_SOURCE_OR_STAGING_EXACT",
+  "note": "Seven days assembled from already selected recipe source rows, per-100 g reference profiles, current 15% ground beef and prior catalog source candidates. Salmon remains optional; lemon curd branded proxy and mismatched wholegrain bread are not used in default slots. Reference-only; not a live Premium generator result or authority to publish.",
+  "days": [
+    {
+      "dayNumber": 1,
+      "slots": {
+        "breakfast": "ref_2000_banana_overnight_oats",
+        "lunch": "chicken_bulgur_zucchini",
+        "dinner": "trout_broccoli",
+        "snack": "pear_almonds"
+      }
+    },
+    {
+      "dayNumber": 2,
+      "slots": {
+        "breakfast": "ref_2000_banana_overnight_oats",
+        "lunch": "chicken_bulgur_zucchini",
+        "dinner": "trout_broccoli",
+        "snack": "pear_almonds"
+      }
+    },
+    {
+      "dayNumber": 3,
+      "slots": {
+        "breakfast": "cottage_cheese_pear",
+        "lunch": "turkey_meatballs_rice",
+        "dinner": "beef_patties_roasted_carrot",
+        "snack": "tvorog_cucumber_dill"
+      }
+    },
+    {
+      "dayNumber": 4,
+      "slots": {
+        "breakfast": "cottage_cheese_pear",
+        "lunch": "turkey_meatballs_rice",
+        "dinner": "beef_patties_roasted_carrot",
+        "snack": "tvorog_cucumber_dill"
+      }
+    },
+    {
+      "dayNumber": 5,
+      "slots": {
+        "breakfast": "cottage_cheese_apple_cinnamon",
+        "lunch": "buckwheat_chicken_liver",
+        "dinner": "lean_beef_quinoa_vegetables",
+        "snack": "tvorog_raspberries"
+      }
+    },
+    {
+      "dayNumber": 6,
+      "slots": {
+        "breakfast": "cottage_cheese_apple_cinnamon",
+        "lunch": "buckwheat_chicken_liver",
+        "dinner": "lean_beef_quinoa_vegetables",
+        "snack": "tvorog_raspberries"
+      }
+    },
+    {
+      "dayNumber": 7,
+      "slots": {
+        "breakfast": "buckwheat_porridge_mushrooms",
+        "lunch": "turkey_buckwheat",
+        "dinner": "lean_beef_potatoes",
+        "snack": "tvorog_fresh_apricot"
+      }
+    }
+  ],
+  "optionalChoices": [
+    "salmon_brown_rice",
+    "salmon_frozen_spinach"
+  ],
+  "publicationEligible": false
+}

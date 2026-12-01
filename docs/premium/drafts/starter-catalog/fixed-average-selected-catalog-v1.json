@@ -1,0 +1,1340 @@
+{
+  "contract": "potok-selected-fixed-average-catalog-v1",
+  "status": "AUTHORING_FIXED_REFERENCE_NOT_RUNTIME_PUBLICATION",
+  "workbookSha256": "9986a8212872acd9c55849cdc8b6a8904ae508e3a815f85531b5ad16a59ec8f5",
+  "sourceCatalog": "ingredient-bindings.json",
+  "sourceAudit": "scripts/contracts/starter-catalog-source-coverage.mjs",
+  "nutritionSemantics": "PER_100_G_EDIBLE_AVAILABLE_CARBS_EXCLUDING_FIBER",
+  "notice": "Recipe values are orientational fixed reference averages, not generic catalog food revisions or confirmed retail-brand nutrition. Unresolved ingredient source notes are retained and cannot be promoted by changing this status.",
+  "recipes": [
+    {
+      "recipeId": "cottage_cheese_pear",
+      "nameRu": "Творог с грушей",
+      "servings": 1,
+      "defaultWeekEligible": true,
+      "referencePerServing": {
+        "calories": 344.6,
+        "protein": 34.648,
+        "fat": 10.252,
+        "availableCarbs": 25.38,
+        "fiber": 5.58
+      },
+      "nutritionBasis": "FIXED_SOURCE_REFERENCE_PER_100_G",
+      "ingredients": [
+        {
+          "rowId": "cottage_cheese_pear_ing_01",
+          "name": "Творог 5%",
+          "weightG": 200,
+          "existingNutritionRevision": null,
+          "referencePer100g": {
+            "calories": 121,
+            "protein": 17,
+            "fat": 5,
+            "totalCarbs": 1.8,
+            "fiber": 0,
+            "availableCarbs": 1.8
+          },
+          "referenceSourceNote": "REVIEWED_REFERENCE OWNER-APPROVED PROVISIONAL 5% TVOROG; provisional authoring profile approved by owner: 121 ккал; Б 17 г; Ж 5 г; У 1.8 г; клетчатка 0 г на 100 г. Not canonical; replace during canonical pass."
+        },
+        {
+          "rowId": "cottage_cheese_pear_ing_02",
+          "name": "Груша",
+          "weightG": 180,
+          "existingNutritionRevision": null,
+          "referencePer100g": {
+            "calories": 57,
+            "protein": 0.36,
+            "fat": 0.14,
+            "totalCarbs": 15.2,
+            "fiber": 3.1,
+            "availableCarbs": 12.1
+          },
+          "referenceSourceNote": "REVIEWED_REFERENCE FDC 169118; на 100 г: 57 ккал; Б 0.36 г; Ж 0.14 г; У 15.2 г; клетчатка 3.1 г. Не canonical."
+        }
+      ]
+    },
+    {
+      "recipeId": "cottage_cheese_apple_cinnamon",
+      "nameRu": "Творог с яблоком и корицей",
+      "servings": 1,
+      "defaultWeekEligible": true,
+      "referencePerServing": {
+        "calories": 340.54,
+        "protein": 34.548,
+        "fat": 10.331,
+        "availableCarbs": 24.67,
+        "fiber": 5.382
+      },
+      "nutritionBasis": "FIXED_SOURCE_REFERENCE_PER_100_G",
+      "ingredients": [
+        {
+          "rowId": "cottage_cheese_apple_cinnamon_ing_01",
+          "name": "Творог 5%",
+          "weightG": 200,
+          "existingNutritionRevision": null,
+          "referencePer100g": {
+            "calories": 121,
+            "protein": 17,
+            "fat": 5,
+            "totalCarbs": 1.8,
+            "fiber": 0,
+            "availableCarbs": 1.8
+          },
+          "referenceSourceNote": "REVIEWED_REFERENCE OWNER-APPROVED PROVISIONAL 5% TVOROG; provisional authoring profile approved by owner: 121 ккал; Б 17 г; Ж 5 г; У 1.8 г; клетчатка 0 г на 100 г. Not canonical; replace during canonical pass."
+        },
+        {
+          "rowId": "cottage_cheese_apple_cinnamon_ing_02",
+          "name": "Яблоко",
+          "weightG": 180,
+          "existingNutritionRevision": null,
+          "referencePer100g": {
+            "calories": 52,
+            "protein": 0.26,
+            "fat": 0.17,
+            "totalCarbs": 13.8,
+            "fiber": 2.4,
+            "availableCarbs": 11.4
+          },
+          "referenceSourceNote": "REVIEWED_REFERENCE FDC 171688; на 100 г: 52 ккал; Б 0.26 г; Ж 0.17 г; У 13.8 г; клетчатка 2.4 г. Не canonical."
+        },
+        {
+          "rowId": "cottage_cheese_apple_cinnamon_ing_03",
+          "name": "Корица молотая",
+          "weightG": 2,
+          "existingNutritionRevision": null,
+          "referencePer100g": {
+            "calories": 247,
+            "protein": 3.99,
+            "fat": 1.24,
+            "totalCarbs": 80.6,
+            "fiber": 53.1,
+            "availableCarbs": 27.499999999999993
+          },
+          "referenceSourceNote": "REVIEWED_REFERENCE FDC 171320; на 100 г: 247 ккал; Б 3.99 г; Ж 1.24 г; У 80.6 г; клетчатка 53.1 г. Не canonical."
+        }
+      ]
+    },
+    {
+      "recipeId": "chicken_bulgur_zucchini",
+      "nameRu": "Курица с булгуром и кабачком",
+      "servings": 2,
+      "defaultWeekEligible": true,
+      "referencePerServing": {
+        "calories": 489.1,
+        "protein": 44.168,
+        "fat": 10.341,
+        "availableCarbs": 47.524,
+        "fiber": 10.25
+      },
+      "nutritionBasis": "CURRENT_STAGING_RECIPE_EXACT_NUTRITION",
+      "ingredients": [
+        {
+          "rowId": "chicken_bulgur_zucchini_ing_01",
+          "name": "Грудка куриная без кожи",
+          "weightG": 300,
+          "existingNutritionRevision": "91e10d7e-6fa7-47f6-9861-e4ec0912c513",
+          "referencePer100g": null,
+          "referenceSourceNote": null
+        },
+        {
+          "rowId": "chicken_bulgur_zucchini_ing_02",
+          "name": "Булгур medium/coarse",
+          "weightG": 140,
+          "existingNutritionRevision": "defc8167-9007-4458-9041-212be7e16a8d",
+          "referencePer100g": null,
+          "referenceSourceNote": null
+        },
+        {
+          "rowId": "chicken_bulgur_zucchini_ing_03",
+          "name": "Кабачок с кожицей",
+          "weightG": 300,
+          "existingNutritionRevision": "dbfcf184-7455-4ccb-a5d2-f133f6133119",
+          "referencePer100g": null,
+          "referenceSourceNote": null
+        },
+        {
+          "rowId": "chicken_bulgur_zucchini_ing_04",
+          "name": "Масло оливковое",
+          "weightG": 10,
+          "existingNutritionRevision": "e2ea4db1-d580-4091-957e-8f031f3cfd4a",
+          "referencePer100g": null,
+          "referenceSourceNote": null
+        },
+        {
+          "rowId": "chicken_bulgur_zucchini_ing_05",
+          "name": "Вода",
+          "weightG": 280,
+          "existingNutritionRevision": "89edf89b-3751-4997-85f7-a0fcd7aa07a5",
+          "referencePer100g": null,
+          "referenceSourceNote": null
+        }
+      ]
+    },
+    {
+      "recipeId": "salmon_brown_rice",
+      "nameRu": "Лосось с бурым рисом",
+      "servings": 2,
+      "defaultWeekEligible": false,
+      "referencePerServing": {
+        "calories": 554.3,
+        "protein": 35.154,
+        "fat": 24.55,
+        "availableCarbs": 43.59,
+        "fiber": 2.16
+      },
+      "nutritionBasis": "FIXED_SOURCE_REFERENCE_PER_100_G",
+      "ingredients": [
+        {
+          "rowId": "salmon_brown_rice_ing_01",
+          "name": "Лосось атлантический выращенный, филе",
+          "weightG": 300,
+          "existingNutritionRevision": null,
+          "referencePer100g": {
+            "calories": 208,
+            "protein": 20.42,
+            "fat": 13.42,
+            "totalCarbs": 0,
+            "fiber": 0,
+            "availableCarbs": 0
+          },
+          "referenceSourceNote": "PUBLICATION_BLOCKED: exact product/species and canonical identity unresolved; no silent substitution. REVIEWED_REFERENCE FDC 175167 FARMED ATLANTIC SALMON RAW; на 100 г: 208 ккал; Б 20.42 г; Ж 13.42 г; У 0 г; клетчатка 0 г. Authoring basis only; not canonical."
+        },
+        {
+          "rowId": "salmon_brown_rice_ing_02",
+          "name": "Рис бурый длиннозёрный",
+          "weightG": 120,
+          "existingNutritionRevision": null,
+          "referencePer100g": {
+            "calories": 367,
+            "protein": 7.54,
+            "fat": 3.2,
+            "totalCarbs": 76.25,
+            "fiber": 3.6,
+            "availableCarbs": 72.65
+          },
+          "referenceSourceNote": "REVIEWED_REFERENCE FDC 169703; на 100 г: 367 ккал; Б 7.54 г; Ж 3.2 г; У 76.25 г; клетчатка 3.6 г. Authoring basis only; not canonical."
+        },
+        {
+          "rowId": "salmon_brown_rice_ing_03",
+          "name": "Масло оливковое",
+          "weightG": 5,
+          "existingNutritionRevision": "e2ea4db1-d580-4091-957e-8f031f3cfd4a",
+          "referencePer100g": null,
+          "referenceSourceNote": null
+        },
+        {
+          "rowId": "salmon_brown_rice_ing_04",
+          "name": "Вода",
+          "weightG": 300,
+          "existingNutritionRevision": "89edf89b-3751-4997-85f7-a0fcd7aa07a5",
+          "referencePer100g": null,
+          "referenceSourceNote": null
+        }
+      ]
+    },
+    {
+      "recipeId": "buckwheat_chicken_liver",
+      "nameRu": "Гречка с куриной печенью",
+      "servings": 2,
+      "defaultWeekEligible": true,
+      "referencePerServing": {
+        "calories": 448.5,
+        "protein": 33.88,
+        "fat": 14.335,
+        "availableCarbs": 41.815,
+        "fiber": 6.85
+      },
+      "nutritionBasis": "FIXED_SOURCE_REFERENCE_PER_100_G",
+      "ingredients": [
+        {
+          "rowId": "buckwheat_chicken_liver_ing_01",
+          "name": "Печень куриная",
+          "weightG": 300,
+          "existingNutritionRevision": null,
+          "referencePer100g": {
+            "calories": 119,
+            "protein": 16.92,
+            "fat": 4.83,
+            "totalCarbs": 0.73,
+            "fiber": 0,
+            "availableCarbs": 0.73
+          },
+          "referenceSourceNote": "Must reach at least 74°C throughout; exterior colour is not authority. REVIEWED_REFERENCE FDC 171060 RAW CHICKEN LIVER; на 100 г: 119 ккал; Б 16.92 г; Ж 4.83 г; У 0.73 г; клетчатка 0 г. Authoring basis only; not canonical."
+        },
+        {
+          "rowId": "buckwheat_chicken_liver_ing_02",
+          "name": "Крупа гречневая",
+          "weightG": 120,
+          "existingNutritionRevision": null,
+          "referencePer100g": {
+            "calories": 343,
+            "protein": 13.25,
+            "fat": 3.4,
+            "totalCarbs": 71.5,
+            "fiber": 10,
+            "availableCarbs": 61.5
+          },
+          "referenceSourceNote": "REVIEWED_REFERENCE FDC 170286; на 100 г: 343 ккал; Б 13.25 г; Ж 3.4 г; У 71.5 г; клетчатка 10 г. Authoring basis only; not canonical."
+        },
+        {
+          "rowId": "buckwheat_chicken_liver_ing_03",
+          "name": "Лук репчатый",
+          "weightG": 100,
+          "existingNutritionRevision": null,
+          "referencePer100g": {
+            "calories": 40,
+            "protein": 1.1,
+            "fat": 0.1,
+            "totalCarbs": 9.34,
+            "fiber": 1.7,
+            "availableCarbs": 7.64
+          },
+          "referenceSourceNote": "REVIEWED_REFERENCE USDA SR RAW ONION; на 100 г: 40 ккал; Б 1.1 г; Ж 0.1 г; У 9.34 г; клетчатка 1.7 г. Authoring basis only; not canonical."
+        },
+        {
+          "rowId": "buckwheat_chicken_liver_ing_04",
+          "name": "Масло оливковое",
+          "weightG": 10,
+          "existingNutritionRevision": "e2ea4db1-d580-4091-957e-8f031f3cfd4a",
+          "referencePer100g": null,
+          "referenceSourceNote": null
+        },
+        {
+          "rowId": "buckwheat_chicken_liver_ing_05",
+          "name": "Вода",
+          "weightG": 240,
+          "existingNutritionRevision": "89edf89b-3751-4997-85f7-a0fcd7aa07a5",
+          "referencePer100g": null,
+          "referenceSourceNote": null
+        },
+        {
+          "rowId": "buckwheat_chicken_liver_ing_06",
+          "name": "Соль",
+          "weightG": 2,
+          "existingNutritionRevision": "bad490ad-05da-4b3a-921d-330c3116bc91",
+          "referencePer100g": null,
+          "referenceSourceNote": null
+        }
+      ]
+    },
+    {
+      "recipeId": "lean_beef_quinoa_vegetables",
+      "nameRu": "Говядина с киноа и овощами",
+      "servings": 2,
+      "defaultWeekEligible": true,
+      "referencePerServing": {
+        "calories": 511,
+        "protein": 46.632,
+        "fat": 12.962,
+        "availableCarbs": 45.839,
+        "fiber": 8.4
+      },
+      "nutritionBasis": "FIXED_SOURCE_REFERENCE_PER_100_G",
+      "ingredients": [
+        {
+          "rowId": "lean_beef_quinoa_vegetables_ing_01",
+          "name": "Говядина постная",
+          "weightG": 300,
+          "existingNutritionRevision": null,
+          "referencePer100g": {
+            "calories": 116,
+            "protein": 23.6,
+            "fat": 2.46,
+            "totalCarbs": 0,
+            "fiber": 0,
+            "availableCarbs": 0
+          },
+          "referenceSourceNote": "REVIEWED_REFERENCE USDA SR TOP ROUND LEAN RAW REVIEWED REFERENCE; на 100 г: 116 ккал; Б 23.6 г; Ж 2.46 г; У 0 г; клетчатка 0 г. Authoring basis only; not canonical."
+        },
+        {
+          "rowId": "lean_beef_quinoa_vegetables_ing_02",
+          "name": "Киноа белая",
+          "weightG": 120,
+          "existingNutritionRevision": null,
+          "referencePer100g": {
+            "calories": 368,
+            "protein": 14.12,
+            "fat": 6.07,
+            "totalCarbs": 64.16,
+            "fiber": 7,
+            "availableCarbs": 57.16
+          },
+          "referenceSourceNote": "REVIEWED_REFERENCE USDA RAW QUINOA REVIEWED REFERENCE; на 100 г: 368 ккал; Б 14.12 г; Ж 6.07 г; У 64.16 г; клетчатка 7 г. Authoring basis only; not canonical."
+        },
+        {
+          "rowId": "lean_beef_quinoa_vegetables_ing_03",
+          "name": "Кабачок",
+          "weightG": 250,
+          "existingNutritionRevision": "dbfcf184-7455-4ccb-a5d2-f133f6133119",
+          "referencePer100g": null,
+          "referenceSourceNote": null
+        },
+        {
+          "rowId": "lean_beef_quinoa_vegetables_ing_04",
+          "name": "Морковь",
+          "weightG": 150,
+          "existingNutritionRevision": "20a8a4e1-4f6c-4bbe-9e02-2e2074803336",
+          "referencePer100g": null,
+          "referenceSourceNote": null
+        },
+        {
+          "rowId": "lean_beef_quinoa_vegetables_ing_05",
+          "name": "Лук репчатый",
+          "weightG": 100,
+          "existingNutritionRevision": null,
+          "referencePer100g": {
+            "calories": 40,
+            "protein": 1.1,
+            "fat": 0.1,
+            "totalCarbs": 9.34,
+            "fiber": 1.7,
+            "availableCarbs": 7.64
+          },
+          "referenceSourceNote": "REVIEWED_REFERENCE USDA SR RAW ONION; на 100 г: 40 ккал; Б 1.1 г; Ж 0.1 г; У 9.34 г; клетчатка 1.7 г. Authoring basis only; not canonical."
+        },
+        {
+          "rowId": "lean_beef_quinoa_vegetables_ing_06",
+          "name": "Масло оливковое",
+          "weightG": 10,
+          "existingNutritionRevision": "e2ea4db1-d580-4091-957e-8f031f3cfd4a",
+          "referencePer100g": null,
+          "referenceSourceNote": null
+        },
+        {
+          "rowId": "lean_beef_quinoa_vegetables_ing_07",
+          "name": "Вода",
+          "weightG": 240,
+          "existingNutritionRevision": "89edf89b-3751-4997-85f7-a0fcd7aa07a5",
+          "referencePer100g": null,
+          "referenceSourceNote": null
+        },
+        {
+          "rowId": "lean_beef_quinoa_vegetables_ing_08",
+          "name": "Соль",
+          "weightG": 2,
+          "existingNutritionRevision": "bad490ad-05da-4b3a-921d-330c3116bc91",
+          "referencePer100g": null,
+          "referenceSourceNote": null
+        }
+      ]
+    },
+    {
+      "recipeId": "trout_broccoli",
+      "nameRu": "Форель с брокколи",
+      "servings": 2,
+      "defaultWeekEligible": true,
+      "referencePerServing": {
+        "calories": 290.7,
+        "protein": 36.36,
+        "fat": 10.93,
+        "availableCarbs": 8.08,
+        "fiber": 5.2
+      },
+      "nutritionBasis": "FIXED_SOURCE_REFERENCE_PER_100_G",
+      "ingredients": [
+        {
+          "rowId": "trout_broccoli_ing_01",
+          "name": "Филе радужной форели",
+          "weightG": 300,
+          "existingNutritionRevision": null,
+          "referencePer100g": {
+            "calories": 119,
+            "protein": 20.48,
+            "fat": 3.46,
+            "totalCarbs": 0,
+            "fiber": 0,
+            "availableCarbs": 0
+          },
+          "referenceSourceNote": "Wild reference only; exact commercial farmed/wild identity unresolved. REVIEWED_REFERENCE FDC 175154 WILD RAINBOW TROUT RAW PROXY; на 100 г: 119 ккал; Б 20.48 г; Ж 3.46 г; У 0 г; клетчатка 0 г. Authoring basis only; not canonical."
+        },
+        {
+          "rowId": "trout_broccoli_ing_02",
+          "name": "Брокколи",
+          "weightG": 400,
+          "existingNutritionRevision": null,
+          "referencePer100g": {
+            "calories": 34,
+            "protein": 2.82,
+            "fat": 0.37,
+            "totalCarbs": 6.64,
+            "fiber": 2.6,
+            "availableCarbs": 4.039999999999999
+          },
+          "referenceSourceNote": "REVIEWED_REFERENCE FDC 170379 RAW BROCCOLI; на 100 г: 34 ккал; Б 2.82 г; Ж 0.37 г; У 6.64 г; клетчатка 2.6 г. Authoring basis only; not canonical."
+        },
+        {
+          "rowId": "trout_broccoli_ing_03",
+          "name": "Масло оливковое",
+          "weightG": 10,
+          "existingNutritionRevision": "e2ea4db1-d580-4091-957e-8f031f3cfd4a",
+          "referencePer100g": null,
+          "referenceSourceNote": null
+        },
+        {
+          "rowId": "trout_broccoli_ing_04",
+          "name": "Соль",
+          "weightG": 2,
+          "existingNutritionRevision": "bad490ad-05da-4b3a-921d-330c3116bc91",
+          "referencePer100g": null,
+          "referenceSourceNote": null
+        }
+      ]
+    },
+    {
+      "recipeId": "salmon_frozen_spinach",
+      "nameRu": "Лосось со шпинатом",
+      "servings": 2,
+      "defaultWeekEligible": false,
+      "referencePerServing": {
+        "calories": 412.1,
+        "protein": 38.44,
+        "fat": 23.82,
+        "availableCarbs": 6.44,
+        "fiber": 6.65
+      },
+      "nutritionBasis": "FIXED_SOURCE_REFERENCE_PER_100_G",
+      "ingredients": [
+        {
+          "rowId": "salmon_frozen_spinach_ing_01",
+          "name": "Филе лосося",
+          "weightG": 300,
+          "existingNutritionRevision": null,
+          "referencePer100g": {
+            "calories": 208,
+            "protein": 20.42,
+            "fat": 13.42,
+            "totalCarbs": 0,
+            "fiber": 0,
+            "availableCarbs": 0
+          },
+          "referenceSourceNote": "REVIEWED_REFERENCE FDC 175167 FARMED ATLANTIC SALMON RAW PROXY; на 100 г: 208 ккал; Б 20.42 г; Ж 13.42 г; У 0 г; клетчатка 0 г. Authoring basis only; not canonical."
+        },
+        {
+          "rowId": "salmon_frozen_spinach_ing_02",
+          "name": "Шпинат рубленый замороженный",
+          "weightG": 400,
+          "existingNutritionRevision": null,
+          "referencePer100g": {
+            "calories": 29,
+            "protein": 3.63,
+            "fat": 0.57,
+            "totalCarbs": 4.21,
+            "fiber": 2.9,
+            "availableCarbs": 1.31
+          },
+          "referenceSourceNote": "REVIEWED_REFERENCE FDC 169287 FROZEN CHOPPED SPINACH UNPREPARED; на 100 г: 29 ккал; Б 3.63 г; Ж 0.57 г; У 4.21 г; клетчатка 2.9 г. Authoring basis only; not canonical."
+        },
+        {
+          "rowId": "salmon_frozen_spinach_ing_03",
+          "name": "Лук репчатый",
+          "weightG": 100,
+          "existingNutritionRevision": null,
+          "referencePer100g": {
+            "calories": 40,
+            "protein": 1.1,
+            "fat": 0.1,
+            "totalCarbs": 9.34,
+            "fiber": 1.7,
+            "availableCarbs": 7.64
+          },
+          "referenceSourceNote": "REVIEWED_REFERENCE USDA SR RAW ONION; на 100 г: 40 ккал; Б 1.1 г; Ж 0.1 г; У 9.34 г; клетчатка 1.7 г. Authoring basis only; not canonical."
+        },
+        {
+          "rowId": "salmon_frozen_spinach_ing_04",
+          "name": "Масло оливковое",
+          "weightG": 5,
+          "existingNutritionRevision": "e2ea4db1-d580-4091-957e-8f031f3cfd4a",
+          "referencePer100g": null,
+          "referenceSourceNote": null
+        },
+        {
+          "rowId": "salmon_frozen_spinach_ing_05",
+          "name": "Соль",
+          "weightG": 2,
+          "existingNutritionRevision": "bad490ad-05da-4b3a-921d-330c3116bc91",
+          "referencePer100g": null,
+          "referenceSourceNote": null
+        }
+      ]
+    },
+    {
+      "recipeId": "beef_patties_roasted_carrot",
+      "nameRu": "Говяжьи котлеты с запечённой морковью",
+      "servings": 2,
+      "defaultWeekEligible": true,
+      "referencePerServing": {
+        "calories": 469.2,
+        "protein": 30.21,
+        "fat": 28.1,
+        "availableCarbs": 16.95,
+        "fiber": 7
+      },
+      "nutritionBasis": "CURRENT_STAGING_RECIPE_EXACT_NUTRITION",
+      "ingredients": [
+        {
+          "rowId": "beef_patties_roasted_carrot_ing_01",
+          "name": "Говяжий фарш 15%",
+          "weightG": 300,
+          "existingNutritionRevision": "cd0eb88d-5706-4620-a798-46edbe093a2f",
+          "referencePer100g": null,
+          "referenceSourceNote": null
+        },
+        {
+          "rowId": "beef_patties_roasted_carrot_ing_02",
+          "name": "Морковь",
+          "weightG": 500,
+          "existingNutritionRevision": "20a8a4e1-4f6c-4bbe-9e02-2e2074803336",
+          "referencePer100g": null,
+          "referenceSourceNote": null
+        },
+        {
+          "rowId": "beef_patties_roasted_carrot_ing_03",
+          "name": "Масло оливковое",
+          "weightG": 10,
+          "existingNutritionRevision": "e2ea4db1-d580-4091-957e-8f031f3cfd4a",
+          "referencePer100g": null,
+          "referenceSourceNote": null
+        },
+        {
+          "rowId": "beef_patties_roasted_carrot_ing_04",
+          "name": "Соль",
+          "weightG": 2,
+          "existingNutritionRevision": "bad490ad-05da-4b3a-921d-330c3116bc91",
+          "referencePer100g": null,
+          "referenceSourceNote": null
+        }
+      ]
+    },
+    {
+      "recipeId": "tvorog_blueberries",
+      "nameRu": "Творог с черникой",
+      "servings": 1,
+      "defaultWeekEligible": true,
+      "referencePerServing": {
+        "calories": 299,
+        "protein": 34.74,
+        "fat": 10.33,
+        "availableCarbs": 15.69,
+        "fiber": 2.4
+      },
+      "nutritionBasis": "FIXED_SOURCE_REFERENCE_PER_100_G",
+      "ingredients": [
+        {
+          "rowId": "tvorog_blueberries_ing_01",
+          "name": "Творог 5% сухой консистенции",
+          "weightG": 200,
+          "existingNutritionRevision": null,
+          "referencePer100g": {
+            "calories": 121,
+            "protein": 17,
+            "fat": 5,
+            "totalCarbs": 1.8,
+            "fiber": 0,
+            "availableCarbs": 1.8
+          },
+          "referenceSourceNote": "PUBLICATION_BLOCKED: EXACT_TVOROG_PRODUCT_AND_NUTRITION_REVIEW_REQUIRED; current 5% vector is PROVISIONAL REVIEWED_REFERENCE only; measured assembly and canonical identities remain required. REVIEWED_REFERENCE POTOK PROVISIONAL DRY-STYLE 5% TVOROG REVIEWED REFERENCE; на 100 г: 121 ккал; Б 17 г; Ж 5 г; У 1.8 г; клетчатка 0 г. Authoring basis only; not brand, Russian retail authority or canonical identity."
+        },
+        {
+          "rowId": "tvorog_blueberries_ing_02",
+          "name": "Черника замороженная без сахара",
+          "weightG": 100,
+          "existingNutritionRevision": null,
+          "referencePer100g": {
+            "calories": 57,
+            "protein": 0.74,
+            "fat": 0.33,
+            "totalCarbs": 14.49,
+            "fiber": 2.4,
+            "availableCarbs": 12.09
+          },
+          "referenceSourceNote": "REVIEWED_REFERENCE USDA BLUEBERRIES REVIEWED REFERENCE; на 100 г: 57 ккал; Б 0.74 г; Ж 0.33 г; У 14.49 г; клетчатка 2.4 г. Authoring basis only; not brand, Russian retail authority or canonical identity."
+        }
+      ]
+    },
+    {
+      "recipeId": "tvorog_raspberries",
+      "nameRu": "Творог с малиной",
+      "servings": 1,
+      "defaultWeekEligible": true,
+      "referencePerServing": {
+        "calories": 294,
+        "protein": 35.2,
+        "fat": 10.65,
+        "availableCarbs": 9.04,
+        "fiber": 6.5
+      },
+      "nutritionBasis": "FIXED_SOURCE_REFERENCE_PER_100_G",
+      "ingredients": [
+        {
+          "rowId": "tvorog_raspberries_ing_01",
+          "name": "Творог 5% сухой консистенции",
+          "weightG": 200,
+          "existingNutritionRevision": null,
+          "referencePer100g": {
+            "calories": 121,
+            "protein": 17,
+            "fat": 5,
+            "totalCarbs": 1.8,
+            "fiber": 0,
+            "availableCarbs": 1.8
+          },
+          "referenceSourceNote": "PUBLICATION_BLOCKED: EXACT_TVOROG_PRODUCT_AND_NUTRITION_REVIEW_REQUIRED; current 5% vector is PROVISIONAL REVIEWED_REFERENCE only; measured assembly and canonical identities remain required. REVIEWED_REFERENCE POTOK PROVISIONAL DRY-STYLE 5% TVOROG REVIEWED REFERENCE; на 100 г: 121 ккал; Б 17 г; Ж 5 г; У 1.8 г; клетчатка 0 г. Authoring basis only; not brand, Russian retail authority or canonical identity."
+        },
+        {
+          "rowId": "tvorog_raspberries_ing_02",
+          "name": "Малина замороженная без сахара",
+          "weightG": 100,
+          "existingNutritionRevision": null,
+          "referencePer100g": {
+            "calories": 52,
+            "protein": 1.2,
+            "fat": 0.65,
+            "totalCarbs": 11.94,
+            "fiber": 6.5,
+            "availableCarbs": 5.4399999999999995
+          },
+          "referenceSourceNote": "REVIEWED_REFERENCE USDA RASPBERRIES REVIEWED REFERENCE; на 100 г: 52 ккал; Б 1.2 г; Ж 0.65 г; У 11.94 г; клетчатка 6.5 г. Authoring basis only; not brand, Russian retail authority or canonical identity."
+        }
+      ]
+    },
+    {
+      "recipeId": "tvorog_fresh_apricot",
+      "nameRu": "Творог с абрикосом",
+      "servings": 1,
+      "defaultWeekEligible": true,
+      "referencePerServing": {
+        "calories": 314,
+        "protein": 36.1,
+        "fat": 10.585,
+        "availableCarbs": 17.28,
+        "fiber": 3
+      },
+      "nutritionBasis": "FIXED_SOURCE_REFERENCE_PER_100_G",
+      "ingredients": [
+        {
+          "rowId": "tvorog_fresh_apricot_ing_01",
+          "name": "Творог 5% сухой консистенции",
+          "weightG": 200,
+          "existingNutritionRevision": null,
+          "referencePer100g": {
+            "calories": 121,
+            "protein": 17,
+            "fat": 5,
+            "totalCarbs": 1.8,
+            "fiber": 0,
+            "availableCarbs": 1.8
+          },
+          "referenceSourceNote": "PUBLICATION_BLOCKED: EXACT_TVOROG_PRODUCT_AND_NUTRITION_REVIEW_REQUIRED; current 5% vector is PROVISIONAL REVIEWED_REFERENCE only; measured assembly and canonical identities remain required. REVIEWED_REFERENCE POTOK PROVISIONAL DRY-STYLE 5% TVOROG REVIEWED REFERENCE; на 100 г: 121 ккал; Б 17 г; Ж 5 г; У 1.8 г; клетчатка 0 г. Authoring basis only; not brand, Russian retail authority or canonical identity."
+        },
+        {
+          "rowId": "tvorog_fresh_apricot_ing_02",
+          "name": "Абрикос свежий",
+          "weightG": 150,
+          "existingNutritionRevision": null,
+          "referencePer100g": {
+            "calories": 48,
+            "protein": 1.4,
+            "fat": 0.39,
+            "totalCarbs": 11.12,
+            "fiber": 2,
+            "availableCarbs": 9.12
+          },
+          "referenceSourceNote": "REVIEWED_REFERENCE USDA RAW APRICOT REVIEWED REFERENCE; на 100 г: 48 ккал; Б 1.4 г; Ж 0.39 г; У 11.12 г; клетчатка 2 г. Authoring basis only; not brand, Russian retail authority or canonical identity."
+        }
+      ]
+    },
+    {
+      "recipeId": "tvorog_cucumber_dill",
+      "nameRu": "Творог с огурцом и укропом",
+      "servings": 1,
+      "defaultWeekEligible": true,
+      "referencePerServing": {
+        "calories": 268.8,
+        "protein": 35.321,
+        "fat": 10.277,
+        "availableCarbs": 8.787,
+        "fiber": 0.96
+      },
+      "nutritionBasis": "FIXED_SOURCE_REFERENCE_PER_100_G",
+      "ingredients": [
+        {
+          "rowId": "tvorog_cucumber_dill_ing_01",
+          "name": "Творог 5% сухой консистенции",
+          "weightG": 200,
+          "existingNutritionRevision": null,
+          "referencePer100g": {
+            "calories": 121,
+            "protein": 17,
+            "fat": 5,
+            "totalCarbs": 1.8,
+            "fiber": 0,
+            "availableCarbs": 1.8
+          },
+          "referenceSourceNote": "PUBLICATION_BLOCKED: EXACT_TVOROG_PRODUCT_AND_NUTRITION_REVIEW_REQUIRED; current 5% vector is PROVISIONAL REVIEWED_REFERENCE only; measured assembly and canonical identities remain required. REVIEWED_REFERENCE POTOK PROVISIONAL DRY-STYLE 5% TVOROG REVIEWED REFERENCE; на 100 г: 121 ккал; Б 17 г; Ж 5 г; У 1.8 г; клетчатка 0 г. Authoring basis only; not brand, Russian retail authority or canonical identity."
+        },
+        {
+          "rowId": "tvorog_cucumber_dill_ing_02",
+          "name": "Огурец с кожицей",
+          "weightG": 150,
+          "existingNutritionRevision": null,
+          "referencePer100g": {
+            "calories": 15,
+            "protein": 0.65,
+            "fat": 0.11,
+            "totalCarbs": 3.63,
+            "fiber": 0.5,
+            "availableCarbs": 3.13
+          },
+          "referenceSourceNote": "REVIEWED_REFERENCE USDA RAW CUCUMBER WITH PEEL REVIEWED REFERENCE; на 100 г: 15 ккал; Б 0.65 г; Ж 0.11 г; У 3.63 г; клетчатка 0.5 г. Authoring basis only; not brand, Russian retail authority or canonical identity."
+        },
+        {
+          "rowId": "tvorog_cucumber_dill_ing_03",
+          "name": "Укроп свежий",
+          "weightG": 10,
+          "existingNutritionRevision": null,
+          "referencePer100g": {
+            "calories": 43,
+            "protein": 3.46,
+            "fat": 1.12,
+            "totalCarbs": 7.02,
+            "fiber": 2.1,
+            "availableCarbs": 4.92
+          },
+          "referenceSourceNote": "REVIEWED_REFERENCE USDA RAW DILL REVIEWED REFERENCE; на 100 г: 43 ккал; Б 3.46 г; Ж 1.12 г; У 7.02 г; клетчатка 2.1 г. Authoring basis only; not brand, Russian retail authority or canonical identity."
+        },
+        {
+          "rowId": "tvorog_cucumber_dill_ing_04",
+          "name": "Соль",
+          "weightG": 1,
+          "existingNutritionRevision": "bad490ad-05da-4b3a-921d-330c3116bc91",
+          "referencePer100g": null,
+          "referenceSourceNote": null
+        }
+      ]
+    },
+    {
+      "recipeId": "wholegrain_turkey_cucumber_sandwich",
+      "nameRu": "Бутерброд с индейкой",
+      "servings": 1,
+      "defaultWeekEligible": false,
+      "referencePerServing": {
+        "calories": 347.4,
+        "protein": 38.782,
+        "fat": 4.642,
+        "availableCarbs": 31.726,
+        "fiber": 5.1
+      },
+      "nutritionBasis": "FIXED_SOURCE_REFERENCE_PER_100_G",
+      "ingredients": [
+        {
+          "rowId": "wholegrain_turkey_cucumber_sandwich_ing_01",
+          "name": "Хлеб цельнозерновой",
+          "weightG": 80,
+          "existingNutritionRevision": null,
+          "referencePer100g": {
+            "calories": 252,
+            "protein": 12.5,
+            "fat": 3.5,
+            "totalCarbs": 43.1,
+            "fiber": 6,
+            "availableCarbs": 37.1
+          },
+          "referenceSourceNote": "PUBLICATION_BLOCKED: exact whole-grain bread and raw turkey mappings plus measured raw-to-cooked yield required; deli turkey path unselected. REVIEWED_REFERENCE USDA FDC 172688 REVIEWED REFERENCE; per 100 g: 252 kcal; P 12.5 g; F 3.5 g; C 43.1 g; fiber 6 g. Authoring basis only; not brand, generic product truth or canonical identity."
+        },
+        {
+          "rowId": "wholegrain_turkey_cucumber_sandwich_ing_02",
+          "name": "Грудка индейки без кожи и костей",
+          "weightG": 120,
+          "existingNutritionRevision": null,
+          "referencePer100g": {
+            "calories": 114,
+            "protein": 23.66,
+            "fat": 1.48,
+            "totalCarbs": 0.14,
+            "fiber": 0,
+            "availableCarbs": 0.14
+          },
+          "referenceSourceNote": "PUBLICATION_BLOCKED: exact whole-grain bread and raw turkey mappings plus measured raw-to-cooked yield required; deli turkey path unselected. REVIEWED_REFERENCE USDA FDC 171098 RAW EDIBLE REVIEWED REFERENCE; per 100 g: 114 kcal; P 23.66 g; F 1.48 g; C 0.14 g; fiber 0 g. Authoring basis only; not brand, generic product truth or canonical identity."
+        },
+        {
+          "rowId": "wholegrain_turkey_cucumber_sandwich_ing_03",
+          "name": "Огурец свежий с кожурой",
+          "weightG": 60,
+          "existingNutritionRevision": null,
+          "referencePer100g": {
+            "calories": 15,
+            "protein": 0.65,
+            "fat": 0.11,
+            "totalCarbs": 3.63,
+            "fiber": 0.5,
+            "availableCarbs": 3.13
+          },
+          "referenceSourceNote": "REVIEWED_REFERENCE USDA RAW CUCUMBER REVIEWED REFERENCE; per 100 g: 15 kcal; P 0.65 g; F 0.11 g; C 3.63 g; fiber 0.5 g. Authoring basis only; not brand, generic product truth or canonical identity."
+        }
+      ]
+    },
+    {
+      "recipeId": "ref_2000_banana_overnight_oats",
+      "nameRu": "Овсянка с бананом и арахисовой пастой",
+      "servings": 2,
+      "defaultWeekEligible": true,
+      "referencePerServing": {
+        "calories": 586.118,
+        "protein": 19.776,
+        "fat": 20.091,
+        "availableCarbs": 76.649,
+        "fiber": 11.278
+      },
+      "nutritionBasis": "FIXED_SOURCE_REFERENCE_PER_100_G",
+      "ingredients": [
+        {
+          "rowId": "ref_2000_banana_overnight_oats_i0",
+          "name": "Овсяные хлопья",
+          "weightG": 120,
+          "existingNutritionRevision": null,
+          "referencePer100g": {
+            "calories": 379,
+            "protein": 13.15,
+            "fat": 6.52,
+            "totalCarbs": 67.7,
+            "fiber": 10.1,
+            "availableCarbs": 57.6
+          },
+          "referenceSourceNote": "USDA Agricultural Research Service SR Release 28 (2015); NDB 08120; fdc50e9d62a9dfea53287577fdcad1e6ac757120eda79142b05d493af2ef7c4c"
+        },
+        {
+          "rowId": "ref_2000_banana_overnight_oats_i1",
+          "name": "Банан без кожуры",
+          "weightG": 240,
+          "existingNutritionRevision": null,
+          "referencePer100g": {
+            "calories": 89,
+            "protein": 1.09,
+            "fat": 0.33,
+            "totalCarbs": 22.84,
+            "fiber": 2.6,
+            "availableCarbs": 20.24
+          },
+          "referenceSourceNote": "USDA SR; NDB 09040; Bananas, raw; edible portion, peel excluded; https://www.ars.usda.gov/ARSUserFiles/80400525/Data/SR27/reports/sr27fg09.pdf"
+        },
+        {
+          "rowId": "ref_2000_banana_overnight_oats_i2",
+          "name": "Корица",
+          "weightG": 0.65,
+          "existingNutritionRevision": null,
+          "referencePer100g": {
+            "calories": 247,
+            "protein": 3.99,
+            "fat": 1.24,
+            "totalCarbs": 80.59,
+            "fiber": 53.1,
+            "availableCarbs": 27.490000000000002
+          },
+          "referenceSourceNote": "USDA SR; NDB 02010; Spices, cinnamon, ground; https://www.ars.usda.gov/ARSUserFiles/80400535/Data/SR/SR28/reports/sr28fg02.pdf"
+        },
+        {
+          "rowId": "ref_2000_banana_overnight_oats_i3",
+          "name": "Кленовый сироп",
+          "weightG": 20,
+          "existingNutritionRevision": null,
+          "referencePer100g": {
+            "calories": 260,
+            "protein": 0.04,
+            "fat": 0.06,
+            "totalCarbs": 67.04,
+            "fiber": 0,
+            "availableCarbs": 67.04
+          },
+          "referenceSourceNote": "USDA SR; NDB 19353; Syrups, maple; pure maple, not flavoured table syrup; https://www.ars.usda.gov/ARSUserFiles/80400535/Data/SR/SR28/reports/sr28fg19.pdf"
+        },
+        {
+          "rowId": "ref_2000_banana_overnight_oats_i4",
+          "name": "Молоко 2%",
+          "weightG": 309.3,
+          "existingNutritionRevision": null,
+          "referencePer100g": {
+            "calories": 50,
+            "protein": 3.3,
+            "fat": 1.98,
+            "totalCarbs": 4.8,
+            "fiber": 0,
+            "availableCarbs": 4.8
+          },
+          "referenceSourceNote": "USDA SR; NDB 01174; Milk, reduced fat, fluid, 2% milkfat, without added vitamins A and D; https://www.ars.usda.gov/ARSUserFiles/80400525/Data/SR/SR28/reports/sr28fg01.pdf"
+        },
+        {
+          "rowId": "ref_2000_banana_overnight_oats_i5",
+          "name": "Арахисовая паста",
+          "weightG": 32,
+          "existingNutritionRevision": null,
+          "referencePer100g": {
+            "calories": 598,
+            "protein": 22.21,
+            "fat": 51.36,
+            "totalCarbs": 22.31,
+            "fiber": 5,
+            "availableCarbs": 17.31
+          },
+          "referenceSourceNote": "USDA SR; NDB 16398; Peanut butter, smooth style, without salt; generic reference, not a brand binding; https://www.ars.usda.gov/ARSUserFiles/80400535/Data/SR/SR28/reports/sr28fg16.pdf"
+        },
+        {
+          "rowId": "ref_2000_banana_overnight_oats_i6",
+          "name": "Миндаль, измельчённый",
+          "weightG": 18,
+          "existingNutritionRevision": null,
+          "referencePer100g": {
+            "calories": 579,
+            "protein": 21.15,
+            "fat": 49.93,
+            "totalCarbs": 21.55,
+            "fiber": 12.5,
+            "availableCarbs": 9.05
+          },
+          "referenceSourceNote": "USDA SR; NDB 12061; Nuts, almonds, edible kernels; raw, chopped without added ingredients; https://www.ars.usda.gov/ARSUserFiles/80400535/Data/SR/SR28/reports/sr28fg12.pdf"
+        }
+      ]
+    },
+    {
+      "recipeId": "ref_2000_lemon_poppy_seed_overnight_oats",
+      "nameRu": "Овсянка с лимоном и маком",
+      "servings": 1,
+      "defaultWeekEligible": false,
+      "referencePerServing": {
+        "calories": 544.06,
+        "protein": 22.376,
+        "fat": 19.209,
+        "availableCarbs": 62.539,
+        "fiber": 11.323
+      },
+      "nutritionBasis": "FIXED_SOURCE_REFERENCE_PER_100_G",
+      "ingredients": [
+        {
+          "rowId": "ref_2000_lemon_poppy_seed_overnight_oats_i0",
+          "name": "Овсяные хлопья",
+          "weightG": 60,
+          "existingNutritionRevision": null,
+          "referencePer100g": {
+            "calories": 379,
+            "protein": 13.15,
+            "fat": 6.52,
+            "totalCarbs": 67.7,
+            "fiber": 10.1,
+            "availableCarbs": 57.6
+          },
+          "referenceSourceNote": "USDA Agricultural Research Service SR Release 28 (2015); NDB 08120; fdc50e9d62a9dfea53287577fdcad1e6ac757120eda79142b05d493af2ef7c4c"
+        },
+        {
+          "rowId": "ref_2000_lemon_poppy_seed_overnight_oats_i1",
+          "name": "Мак",
+          "weightG": 8.8,
+          "existingNutritionRevision": null,
+          "referencePer100g": {
+            "calories": 525,
+            "protein": 17.99,
+            "fat": 41.56,
+            "totalCarbs": 28.13,
+            "fiber": 19.5,
+            "availableCarbs": 8.629999999999999
+          },
+          "referenceSourceNote": "USDA SR; NDB 02033; Spices, poppy seed, dry; https://www.ars.usda.gov/ARSUserFiles/80400525/Data/SR/SR28/reports/sr28fg02.pdf"
+        },
+        {
+          "rowId": "ref_2000_lemon_poppy_seed_overnight_oats_i2",
+          "name": "Семена чиа",
+          "weightG": 6,
+          "existingNutritionRevision": null,
+          "referencePer100g": {
+            "calories": 486,
+            "protein": 16.54,
+            "fat": 30.74,
+            "totalCarbs": 42.12,
+            "fiber": 34.4,
+            "availableCarbs": 7.719999999999999
+          },
+          "referenceSourceNote": "USDA SR; NDB 12006; Seeds, chia seeds, dried; https://www.ars.usda.gov/ARSUserFiles/80400535/Data/SR/SR28/reports/sr28fg12.pdf"
+        },
+        {
+          "rowId": "ref_2000_lemon_poppy_seed_overnight_oats_i3",
+          "name": "Молоко 2%",
+          "weightG": 103.1,
+          "existingNutritionRevision": null,
+          "referencePer100g": {
+            "calories": 50,
+            "protein": 3.3,
+            "fat": 1.98,
+            "totalCarbs": 4.8,
+            "fiber": 0,
+            "availableCarbs": 4.8
+          },
+          "referenceSourceNote": "USDA SR; NDB 01174; Milk, reduced fat, fluid, 2% milkfat, without added vitamins A and D; https://www.ars.usda.gov/ARSUserFiles/80400525/Data/SR/SR28/reports/sr28fg01.pdf"
+        },
+        {
+          "rowId": "ref_2000_lemon_poppy_seed_overnight_oats_i4",
+          "name": "Натуральный йогурт",
+          "weightG": 30,
+          "existingNutritionRevision": null,
+          "referencePer100g": {
+            "calories": 66.6666666667,
+            "protein": 10,
+            "fat": 2,
+            "totalCarbs": 3.3333333333,
+            "fiber": 0,
+            "availableCarbs": 3.3333333333
+          },
+          "referenceSourceNote": "Manufacturer label; reference proxy; FAGE Total Plain Reduced Fat 2% Greek yogurt; manufacturer US label per 150 g, divided by 1.5; reference proxy, not a POTOK product or EU label; https://usa.fage/products/yogurt/fage-total-2"
+        },
+        {
+          "rowId": "ref_2000_lemon_poppy_seed_overnight_oats_i5",
+          "name": "Лимонный курд",
+          "weightG": 15,
+          "existingNutritionRevision": null,
+          "referencePer100g": {
+            "calories": 288,
+            "protein": 0.8,
+            "fat": 4.8,
+            "totalCarbs": 60.6,
+            "fiber": 0.5,
+            "availableCarbs": 60.1
+          },
+          "referenceSourceNote": "Manufacturer label; reference proxy; Tesco Lemon Curd 411G; manufacturer own-label product proxy, not generic composition; UK label available carbohydrate 60.1 g plus fibre 0.5 g = inclusive total 60.6 g; https://www.tesco.com/shop/en-GB/products/254851398?isSub=true"
+        },
+        {
+          "rowId": "ref_2000_lemon_poppy_seed_overnight_oats_i6",
+          "name": "Натуральный йогурт",
+          "weightG": 30,
+          "existingNutritionRevision": null,
+          "referencePer100g": {
+            "calories": 66.6666666667,
+            "protein": 10,
+            "fat": 2,
+            "totalCarbs": 3.3333333333,
+            "fiber": 0,
+            "availableCarbs": 3.3333333333
+          },
+          "referenceSourceNote": "Manufacturer label; reference proxy; FAGE Total Plain Reduced Fat 2% Greek yogurt; manufacturer US label per 150 g, divided by 1.5; reference proxy, not a POTOK product or EU label; https://usa.fage/products/yogurt/fage-total-2"
+        },
+        {
+          "rowId": "ref_2000_lemon_poppy_seed_overnight_oats_i7",
+          "name": "Лимонный курд",
+          "weightG": 15,
+          "existingNutritionRevision": null,
+          "referencePer100g": {
+            "calories": 288,
+            "protein": 0.8,
+            "fat": 4.8,
+            "totalCarbs": 60.6,
+            "fiber": 0.5,
+            "availableCarbs": 60.1
+          },
+          "referenceSourceNote": "Manufacturer label; reference proxy; Tesco Lemon Curd 411G; manufacturer own-label product proxy, not generic composition; UK label available carbohydrate 60.1 g plus fibre 0.5 g = inclusive total 60.6 g; https://www.tesco.com/shop/en-GB/products/254851398?isSub=true"
+        },
+        {
+          "rowId": "ref_2000_lemon_poppy_seed_overnight_oats_i8",
+          "name": "Мак",
+          "weightG": 1.4,
+          "existingNutritionRevision": null,
+          "referencePer100g": {
+            "calories": 525,
+            "protein": 17.99,
+            "fat": 41.56,
+            "totalCarbs": 28.13,
+            "fiber": 19.5,
+            "availableCarbs": 8.629999999999999
+          },
+          "referenceSourceNote": "USDA SR; NDB 02033; Spices, poppy seed, dry; https://www.ars.usda.gov/ARSUserFiles/80400525/Data/SR/SR28/reports/sr28fg02.pdf"
+        },
+        {
+          "rowId": "ref_2000_lemon_poppy_seed_overnight_oats_i9",
+          "name": "Фисташки",
+          "weightG": 10,
+          "existingNutritionRevision": null,
+          "referencePer100g": {
+            "calories": 560,
+            "protein": 20.16,
+            "fat": 45.32,
+            "totalCarbs": 27.17,
+            "fiber": 10.6,
+            "availableCarbs": 16.57
+          },
+          "referenceSourceNote": "USDA SR; NDB 12151; Nuts, pistachio nuts, raw; edible kernels, shells excluded; https://www.ars.usda.gov/ARSUserFiles/80400535/Data/SR/SR28/reports/sr28fg12.pdf"
+        }
+      ]
+    },
+    {
+      "recipeId": "wholegrain_toast_egg_avocado",
+      "nameRu": "Тост с яйцом и авокадо",
+      "servings": 1,
+      "defaultWeekEligible": false,
+      "referencePerServing": {
+        "calories": 284.3,
+        "protein": 12.66,
+        "fat": 16.417,
+        "availableCarbs": 16.481,
+        "fiber": 7.09
+      },
+      "nutritionBasis": "FIXED_SOURCE_REFERENCE_PER_100_G",
+      "ingredients": [
+        {
+          "rowId": "wholegrain_toast_egg_avocado_ing_01",
+          "name": "Хлеб цельнозерновой",
+          "weightG": 40,
+          "existingNutritionRevision": null,
+          "referencePer100g": {
+            "calories": 252,
+            "protein": 12.45,
+            "fat": 3.5,
+            "totalCarbs": 43.1,
+            "fiber": 6,
+            "availableCarbs": 37.1
+          },
+          "referenceSourceNote": "[DISCRETE presentation] Premium Collection scaling remains proportional. REVIEWED_REFERENCE FDC 172688; на 100 г: 252 ккал; Б 12.45 г; Ж 3.5 г; У 43.1 г; клетчатка 6 г. Не canonical."
+        },
+        {
+          "rowId": "wholegrain_toast_egg_avocado_ing_02",
+          "name": "Яйцо куриное",
+          "weightG": 50,
+          "existingNutritionRevision": null,
+          "referencePer100g": {
+            "calories": 143,
+            "protein": 12.56,
+            "fat": 9.51,
+            "totalCarbs": 0.72,
+            "fiber": 0,
+            "availableCarbs": 0.72
+          },
+          "referenceSourceNote": "[DISCRETE] Reference edible mass 50 г/шт. Adaptive HYBRID increment = 1.000 whole egg unless a reviewed recipe-specific portion revision permits another increment; no silent fractional rounding. REVIEWED_REFERENCE FDC 171287; на 100 г: 143 ккал; Б 12.56 г; Ж 9.51 г; У 0.72 г; клетчатка 0 г. Не canonical."
+        },
+        {
+          "rowId": "wholegrain_toast_egg_avocado_ing_03",
+          "name": "Авокадо",
+          "weightG": 70,
+          "existingNutritionRevision": null,
+          "referencePer100g": {
+            "calories": 160,
+            "protein": 2,
+            "fat": 14.66,
+            "totalCarbs": 8.53,
+            "fiber": 6.7,
+            "availableCarbs": 1.8299999999999992
+          },
+          "referenceSourceNote": "REVIEWED_REFERENCE FDC 171705; на 100 г: 160 ккал; Б 2 г; Ж 14.66 г; У 8.53 г; клетчатка 6.7 г. Не canonical."
+        }
+      ]
+    },
+    {
+      "recipeId": "turkey_meatballs_rice",
+      "nameRu": "Тефтели из индейки с рисом",
+      "servings": 2,
+      "defaultWeekEligible": true,
+      "referencePerServing": {
+        "calories": 503.35,
+        "protein": 44.683,
+        "fat": 8.064,
+        "availableCarbs": 57.384,
+        "fiber": 1.91
+      },
+      "nutritionBasis": "FIXED_SOURCE_REFERENCE_PER_100_G",
+      "ingredients": [
+        {
+          "rowId": "turkey_meatballs_rice_ing_01",
+          "name": "Филе грудки индейки",
+          "weightG": 300,
+          "existingNutritionRevision": null,
+          "referencePer100g": {
+            "calories": 114,
+            "protein": 23.66,
+            "fat": 1.48,
+            "totalCarbs": 0.14,
+            "fiber": 0,
+            "availableCarbs": 0.14
+          },
+          "referenceSourceNote": "REVIEWED_REFERENCE FDC 171098 RAW TURKEY BREAST MEAT ONLY; на 100 г: 114 ккал; Б 23.66 г; Ж 1.48 г; У 0.14 г; клетчатка 0 г. Authoring basis only; not canonical."
+        },
+        {
+          "rowId": "turkey_meatballs_rice_ing_02",
+          "name": "Лук репчатый",
+          "weightG": 80,
+          "existingNutritionRevision": null,
+          "referencePer100g": {
+            "calories": 40,
+            "protein": 1.1,
+            "fat": 0.1,
+            "totalCarbs": 9.34,
+            "fiber": 1.7,
+            "availableCarbs": 7.64
+          },
+          "referenceSourceNote": "REVIEWED_REFERENCE USDA SR RAW ONION; на 100 г: 40 ккал; Б 1.1 г; Ж 0.1 г; У 9.34 г; клетчатка 1.7 г. Authoring basis only; not canonical."
+        },
+        {
+          "rowId": "turkey_meatballs_rice_ing_03",
+          "name": "Яйцо куриное",
+          "weightG": 50,
+          "existingNutritionRevision": null,
+          "referencePer100g": {
+            "calories": 143,
+            "protein": 12.56,
+            "fat": 9.51,
+            "totalCarbs": 0.72,
+            "fiber": 0,
+            "availableCarbs": 0.72
+          },
+          "referenceSourceNote": "DISCRETE ingredient; reviewed Adaptive increment is one whole egg. REVIEWED_REFERENCE FDC 171287 RAW WHOLE CHICKEN EGG; 50 G EDIBLE REFERENCE PER PIECE; на 100 г: 143 ккал; Б 12.56 г; Ж 9.51 г; У 0.72 г; клетчатка 0 г. Authoring basis only; not canonical."
+        },
+        {
+          "rowId": "turkey_meatballs_rice_ing_04",
+          "name": "Сухари панировочные без добавок",
+          "weightG": 20,
+          "existingNutritionRevision": null,
+          "referencePer100g": {
+            "calories": 395,
+            "protein": 13.35,
+            "fat": 5.3,
+            "totalCarbs": 71.98,
+            "fiber": 4.5,
+            "availableCarbs": 67.48
+          },
+          "referenceSourceNote": "REVIEWED_REFERENCE FDC 174928 PLAIN DRY BREADCRUMBS; на 100 г: 395 ккал; Б 13.35 г; Ж 5.3 г; У 71.98 г; клетчатка 4.5 г. Authoring basis only; not canonical."
+        },
+        {
+          "rowId": "turkey_meatballs_rice_ing_05",
+          "name": "Масло оливковое",
+          "weightG": 5,
+          "existingNutritionRevision": "e2ea4db1-d580-4091-957e-8f031f3cfd4a",
+          "referencePer100g": null,
+          "referenceSourceNote": null
+        },
+        {
+          "rowId": "turkey_meatballs_rice_ing_06",
+          "name": "Соль",
+          "weightG": 2,
+          "existingNutritionRevision": "bad490ad-05da-4b3a-921d-330c3116bc91",
+          "referencePer100g": null,
+          "referenceSourceNote": null
+        },
+        {
+          "rowId": "turkey_meatballs_rice_ing_07",
+          "name": "Рис белый длиннозёрный",
+          "weightG": 120,
+          "existingNutritionRevision": null,
+          "referencePer100g": {
+            "calories": 365,
+            "protein": 7.13,
+            "fat": 0.66,
+            "totalCarbs": 79.95,
+            "fiber": 1.3,
+            "availableCarbs": 78.65
+          },
+          "referenceSourceNote": "REVIEWED_REFERENCE FDC 169756 RAW LONG-GRAIN WHITE RICE; на 100 г: 365 ккал; Б 7.13 г; Ж 0.66 г; У 79.95 г; клетчатка 1.3 г. Authoring basis only; not canonical."
+        },
+        {
+          "rowId": "turkey_meatballs_rice_ing_08",
+          "name": "Вода",
+          "weightG": 240,
+          "existingNutritionRevision": "89edf89b-3751-4997-85f7-a0fcd7aa07a5",
+          "referencePer100g": null,
+          "referenceSourceNote": null
+        }
+      ]
+    }
+  ]
+}
