@@ -7,7 +7,7 @@ import EditGoalModal from '../components/EditGoalModal';
 import { goalService, normalizeGoalTrainingPlace, type GoalTrainingPlace } from '../services/goalService';
 import AiAdviceBlock from '../components/AiAdviceBlock';
 import { uiRuntimeAdapter, type RuntimeStatus } from '../services/uiRuntimeAdapter';
-import { calculateGoalTimeline, type GoalMode } from '../utils/goalProjection';
+import { calculateGoalTimeline, isGoalEnergyConsistent, type GoalMode } from '../utils/goalProjection';
 
 const SHOW_GOAL_PDF_RECOMMENDATIONS = false;
 
@@ -229,7 +229,11 @@ const Goal = () => {
   };
 
   const handleSaveEdit = async (data: { calories: string; proteins: string; fats: string; carbs: string }) => {
-    if (!user?.id) return;
+    if (!user?.id) throw new Error('not_authenticated');
+    if (!isGoalEnergyConsistent(Number(data.calories), Number(data.proteins), Number(data.fats), Number(data.carbs))) {
+      setSaveNotice({ type: 'error', text: 'Калории и БЖУ не совпадают. Проверьте значения.' });
+      throw new Error('inconsistent_goal_energy');
+    }
     const isMaintainGoal = normalizeGoalMode(goalData.goalType) === 'maintain';
     setSaveNotice(null);
     try {
@@ -250,7 +254,7 @@ const Goal = () => {
       });
       if (saveResult.status === 'failed') {
         setSaveNotice(getGoalSaveNotice(saveResult.status));
-        return;
+        throw new Error('goal_save_failed');
       }
 
       const updatedGoalData: GoalData = {
@@ -541,14 +545,14 @@ const Goal = () => {
                         <p>Ваш базовый обмен — {Math.round(bmrValue)} ккал.</p>
                         <p>С учётом активности вы тратите примерно {Math.round(tdeeValue)} ккал в день.</p>
                         <p>
-                          Для набора массы мы добавили безопасный профицит: +{Math.round(surplusValue)} ккал/день →{' '}
+                          При выбранном калораже разница с расчётным расходом составляет +{Math.round(surplusValue)} ккал/день →{' '}
                           {Math.round(caloriesValue)} ккал/день.
                         </p>
                         <p>
-                          Это даёт темп около ~{Number.isFinite(kgPerWeekValue) ? kgPerWeekValue.toFixed(2) : '0.00'} кг/нед — без резкого набора жира.
+                          Оценка темпа: около {Number.isFinite(kgPerWeekValue) ? kgPerWeekValue.toFixed(2) : '0.00'} кг/нед.
                         </p>
                         {Number.isFinite(monthsValue) && monthsValue > 0 && (
-                          <p>При стабильном соблюдении режима вы выйдете на цель примерно за ~{Math.ceil(monthsValue)} мес.</p>
+                          <p>Расчётное время достижения цели: около {Math.ceil(monthsValue)} мес. Фактический темп может отличаться.</p>
                         )}
                       </>
                     ) : (
@@ -565,7 +569,7 @@ const Goal = () => {
                       {deficitValue > 0 ? (
                         <>
                           <p>
-                            Чтобы снижать вес без стресса, мы заложили дефицит: {Math.round(deficitValue)} ккал/день →{' '}
+                            При выбранном калораже разница с расчётным расходом составляет {Math.round(deficitValue)} ккал/день →{' '}
                             {Math.round(caloriesValue)} ккал/день.
                           </p>
                           {caloriesValue < bmrValue ? (
@@ -582,12 +586,11 @@ const Goal = () => {
                             </>
                           ) : (
                             <p>
-                              Это даёт темп около ~{Number.isFinite(kgPerWeekValue) ? kgPerWeekValue.toFixed(2) : '0.00'} кг/нед —
-                              без резких скачков.
+                              Оценка темпа: около {Number.isFinite(kgPerWeekValue) ? kgPerWeekValue.toFixed(2) : '0.00'} кг/нед.
                             </p>
                           )}
                           {Number.isFinite(monthsValue) && monthsValue > 0 && (
-                            <p>При стабильном соблюдении режима вы выйдете на цель примерно за ~{Math.ceil(monthsValue)} мес.</p>
+                            <p>Расчётное время достижения цели: около {Math.ceil(monthsValue)} мес. Фактический темп может отличаться.</p>
                           )}
                         </>
                       ) : (

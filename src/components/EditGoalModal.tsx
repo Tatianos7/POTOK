@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { X } from 'lucide-react';
 import BaseInput from './ui/BaseInput';
-import { calculateMacros } from '../utils/goalProjection';
+import { finalizeGoalCaloriesEdit, isGoalEnergyConsistent, updateGoalEditValues } from '../utils/goalProjection';
 
 interface EditGoalModalProps {
   isOpen: boolean;
@@ -17,14 +17,6 @@ interface EditGoalModalProps {
   weight?: number | null;
 }
 
-const recalculateMacros = (weight: number, calories: number) => {
-  if (!Number.isFinite(weight) || !Number.isFinite(calories) || weight <= 0 || calories <= 0) {
-    return null;
-  }
-
-  return calculateMacros(weight, calories);
-};
-
 const EditGoalModal = ({ isOpen, onClose, onSave, initialData, bmr, weight }: EditGoalModalProps) => {
   const [formData, setFormData] = useState({
     calories: initialData.calories || '',
@@ -32,6 +24,14 @@ const EditGoalModal = ({ isOpen, onClose, onSave, initialData, bmr, weight }: Ed
     fats: initialData.fats || '',
     carbs: initialData.carbs || '',
   });
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+
+  const values = [formData.calories, formData.proteins, formData.fats, formData.carbs];
+  const hasAllValues = values.every((value) => /^\d+$/.test(value));
+  const energyConsistent = hasAllValues && isGoalEnergyConsistent(
+    Number(formData.calories), Number(formData.proteins), Number(formData.fats), Number(formData.carbs)
+  );
 
   const bmrValue = Number(bmr);
   const caloriesValue = Number(formData.calories);
@@ -45,6 +45,7 @@ const EditGoalModal = ({ isOpen, onClose, onSave, initialData, bmr, weight }: Ed
   useEffect(() => {
     if (isOpen) {
       document.body.style.overflow = 'hidden';
+      setSaveError(null);
       // Обновляем данные формы при открытии модального окна
       setFormData({
         calories: initialData.calories || '',
@@ -58,7 +59,7 @@ const EditGoalModal = ({ isOpen, onClose, onSave, initialData, bmr, weight }: Ed
     return () => {
       document.body.style.overflow = '';
     };
-  }, [isOpen, initialData]);
+  }, [isOpen, initialData.calories, initialData.proteins, initialData.fats, initialData.carbs]);
 
   if (!isOpen) return null;
 
@@ -66,58 +67,31 @@ const EditGoalModal = ({ isOpen, onClose, onSave, initialData, bmr, weight }: Ed
     const value = e.target.value;
     // Разрешаем только числа
     if (value === '' || /^\d+$/.test(value)) {
-      setFormData((prev) => ({
-        ...prev,
-        [field]: value,
-      }));
+      setSaveError(null);
+      setFormData((prev) => updateGoalEditValues(prev, field, value));
     }
   };
 
   const handleCaloriesChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value;
     if (value !== '' && !/^\d+$/.test(value)) return;
+    setSaveError(null);
 
-    setFormData((prev) => {
-      const nextCalories = value;
-      const next = {
-        ...prev,
-        calories: nextCalories,
-      };
-      const weightValue = Number(weight);
-      const caloriesNumber = Number(nextCalories);
-      const macros = recalculateMacros(weightValue, caloriesNumber);
-      if (macros) {
-        return {
-          ...next,
-          proteins: String(macros.proteins),
-          fats: String(macros.fats),
-          carbs: String(macros.carbs),
-        };
-      }
-      return next;
-    });
-  };
-
-  const handleCaloriesBlur = () => {
-    const weightValue = Number(weight);
-    const caloriesNumber = Number(formData.calories);
-    const macros = recalculateMacros(weightValue, caloriesNumber);
-    if (!macros) return;
-    setFormData((prev) => ({
-      ...prev,
-      proteins: String(macros.proteins),
-      fats: String(macros.fats),
-      carbs: String(macros.carbs),
-    }));
+    setFormData((prev) => updateGoalEditValues(prev, 'calories', value));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSaving || !energyConsistent) return;
+    setIsSaving(true);
+    setSaveError(null);
     try {
       await onSave(formData);
       onClose();
     } catch {
-      // Keep modal open when save fails; parent shows error message.
+      setSaveError('Не удалось сохранить цель. Попробуйте ещё раз.');
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -155,7 +129,7 @@ const EditGoalModal = ({ isOpen, onClose, onSave, initialData, bmr, weight }: Ed
               inputMode="numeric"
               value={formData.calories}
               onChange={handleCaloriesChange}
-              onBlur={handleCaloriesBlur}
+              onBlur={() => setFormData((prev) => finalizeGoalCaloriesEdit(prev, weight))}
               className={inputClasses}
               placeholder="0"
             />
@@ -163,6 +137,11 @@ const EditGoalModal = ({ isOpen, onClose, onSave, initialData, bmr, weight }: Ed
               <div className="mt-1 text-[11px] text-red-600">
                 Это ниже базового обмена. Может быть опасно для здоровья.
               </div>
+            )}
+            {formData.calories !== '' && !energyConsistent && hasAllValues && (
+              <p className="mt-1 text-[11px] text-red-600" role="alert">
+                Калории и БЖУ не совпадают. Измените калории или один из показателей БЖУ.
+              </p>
             )}
           </div>
 
@@ -212,12 +191,15 @@ const EditGoalModal = ({ isOpen, onClose, onSave, initialData, bmr, weight }: Ed
           </div>
 
           {/* Save Button */}
+          {!hasAllValues && <p className="text-sm text-red-600" role="alert">Заполните калории и все значения БЖУ.</p>}
+          {saveError && <p className="text-sm text-red-600" role="alert">{saveError}</p>}
           <button
             type="submit"
-            className="w-full max-w-full py-3 min-[376px]:py-4 rounded-xl font-semibold text-xs min-[376px]:text-base uppercase bg-gray-900 text-white dark:bg-white dark:text-gray-900 hover:bg-gray-800 dark:hover:bg-gray-100 transition-colors"
+            disabled={!energyConsistent || isSaving}
+            className="w-full max-w-full py-3 min-[376px]:py-4 rounded-xl font-semibold text-xs min-[376px]:text-base uppercase bg-gray-900 text-white dark:bg-white dark:text-gray-900 hover:bg-gray-800 dark:hover:bg-gray-100 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             style={{ boxSizing: 'border-box' }}
           >
-            СОХРАНИТЬ
+            {isSaving ? 'СОХРАНЯЕМ…' : 'СОХРАНИТЬ'}
           </button>
         </form>
       </div>

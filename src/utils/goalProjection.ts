@@ -105,6 +105,65 @@ export const calculateMacros = (
   return { proteins, fats, carbs };
 };
 
+/** Energy represented by whole-gram macros. Rounding carbohydrates may differ by at most 2 kcal. */
+export const calculateCaloriesFromMacros = (proteins: number, fats: number, carbs: number): number =>
+  proteins * 4 + fats * 9 + carbs * 4;
+
+export const isGoalEnergyConsistent = (calories: number, proteins: number, fats: number, carbs: number): boolean =>
+  [calories, proteins, fats, carbs].every((value) => Number.isInteger(value) && value >= 0) &&
+  calories > 0 &&
+  Math.abs(calories - calculateCaloriesFromMacros(proteins, fats, carbs)) <= 2;
+
+export interface GoalEditValues {
+  calories: string;
+  proteins: string;
+  fats: string;
+  carbs: string;
+}
+
+export const updateGoalEditValues = (
+  previous: GoalEditValues,
+  field: keyof GoalEditValues,
+  value: string
+): GoalEditValues => {
+  const next = { ...previous, [field]: value };
+  if (field === 'calories') {
+    if (value === '') return next;
+    const calories = Number(value);
+    const proteins = Number(previous.proteins);
+    const fats = Number(previous.fats);
+    if (previous.proteins !== '' && previous.fats !== '' &&
+        Number.isInteger(proteins) && proteins >= 0 && Number.isInteger(fats) && fats >= 0 &&
+        calories >= calculateCaloriesFromMacros(proteins, fats, 0)) {
+      // Keep explicitly chosen protein and fat when carbohydrates can absorb the change.
+      return { ...next, carbs: String(Math.round((calories - proteins * 4 - fats * 9) / 4)) };
+    }
+    return next;
+  }
+  if ([next.proteins, next.fats, next.carbs].some((item) => item === '')) {
+    return { ...next, calories: '' };
+  }
+  return {
+    ...next,
+    calories: String(calculateCaloriesFromMacros(Number(next.proteins), Number(next.fats), Number(next.carbs))),
+  };
+};
+
+export const finalizeGoalCaloriesEdit = (values: GoalEditValues, weight: number | null | undefined): GoalEditValues => {
+  const calories = Number(values.calories);
+  if (values.calories === '' || !Number.isFinite(weight) || !weight || weight <= 0 || calories <= 0) return values;
+  if (isGoalEnergyConsistent(calories, Number(values.proteins), Number(values.fats), Number(values.carbs))) {
+    return values;
+  }
+  const macros = calculateMacros(weight, calories);
+  return {
+    ...values,
+    proteins: String(macros.proteins),
+    fats: String(macros.fats),
+    carbs: String(macros.carbs),
+  };
+};
+
 export const calculateGoalTimeline = (input: GoalTimelineInput): GoalTimelineResult => {
   const { goal, currentWeight, targetWeight, tdee, calories } = input;
   const base: GoalTimelineResult = {
