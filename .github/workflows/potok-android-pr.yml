@@ -78,7 +78,9 @@ jobs:
       - name: Assemble compact test APK
         if: ${{ env.POTOK_STAGING_KEY != '' }}
         working-directory: android
-        run: bash ./gradlew --no-daemon assembleDebug
+        run: |
+          bash ./gradlew --no-daemon assembleDebug
+          test "$(stat -c%s app/build/outputs/apk/debug/app-debug.apk)" -lt 60000000
 
       - name: Upload compact goal and weight APK
         if: ${{ env.POTOK_STAGING_KEY != '' }}
