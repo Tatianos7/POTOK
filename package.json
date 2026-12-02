@@ -20,7 +20,7 @@
     "test:progress:nutrition": "tsx --test src/services/__tests__/progressNutritionService.test.ts",
     "preview": "vite preview",
     "lint": "eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0",
-    "build:mobile": "npm run build && npx cap sync",
+    "build:mobile": "npm run build -- --mode mobile && npx cap sync",
     "android": "npx cap open android",
     "sync": "npx cap sync"
   },
