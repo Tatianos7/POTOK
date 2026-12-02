@@ -1,6 +1,42 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getGoalSaveStatus, resolveStoredGoalEndDate } from '../goalService';
+import { getGoalSaveStatus, goalService, resolveStoredGoalEndDate } from '../goalService';
+
+test('a different account cannot read or save a cached goal', async () => {
+  const service = goalService as unknown as {
+    getLocalSessionUserId(userId: string): Promise<string | null>;
+  };
+  const original = service.getLocalSessionUserId;
+  service.getLocalSessionUserId = async () => null;
+  const previousStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  let storageAccessed = false;
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: {
+      getItem: () => { storageAccessed = true; return null; },
+      setItem: () => { storageAccessed = true; },
+    },
+  });
+  try {
+    assert.equal(await goalService.getUserGoal('another-account'), null);
+    const saved = await goalService.saveUserGoal('another-account', {
+      calories: 1690, protein: 146, fat: 69, carbs: 121,
+    });
+    assert.equal(saved.status, 'failed');
+    assert.equal(storageAccessed, false);
+  } finally {
+    service.getLocalSessionUserId = original;
+    if (previousStorage) Object.defineProperty(globalThis, 'localStorage', previousStorage);
+    else delete (globalThis as { localStorage?: unknown }).localStorage;
+  }
+});
+
+test('goal service rejects contradictory calories and macros before any write', async () => {
+  const result = await goalService.saveUserGoal('account-a', {
+    calories: 1690, protein: 146, fat: 69, carbs: 136,
+  });
+  assert.equal(result.status, 'failed');
+});
 
 test('goal save status returns remote success when Supabase save succeeds', () => {
   assert.equal(getGoalSaveStatus(true, true), 'success_remote');

@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { X } from 'lucide-react';
@@ -80,21 +80,24 @@ interface GoalData {
   carbs: string;
 }
 
+const EMPTY_GOAL_DATA: GoalData = {
+  goalType: '',
+  targetWeight: '',
+  startDate: '',
+  trainingPlace: 'home',
+  calories: '',
+  proteins: '',
+  fats: '',
+  carbs: '',
+};
+
 const Goal = () => {
-  const { user } = useAuth();
+  const { user, authStatus } = useAuth();
   const navigate = useNavigate();
   const [isCreateGoalModalOpen, setIsCreateGoalModalOpen] = useState(false);
   const [isEditGoalModalOpen, setIsEditGoalModalOpen] = useState(false);
-  const [goalData, setGoalData] = useState<GoalData>({
-    goalType: '',
-    targetWeight: '',
-    startDate: '',
-    trainingPlace: 'home',
-    calories: '',
-    proteins: '',
-    fats: '',
-    carbs: '',
-  });
+  const [goalData, setGoalData] = useState<GoalData>(EMPTY_GOAL_DATA);
+  const loadRequestIdRef = useRef(0);
   const [runtimeStatus, setRuntimeStatus] = useState<RuntimeStatus>('loading');
   const [runtimeMessage, setRuntimeMessage] = useState<string | null>(null);
   const [trustMessage, setTrustMessage] = useState<string | null>(null);
@@ -103,11 +106,13 @@ const Goal = () => {
 
   const loadGoalState = useCallback(async () => {
     if (!user?.id) return;
+    const requestId = ++loadRequestIdRef.current;
     setRuntimeStatus('loading');
     setRuntimeMessage(null);
     setTrustMessage(null);
     try {
       const state = await uiRuntimeAdapter.getGoalState(user.id);
+      if (requestId !== loadRequestIdRef.current) return;
       setRuntimeStatus(state.status);
       setRuntimeMessage(state.message || null);
       setTrustMessage(state.trust?.message ?? null);
@@ -160,6 +165,7 @@ const Goal = () => {
         return enriched;
       });
     } catch (error) {
+      if (requestId !== loadRequestIdRef.current) return;
       setRuntimeStatus('error');
       setRuntimeMessage('Не удалось загрузить цель.');
       setTrustMessage('Проверьте соединение и попробуйте снова.');
@@ -186,13 +192,15 @@ const Goal = () => {
     caloriesValue > 0;
 
   useEffect(() => {
-    if (!user) {
+    if (authStatus === 'unauthenticated') {
       navigate('/login');
       return;
     }
-
-    loadGoalState();
-  }, [user, navigate, loadGoalState]);
+    if (authStatus !== 'authenticated' || !user?.id) return;
+    setGoalData(EMPTY_GOAL_DATA);
+    void loadGoalState();
+    return () => { loadRequestIdRef.current += 1; };
+  }, [authStatus, user?.id, navigate, loadGoalState]);
 
   useEffect(() => {
     if (!import.meta.env.DEV) return;

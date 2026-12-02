@@ -11,6 +11,19 @@ export interface Measurement {
   value: string;
 }
 
+export const mergeCurrentMeasurements = (current: Measurement[], patch: Measurement[]): Measurement[] => {
+  const merged = new Map(current.map((item) => [item.id, item]));
+  for (const item of patch) {
+    if (item.value.trim() !== '') merged.set(item.id, item);
+  }
+  return Array.from(merged.values());
+};
+
+export const latestEditedMeasurements = (edited: MeasurementHistory, history: MeasurementHistory[]): Measurement[] =>
+  edited.measurements.filter((item) => item.value.trim() !== '' && !history.some((row) =>
+    row.date > edited.date && row.measurements.some((newer) => newer.id === item.id && newer.value.trim() !== '')
+  ));
+
 export interface MeasurementHistory {
   id: string;
   date: string; // ISO day key: YYYY-MM-DD
@@ -143,20 +156,19 @@ class MeasurementsService {
   }
 
   private async getSessionUserId(userId?: string): Promise<string | null> {
-    if (userId && userId.trim().length > 0) {
-      return userId;
-    }
+    if (!supabase) return null;
+    const { data, error } = await supabase.auth.getSession();
+    if (error || !data.session?.user?.id || (userId && data.session.user.id !== userId)) return null;
+    return data.session.user.id;
+  }
 
-    if (!supabase) {
-      return null;
+  private async requireAuthenticatedUserId(userId: string): Promise<string> {
+    if (!supabase) throw new Error('measurements_unavailable');
+    const { data, error } = await supabase.auth.getSession();
+    if (error || !data.session?.user?.id || data.session.user.id !== userId) {
+      throw new Error('measurements_user_mismatch');
     }
-
-    const { data, error } = await supabase.auth.getUser();
-    if (error || !data?.user?.id) {
-      return null;
-    }
-
-    return data.user.id;
+    return data.session.user.id;
   }
 
   private normalizeHistoryDay(value: unknown): string {
@@ -1118,28 +1130,31 @@ class MeasurementsService {
   }
 
   async saveCurrentMeasurementsValues(userId: string, measurements: Measurement[]): Promise<void> {
-    const sessionUserId = await this.getSessionUserId(userId);
-    if (!sessionUserId) return;
-
-    if (!supabase) return;
+    const sessionUserId = await this.requireAuthenticatedUserId(userId);
+    if (!supabase) throw new Error('measurements_unavailable');
     try {
-      const { error } = await supabase.from('user_measurements').upsert(
+      const current = await supabase.from('user_measurements')
+        .select('measurements').eq('user_id', sessionUserId).maybeSingle();
+      if (current.error) throw current.error;
+      const merged = mergeCurrentMeasurements((current.data?.measurements as Measurement[] | null) ?? [], measurements);
+      const { data: saved, error } = await supabase.from('user_measurements').upsert(
         {
           user_id: sessionUserId,
-          measurements,
+          measurements: merged,
           updated_at: new Date().toISOString(),
         },
         {
           onConflict: 'user_id',
         }
-      );
+      ).select('user_id').maybeSingle();
 
-      if (error) {
-        this.logError('[measurementsService] Supabase save values error', error);
+      if (error || saved?.user_id !== sessionUserId) {
+        throw error ?? new Error('measurements_write_unconfirmed');
       }
-      this.saveMeasurementsToLocalStorage(sessionUserId, measurements);
+      this.saveMeasurementsToLocalStorage(sessionUserId, merged);
     } catch (err) {
       this.logError('[measurementsService] Supabase save values connection error', err);
+      throw new Error('measurements_save_failed');
     }
   }
 
@@ -1175,11 +1190,13 @@ class MeasurementsService {
     return this.currentPhotosCache.get(sessionUserId) ?? { photos: ['', '', ''], additionalPhotos: [] };
   }
 
-  async getMeasurementHistory(userId: string): Promise<MeasurementHistory[]> {
+  async getMeasurementHistory(userId: string, requireRemote = false): Promise<MeasurementHistory[]> {
     const limit = 365;
-    const sessionUserId = await this.getSessionUserId(userId);
+    const sessionUserId = requireRemote
+      ? await this.requireAuthenticatedUserId(userId)
+      : await this.getSessionUserId(userId);
     if (!sessionUserId) {
-      return this.getMeasurementHistoryCache(userId) ?? [];
+      return [];
     }
 
     if (supabase) {
@@ -1187,6 +1204,7 @@ class MeasurementsService {
         const { data, error } = await this.fetchHistoryRows('measurement_history', sessionUserId, limit);
 
         if (error) {
+          if (requireRemote) throw error;
           this.logError('[measurementsService] Supabase error', error);
         } else if (data) {
           const history: MeasurementHistory[] = data
@@ -1205,8 +1223,11 @@ class MeasurementsService {
         }
       } catch (err) {
         this.logError('[measurementsService] Supabase connection error', err);
+        if (requireRemote) throw new Error('measurements_history_unavailable');
       }
     }
+
+    if (requireRemote) throw new Error('measurements_history_unavailable');
 
     try {
       const stored = localStorage.getItem(`${this.HISTORY_STORAGE_KEY}_${sessionUserId}`);
@@ -1232,8 +1253,7 @@ class MeasurementsService {
   async saveMeasurementHistory(userId: string, entry: MeasurementHistory): Promise<void> {
     const isoDay = this.getEntryIsoDay(entry);
     const normalizedId = this.makeUuid(entry.id);
-    const sessionUserId = await this.getSessionUserId(userId);
-    if (!sessionUserId) return;
+    const sessionUserId = await this.requireAuthenticatedUserId(userId);
 
     if (supabase) {
       try {
@@ -1261,8 +1281,9 @@ class MeasurementsService {
         if (daySupport !== false) {
           const dayUpsert = await supabase
             .from('measurement_history')
-            .upsert(dayPayload, { onConflict: 'user_id,day' });
-          error = dayUpsert.error;
+            .upsert(dayPayload, { onConflict: 'user_id,day' })
+            .select('user_id').maybeSingle();
+          error = dayUpsert.error ?? (dayUpsert.data?.user_id === sessionUserId ? null : new Error('history_write_unconfirmed'));
           if (!error) {
             this.writeDaySupport('measurement_history', sessionUserId, true);
           } else if (this.isDaySchemaError(error)) {
@@ -1273,16 +1294,20 @@ class MeasurementsService {
         if (daySupport === false || (error && this.isDaySchemaError(error))) {
           const legacyUpsert = await supabase
             .from('measurement_history')
-            .upsert(legacyPayload, { onConflict: 'user_id,date' });
-          error = legacyUpsert.error;
+            .upsert(legacyPayload, { onConflict: 'user_id,date' })
+            .select('user_id').maybeSingle();
+          error = legacyUpsert.error ?? (legacyUpsert.data?.user_id === sessionUserId ? null : new Error('history_write_unconfirmed'));
         }
 
         if (error) {
-          this.logError('[measurementsService] Supabase history upsert error', error);
+          throw error;
         }
       } catch (err) {
         this.logError('[measurementsService] Supabase history save connection error', err);
+        throw new Error('measurements_history_save_failed');
       }
+    } else {
+      throw new Error('measurements_unavailable');
     }
 
     const normalizedEntry: MeasurementHistory = {
@@ -1299,7 +1324,7 @@ class MeasurementsService {
   async getPhotoHistory(userId: string): Promise<PhotoHistory[]> {
     const sessionUserId = await this.getSessionUserId(userId);
     if (!sessionUserId) {
-      return this.getPhotoHistoryCache(userId) ?? [];
+      return [];
     }
 
     void this.processLegacyCleanupQueue(sessionUserId);

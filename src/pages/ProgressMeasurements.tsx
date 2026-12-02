@@ -4,6 +4,7 @@ import { X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import {
   measurementsService,
+  latestEditedMeasurements,
   type MeasurementHistory,
   type PhotoHistory,
 } from '../services/measurementsService';
@@ -192,6 +193,9 @@ const ProgressMeasurements: FC = () => {
   const [photoWarning, setPhotoWarning] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [actionInfo, setActionInfo] = useState<string | null>(null);
+  const [editingHistoryRow, setEditingHistoryRow] = useState<MeasurementHistory | null>(null);
+  const [editValues, setEditValues] = useState<Record<string, string>>({});
+  const [isSavingHistoryEdit, setIsSavingHistoryEdit] = useState(false);
   const [historyDeletePopover, setHistoryDeletePopover] = useState<{
     day: string;
     top: number;
@@ -247,6 +251,8 @@ const ProgressMeasurements: FC = () => {
   }, [isAuthReady]);
 
   useEffect(() => {
+    historyReqIdRef.current += 1;
+    photoReqIdRef.current += 1;
     refreshCountRef.current = 0;
     setIsRefreshing(false);
     setHistoryRows([]);
@@ -257,6 +263,9 @@ const ProgressMeasurements: FC = () => {
     setPhotoWarning(null);
     setDeleteError(null);
     setActionInfo(null);
+    setEditingHistoryRow(null);
+    setEditValues({});
+    setIsSavingHistoryEdit(false);
     setHistoryDeletePopover(null);
     setPhotoDeleteDay(null);
     setDeletingHistoryDay(null);
@@ -680,6 +689,60 @@ const ProgressMeasurements: FC = () => {
     }
   }, [deletingHistoryDay, historyDeletePopover?.day, historyRows, isAuthReady, user?.id]);
 
+  const handleHistoryEdit = useCallback(async () => {
+    if (!isAuthReady || !user?.id || !editingHistoryRow || isSavingHistoryEdit) return;
+    const changed = editingHistoryRow.measurements.map((item) => ({
+      ...item,
+      value: (editValues[item.id] ?? item.value).replace(',', '.').trim(),
+    }));
+    if (changed.some((item) => item.value !== '' &&
+        (!/^\d+(?:\.\d{1,2})?$/.test(item.value) || Number(item.value) <= 0))) {
+      setDeleteError('Укажите положительные значения замеров (не более двух знаков после запятой).');
+      return;
+    }
+    if (!changed.some((item) => item.value !== '')) {
+      setDeleteError('Оставьте хотя бы один замер или удалите запись целиком.');
+      return;
+    }
+    const requestId = historyReqIdRef.current;
+    setIsSavingHistoryEdit(true);
+    setDeleteError(null);
+    setActionInfo(null);
+    let historySaved = false;
+    try {
+      const freshHistory = await measurementsService.getMeasurementHistory(user.id, true);
+      const freshRow = freshHistory.find((row) => row.date === editingHistoryRow.date);
+      if (!freshRow || freshRow.id !== editingHistoryRow.id ||
+          JSON.stringify(freshRow.measurements) !== JSON.stringify(editingHistoryRow.measurements)) {
+        throw new Error('measurement_history_changed');
+      }
+      const updatedRow = { ...freshRow, measurements: changed };
+      await measurementsService.saveMeasurementHistory(user.id, updatedRow);
+      historySaved = true;
+      if (requestId !== historyReqIdRef.current) return;
+      const next = freshHistory.map((row) => row.date === updatedRow.date ? updatedRow : row);
+      setHistoryRows(next);
+      measurementsService.setMeasurementHistoryCache(user.id, next);
+      setEditingHistoryRow(updatedRow);
+      const currentPatch = latestEditedMeasurements(updatedRow, freshHistory);
+      if (currentPatch.length > 0) {
+        await measurementsService.saveCurrentMeasurementsValues(user.id, currentPatch);
+      }
+      if (requestId !== historyReqIdRef.current) return;
+      setEditingHistoryRow(null);
+      setActionInfo('Запись исправлена');
+    } catch {
+      if (requestId === historyReqIdRef.current) {
+        setDeleteError(historySaved
+          ? 'Запись исправлена, но текущие показатели обновить не удалось. Повторите сохранение.'
+          : 'Не удалось исправить запись. Обновите историю и попробуйте ещё раз.');
+        if (!historySaved) void loadHistory({ silent: true });
+      }
+    } finally {
+      setIsSavingHistoryEdit(false);
+    }
+  }, [editValues, editingHistoryRow, isAuthReady, isSavingHistoryEdit, loadHistory, user?.id]);
+
   const handlePhotoDayDelete = useCallback(async () => {
     if (!isAuthReady || !user?.id || !photoDeleteDay || deletingPhotoDay) return;
     const targetDay = photoDeleteDay;
@@ -888,6 +951,20 @@ const ProgressMeasurements: FC = () => {
                   >
                     <button
                       type="button"
+                      onClick={() => {
+                        const row = historyRows.find((item) => item.date === historyDeletePopover.day);
+                        if (!row) return;
+                        setEditValues(Object.fromEntries(row.measurements.map((item) => [item.id, item.value])));
+                        setEditingHistoryRow(row);
+                        setHistoryDeletePopover(null);
+                        setDeleteError(null);
+                      }}
+                      className={styles.deletePopoverButton}
+                    >
+                      Исправить
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => void handleDayDelete()}
                       disabled={Boolean(deletingHistoryDay)}
                       className={styles.deletePopoverButton}
@@ -901,6 +978,33 @@ const ProgressMeasurements: FC = () => {
           </>
         )}
       </section>
+
+      {editingHistoryRow && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-label="Исправить замеры">
+          <form onSubmit={(event) => { event.preventDefault(); void handleHistoryEdit(); }} className="w-full max-w-sm max-h-[85vh] overflow-y-auto rounded-xl bg-white p-5 space-y-4">
+            <h2 className="text-lg font-semibold">Исправить замеры за {formatUiDay(editingHistoryRow.date)}</h2>
+            {deleteError && <p role="alert" className="text-sm text-red-600">{deleteError}</p>}
+            {editingHistoryRow.measurements.map((item) => (
+              <label key={item.id} className="block text-sm font-medium">
+                {item.name}
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  value={editValues[item.id] ?? item.value}
+                  onChange={(event) => setEditValues((prev) => ({ ...prev, [item.id]: event.target.value }))}
+                  className="mt-1 w-full rounded-lg border border-gray-300 p-3"
+                />
+              </label>
+            ))}
+            <div className="flex gap-2">
+              <button type="button" disabled={isSavingHistoryEdit} onClick={() => setEditingHistoryRow(null)} className="flex-1 rounded-lg border p-3">Отмена</button>
+              <button type="submit" disabled={isSavingHistoryEdit} className="flex-1 rounded-lg bg-gray-900 p-3 text-white disabled:opacity-50">
+                {isSavingHistoryEdit ? 'Сохраняем…' : 'Сохранить'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       <section>
         <h2 className="mb-3 text-center text-lg font-semibold text-gray-900">ИСТОРИЯ ФОТО</h2>
