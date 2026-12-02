@@ -17,6 +17,11 @@ android {
         }
     }
     buildTypes {
+        debug {
+            // Keep test builds separate from the installed production app.
+            applicationIdSuffix ".staging"
+            versionNameSuffix "-staging"
+        }
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
