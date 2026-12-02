@@ -65,28 +65,3 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 7
-
-      # The focused device check does not need exercise pictures or food-recognition models.
-      # Keep the complete Android build above as the release compilation check.
-      - name: Prepare compact goal and weight test assets
-        if: ${{ env.POTOK_STAGING_KEY != '' }}
-        run: |
-          rm -rf dist/exercises dist/models
-          rm -rf android/app/src/main/assets/public/exercises android/app/src/main/assets/public/models
-          npx --no-install cap sync android
-
-      - name: Assemble compact test APK
-        if: ${{ env.POTOK_STAGING_KEY != '' }}
-        working-directory: android
-        run: |
-          bash ./gradlew --no-daemon assembleDebug
-          test "$(stat -c%s app/build/outputs/apk/debug/app-debug.apk)" -lt 60000000
-
-      - name: Upload compact goal and weight APK
-        if: ${{ env.POTOK_STAGING_KEY != '' }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: potok-staging-goal-weight-compact
-          path: android/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-          retention-days: 7
