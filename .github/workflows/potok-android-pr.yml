@@ -44,7 +44,9 @@ jobs:
         run: npm ci
 
       - name: Build web assets for Android validation
-        run: npm run build
+        run: |
+          npm run build -- --mode mobile
+          node --input-type=module -e "import { readFileSync } from 'node:fs'; const html = readFileSync('dist/index.html', 'utf8'); if (!/src=\"\\/assets\\//.test(html) || html.includes('/POTOK/assets/')) process.exit(1)"
         env:
           VITE_SUPABASE_URL: https://ozidryfvhkcbtpnulakq.supabase.co
           VITE_SUPABASE_ANON_KEY: ${{ env.POTOK_STAGING_KEY }}
