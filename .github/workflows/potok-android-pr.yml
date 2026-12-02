@@ -8,6 +8,9 @@ on:
 permissions:
   contents: read
 
+env:
+  POTOK_STAGING_KEY: ${{ secrets.POTOK_STAGING_PUBLISHABLE_KEY }}
+
 concurrency:
   group: potok-android-pr-${{ github.event.pull_request.number }}
   cancel-in-progress: true
@@ -43,8 +46,8 @@ jobs:
       - name: Build web assets for Android validation
         run: npm run build
         env:
-          VITE_SUPABASE_URL: ''
-          VITE_SUPABASE_ANON_KEY: ''
+          VITE_SUPABASE_URL: https://ozidryfvhkcbtpnulakq.supabase.co
+          VITE_SUPABASE_ANON_KEY: ${{ env.POTOK_STAGING_KEY }}
 
       - name: Sync assets to Android
         run: npx --no-install cap sync android
@@ -52,3 +55,13 @@ jobs:
       - name: Assemble unsigned debug app
         working-directory: android
         run: bash ./gradlew --no-daemon assembleDebug
+
+      # Only a connected Staging build is useful for device testing.
+      - name: Upload Staging APK for device testing
+        if: ${{ env.POTOK_STAGING_KEY != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: potok-staging-android-debug
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
