@@ -253,6 +253,7 @@ const ProgressMeasurements: FC = () => {
   useEffect(() => {
     historyReqIdRef.current += 1;
     photoReqIdRef.current += 1;
+    lastAutoloadUserIdRef.current = null;
     refreshCountRef.current = 0;
     setIsRefreshing(false);
     setHistoryRows([]);
