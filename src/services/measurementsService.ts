@@ -1,5 +1,5 @@
 import { supabase } from '../lib/supabaseClient';
-import { formatUiDay, parseLegacyDay, toIsoDay } from '../utils/dateKey';
+import { parseLegacyDay, toIsoDay } from '../utils/dateKey';
 import {
   validatePhotoPixelSamples,
   type PhotoPixelValidationResult,
@@ -1261,7 +1261,7 @@ class MeasurementsService {
           id: normalizedId,
           user_id: sessionUserId,
           day: isoDay,
-          date: formatUiDay(isoDay),
+          date: isoDay,
           measurements: entry.measurements,
           photos: entry.photos,
           additional_photos: entry.additionalPhotos,
@@ -1269,7 +1269,7 @@ class MeasurementsService {
         const legacyPayload = {
           id: normalizedId,
           user_id: sessionUserId,
-          date: formatUiDay(isoDay),
+          date: isoDay,
           measurements: entry.measurements,
           photos: entry.photos,
           additional_photos: entry.additionalPhotos,
@@ -1281,7 +1281,7 @@ class MeasurementsService {
         if (daySupport !== false) {
           const dayUpsert = await supabase
             .from('measurement_history')
-            .upsert(dayPayload, { onConflict: 'user_id,day' })
+            .upsert(dayPayload, { onConflict: 'id' })
             .select('user_id').maybeSingle();
           error = dayUpsert.error ?? (dayUpsert.data?.user_id === sessionUserId ? null : new Error('history_write_unconfirmed'));
           if (!error) {
@@ -1294,7 +1294,7 @@ class MeasurementsService {
         if (daySupport === false || (error && this.isDaySchemaError(error))) {
           const legacyUpsert = await supabase
             .from('measurement_history')
-            .upsert(legacyPayload, { onConflict: 'user_id,date' })
+            .upsert(legacyPayload, { onConflict: 'id' })
             .select('user_id').maybeSingle();
           error = legacyUpsert.error ?? (legacyUpsert.data?.user_id === sessionUserId ? null : new Error('history_write_unconfirmed'));
         }
@@ -1538,7 +1538,7 @@ class MeasurementsService {
         .from('measurement_photo_history')
         .delete()
         .eq('user_id', sessionUserId)
-        .eq('date', formatUiDay(isoDay));
+        .eq('date', isoDay);
       error = byLegacyDate.error;
     }
 
@@ -1934,7 +1934,7 @@ class MeasurementsService {
           .from('measurement_history')
           .delete()
           .eq('user_id', sessionUserId)
-          .eq('date', formatUiDay(isoDay));
+          .eq('date', isoDay);
         error = byLegacyDate.error;
       }
 
