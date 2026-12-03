@@ -7,6 +7,7 @@ import { installDiaryBasketFixture } from './diary-basket-fixture.mjs';
 import { verifyDiaryBasket } from './diary-basket-scenario.mjs';
 import { installDiaryCopyFixture } from './diary-copy-fixture.mjs';
 import { verifyDiaryCopy } from './diary-copy-scenario.mjs';
+import { installDiaryFavoritesFixture, verifyDiaryFavorites } from './diary-favorites-scenario.mjs';
 
 const pkg = 'com.potok.fitness.staging';
 const stagingHost = 'ozidryfvhkcbtpnulakq.supabase.co';
@@ -95,6 +96,7 @@ try {
       (${installGoalWeightFixture})(${JSON.stringify(stagingHost)});
       (${installDiaryBasketFixture})(${JSON.stringify(stagingHost)});
       (${installDiaryCopyFixture})(${JSON.stringify(stagingHost)});
+      (${installDiaryFavoritesFixture})(${JSON.stringify(stagingHost)});
     }`,
   });
   await command('Page.reload', { ignoreCache: true });
@@ -157,6 +159,7 @@ try {
   await go('/nutrition/search');
   await verifyDiaryBasket({ evaluate, waitFor, go, reload: () => command('Page.reload', { ignoreCache: true }) });
   await verifyDiaryCopy({ evaluate, waitFor, go });
+  await verifyDiaryFavorites({ evaluate, waitFor, go });
 } finally {
   ws?.close();
   adb('forward', '--remove', 'tcp:' + port);

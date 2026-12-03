@@ -1,6 +1,6 @@
 import { useMemo, useState, useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Trash2, Check, Circle, Plus } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Trash2, Check, Plus } from 'lucide-react';
 import ProductSearch from '../components/ProductSearch';
 import BarcodeScanner from '../components/BarcodeScanner';
 import AddFoodToMealModal from '../components/AddFoodToMealModal';
@@ -10,6 +10,10 @@ import FoodMultiAddCartSheet from '../components/FoodMultiAddCartSheet';
 import { Food, MealEntry, UserCustomFood } from '../types';
 import { useAuth } from '../context/AuthContext';
 import { DiaryCreateServiceError } from '../services/diaryCreateService';
+import { favoritesService, type FavoriteEntry } from '../services/favoritesService';
+import { canonicalFoodResolver } from '../services/canonicalFoodResolver';
+import { makeDiaryFavoriteCandidates, resolveFavoriteFoodForAdd, safeFavoriteWeight } from '../utils/favoritesFoodSelection';
+import { normalizeFoodText } from '../utils/foodNormalizer';
 import { mealService } from '../services/mealService';
 import { foodService, isSuspiciousAllZeroCatalogFood } from '../services/foodService';
 import { getFoodDisplayName } from '../utils/foodDisplayName';
@@ -29,6 +33,7 @@ import {
 interface LocationState {
   mealType?: 'breakfast' | 'lunch' | 'dinner' | 'snack';
   selectedDate?: string;
+  preselectName?: string;
 }
 
 interface RecentFood {
@@ -38,21 +43,29 @@ interface RecentFood {
   lastUsedAt: string; // ISO дата последнего использования
 }
 
-const FoodSearch = () => {
+const FoodSearch = ({ initialTab = 'search' }: { initialTab?: 'search' | 'favorites' }) => {
   const navigate = useNavigate();
   const location = useLocation();
   const { user } = useAuth();
   const state = location.state as LocationState | undefined;
 
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(initialTab === 'favorites' ? state?.preselectName ?? '' : '');
   const [recent, setRecent] = useState<RecentFood[]>([]);
   const [isBarcodeModalOpen, setIsBarcodeModalOpen] = useState(false);
   const [selectedFood, setSelectedFood] = useState<Food | null>(null);
   const [isAddFoodModalOpen, setIsAddFoodModalOpen] = useState(false);
   const [defaultWeight, setDefaultWeight] = useState<number | undefined>(undefined);
   const [selectedMealType] = useState<LocationState['mealType']>(state?.mealType || 'breakfast');
-  const [activeTab, setActiveTab] = useState<'search' | 'favorites'>('search');
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<'search' | 'favorites'>(initialTab);
+  const [favoriteState, setFavoriteState] = useState<{ owner: string; entries: FavoriteEntry[] } | null>(null);
+  const [favoriteLoadError, setFavoriteLoadError] = useState(false);
+  const [favoriteReload, setFavoriteReload] = useState(0);
+  const [selectionError, setSelectionError] = useState<string | null>(null);
+  const [pendingRows, setPendingRows] = useState<Set<string>>(new Set());
+  const pendingRef = useRef(new Set<string>());
+  const [resolvedKeys, setResolvedKeys] = useState<Record<string, string>>({});
+  const currentUserId = useRef(user?.id);
+  currentUserId.current = user?.id;
   const [multiAddDrafts, setMultiAddDrafts] = useState<FoodDiaryMultiAddDraft[]>([]);
   const [highlightedDraftKey, setHighlightedDraftKey] = useState<string | null>(null);
   const [multiAddError, setMultiAddError] = useState<string | null>(null);
@@ -71,7 +84,7 @@ const FoodSearch = () => {
     [multiAddDrafts]
   );
   const canSaveMultiAdd =
-    !isBatchSaving && isFoodDiaryMultiAddBasketValid(multiAddDrafts);
+    !isBatchSaving && pendingRows.size === 0 && isFoodDiaryMultiAddBasketValid(multiAddDrafts);
   const selectedDraftKeys = useMemo(
     () => new Set(multiAddDrafts.map((draft) => draft.key)),
     [multiAddDrafts]
@@ -84,6 +97,29 @@ const FoodSearch = () => {
       }
     };
   }, []);
+
+  useEffect(() => {
+    pendingRef.current = new Set();
+    setPendingRows(new Set());
+    setResolvedKeys({});
+    setMultiAddDrafts([]);
+    setIsCartSheetOpen(false);
+    setSelectedFood(null);
+    setIsAddFoodModalOpen(false);
+    setDefaultWeight(undefined);
+    setSelectionError(null);
+  }, [user?.id]);
+
+  useEffect(() => {
+    if (activeTab !== 'favorites' || !user?.id) return;
+    let cancelled = false;
+    const owner = user.id;
+    setFavoriteLoadError(false);
+    favoritesService.getFavorites(owner).then((entries) => {
+      if (!cancelled) setFavoriteState({ owner, entries });
+    }).catch(() => { if (!cancelled) setFavoriteLoadError(true); });
+    return () => { cancelled = true; };
+  }, [activeTab, user?.id, favoriteReload]);
 
   useEffect(() => {
     if (activeTab !== 'search' || !query.trim()) return;
@@ -160,59 +196,47 @@ const FoodSearch = () => {
     // НЕ переключаем вкладку автоматически - пользователь должен оставаться там, где он был
   };
 
-  /**
-   * Обработчик клика по часто используемому продукту
-   * 
-   * ПРАВИЛЬНОЕ ПОВЕДЕНИЕ:
-   * - Находит продукт по foodId в базе данных (если есть)
-   * - Если foodId нет, ищет продукт по имени
-   * - Открывает модальное окно добавления продукта с предзаполненными граммами
-   * - НЕ проверяет избранное
-   * - НЕ перенаправляет на страницу "Избранное"
-   * - НЕ меняет вкладки
-   */
-  const handleRecentProductClick = async (recentFood: RecentFood) => {
-    if (!recentFood || !recentFood.foodName) {
-      console.warn('Invalid recent food');
-      return;
-    }
+  const candidateKey = (row: RecentFood) => row.foodId || normalizeFoodText(row.foodName);
 
+  const handleSavedFoodSelection = async (row: RecentFood, action: 'basket' | 'details') => {
+    const owner = user?.id;
+    const key = candidateKey(row);
+    const pending = pendingRef.current;
+    if (!owner || !key || pending.has(key) || batchSaveInFlight.current) return;
+    pending.add(key);
+    setPendingRows(new Set(pending));
+    setSelectionError(null);
     try {
-      let food: Food | null = null;
-      
-      // Если есть foodId - ищем по ID
-      if (recentFood.foodId && recentFood.foodId.trim()) {
-        food = foodService.getFoodById(recentFood.foodId, user?.id);
+      const result = await resolveFavoriteFoodForAdd(row, owner, {
+        getFoodByIdFresh: (id, uid) => foodService.getFoodByIdFresh(id, uid),
+        resolveExact: (name, uid) => canonicalFoodResolver.resolve(name, uid),
+        isSuspiciousFood: isSuspiciousAllZeroCatalogFood,
+      });
+      if (currentUserId.current !== owner || pendingRef.current !== pending || batchSaveInFlight.current) return;
+      if (result.kind === 'not_found') {
+        setSelectionError(`Не удалось точно найти «${row.foodName}». Выберите нужный продукт через поиск.`);
+        return;
       }
-      
-      // Если не нашли по ID или foodId пустой - ищем по имени
-      if (!food) {
-        const searchResults = await foodService.search(recentFood.foodName.trim(), { limit: 5, userId: user?.id });
-        if (searchResults.length > 0) {
-          // Используем первый результат (наиболее релевантный)
-          food = searchResults[0];
-        }
+      if (result.kind === 'blocked_suspicious_zero') {
+        setSelectionError(`«${row.foodName}» временно недоступен: проверьте другой продукт.`);
+        return;
       }
-      
-      if (food) {
-        const hydrated = await foodService.hydrateFoodForDiarySelection(food, user?.id);
-        if (isSuspiciousAllZeroCatalogFood(hydrated)) {
-          alert(`Продукт "${recentFood.foodName}" временно скрыт: в каталоге повреждены КБЖУ.`);
-          return;
-        }
-        // Нашли продукт - открываем модальное окно добавления
-        // Передаем сохраненные граммы для предзаполнения
-        setSelectedId(hydrated.id);
-        setSelectedFood(hydrated);
-        setDefaultWeight(recentFood.weight);
-        setIsAddFoodModalOpen(true);
+      const weight = safeFavoriteWeight(row.weight);
+      setResolvedKeys((keys) => ({ ...keys, [key]: getFoodDiaryMultiAddKey(result.food) }));
+      if (action === 'basket') {
+        addFoodToMultiAddBasket(result.food, weight);
       } else {
-        // Продукт не найден - показываем сообщение пользователю
-        alert(`Продукт "${recentFood.foodName}" не найден в базе. Попробуйте найти его через поиск.`);
+        openAddProductSheet(result.food);
+        setDefaultWeight(weight);
       }
     } catch (error) {
-      console.error('Error searching for product:', error);
-      alert('Ошибка при поиске продукта. Попробуйте еще раз.');
+      console.warn('[FoodSearch] Failed to load saved food', error);
+      if (currentUserId.current === owner && pendingRef.current === pending) {
+        setSelectionError('Не удалось загрузить продукт. Проверьте соединение и повторите.');
+      }
+    } finally {
+      pending.delete(key);
+      if (currentUserId.current === owner && pendingRef.current === pending) setPendingRows(new Set(pending));
     }
   };
 
@@ -264,7 +288,7 @@ const FoodSearch = () => {
     
     setIsAddFoodModalOpen(false);
     setSelectedFood(null);
-    setSelectedId(null);
+
     setDefaultWeight(undefined);
     navigate('/nutrition', { state: diaryNavigationState });
   };
@@ -295,7 +319,7 @@ const FoodSearch = () => {
   };
 
   const handleSaveMultiAdd = async () => {
-    if (!user?.id || !selectedMealType || batchSaveInFlight.current) return;
+    if (!user?.id || !selectedMealType || batchSaveInFlight.current || pendingRef.current.size > 0) return;
 
     if (!isFoodDiaryMultiAddBasketValid(multiAddDrafts)) {
       setMultiAddError('Проверьте вес каждого продукта перед сохранением.');
@@ -355,36 +379,9 @@ const FoodSearch = () => {
       alert('Этот продукт временно скрыт: в каталоге повреждены КБЖУ. Выберите другой продукт.');
       return;
     }
-    setSelectedId(hydrated.id);
+
     addFoodToMultiAddBasket(hydrated, weight);
     setQuery('');
-  };
-
-  const handleRecentBasketAdd = async (recentFood: RecentFood) => {
-    if (!recentFood || !recentFood.foodName) return;
-
-    try {
-      let food: Food | null = null;
-
-      if (recentFood.foodId && recentFood.foodId.trim()) {
-        food = foodService.getFoodById(recentFood.foodId, user?.id);
-      }
-
-      if (!food) {
-        const searchResults = await foodService.search(recentFood.foodName.trim(), { limit: 5, userId: user?.id });
-        food = searchResults[0] || null;
-      }
-
-      if (!food) {
-        alert(`Продукт "${recentFood.foodName}" не найден в базе. Попробуйте найти его через поиск.`);
-        return;
-      }
-
-      await handleBasketAddFromSearch(food, recentFood.weight);
-    } catch (error) {
-      console.error('Error adding recent product to basket:', error);
-      alert('Ошибка при добавлении продукта. Попробуйте еще раз.');
-    }
   };
 
   const isFoodInMultiAddBasket = (food: Food): boolean =>
@@ -547,23 +544,17 @@ const FoodSearch = () => {
         // Если ничего не передано - не удаляем
         return true;
       });
-      localStorage.setItem(`recent_food_searches_${user.id}`, JSON.stringify(filtered));
+      try { localStorage.setItem(`recent_food_searches_${user.id}`, JSON.stringify(filtered)); } catch { /* Optional history. */ }
       return filtered;
     });
   };
 
-  // Фильтрация избранных продуктов по запросу
-  // ВАЖНО: Поиск работает ТОЛЬКО по избранным продуктам (recent)
-  // При очистке поля поиска показывается полный список избранных продуктов
+  const favoriteEntries = favoriteState?.owner === user?.id ? favoriteState?.entries : undefined;
   const filteredFavorites = useMemo(() => {
-    if (!query.trim()) {
-      // Если поле поиска пустое - показываем все избранные продукты
-      return recent;
-    }
-    // Если есть запрос - фильтруем только избранные продукты
-    const q = query.toLowerCase();
-    return recent.filter((rf) => rf.foodName.toLowerCase().includes(q));
-  }, [recent, query]);
+    const filter = normalizeFoodText(query);
+    return makeDiaryFavoriteCandidates(favoriteEntries ?? [], recent, (id) => foodService.getFoodById(id, user?.id))
+      .filter((row) => !filter || normalizeFoodText(row.foodName).includes(filter));
+  }, [favoriteEntries, recent, query, user?.id]);
 
 
   return (
@@ -574,7 +565,9 @@ const FoodSearch = () => {
         <div className="flex items-center justify-between mb-1">
           <button
             onClick={() => {
-              if (activeTab === 'favorites') {
+              if (activeTab === 'favorites' && initialTab === 'favorites') {
+                navigate(-1);
+              } else if (activeTab === 'favorites') {
                 setActiveTab('search');
                 setQuery('');
               } else if (query.trim()) {
@@ -617,6 +610,7 @@ const FoodSearch = () => {
                 : 'border-transparent'
             }`}
             onClick={() => {
+              setSelectionError(null);
               setActiveTab('favorites');
               setQuery('');
             }}
@@ -672,79 +666,38 @@ const FoodSearch = () => {
           )}
         </div>
 
-        {/* Рендер в зависимости от активной вкладки */}
+        {selectionError && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{selectionError}</p>}
         {activeTab === 'favorites' ? (
-          // Режим избранного
-          <div className="divide-y divide-gray-200 dark:divide-gray-800 mt-3 rounded-xl overflow-hidden border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900">
-            {filteredFavorites.map((recentFood) => {
-              const food = foodService.getFoodById(recentFood.foodId, user?.id);
-              if (!food) return null; // Пропускаем продукты, которые не найдены в базе
-              
-              const isActive = selectedId === recentFood.foodId;
-              const isAdded = isFoodInMultiAddBasket(food);
+          <div className="divide-y divide-gray-200 dark:divide-gray-800 mt-3 rounded-xl overflow-hidden border border-gray-200 dark:border-gray-800">
+            {filteredFavorites.map((row) => {
+              const key = candidateKey(row);
+              const isAdded = selectedDraftKeys.has(resolvedKeys[key] ?? key);
+              const pending = pendingRows.has(key);
               return (
-                <div
-                  key={recentFood.foodId || recentFood.foodName}
-                  className="w-full flex items-start px-3 py-3 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors group"
-                >
-                  <div className="mr-3 mt-0.5">
-                    {isActive ? (
-                      <Check className="w-5 h-5 text-green-500" />
-                    ) : (
-                      <Circle className="w-5 h-5 text-gray-400" />
-                    )}
-                  </div>
-                  <button
-                    onClick={() => handleRecentProductClick(recentFood)}
-                    className="flex-1 min-w-0 text-left"
-                  >
-                    <div className="text-sm font-semibold text-gray-900 dark:text-white truncate mb-1">
-                      {recentFood.foodName}
-                    </div>
-                    <div className="text-[11px] flex gap-2">
-                      <span className="text-green-600 dark:text-green-400">
-                        {Math.round(recentFood.weight)} г
-                      </span>
-                      {food && (
-                        <span className="text-gray-500 dark:text-gray-400">
-                          {Math.round((food.calories * recentFood.weight) / 100)} ккал
-                        </span>
-                      )}
-                    </div>
+                <div key={key} className="flex items-center gap-2 px-3 py-2">
+                  <button type="button" onClick={() => handleSavedFoodSelection(row, 'details')}
+                    disabled={pending || isBatchSaving} className="flex-1 min-w-0 text-left py-2">
+                    <div className="text-sm font-semibold text-gray-900 dark:text-white truncate">{row.foodName}</div>
+                    <div className="text-xs text-green-700 dark:text-green-400">{row.weight} г</div>
                   </button>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleRecentBasketAdd(recentFood);
-                    }}
-                    disabled={isAdded || isBatchSaving}
-                    className={`p-2 ml-2 rounded-lg transition-colors disabled:opacity-80 ${
-                      isAdded
-                        ? 'bg-green-50 text-green-600 dark:bg-green-900/20 dark:text-green-400'
-                        : 'bg-gray-100 text-gray-700 hover:bg-green-50 hover:text-green-600 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-green-900/20 dark:hover:text-green-400'
-                    }`}
-                    title={isAdded ? 'Добавлено' : 'Добавить'}
-                    aria-label={isAdded ? 'Продукт добавлен' : 'Добавить продукт'}
-                  >
-                    {isAdded ? <Check className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
-                  </button>
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      removeRecent(recentFood.foodId || '', recentFood.foodName);
-                    }}
-                    className="p-1.5 ml-2 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
-                    title="Удалить из списка"
-                  >
-                    <Trash2 className="w-4 h-4 text-red-500 dark:text-red-400" />
+                  <button type="button" onClick={() => handleSavedFoodSelection(row, 'basket')}
+                    disabled={isAdded || pending || isBatchSaving} aria-busy={pending}
+                    aria-label={`${isAdded ? 'В корзине' : 'В корзину'}: ${row.foodName}`}
+                    className={`w-10 h-10 shrink-0 rounded-lg grid place-items-center ${isAdded ? 'bg-green-50 text-green-700 dark:bg-green-900/20 dark:text-green-400' : 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-100'}`}>
+                    {pending ? <span aria-hidden="true">…</span> : isAdded ? <Check className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
                   </button>
                 </div>
               );
             })}
-            {filteredFavorites.length === 0 && (
-              <div className="py-6 text-center text-sm text-gray-500 dark:text-gray-400">
-                {query.trim() ? 'Ничего не найдено' : 'Нет избранных продуктов'}
+            {favoriteLoadError ? (
+              <div role="alert" className="p-3 text-center text-sm">Не удалось загрузить избранное.{' '}
+                <button type="button" className="underline" onClick={() => setFavoriteReload((n) => n + 1)}>Повторить</button>
+              </div>
+            ) : !favoriteEntries ? (
+              <p role="status" className="p-3 text-center text-sm">Загружаем избранное…</p>
+            ) : filteredFavorites.length === 0 && (
+              <div className="p-3 text-center text-sm text-gray-500 dark:text-gray-400">
+                {query.trim() ? 'Ничего не найдено' : 'Нет избранных продуктов. Часто используемые продукты доступны на экране поиска.'}
               </div>
             )}
           </div>
@@ -763,7 +716,7 @@ const FoodSearch = () => {
                     <div className="text-xs text-gray-500 dark:text-gray-400 mb-1">Часто используемые продукты</div>
                     {recent.map((item, index) => {
                       const food = item.foodId ? foodService.getFoodById(item.foodId, user?.id) : null;
-                      const isAdded = food ? isFoodInMultiAddBasket(food) : false;
+                      const isAdded = selectedDraftKeys.has(resolvedKeys[candidateKey(item)] ?? (food ? getFoodDiaryMultiAddKey(food) : item.foodId));
 
                       return (
                         <div
@@ -771,7 +724,7 @@ const FoodSearch = () => {
                           className="w-full flex items-center gap-2 py-1"
                         >
                           <button
-                            onClick={() => handleRecentProductClick(item)}
+                            onClick={() => handleSavedFoodSelection(item, 'details')}
                             className="flex-1 min-w-0 flex items-start text-left py-2 px-2 hover:bg-gray-50 dark:hover:bg-gray-800 rounded-lg transition-colors"
                           >
                             <div className="flex-1 min-w-0">
@@ -788,8 +741,8 @@ const FoodSearch = () => {
                           </button>
                           <button
                             type="button"
-                            onClick={() => handleRecentBasketAdd(item)}
-                            disabled={isAdded || isBatchSaving}
+                            onClick={() => handleSavedFoodSelection(item, 'basket')}
+                            disabled={isAdded || isBatchSaving || pendingRows.has(candidateKey(item))}
                             className={`w-10 h-10 rounded-lg flex items-center justify-center transition-colors disabled:opacity-80 ${
                               isAdded
                                 ? 'bg-green-50 text-green-600 dark:bg-green-900/20 dark:text-green-400'
@@ -799,6 +752,11 @@ const FoodSearch = () => {
                             aria-label={isAdded ? 'Продукт добавлен' : 'Добавить продукт'}
                           >
                             {isAdded ? <Check className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+                          </button>
+                          <button type="button" onClick={() => removeRecent(item.foodId, item.foodName)}
+                            aria-label={`Убрать из недавних: ${item.foodName}`}
+                            className="p-2 text-gray-500 hover:text-red-500">
+                            <Trash2 className="w-4 h-4" />
                           </button>
                         </div>
                       );
@@ -874,7 +832,7 @@ const FoodSearch = () => {
         onClose={() => {
           setIsAddFoodModalOpen(false);
           setSelectedFood(null);
-          setSelectedId(null);
+
           setDefaultWeight(undefined);
         }}
         onAdd={handleAdd}

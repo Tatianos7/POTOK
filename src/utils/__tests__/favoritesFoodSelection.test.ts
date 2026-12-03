@@ -1,157 +1,69 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-
-import { resolveFavoriteFoodForAdd } from '../favoritesFoodSelection';
+import { makeDiaryFavoriteCandidates, resolveFavoriteFoodForAdd, safeFavoriteWeight } from '../favoritesFoodSelection';
 import type { Food } from '../../types';
 
-function buildFood(overrides: Partial<Food> = {}): Food {
-  const now = new Date('2026-03-21T10:00:00.000Z').toISOString();
-  return {
-    id: 'food-1',
-    name: 'Куриная грудка',
-    calories: 165,
-    protein: 31,
-    fat: 3.6,
-    carbs: 0,
-    fiber: 0,
-    source: 'core',
-    canonical_food_id: 'food-1',
-    createdAt: now,
-    updatedAt: now,
-    ...overrides,
-  };
-}
+const id = (n: number) => `10000000-1000-4000-8000-10000000000${n}`;
+const buildFood = (overrides: Partial<Food> = {}): Food => ({
+  id: id(1), canonical_food_id: id(1), name: 'Куриная грудка',
+  calories: 165, protein: 31, fat: 3.6, carbs: 0, fiber: null, source: 'core',
+  createdAt: '2026-03-21', updatedAt: '2026-03-21', ...overrides,
+});
+const row = { foodId: id(1), foodName: 'Куриная грудка', weight: 120, lastUsedAt: '2026-03-21' };
+const missing = async () => ({ status: 'unresolved', food: null });
 
-test('hydration before add from favorites path replaces stale local object', async () => {
-  const staleFood = buildFood({
-    calories: 0,
-    protein: 0,
-    fat: 0,
-    carbs: 0,
-  });
-  const hydratedFood = buildFood({
-    calories: 165,
-    protein: 31,
-    fat: 3.6,
-    carbs: 0,
-  });
-
-  const result = await resolveFavoriteFoodForAdd(
-    {
-      foodId: 'food-1',
-      foodName: 'Куриная грудка',
-      weight: 120,
-      lastUsedAt: '2026-03-21T10:00:00.000Z',
-    },
-    'user-1',
-    {
-      getFoodById: () => staleFood,
-      search: async () => [],
-      hydrateFoodForDiarySelection: async () => hydratedFood,
-      isSuspiciousFood: () => false,
-    }
-  );
-
-  assert.equal(result.kind, 'resolved');
-  if (result.kind !== 'resolved') return;
-  assert.equal(result.food.calories, 165);
-  assert.equal(result.food.protein, 31);
-  assert.equal(result.food.id, 'food-1');
+test('favorites use the real saved list, even without local catalog or history', () => {
+  const favorites = [
+    { productId: id(1), productName: 'Избранное A', canonicalFoodId: id(1), addedAt: '2026-03-12', usage: 3 },
+    { productId: id(2), productName: 'Избранное B', canonicalFoodId: id(2), addedAt: '2026-03-13', usage: 2 },
+    { productId: id(2), productName: 'Duplicate', canonicalFoodId: id(2), addedAt: '2026-03-13', usage: 1 },
+  ];
+  const recent = [{ ...row, foodName: 'Old name', weight: 125.5 }, { ...row, foodId: id(3), foodName: 'Только история' }];
+  const candidates = makeDiaryFavoriteCandidates(favorites, recent, () => null);
+  assert.deepEqual(candidates.map(({ foodName, weight }) => [foodName, weight]), [['Избранное A', 125.5], ['Избранное B', 100]]);
+  assert.equal(safeFavoriteWeight(NaN), 100);
+  assert.equal(safeFavoriteWeight(0), 100);
 });
 
-test('zero-shield blocks suspicious all-zero catalog food from favorites path', async () => {
-  const suspiciousFood = buildFood({
-    id: 'food-bad',
-    name: 'Антрекот из говядины',
-    calories: 0,
-    protein: 0,
-    fat: 0,
-    carbs: 0,
-    source: 'core',
+test('a saved ID hydrates directly without relying on search order or cached catalog', async () => {
+  const result = await resolveFavoriteFoodForAdd(row, 'owner', {
+    getFoodByIdFresh: async (target) => { assert.equal(target, id(1)); return buildFood(); },
+    resolveExact: async () => { throw new Error('must not search by name'); }, isSuspiciousFood: () => false,
   });
-
-  const result = await resolveFavoriteFoodForAdd(
-    {
-      foodId: 'food-bad',
-      foodName: 'Антрекот из говядины',
-      weight: 140,
-      lastUsedAt: '2026-03-21T10:00:00.000Z',
-    },
-    'user-1',
-    {
-      getFoodById: () => suspiciousFood,
-      search: async () => [],
-      hydrateFoodForDiarySelection: async () => suspiciousFood,
-      isSuspiciousFood: (food) => food.source === 'core' && food.calories === 0 && food.protein === 0 && food.fat === 0 && food.carbs === 0,
-    }
-  );
-
-  assert.equal(result.kind, 'blocked_suspicious_zero');
+  assert.equal(result.kind, 'resolved');
+  if (result.kind === 'resolved') assert.equal(result.food.calories, 165);
 });
 
-test('valid favorite still resolves correctly for user food path', async () => {
-  const userFood = buildFood({
-    id: 'food-user',
-    source: 'user',
-    created_by_user_id: 'user-1',
-    name: 'Мой омлет',
-    calories: 180,
-    protein: 12,
-    fat: 13,
-    carbs: 2,
+test('a deleted saved ID never resolves using an identically named substitute', async () => {
+  const result = await resolveFavoriteFoodForAdd(row, 'owner', {
+    getFoodByIdFresh: async () => null,
+    resolveExact: async () => { throw new Error('must not search by name'); }, isSuspiciousFood: () => false,
   });
-
-  const result = await resolveFavoriteFoodForAdd(
-    {
-      foodId: 'food-user',
-      foodName: 'Мой омлет',
-      weight: 200,
-      lastUsedAt: '2026-03-21T10:00:00.000Z',
-    },
-    'user-1',
-    {
-      getFoodById: () => userFood,
-      search: async () => [],
-      hydrateFoodForDiarySelection: async () => userFood,
-      isSuspiciousFood: () => false,
-    }
-  );
-
-  assert.equal(result.kind, 'resolved');
-  if (result.kind !== 'resolved') return;
-  assert.equal(result.food.source, 'user');
-  assert.equal(result.food.name, 'Мой омлет');
+  assert.equal(result.kind, 'not_found');
 });
 
-test('favorites path falls back to search and opens valid authoritative result', async () => {
-  const brandFood = buildFood({
-    id: 'food-brand',
-    source: 'brand',
-    name: 'Тунец в собственном соку',
-    calories: 116,
-    protein: 26,
-    fat: 1,
-    carbs: 0,
-  });
-
-  const result = await resolveFavoriteFoodForAdd(
-    {
-      foodId: '',
-      foodName: 'Тунец в собственном соку',
-      weight: 100,
-      lastUsedAt: '2026-03-21T10:00:00.000Z',
-    },
-    'user-1',
-    {
-      getFoodById: () => null,
-      search: async () => [brandFood],
-      hydrateFoodForDiarySelection: async () => brandFood,
+test('legacy favorites require an unambiguous exact result', async () => {
+  const legacy = { ...row, foodId: '' };
+  for (const status of ['ambiguous', 'unresolved', 'resolved']) {
+    const result = await resolveFavoriteFoodForAdd(legacy, 'owner', {
+      getFoodByIdFresh: async () => null,
+      resolveExact: async () => ({ status, food: status === 'resolved' ? buildFood() : null }),
       isSuspiciousFood: () => false,
-    }
-  );
+    });
+    assert.equal(result.kind, status === 'resolved' ? 'resolved' : 'not_found');
+  }
+});
 
-  assert.equal(result.kind, 'resolved');
-  if (result.kind !== 'resolved') return;
-  assert.equal(result.food.id, 'food-brand');
-  assert.equal(result.food.source, 'brand');
+test('user foods are scoped to their owner; damaged catalog rows are blocked', async () => {
+  const userFood = buildFood({ source: 'user', created_by_user_id: 'owner' });
+  assert.equal((await resolveFavoriteFoodForAdd(row, 'other', {
+    getFoodByIdFresh: async () => userFood, resolveExact: missing, isSuspiciousFood: () => false,
+  })).kind, 'not_found');
+  assert.equal((await resolveFavoriteFoodForAdd(row, 'owner', {
+    getFoodByIdFresh: async () => userFood, resolveExact: missing, isSuspiciousFood: () => false,
+  })).kind, 'resolved');
+  assert.equal((await resolveFavoriteFoodForAdd(row, 'owner', {
+    getFoodByIdFresh: async () => buildFood({ calories: 0, protein: 0, fat: 0 }),
+    resolveExact: missing, isSuspiciousFood: (food) => food.calories === 0,
+  })).kind, 'blocked_suspicious_zero');
 });
