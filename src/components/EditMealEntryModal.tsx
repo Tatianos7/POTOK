@@ -6,8 +6,9 @@ import { mealEntryNotesService } from '../services/mealEntryNotesService';
 import { useAuth } from '../context/AuthContext';
 import MealNoteModal from './MealNoteModal';
 import { convertDisplayToGrams, FoodDisplayUnit } from '../utils/foodUnits';
-import { getQuickFoodPresets, getSafeDisplayUnit, getSupportedFoodDisplayUnits } from '../utils/foodMeasurementPresets';
+import { getQuickFoodPresets, getSafeDisplayUnit, getSupportedFoodDisplayUnits, restoreSavedDiaryPortion } from '../utils/foodMeasurementPresets';
 import FoodSourceBadge from './FoodSourceBadge';
+import { parseManualPortionGrams } from '../utils/manualFoodFlow';
 import { submitModalAction } from '../utils/asyncModalSubmit';
 
 interface EditMealEntryModalProps {
@@ -67,8 +68,9 @@ const EditMealEntryModal = ({
 
   useEffect(() => {
     if (entry) {
-      const displayUnit = getSafeDisplayUnit(entry.displayUnit as FoodDisplayUnit, supportedUnits);
-      const displayAmount = entry.displayAmount ?? entry.weight;
+      const { unit: displayUnit, amount: displayAmount } = restoreSavedDiaryPortion(
+        entry.weight, entry.displayAmount, entry.displayUnit, supportedUnits,
+      );
       setUnit(displayUnit);
       setAmount(displayAmount.toString());
       const grams = convertDisplayToGrams(displayAmount, displayUnit, entry.food?.name);
@@ -142,7 +144,11 @@ const EditMealEntryModal = ({
       return;
     }
 
-    const amountNum = parseFloat(amount);
+    const amountNum = unit === 'г' ? parseManualPortionGrams(amount) : Number(amount);
+    if (amountNum === null || !Number.isFinite(amountNum) || amountNum <= 0) {
+      alert('Проверьте количество. Для граммов можно указать до двух знаков после запятой.');
+      return;
+    }
     const weightNum = convertDisplayToGrams(amountNum, unit, entry.food?.name);
     const updatedEntry: MealEntry = {
       ...entry,
@@ -282,7 +288,8 @@ const EditMealEntryModal = ({
                 onChange={(e) => handleAmountChange(e.target.value)}
                 disabled={isSaving}
                 min="0"
-                step="1"
+                step={unit === 'шт' ? '1' : '0.01'}
+                aria-label="Количество порции"
                 className="w-20 px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-green-500 text-center flex-shrink-0"
                 placeholder="150"
                 style={{ boxSizing: 'border-box' }}
