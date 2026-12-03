@@ -40,7 +40,7 @@ test('save and reopen keep native quantity and send no owner, computed macros or
   assert.deepEqual(calls, [
     ['save_native_manual_food_diary_v1', {
       p_food_id: foodId, p_entry_id: entryId, p_day: date, p_meal_type: 'lunch', p_name: 'Напиток',
-      p_brand: null, p_basis: 'PER_100_ML', p_unit: 'ml', p_amount: '200.000', p_per_basis: p,
+      p_brand: null, p_basis: 'PER_100_ML', p_unit: 'ml', p_amount: '200.000', p_per_basis: p, p_time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
     }],
     ['read_native_manual_food_diary_day_v1', { p_day: date }],
   ]);

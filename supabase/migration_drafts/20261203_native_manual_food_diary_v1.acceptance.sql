@@ -97,6 +97,12 @@ begin
   exception when invalid_parameter_value then null;
   end;
   begin
+    perform public.save_native_manual_food_diary_v1(v_food_id, v_serving_entry, date '2026-01-01', 'lunch',
+      'Volume test', 'PER_100_ML', 'ml', '1', v_label, null, 'Fake/Zone');
+    raise exception 'unrecognized time zone unexpectedly accepted';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
     perform public.save_native_manual_food_diary_v1(v_food_id, v_serving_entry, v_today + 1, 'lunch',
       'Volume test', 'PER_100_ML', 'ml', '200', v_label);
     raise exception 'future record unexpectedly accepted as fact';

@@ -33,6 +33,9 @@ import ScreenContainer from '../ui/components/ScreenContainer';
 import Button from '../ui/components/Button';
 import StateContainer from '../ui/components/StateContainer';
 import { colors, spacing, typography } from '../ui/theme/tokens';
+import NativeManualDiaryEditor, { formatNativeDiaryNumber } from '../components/NativeManualDiaryEditor';
+import { nativeManualFoodStagingEnabled, nativeManualFoodStagingClient } from '../services/nativeManualFoodStaging';
+import { summarizeDiaryWithNativeRowsV1, type NativeManualDiaryRowV1 } from '../services/nativeManualFoodDiaryV1';
 import { getLocalDayKey } from '../utils/dayKey';
 import { resolveDiarySelectedDateFromState } from '../utils/foodDiaryNavigation';
 
@@ -57,6 +60,12 @@ const FoodDiary = () => {
   } | null>(null);
   const [runtimeStatus, setRuntimeStatus] = useState<RuntimeStatus>('loading');
   const [syncStatus, setSyncStatus] = useState<MealSyncStatus>('synced');
+  const [nativeDay, setNativeDay] = useState<{ owner: string; date: string; rows: readonly NativeManualDiaryRowV1[] | null } | null>(null);
+  const [nativeEditing, setNativeEditing] = useState<NativeManualDiaryRowV1 | null>(null);
+  const activeNativeScope = useRef({ owner: user?.id, day: selectedDate });
+  activeNativeScope.current = { owner: user?.id, day: selectedDate };
+  useEffect(() => { setNativeEditing(null); }, [user?.id, selectedDate]);
+
   
   // Modal states
   const [isSearchModalOpen, setIsSearchModalOpen] = useState(false);
@@ -224,8 +233,16 @@ const FoodDiary = () => {
     setErrorMessage(null);
 
     try {
-      const state = await uiRuntimeAdapter.getFoodDiaryState(user.id, selectedDate);
-      if (requestId !== requestIdRef.current) return;
+      const owner = user.id;
+      const [state, nativeRows] = await Promise.all([
+        uiRuntimeAdapter.getFoodDiaryState(owner, selectedDate),
+        nativeManualFoodStagingEnabled
+          ? Promise.resolve().then(() => nativeManualFoodStagingClient(owner).readDay(selectedDate)).catch(() => null)
+          : Promise.resolve([]),
+      ]);
+      if (requestId !== requestIdRef.current || activeNativeScope.current.owner !== owner ||
+          activeNativeScope.current.day !== selectedDate) return;
+      if (nativeManualFoodStagingEnabled) setNativeDay({ owner, date: selectedDate, rows: nativeRows });
       setRuntimeStatus(state.status);
       setSyncStatus(state.syncStatus ?? 'synced');
       setDailyMeals(
@@ -256,6 +273,7 @@ const FoodDiary = () => {
       console.error('[FoodDiary] Error loading meals:', error);
       setRuntimeStatus('error');
       setSyncStatus('failed');
+      if (nativeManualFoodStagingEnabled) setNativeDay({ owner: user.id, date: selectedDate, rows: null });
       setErrorMessage('Не удалось загрузить дневник. Проверьте соединение и попробуйте снова.');
       setDailyMeals({
         date: selectedDate,
@@ -337,7 +355,30 @@ const FoodDiary = () => {
   }, [selectedDate, user?.id, reloadMeals]);
 
   // Calculate totals
-  const dayTotals = dailyMeals ? mealService.calculateDayTotals(dailyMeals) : { calories: 0, protein: 0, fat: 0, carbs: 0 };
+  const scopedNativeDay = nativeDay?.owner === user?.id && nativeDay?.date === selectedDate ? nativeDay : null;
+  const nativeRows = scopedNativeDay?.rows ?? [];
+  const nativeUnavailable = nativeManualFoodStagingEnabled && scopedNativeDay?.rows === null;
+  const sourcesReady = !nativeManualFoodStagingEnabled ||
+    (scopedNativeDay !== null && !nativeUnavailable && dailyMeals?.date === selectedDate &&
+      runtimeStatus !== 'error' && runtimeStatus !== 'offline' && syncStatus === 'synced');
+  let mixedTotals: ReturnType<typeof summarizeDiaryWithNativeRowsV1> | null = null;
+  let summaryReady = sourcesReady;
+  if (sourcesReady && nativeRows.length && dailyMeals) {
+    try { mixedTotals = summarizeDiaryWithNativeRowsV1(dailyMeals, nativeRows); }
+    catch { summaryReady = false; }
+  }
+  const dayTotals = mixedTotals?.total ?? (dailyMeals ? mealService.calculateDayTotals(dailyMeals) : { calories: 0, protein: 0, fat: 0, carbs: 0 });
+  const closeNative = () => { setNativeEditing(null); void reloadMeals({ silent: true }); };
+  const submitNative = async (row: NativeManualDiaryRowV1, amount: string | null) => {
+    const owner = user?.id;
+    if (!owner || row.snapshot.ownerId !== owner || row.date !== selectedDate) return;
+    const client = nativeManualFoodStagingClient(owner);
+    if (amount === null) await client.remove(row); else await client.changeAmount(row, amount);
+    if (activeNativeScope.current.owner === owner && activeNativeScope.current.day === row.date) {
+      setNativeEditing(null);
+      await reloadMeals();
+    }
+  };
   
   // Get goal data (if exists) - используем правильный ключ
   const goalData = useMemo(() => {
@@ -1034,6 +1075,7 @@ const FoodDiary = () => {
     meal: (typeof meals)[number];
     mealType: 'breakfast' | 'lunch' | 'dinner' | 'snack';
     mealEntries: MealEntry[];
+    nativeEntries: readonly NativeManualDiaryRowV1[];
     mealTotals: { calories: number; protein: number; fat: number; carbs: number };
     isExpanded: boolean;
     toggleMealExpanded: (type: 'breakfast' | 'lunch' | 'dinner' | 'snack') => void;
@@ -1043,7 +1085,7 @@ const FoodDiary = () => {
     onDeleteNote?: (mealType: 'breakfast' | 'lunch' | 'dinner' | 'snack') => void;
     onSaveAsRecipe: (mealType: 'breakfast' | 'lunch' | 'dinner' | 'snack') => void;
     mealNote: string | null | undefined;
-  }> = ({ meal, mealType, mealEntries, mealTotals, isExpanded, toggleMealExpanded, onCopyMeal, onDeleteMeal, onNoteClick, onDeleteNote, onSaveAsRecipe, mealNote }) => {
+  }> = ({ meal, mealType, mealEntries, nativeEntries, mealTotals, isExpanded, toggleMealExpanded, onCopyMeal, onDeleteMeal, onNoteClick, onDeleteNote, onSaveAsRecipe, mealNote }) => {
     const [menuOpen, setMenuOpen] = useState(false);
     const menuRef = useRef<HTMLDivElement | null>(null);
     const [noteMenuOpen, setNoteMenuOpen] = useState(false);
@@ -1075,6 +1117,8 @@ const FoodDiary = () => {
       return () => document.removeEventListener('mousedown', handleClickOutside);
     }, [noteMenuOpen]);
 
+    const hasEntries = mealEntries.length > 0 || nativeEntries.length > 0;
+    const hasNative = nativeEntries.length > 0;
     return (
       <div className="border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 overflow-visible">
         <div className="relative flex items-center py-3 border-b border-gray-200 dark:border-gray-700">
@@ -1087,14 +1131,14 @@ const FoodDiary = () => {
               <h3 className="text-sm font-semibold text-gray-900 dark:text-white uppercase">
                 {meal.name}
               </h3>
-              {mealEntries.length > 0 && (
+              {hasEntries && (
                 <span className="text-xs text-gray-600 dark:text-gray-400 ml-2">
                   {Math.round(mealTotals.calories)}
                 </span>
               )}
             </div>
 
-            {mealEntries.length > 0 && (
+            {hasEntries && (
               <div className="flex items-center gap-3 text-xs text-gray-600 dark:text-gray-400">
                 <span>{mealTotals.protein.toFixed(2).replace('.', ',')}</span>
                 <span>{mealTotals.fat.toFixed(2).replace('.', ',')}</span>
@@ -1102,7 +1146,7 @@ const FoodDiary = () => {
               </div>
             )}
             
-            {mealEntries.length > 0 && (
+            {hasEntries && !hasNative && (
               <button
                 type="button"
                 onClick={() => onCopyMeal(mealType)}
@@ -1113,6 +1157,9 @@ const FoodDiary = () => {
                 Копировать
               </button>
             )}
+            {hasNative && <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+              Записи в мл и порциях редактируются по отдельности. Копирование и сохранение такого приёма как рецепта пока недоступны.
+            </p>}
             {/* Отображение заметки (всегда видна, даже если блок свёрнут) */}
             {mealNote && (
               <div className="mt-2 relative">
@@ -1166,7 +1213,7 @@ const FoodDiary = () => {
             >
               <MoreVertical className="w-5 h-5 text-gray-600 dark:text-gray-400" />
             </button>
-            {mealEntries.length > 0 && (
+            {hasEntries && (
               <button
                 onClick={() => toggleMealExpanded(mealType)}
                 className="p-1.5 hover:bg-gray-100 dark:hover:bg-gray-700 rounded transition-colors"
@@ -1194,6 +1241,7 @@ const FoodDiary = () => {
               className="absolute bottom-full right-0 mb-2 z-40"
             >
               <div className="flex items-center gap-2 mobile-lg:gap-4 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl py-3 shadow-lg">
+                {!hasNative && <>
                 <button
                   onClick={() => {
                     setMenuOpen(false);
@@ -1214,6 +1262,7 @@ const FoodDiary = () => {
                   <Trash2 className="w-5 h-5 mb-1" />
                   <span>Удалить</span>
                 </button>
+                </>}
                 <button
                   onClick={() => {
                     setMenuOpen(false);
@@ -1229,13 +1278,26 @@ const FoodDiary = () => {
           )}
         </div>
 
-        {mealEntries.length > 0 && (
+        {hasEntries && (
           <div
             className={`overflow-hidden transition-all duration-300 ease-in-out ${
               isExpanded ? 'max-h-[1000px] opacity-100' : 'max-h-0 opacity-0'
             }`}
           >
             <div className="space-y-2">
+              {nativeEntries.map((row) => (
+                <button type="button" key={'native-' + row.id} onClick={() => setNativeEditing(row)}
+                  className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm dark:text-white"
+                  aria-label={`Изменить: ${row.name}`}>
+                  <span className="min-w-0">
+                    <span className="block truncate font-medium">{[row.name, row.brand].filter(Boolean).join(' · ')}</span>
+                    <span className="text-xs text-gray-600 dark:text-gray-300">
+                      {formatNativeDiaryNumber(row.snapshot.amount)} {row.snapshot.unit === 'ml' ? 'мл' : 'порц.'}
+                    </span>
+                  </span>
+                  <span className="shrink-0">{formatNativeDiaryNumber(row.snapshot.totals.calories)} ккал</span>
+                </button>
+              ))}
               {mealEntries.map((entry) => {
                 const isEaten = eatenEntries[entry.id] || false;
                 return (
@@ -1299,7 +1361,7 @@ const FoodDiary = () => {
   };
 
   const statusMessage =
-    runtimeStatus === 'empty'
+    runtimeStatus === 'empty' && nativeRows.length === 0
       ? 'Пока нет данных для выбранной даты. Добавьте продукты.'
       : errorMessage || undefined;
   const containerStatus = runtimeStatus === 'loading' ? 'loading' : 'active';
@@ -1449,9 +1511,15 @@ const FoodDiary = () => {
           </div>
           )}
 
+          {nativeManualFoodStagingEnabled && !isLoading && !summaryReady && (
+            <p className="mb-4 text-sm" role="status">
+              Полные итоги временно недоступны.
+              <button type="button" className="ml-2 underline" onClick={() => void reloadMeals()}>Повторить</button>
+            </p>
+          )}
           {/* Eaten Nutrients Summary */}
-          {!isLoading && (
-          <div className="mb-6 w-full">
+          {!isLoading && summaryReady && (
+          <div className="mb-6 w-full" aria-label="Итого за день">
             <div className="flex flex-col min-[381px]:flex-row min-[381px]:items-center min-[381px]:justify-between">
               <h2 className="text-sm font-medium text-gray-900 dark:text-white uppercase mb-2 min-[381px]:mb-0">
                 УПОТРЕБЛЕНО
@@ -1487,12 +1555,13 @@ const FoodDiary = () => {
           )}
 
           {/* Meal Entry Sections */}
-          {!isLoading && (
+          {!isLoading && summaryReady && (
           <div className="space-y-3 mb-6">
             {meals.map((meal) => {
               const mealType = meal.id as 'breakfast' | 'lunch' | 'dinner' | 'snack';
               const mealEntries = dailyMeals?.[mealType] || [];
-              const mealTotals = mealService.calculateMealTotals(mealEntries);
+              const nativeEntries = nativeRows.filter((row) => row.mealType === mealType);
+              const mealTotals = mixedTotals?.meals[mealType] ?? mealService.calculateMealTotals(mealEntries);
               const isExpanded = expandedMeals[mealType];
 
               return (
@@ -1501,6 +1570,7 @@ const FoodDiary = () => {
                   meal={meal}
                   mealType={mealType}
                   mealEntries={mealEntries}
+                  nativeEntries={nativeEntries}
                   mealTotals={mealTotals}
                   isExpanded={isExpanded}
                   toggleMealExpanded={toggleMealExpanded}
@@ -1517,7 +1587,7 @@ const FoodDiary = () => {
           )}
 
           {/* Remaining Nutrients Summary */}
-          {!isLoading && (
+          {!isLoading && summaryReady && (
           <div className="mb-6 rounded-lg bg-white dark:bg-gray-900 w-full">
             <div className="flex flex-col min-[381px]:flex-row min-[381px]:items-center min-[381px]:justify-between">
               <h2 className="text-sm font-medium uppercase text-gray-900 dark:text-white mb-2 min-[381px]:mb-0">
@@ -1821,6 +1891,11 @@ const FoodDiary = () => {
         />
       )}
 
+      {nativeEditing && nativeEditing.snapshot.ownerId === user.id && nativeEditing.date === selectedDate && (
+        <NativeManualDiaryEditor key={nativeEditing.id} row={nativeEditing}
+          onChange={(amount) => submitNative(nativeEditing, amount)}
+          onDelete={() => submitNative(nativeEditing, null)} onClose={closeNative} />
+      )}
       <EditMealEntryModal
         entry={editingEntry}
         mealType={selectedMealType}

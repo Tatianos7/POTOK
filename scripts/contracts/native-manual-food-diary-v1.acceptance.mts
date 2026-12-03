@@ -51,9 +51,16 @@ try {
     try {
       if (name === 'save_native_manual_food_diary_v1') {
         const { rows } = await db.query(
-          'select public.save_native_manual_food_diary_v1($1::uuid, $2::uuid, $3::date, $4::text, $5::text, $6::text, $7::text, $8::text, $9::jsonb, $10::text) as data',
+          'select public.save_native_manual_food_diary_v1($1::uuid, $2::uuid, $3::date, $4::text, $5::text, $6::text, $7::text, $8::text, $9::jsonb, $10::text, $11::text) as data',
           [p.p_food_id, p.p_entry_id, p.p_day, p.p_meal_type, p.p_name, p.p_basis, p.p_unit,
-            p.p_amount, JSON.stringify(p.p_per_basis), p.p_brand],
+            p.p_amount, JSON.stringify(p.p_per_basis), p.p_brand, p.p_time_zone],
+        );
+        return { data: rows[0].data, error: null };
+      }
+      if (name === 'mutate_native_manual_food_diary_v1') {
+        const { rows } = await db.query(
+          'select public.mutate_native_manual_food_diary_v1($1::date, $2::uuid, $3::text, $4::text) as data',
+          [p.p_day, p.p_entry_id, p.p_expected_amount, p.p_amount],
         );
         return { data: rows[0].data, error: null };
       }
@@ -88,12 +95,22 @@ try {
   assert.equal(JSON.stringify(legacy), before);
   await assert.rejects(writer.save({ ...args, quantity: { unit: 'ml', amount: '210' } }), { code: '23505' });
   assert.equal((await writer.readDay(day)).length, 2);
+  const edited = await writer.changeAmount(added, '150');
+  assert.equal(edited.snapshot.totals.calories, '206.250');
+  assert.deepEqual(await writer.changeAmount(added, '150'), edited);
+  await assert.rejects(writer.changeAmount(added, '100'), { code: '40001' });
+  assert.equal(summarizeDiaryWithNativeRowsV1(legacy, await writer.readDay(day)).total.calories, 421.26);
+  await writer.remove(edited);
+  await writer.remove(edited);
+  assert.deepEqual(await writer.readDay(day), [halfServing]);
+  await assert.rejects(writer.save(args), { code: '23505' });
   const another = await authenticate(second);
   assert.deepEqual(await another.readDay(day), []);
+  await assert.rejects(another.changeAmount({...halfServing, snapshot: {...halfServing.snapshot, ownerId: second}}, '1'), { code: 'P0002' });
   // SQL assertions run under their own temporary accounts and transaction.
   await db.exec('reset role');
   await db.exec(await readFile(new URL('20261203_native_manual_food_diary_v1.acceptance.sql', root), 'utf8'));
-  console.log('PASS: native diary save, exact replay, readback, mixed totals and account isolation in disposable PostgreSQL');
+  console.log('PASS: native diary save, exact replay, readback, mixed totals, edit, delete and account isolation in disposable PostgreSQL');
 } finally {
   await db.close();
 }

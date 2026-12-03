@@ -2,7 +2,7 @@
 import type { DailyMeals } from '../types';
 import type { NutritionValuesV1 } from '../utils/nutritionIntegrityV1';
 import {
-  createNativeManualFoodSnapshotV1,
+  createNativeManualFoodSnapshotV1, resizeNativeManualFoodSnapshotV1,
   type NativeManualFoodSnapshotV1,
   type NativeManualLabelBasisV1,
 } from '../utils/nativeManualFoodSnapshotV1';
@@ -101,6 +101,32 @@ export function createNativeManualFoodDiaryV1(transport: NativeManualDiaryTransp
   // ownerId is a local snapshot context only and is never sent as authority.
   if (!isId(ownerId)) throw new Error('native_diary_auth_required');
   return {
+    async changeAmount(entry: NativeManualDiaryRowV1, amount: string) {
+      if (entry.snapshot.ownerId !== ownerId) throw new Error('native_diary_auth_required');
+      const snapshot = resizeNativeManualFoodSnapshotV1(entry.snapshot, { unit: entry.snapshot.unit, amount });
+      if (!snapshot) throw new Error('native_diary_invalid_input');
+      const { data, error } = await transport.rpc('mutate_native_manual_food_diary_v1', {
+        p_day: entry.date, p_entry_id: entry.id, p_expected_amount: entry.snapshot.amount, p_amount: snapshot.amount,
+      });
+      if (error) throw Object.assign(new Error('native_diary_edit_failed'), { code: error.code });
+      const row = readRow(data, ownerId, entry.date);
+      if (row.id !== entry.id || row.snapshot.foodId !== entry.snapshot.foodId ||
+          row.mealType !== entry.mealType || row.name !== entry.name || row.brand !== entry.brand ||
+          row.snapshot.amount !== snapshot.amount || row.snapshot.basis !== snapshot.basis ||
+          !nutritionKeys.every((key) => decimalEquivalent(row.snapshot.perBasis[key], snapshot.perBasis[key]))) {
+        throw new Error('native_diary_invalid_response');
+      }
+      return row;
+    },
+
+    async remove(entry: NativeManualDiaryRowV1) {
+      if (entry.snapshot.ownerId !== ownerId) throw new Error('native_diary_auth_required');
+      const { data, error } = await transport.rpc('mutate_native_manual_food_diary_v1', {
+        p_day: entry.date, p_entry_id: entry.id, p_expected_amount: entry.snapshot.amount, p_amount: null,
+      });
+      if (error || data !== null) throw Object.assign(new Error('native_diary_delete_failed'), { code: error?.code });
+    },
+
     async save(input: SaveNativeManualDiaryV1): Promise<NativeManualDiaryRowV1> {
       const foodId = input.foodId.toLowerCase();
       const entryId = input.entryId.toLowerCase();
@@ -119,6 +145,7 @@ export function createNativeManualFoodDiaryV1(transport: NativeManualDiaryTransp
         p_meal_type: input.mealType, p_name: name, p_brand: brand,
         p_basis: snapshot.basis, p_unit: snapshot.unit,
         p_amount: snapshot.amount, p_per_basis: snapshot.perBasis,
+        p_time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
       });
       if (error) throw Object.assign(new Error('native_diary_save_failed'), { code: error.code });
       const row = readRow(data, ownerId, input.date);
