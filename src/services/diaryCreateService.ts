@@ -74,6 +74,7 @@ export interface DiaryEntryRecord {
   base_unit?: string | null;
   display_unit?: string | null;
   display_amount?: number | null;
+  planned?: boolean | null;
 }
 
 export interface DiaryInsertPayload {
@@ -92,6 +93,7 @@ export interface DiaryInsertPayload {
   base_unit?: string;
   display_unit?: string | null;
   display_amount?: number | null;
+  planned?: boolean | null;
 }
 
 export interface DiaryRepository {
@@ -129,7 +131,10 @@ export class DiaryCreateServiceError extends Error {
       | 'invalid_food_macros'
       | 'idempotency_conflict_payload_mismatch'
       | 'unauthorized_user_scope'
-      | 'invalid_basket',
+      | 'invalid_basket'
+      | 'copy_source_changed'
+      | 'copy_same_meal'
+      | 'copy_plan_unavailable',
     message: string
   ) {
     super(message);
@@ -274,42 +279,62 @@ export async function createDiaryBasket(
     keys.add(key);
   }
 
+  return persistDiaryBatch(authUserId, requests.map((request) => ({
+    key: request.idempotency_key!,
+    matches: (row) => matchesSemanticPayload(
+      row, { ...request, weight_g: storageWeight(request.weight_g) }, request.resolver.canonical_food_id!
+    ) && matchesDisplayPortion(row, request.base_unit, request.display_unit, request.display_amount ?? request.weight_g),
+    build: () => buildDiaryInsertPayload(authUserId, request, deps.foodsRepo),
+  })), deps.diaryRepo);
+}
+
+function matchesDisplayPortion(row: DiaryEntryRecord, base: string | null | undefined, unit: string | null | undefined, amount: number): boolean {
+  return (row.base_unit ?? 'г') === (base ?? 'г')
+    && (row.display_unit ?? 'г') === (unit ?? base ?? 'г')
+    && Number(row.display_amount ?? row.weight) === amount;
+}
+
+interface DiaryBatchItem {
+  key: string;
+  matches(row: DiaryEntryRecord): boolean;
+  build(): Promise<DiaryInsertPayload>;
+}
+
+async function persistDiaryBatch(
+  authUserId: string, items: DiaryBatchItem[], diaryRepo: DiaryBasketRepository,
+): Promise<CreateDiaryEntryResult[]> {
+  if (!items.length) return [];
+  const keys = items.map((item) => item.key);
+  if (new Set(keys).size !== keys.length) {
+    throw new DiaryCreateServiceError('invalid_basket', 'A batch cannot contain duplicate diary keys');
+  }
+
   const readExisting = async () => {
-    const rows = await deps.diaryRepo.findByKeys(authUserId, [...keys]);
+    const rows = await diaryRepo.findByKeys(authUserId, keys);
     const byKey = new Map(rows.map((row) => [row.idempotency_key, row]));
-    for (const request of requests) {
-      const row = byKey.get(request.idempotency_key!);
-      if (row && (
-        row.user_id !== authUserId
-        || !matchesSemanticPayload(row, { ...request, weight_g: storageWeight(request.weight_g) }, request.resolver.canonical_food_id!)
-        || (row.base_unit ?? 'г') !== (request.base_unit ?? 'г')
-        || (row.display_unit ?? 'г') !== (request.display_unit ?? request.base_unit ?? 'г')
-        || Number(row.display_amount ?? row.weight) !== (request.display_amount ?? request.weight_g)
-      )) {
+    for (const item of items) {
+      const row = byKey.get(item.key);
+      if (row && (row.user_id !== authUserId || !item.matches(row))) {
         throw new DiaryCreateServiceError(
-          'idempotency_conflict_payload_mismatch', 'Existing basket entry has a different portion or product'
+          'idempotency_conflict_payload_mismatch', 'The destination already has a different product or portion'
         );
       }
     }
     return byKey;
   };
-
   const existing = await readExisting();
-  const missing = requests.filter((request) => !existing.has(request.idempotency_key!));
+  const missing = items.filter(({ key }) => !existing.has(key));
   const result = (inserted: Map<string | null, DiaryEntryRecord>, replays: Map<string | null, DiaryEntryRecord>) =>
-    requests.map((request): CreateDiaryEntryResult => {
-      const key = request.idempotency_key!;
+    items.map(({ key }): CreateDiaryEntryResult => {
       const entry = inserted.get(key) ?? replays.get(key);
       if (!entry || entry.user_id !== authUserId) throw new Error('incomplete_diary_basket_response');
       return { entry, idempotent_replay: !inserted.has(key) };
     });
-
   if (!missing.length) return result(new Map(), existing);
 
-  // Finish all canonical/visibility/snapshot checks before any write.
-  const payloads = await Promise.all(missing.map((request) => buildDiaryInsertPayload(authUserId, request, deps.foodsRepo)));
+  const payloads = await Promise.all(missing.map((item) => item.build()));
   try {
-    const inserted = await deps.diaryRepo.insertAll(payloads);
+    const inserted = await diaryRepo.insertAll(payloads);
     return result(new Map(inserted.map((row) => [row.idempotency_key, row])), existing);
   } catch (writeError) {
     // A concurrent retry or a lost response may have already committed the batch.
@@ -321,9 +346,79 @@ export async function createDiaryBasket(
       if (readError instanceof DiaryCreateServiceError) throw readError;
       throw writeError;
     }
-    if (recovered.size === requests.length) return result(new Map(), recovered);
+    if (recovered.size === items.length) return result(new Map(), recovered);
     throw writeError;
   }
+}
+
+export async function copyDiaryEntries(
+  authUserId: string,
+  source: { date: string; meal: DiaryMealType; ids: readonly string[]; rows: DiaryEntryRecord[] },
+  target: { date: string; meal: DiaryMealType; today: string },
+  deps: { diaryRepo: DiaryBasketRepository; foodsRepo: FoodsRepository },
+): Promise<CreateDiaryEntryResult[]> {
+  assertValidDate(source.date);
+  assertValidDate(target.date);
+  assertValidMealType(source.meal);
+  assertValidMealType(target.meal);
+  if (source.date === target.date && source.meal === target.meal) {
+    throw new DiaryCreateServiceError('copy_same_meal', 'Source and target are the same meal');
+  }
+  const byId = new Map(source.rows.map((row) => [row.id, row]));
+  if (!source.ids.length || new Set(source.ids).size !== source.ids.length) {
+    throw new DiaryCreateServiceError('copy_source_changed', 'No unique source entries were selected');
+  }
+  const planning = target.date > target.today;
+  const items = source.ids.map((id): DiaryBatchItem => {
+    const row = byId.get(id);
+    if (!row || row.user_id !== authUserId || row.date !== source.date || row.meal_type !== source.meal
+      || (row.planned === true && !planning)) {
+      throw new DiaryCreateServiceError('copy_source_changed', 'Source entry is not in the selected diary meal');
+    }
+    if (planning && !('planned' in row)) {
+      throw new DiaryCreateServiceError('copy_plan_unavailable', 'Future planned diary entries are not supported');
+    }
+    const canonicalId = row.canonical_food_id;
+    if (!canonicalId) throw new DiaryCreateServiceError('resolver_not_resolved', 'Source entry has no canonical product');
+    const key = `${target.date}:${target.meal}:${canonicalId}`;
+    const weight = parseDiaryNutrient(row.weight);
+    assertValidWeight(weight);
+    const amount = parseDiaryNutrient(row.display_amount ?? weight);
+    assertValidWeight(amount);
+    const snapshot = {
+      calories: parseDiaryNutrient(row.calories), protein: parseDiaryNutrient(row.protein),
+      fat: parseDiaryNutrient(row.fat), carbs: parseDiaryNutrient(row.carbs),
+      fiber: row.fiber == null ? null : parseDiaryNutrient(row.fiber),
+    };
+    if (Object.values(snapshot).some((value) => value !== null && (!Number.isFinite(value) || value < 0))) {
+      throw new DiaryCreateServiceError('invalid_food_macros', 'Source diary snapshot is invalid');
+    }
+    return {
+      key,
+      matches: (existing) => existing.date === target.date && existing.meal_type === target.meal
+        && (existing.planned === true) === planning && existing.canonical_food_id === canonicalId
+        && existing.product_name === row.product_name && Number(existing.weight) === weight
+        && matchesDisplayPortion(existing, row.base_unit, row.display_unit, amount)
+        && parseDiaryNutrient(existing.calories) === snapshot.calories
+        && parseDiaryNutrient(existing.protein) === snapshot.protein
+        && parseDiaryNutrient(existing.fat) === snapshot.fat
+        && parseDiaryNutrient(existing.carbs) === snapshot.carbs
+        && (existing.fiber == null ? null : parseDiaryNutrient(existing.fiber)) === snapshot.fiber,
+      build: async () => {
+        const food = await deps.foodsRepo.findById(canonicalId);
+        if (!food) throw new DiaryCreateServiceError('canonical_food_not_found', 'Canonical food not found');
+        assertVisibleCanonicalFood(food, authUserId);
+        return {
+          user_id: authUserId, date: target.date, meal_type: target.meal, canonical_food_id: canonicalId,
+          product_name: row.product_name, idempotency_key: key,
+          weight, ...snapshot, base_unit: row.base_unit ?? 'г',
+          display_unit: row.display_unit ?? 'г', display_amount: amount,
+          ...('planned' in row ? { planned: planning } : {}),
+        };
+      },
+    };
+  });
+  return persistDiaryBatch(authUserId, items, deps.diaryRepo);
 }
 
 function isUniqueViolation(error: unknown): boolean {

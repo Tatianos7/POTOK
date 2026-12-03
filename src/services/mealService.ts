@@ -12,6 +12,8 @@ import { getLocalDayKey } from '../utils/dayKey';
 import {
   buildDiaryInsertPayload,
   createDiaryBasket,
+  copyDiaryEntries,
+  type DiaryBasketRepository,
   DiaryCreateService,
   DiaryCreateServiceError,
   parseDiaryNutrient,
@@ -661,17 +663,19 @@ class MealService {
   }
 
   // Get meals for a specific date from Supabase (primary source)
-  async getFoodDiaryByDate(userId: string, date: string): Promise<DailyMeals> {
+  async getFoodDiaryByDate(userId: string, date: string, options: { strict?: boolean } = {}): Promise<DailyMeals> {
     // Если в localStorage нет, загружаем из Supabase
     const meals = this.createEmptyMeals(date);
+    const generation = this.syncGeneration;
 
     if (!supabase) {
+      if (options.strict) throw new Error('auth_required');
       console.warn('[mealService] Supabase not available, returning empty meals');
       return meals;
     }
 
     try {
-      const sessionUserId = await this.getSessionUserId(userId);
+      const sessionUserId = options.strict ? await this.requireSessionUser(userId) : await this.getSessionUserId(userId);
       const { data, error } = await supabase
         .from('food_diary_entries')
         .select('*')
@@ -681,6 +685,7 @@ class MealService {
         .order('created_at', { ascending: true });
 
       if (error) {
+        if (options.strict) throw error;
         console.error('[mealService] Supabase error:', error);
         return meals;
       }
@@ -723,7 +728,7 @@ class MealService {
 
         if (allEntryIds.length > 0) {
           try {
-            const notesMap = await mealEntryNotesService.getNotesByEntryIds(sessionUserId, allEntryIds);
+            const notesMap = await mealEntryNotesService.getNotesByEntryIds(sessionUserId, allEntryIds, { strict: options.strict });
             
             // Присваиваем заметки к записям
             const assignNote = (entry: MealEntry) => {
@@ -735,6 +740,7 @@ class MealService {
             meals.dinner.forEach(assignNote);
             meals.snack.forEach(assignNote);
           } catch (error) {
+            if (options.strict) throw error;
             console.error('[mealService] Error loading notes:', error);
             // Продолжаем работу без заметок
           }
@@ -756,10 +762,12 @@ class MealService {
       }
 
       // Синхронизируем с localStorage
+      if (options.strict) this.assertSyncGeneration(generation);
       this.saveMealsToLocalStorage(sessionUserId, meals);
 
       return meals;
     } catch (err) {
+      if (options.strict) throw err;
       console.error('[mealService] Supabase connection error:', err);
       return meals;
     }
@@ -1090,33 +1098,9 @@ class MealService {
       }
       return this.toDiaryCreateRequest(sessionUserId, date, mealType, entry);
     });
-    const checkGeneration = () => {
-      if (generation !== this.syncGeneration) throw new Error('sync_reset');
-    };
+    const checkGeneration = () => this.assertSyncGeneration(generation);
     const results = await createDiaryBasket(sessionUserId, requests, {
-      foodsRepo,
-      diaryRepo: {
-        findByKeys: async (ownerId, keys) => {
-          checkGeneration();
-          // Bound the encoded PostgREST filter length.
-          const records: DiaryEntryRecord[] = [];
-          for (let i = 0; i < keys.length; i += 40) {
-            const { data, error } = await sb.from('food_diary_entries')
-              .select(DIARY_ENTRY_COLUMNS).eq('user_id', ownerId).in('idempotency_key', keys.slice(i, i + 40));
-            if (error) throw error;
-            records.push(...((data ?? []) as DiaryEntryRecord[]));
-          }
-          return records;
-        },
-        insertAll: async (payloads) => {
-          checkGeneration();
-          // One PostgREST request and one SQL INSERT. Do not ignore conflicts or upsert.
-          const { data, error } = await sb.from('food_diary_entries')
-            .insert(payloads).select(DIARY_ENTRY_COLUMNS);
-          if (error) throw error;
-          return (data ?? []) as DiaryEntryRecord[];
-        },
-      },
+      foodsRepo, diaryRepo: this.getDiaryBatchRepository(sb, checkGeneration),
     });
     checkGeneration();
 
@@ -1131,6 +1115,38 @@ class MealService {
       }
     });
     return results.map(({ entry }) => this.mapSupabaseEntryToMealEntry(entry));
+  }
+
+  private assertSyncGeneration(generation: number): void {
+    if (generation !== this.syncGeneration) throw new Error('sync_reset');
+  }
+
+  private getDiaryBatchRepository(
+    sb: NonNullable<typeof supabase>, checkGeneration: () => void, includePlanned = false,
+  ): DiaryBasketRepository {
+    const columns = includePlanned ? `${DIARY_ENTRY_COLUMNS},planned` : DIARY_ENTRY_COLUMNS;
+    return {
+      findByKeys: async (ownerId, keys) => {
+        checkGeneration();
+        const records: DiaryEntryRecord[] = [];
+        for (let i = 0; i < keys.length; i += 40) {
+          const { data, error } = await sb.from('food_diary_entries')
+            .select(columns).eq('user_id', ownerId).in('idempotency_key', keys.slice(i, i + 40))
+            .overrideTypes<DiaryEntryRecord[], { merge: false }>();
+          if (error) throw error;
+          records.push(...((data ?? []) as DiaryEntryRecord[]));
+        }
+        return records;
+      },
+      insertAll: async (payloads) => {
+        checkGeneration();
+        // One PostgREST request and one SQL INSERT. Do not ignore conflicts or upsert.
+        const { data, error } = await sb.from('food_diary_entries').insert(payloads).select(columns)
+          .overrideTypes<DiaryEntryRecord[], { merge: false }>();
+        if (error) throw error;
+        return (data ?? []) as DiaryEntryRecord[];
+      },
+    };
   }
 
   private async notifyCanonicalFoodAdded(
@@ -1489,98 +1505,65 @@ class MealService {
     // Note: water is stored in localStorage only, not in Supabase schema
   }
 
-  // Copy meal entries to another date and meal type
+  // Copy the saved snapshot for selected rows from the owner's diary, never from a UI preview.
   async copyMeal(
     userId: string,
     sourceDate: string,
     sourceMealType: 'breakfast' | 'lunch' | 'dinner' | 'snack',
     targetDate: string,
     targetMealType: 'breakfast' | 'lunch' | 'dinner' | 'snack',
-    selectedEntryIds?: string[] // Опциональный массив ID продуктов для копирования
+    selectedEntryIds: readonly string[],
   ): Promise<void> {
-    let canSyncSupabase = false;
-    try {
-      await this.requireSessionUser(userId);
-      canSyncSupabase = true;
-    } catch (error) {
-      if (!this.isAuthGuardError(error)) {
-        console.warn('[mealService] copyMeal: sync guard failed');
+    const generation = this.syncGeneration;
+    const ownerId = await this.requireSessionUser(userId);
+    const { foodsRepo, supabase: sb } = this.getDiaryRepositories();
+    const checkGeneration = () => this.assertSyncGeneration(generation);
+
+    if (!selectedEntryIds.length || selectedEntryIds.some((id) => !this.isValidUUID(id))) {
+      throw new DiaryCreateServiceError('copy_source_changed', 'Missing persisted source entry IDs');
+    }
+    // Read just the selected rows. Some schemas do not have a planned column;
+    // inspect the owned source shape instead of issuing an incompatible select.
+    const rows: DiaryEntryRecord[] = [];
+    for (let i = 0; i < selectedEntryIds.length; i += 40) {
+      checkGeneration();
+      const { data, error } = await sb.from('food_diary_entries').select('*')
+        .eq('user_id', ownerId).eq('date', sourceDate).eq('meal_type', sourceMealType)
+        .in('id', selectedEntryIds.slice(i, i + 40));
+      if (error) throw error;
+      rows.push(...((data ?? []) as DiaryEntryRecord[]));
+    }
+    checkGeneration();
+    const notes = await mealEntryNotesService.getNotesByEntryIds(ownerId, rows.map((row) => row.id), { strict: true });
+    const results = await copyDiaryEntries(ownerId,
+      { date: sourceDate, meal: sourceMealType, ids: selectedEntryIds, rows },
+      { date: targetDate, meal: targetMealType, today: getLocalDayKey() },
+      {
+        foodsRepo,
+        diaryRepo: this.getDiaryBatchRepository(sb, checkGeneration, rows.some((row) => 'planned' in row)),
+      },
+    );
+    checkGeneration();
+    // Notes are optional and have a separate storage table. A retry can
+    // finish missing notes without changing any existing destination note.
+    await mealEntryNotesService.copyNotesIfMissing(ownerId, results.flatMap(({ entry }, index) => {
+      const note = notes[selectedEntryIds[index]]?.trim();
+      return note ? [{ entryId: entry.id, text: note }] : [];
+    }));
+    checkGeneration();
+    // Refresh the complete target day. Seeding its cache with only the copied
+    // products would hide any existing meals and omit their notes.
+    await this.getFoodDiaryByDate(ownerId, targetDate, { strict: true });
+    checkGeneration();
+    this.setSyncStatus(ownerId, targetDate, 'synced');
+    this.publishFoodDiaryChanged({ userId: ownerId, date: targetDate });
+
+    results.forEach(({ entry, idempotent_replay }) => {
+      if (!idempotent_replay && !entry.planned) {
+        void this.notifyCanonicalFoodAdded(userId, targetDate, targetMealType, this.mapSupabaseEntryToMealEntry(entry), entry)
+          .catch((failure) => console.warn('[mealService] Post-copy notification failed:', failure));
       }
-    }
-
-    // Получаем исходный приём пищи (из localStorage для скорости)
-    const sourceMeals = await this.getMealsForDate(userId, sourceDate);
-    let sourceEntries = sourceMeals[sourceMealType] || [];
-
-    // Если указаны конкретные продукты, фильтруем по ID
-    if (selectedEntryIds && selectedEntryIds.length > 0) {
-      sourceEntries = sourceEntries.filter(entry => selectedEntryIds.includes(entry.id));
-    }
-
-    if (sourceEntries.length === 0) {
-      console.warn('[mealService] No entries to copy');
-      return;
-    }
-
-    // Копирование записей: используем существующий foodId (НЕ создаём новый Food)
-    // MealEntry ссылается на СУЩЕСТВУЮЩИЙ продукт из таблицы foods
-    const copiedEntries: MealEntry[] = sourceEntries.map((entry): MealEntry => {
-      const timestamp = Date.now();
-      const random = Math.random();
-      const entryId = `${timestamp}-${random}`;
-      
-      // Используем существующий foodId (НЕ создаём новый Food)
-      // foodId должен быть ID продукта из таблицы foods
-      const existingFoodId: string = entry.foodId;
-      
-      // Создаём новый MealEntry с тем же foodId (ссылка на существующий продукт)
-      const copiedEntry: MealEntry = {
-        id: entryId,
-        foodId: existingFoodId, // Используем существующий foodId
-        food: entry.food, // Используем существующий объект Food (не создаём новый)
-        weight: entry.weight,
-        calories: entry.calories,
-        protein: entry.protein,
-        fat: entry.fat,
-        carbs: entry.carbs,
-        note: entry.note || null, // Копируем заметку, если есть
-        baseUnit: entry.baseUnit || 'г',
-        displayUnit: entry.displayUnit || 'г',
-        displayAmount: Number(entry.displayAmount ?? entry.weight) || 0,
-        idempotencyKey: this.buildIdempotencyKey(targetDate, targetMealType, existingFoodId),
-      };
-      
-      return copiedEntry;
     });
-
-    if (!canSyncSupabase) {
-      const targetMeals = await this.getMealsForDate(userId, targetDate);
-      targetMeals[targetMealType] = [...(targetMeals[targetMealType] || []), ...copiedEntries];
-      const localSaved = this.saveMealsToLocalStorage(userId, targetMeals);
-      this.setSyncStatus(userId, targetDate, localSaved ? 'local_only' : 'failed');
-      this.publishFoodDiaryChanged({ userId, date: targetDate });
-      return;
-    }
-
-    const copiedPairs: Array<{ sourceEntry: MealEntry; persistedEntry: MealEntry }> = [];
-    for (let index = 0; index < copiedEntries.length; index += 1) {
-      const copiedEntry = copiedEntries[index];
-      const persistedEntry = await this.addMealEntry(userId, targetDate, targetMealType, copiedEntry);
-      copiedPairs.push({ sourceEntry: sourceEntries[index], persistedEntry });
-    }
-
-    for (const { sourceEntry, persistedEntry } of copiedPairs) {
-      const note = sourceEntry?.note?.trim();
-      if (!note) {
-        continue;
-      }
-
-      try {
-        await mealEntryNotesService.saveNote(userId, persistedEntry.id, note);
-      } catch (error) {
-        console.error('[mealService] Error copying note to Supabase:', error);
-      }
-    }
   }
 
   // Calculate totals for a meal type
