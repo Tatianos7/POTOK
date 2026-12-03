@@ -1,189 +1,125 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { foodService } from '../services/foodService';
 import { mealService } from '../services/mealService';
 import { favoritesService } from '../services/favoritesService';
-import { MealEntry, Food } from '../types';
+import type { DiaryMealType } from '../services/diaryCreateService';
 import { getFoodDisplayName } from '../utils/foodDisplayName';
 import { getInvalidFoodMacroMessage, getInvalidFoodMacroReason } from '../utils/foodNormalizer';
-import { buildDiaryReturnNavigationState } from '../utils/manualFoodFlow';
+import { getLocalDayKey } from '../utils/dayKey';
+import { resolveDiarySelectedDateFromState } from '../utils/foodDiaryNavigation';
+import { parseManualPortionGrams, saveManualFoodDiaryPortion, type ManualFoodDiarySubmission, type ManualFoodCreateData } from '../utils/manualFoodFlow';
 import { BottomDockActions } from '../components/AppBottomDock';
 import { ProductEditorBottomActions } from '../components/NutritionBottomActions';
 
 export const buildCustomProductCreateData = ({
-  name,
-  brandName,
-  calories,
-  protein,
-  fat,
-  carbs,
-}: {
-  name: string;
-  brandName: string;
-  calories: number;
-  protein: number;
-  fat: number;
-  carbs: number;
-}): Omit<Food, 'id' | 'source' | 'created_by_user_id' | 'createdAt' | 'updatedAt'> => ({
-  name: name.trim(),
-  brand: brandName.trim() || null,
-  calories,
-  protein,
-  fat,
-  carbs,
-  barcode: null,
-  photo: null,
-  category: undefined,
+  name, brandName, calories, protein, fat, carbs,
+}: { name: string; brandName: string; calories: number; protein: number; fat: number; carbs: number }): ManualFoodCreateData => ({
+  name: name.trim(), brand: brandName.trim() || null, calories, protein, fat, carbs,
+  barcode: null, photo: null, category: undefined, unit: 'g', fiber: null,
 });
 
-const CreateCustomProductPage = () => {
+const parseMacro = (raw: string): number => {
+  const clean = raw.trim().replace(',', '.');
+  // The existing catalog stores nutrients to two decimals. Do not truncate silently.
+  return /^-?\d+(?:\.\d{1,2})?$/.test(clean) ? Number(clean) : NaN;
+};
+
+const CreateCustomProductPage = ({ variant = 'custom' }: { variant?: 'custom' | 'brand' }) => {
   const navigate = useNavigate();
   const location = useLocation();
   const { user } = useAuth();
-
-  // Получаем дату из location.state или используем сегодняшнюю
-  const getTodayDate = () => {
-    const today = new Date();
-    const year = today.getFullYear();
-    const month = String(today.getMonth() + 1).padStart(2, '0');
-    const day = String(today.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
-  };
-  const selectedDate = (location.state as any)?.selectedDate || getTodayDate();
-
+  const selectedDate = resolveDiarySelectedDateFromState(location.state, getLocalDayKey());
+  const requestedMeal = (location.state as { mealType?: DiaryMealType } | null)?.mealType;
   const [name, setName] = useState('');
   const [brandName, setBrandName] = useState('');
-  const [nutritionUnit, setNutritionUnit] = useState<'100g' | '100ml' | '1portion'>('100g');
   const [protein, setProtein] = useState('');
   const [fat, setFat] = useState('');
   const [carbs, setCarbs] = useState('');
   const [calories, setCalories] = useState('');
-  const [weight, setWeight] = useState('100'); // Вес продукта по умолчанию 100г
-  const [category, setCategory] = useState<'breakfast' | 'lunch' | 'dinner' | 'snack'>('lunch');
+  const [weight, setWeight] = useState('100');
+  const [category, setCategory] = useState<DiaryMealType>(
+    requestedMeal === 'breakfast' || requestedMeal === 'dinner' || requestedMeal === 'snack' ? requestedMeal : 'lunch',
+  );
   const [addToFavorites, setAddToFavorites] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [locked, setLocked] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const inFlight = useRef(false);
+  const request = useRef<ManualFoodDiarySubmission | null>(null);
+  const currentUserId = useRef(user?.id);
+  currentUserId.current = user?.id;
 
   const handleSave = async () => {
-    if (!user?.id) return;
-
-    // Валидация обязательных полей
-    if (!name.trim()) {
-      alert('Введите название продукта');
+    const userId = user?.id;
+    if (!userId || inFlight.current) return;
+    if (request.current && request.current.userId !== userId) {
+      setError('Аккаунт изменился. Откройте форму заново.');
       return;
     }
-
-    const proteinValue = parseFloat(protein) || 0;
-    const fatValue = parseFloat(fat) || 0;
-    const carbsValue = parseFloat(carbs) || 0;
-    const caloriesValue = parseFloat(calories) || 0;
-    const weightValue = parseFloat(weight) || 100;
-
-    const invalidReason = getInvalidFoodMacroReason(
-      {
-        calories: Number.parseFloat(calories),
-        protein: Number.parseFloat(protein),
-        fat: Number.parseFloat(fat),
-        carbs: Number.parseFloat(carbs),
-      },
-      {
-        calories,
-        protein,
-        fat,
-        carbs,
-      }
-    );
+    const mealWeight = parseManualPortionGrams(weight);
+    const raw = { calories, protein, fat, carbs };
+    const macros = { calories: parseMacro(calories), protein: parseMacro(protein), fat: parseMacro(fat), carbs: parseMacro(carbs) };
+    const invalidReason = getInvalidFoodMacroReason(macros, raw);
+    if (!name.trim()) { setError('Введите название продукта.'); return; }
     if (invalidReason) {
-      alert(getInvalidFoodMacroMessage(invalidReason));
+      setError(getInvalidFoodMacroMessage(invalidReason).replace('100 г/мл', '100 г'));
       return;
     }
+    if (Object.values(macros).some((number) => number > 999999.99)) {
+      setError('Проверьте значения КБЖУ.'); return;
+    }
+    if (mealWeight === null) { setError('Введите вес порции в граммах: больше нуля, до двух знаков после запятой.'); return; }
 
+    inFlight.current = true;
     setIsSaving(true);
-
+    setError(null);
+    const submission = request.current ?? {
+      requestId: globalThis.crypto.randomUUID(), userId, grams: mealWeight, date: selectedDate, mealType: category,
+      foodData: buildCustomProductCreateData({ name, brandName, ...macros }),
+    };
+    request.current = submission;
+    setLocked(true);
     try {
-      // 1. Создаём продукт через foodService
-      const customFood = await foodService.createCustomFood(
-        user.id,
-        buildCustomProductCreateData({
-          name,
-          brandName,
-          calories: caloriesValue,
-          protein: proteinValue,
-          fat: fatValue,
-          carbs: carbsValue,
-        })
-      );
-
-      // 2. Добавляем в избранное, если опция включена
+      const food = await saveManualFoodDiaryPortion(submission, {
+        create: (owner, data, requestId) => variant === 'brand'
+          ? foodService.createManualBrandedFood(owner, data, requestId)
+          : foodService.createCustomFood(owner, data, requestId),
+        add: (owner, date, mealType, entry) => {
+          if (currentUserId.current !== owner) throw new Error('manual_food_scope_mismatch');
+          return mealService.addMealEntry(owner, date, mealType, entry);
+        },
+      });
+      if (currentUserId.current !== submission.userId) return;
       if (addToFavorites) {
         try {
-          await favoritesService.addToFavorites(user.id, customFood.id);
-          console.log('[CreateCustomProductPage] Product added to favorites:', customFood.id);
-          
-          // ВАЖНО: Также добавляем в recent_food_searches, так как страница "Избранное" 
-          // на самом деле показывает недавно использованные продукты из этого списка
-          const RECENT_STORAGE_KEY = `recent_food_searches_${user.id}`;
-          const recentStored = localStorage.getItem(RECENT_STORAGE_KEY);
-          const recentFoods: Array<{ foodId: string; foodName: string; weight: number; lastUsedAt: string }> = recentStored ? JSON.parse(recentStored) : [];
-          
-          // Формируем имя продукта с маркой для отображения (если есть)
-          const displayName = getFoodDisplayName(customFood);
-          
-          // Проверяем, нет ли уже такого продукта
-          const existingIndex = recentFoods.findIndex((rf) => rf.foodId === customFood.id);
-          if (existingIndex >= 0) {
-            // Обновляем существующий
-            recentFoods[existingIndex] = {
-              foodId: customFood.id,
-              foodName: displayName,
-              weight: weightValue,
-              lastUsedAt: new Date().toISOString(),
-            };
-          } else {
-            // Добавляем новый в начало списка
-            recentFoods.unshift({
-              foodId: customFood.id,
-              foodName: displayName,
-              weight: weightValue,
-              lastUsedAt: new Date().toISOString(),
-            });
-          }
-          
-          localStorage.setItem(RECENT_STORAGE_KEY, JSON.stringify(recentFoods));
-          console.log('[CreateCustomProductPage] Product added to recent_food_searches:', customFood.id);
-        } catch (error) {
-          console.error('[CreateCustomProductPage] Error adding to favorites:', error);
-          // Не прерываем процесс, если ошибка при добавлении в избранное
+          await favoritesService.addToFavorites(userId, food.id);
+          // Keep the just-used weight in recent history, independently of favorites.
+          const key = `recent_food_searches_${userId}`;
+          const value: unknown = JSON.parse(localStorage.getItem(key) ?? '[]');
+          const history: unknown[] = Array.isArray(value) ? value : [];
+          localStorage.setItem(key, JSON.stringify([
+            { foodId: food.id, foodName: getFoodDisplayName(food), weight: submission.grams, lastUsedAt: new Date().toISOString() },
+            ...history.filter((row) => !(row && typeof row === 'object' && 'foodId' in row && row.foodId === food.id)),
+          ]));
+        } catch (failure) {
+          console.warn('[CreateCustomProductPage] Optional favorite not saved', failure);
         }
       }
-
-      // 3. Создаём MealEntry и добавляем в дневник питания
-      // Рассчитываем КБЖУ на основе веса (КБЖУ указаны на 100г)
-      const weightMultiplier = weightValue / 100;
-      const entry: MealEntry = {
-        id: `entry_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`,
-        foodId: customFood.id,
-        food: customFood as Food,
-        weight: weightValue,
-        calories: caloriesValue * weightMultiplier,
-        protein: proteinValue * weightMultiplier,
-        fat: fatValue * weightMultiplier,
-        carbs: carbsValue * weightMultiplier,
-        baseUnit: 'г',
-        displayUnit: 'г',
-        displayAmount: weightValue,
-      };
-
-      // Добавляем в дневник питания
-      await mealService.addMealEntry(user.id, selectedDate, category, entry);
-
-      // 4. Возвращаемся в дневник питания
-      navigate('/nutrition', { replace: true, state: buildDiaryReturnNavigationState(selectedDate) });
-    } catch (error) {
-      console.error('Error creating custom food:', error);
-      alert(error instanceof Error ? error.message : 'Ошибка при сохранении продукта');
+      navigate('/nutrition', { replace: true, state: { selectedDate: submission.date, mealType: submission.mealType } });
+    } catch (failure) {
+      console.warn('[CreateCustomProductPage] Manual product save failed', failure);
+      if (failure instanceof Error && failure.message === 'manual_food_name_conflict') {
+        request.current = null;
+        setLocked(false);
+        setError('Такой продукт уже есть. Найдите его через поиск или укажите другое название.');
+      } else {
+        setError('Не удалось подтвердить сохранение. Проверьте соединение и нажмите «Сохранить» ещё раз, чтобы продолжить без дубликата.');
+      }
     } finally {
+      inFlight.current = false;
       setIsSaving(false);
     }
   };
@@ -199,6 +135,7 @@ const CreateCustomProductPage = () => {
           <button
             onClick={() => navigate(-1)}
             className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+            disabled={isSaving}
             aria-label="Закрыть"
           >
             <X className="w-5 h-5 text-gray-700 dark:text-gray-300" />
@@ -207,7 +144,8 @@ const CreateCustomProductPage = () => {
       </header>
 
       {/* Form */}
-      <main className="px-2 sm:px-4 md:px-6 lg:px-8 py-6 space-y-6">
+      <main className="px-2 sm:px-4 md:px-6 lg:px-8 py-6">
+       <fieldset disabled={locked || isSaving} className="min-w-0 space-y-6">
         {/* Название продукта */}
         <div>
           <label className="block text-sm font-medium text-gray-900 dark:text-white mb-2">
@@ -242,89 +180,60 @@ const CreateCustomProductPage = () => {
             Пищевая ценность
           </label>
 
-          {/* Единицы измерения */}
-          <div className="flex gap-4 mb-4">
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input
-                type="radio"
-                name="nutritionUnit"
-                value="100g"
-                checked={nutritionUnit === '100g'}
-                onChange={() => setNutritionUnit('100g')}
-                className="w-4 h-4 text-green-600 focus:ring-green-500 accent-green-600"
-              />
-              <span className="text-sm text-gray-700 dark:text-gray-300">100 гр</span>
-            </label>
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input
-                type="radio"
-                name="nutritionUnit"
-                value="100ml"
-                checked={nutritionUnit === '100ml'}
-                onChange={() => setNutritionUnit('100ml')}
-                className="w-4 h-4 text-green-600 focus:ring-green-500 accent-green-600"
-              />
-              <span className="text-sm text-gray-700 dark:text-gray-300">100 мл</span>
-            </label>
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input
-                type="radio"
-                name="nutritionUnit"
-                value="1portion"
-                checked={nutritionUnit === '1portion'}
-                onChange={() => setNutritionUnit('1portion')}
-                className="w-4 h-4 text-green-600 focus:ring-green-500 accent-green-600"
-              />
-              <span className="text-sm text-gray-700 dark:text-gray-300">1 порция</span>
-            </label>
-          </div>
-
+          <p className="mb-1 text-sm font-medium">КБЖУ на 100 г</p>
+          <p className="mb-4 text-xs text-gray-500 dark:text-gray-400">
+            Если на упаковке значения только на 100 мл или на порцию, не вводите их как значения на 100 г.
+          </p>
           {/* Поля БЖУ */}
-          <div className="grid grid-cols-4 gap-3">
+          <div className="grid grid-cols-2 gap-3 min-[380px]:grid-cols-4">
             <div>
-              <label className="block text-xs text-gray-600 dark:text-gray-400 mb-1">белки</label>
+              <label className="block text-xs text-gray-600 dark:text-gray-400 mb-1" htmlFor="manual-protein">белки</label>
               <input
                 type="number"
+                id="manual-protein"
                 value={protein}
                 onChange={(e) => setProtein(e.target.value)}
                 placeholder="0"
-                step="0.1"
+                step="0.01"
                 required
                 className="w-full px-4 py-3 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-900 dark:focus:ring-gray-100"
               />
             </div>
             <div>
-              <label className="block text-xs text-gray-600 dark:text-gray-400 mb-1">жиры</label>
+              <label className="block text-xs text-gray-600 dark:text-gray-400 mb-1" htmlFor="manual-fat">жиры</label>
               <input
                 type="number"
+                id="manual-fat"
                 value={fat}
                 onChange={(e) => setFat(e.target.value)}
                 placeholder="0"
-                step="0.1"
+                step="0.01"
                 required
                 className="w-full px-4 py-3 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-900 dark:focus:ring-gray-100"
               />
             </div>
             <div>
-              <label className="block text-xs text-gray-600 dark:text-gray-400 mb-1">углеводы</label>
+              <label className="block text-xs text-gray-600 dark:text-gray-400 mb-1" htmlFor="manual-carbs">углеводы</label>
               <input
                 type="number"
+                id="manual-carbs"
                 value={carbs}
                 onChange={(e) => setCarbs(e.target.value)}
                 placeholder="0"
-                step="0.1"
+                step="0.01"
                 required
                 className="w-full px-4 py-3 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-900 dark:focus:ring-gray-100"
               />
             </div>
             <div>
-              <label className="block text-xs text-gray-600 dark:text-gray-400 mb-1">калории</label>
+              <label className="block text-xs text-gray-600 dark:text-gray-400 mb-1" htmlFor="manual-calories">калории</label>
               <input
                 type="number"
+                id="manual-calories"
                 value={calories}
                 onChange={(e) => setCalories(e.target.value)}
                 placeholder="0"
-                step="0.1"
+                step="0.01"
                 required
                 className="w-full px-4 py-3 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-900 dark:focus:ring-gray-100"
               />
@@ -338,20 +247,22 @@ const CreateCustomProductPage = () => {
         {/* Вес продукта */}
         <div>
           <label className="block text-sm font-medium text-gray-900 dark:text-white mb-2">
-            Вес продукта (г)
+            Порция для дневника (г)
           </label>
           <input
             type="number"
+            aria-label="Порция для дневника (г)"
+            inputMode="decimal"
             value={weight}
             onChange={(e) => setWeight(e.target.value)}
             placeholder="100"
-            step="1"
-            min="1"
+            step="0.01"
+            min="0.01"
             required
             className="w-full px-4 py-3 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-900 dark:focus:ring-gray-100"
           />
           <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-            Вес, на который указаны КБЖУ выше
+            Сколько вы хотите записать в выбранный приём пищи.
           </p>
         </div>
 
@@ -407,14 +318,16 @@ const CreateCustomProductPage = () => {
             </label>
           </div>
         </div>
+       </fieldset>
+       {error && <p role="alert" className="mt-4 text-sm text-red-600 dark:text-red-400">{error}</p>}
       </main>
 
       {/* Footer Buttons */}
       <BottomDockActions>
         <ProductEditorBottomActions
-          variant="custom"
+          variant={variant}
           addToFavorites={addToFavorites}
-          onFavoritesChange={setAddToFavorites}
+          onFavoritesChange={(value) => { if (!locked) setAddToFavorites(value); }}
           onSave={handleSave}
           isSaving={isSaving}
           canSave={Boolean(name.trim())}

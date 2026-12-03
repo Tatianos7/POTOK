@@ -165,3 +165,18 @@ export const getQuickFoodPresets = (
 
   return presets;
 };
+
+// A historical display unit can be unavailable in the current editor (for
+// example after a product was renamed). Use the saved grams, not its old amount.
+export function restoreSavedDiaryPortion(
+  weight: number,
+  displayAmount: number | undefined,
+  displayUnit: string | undefined,
+  supportedUnits: FoodDisplayUnit[],
+): { amount: number; unit: FoodDisplayUnit } {
+  const unit = getSafeDisplayUnit(displayUnit as FoodDisplayUnit, supportedUnits);
+  if (unit === displayUnit && displayAmount !== undefined && Number.isFinite(displayAmount) && displayAmount > 0) {
+    return { amount: displayAmount, unit };
+  }
+  return { amount: weight, unit: 'г' };
+}

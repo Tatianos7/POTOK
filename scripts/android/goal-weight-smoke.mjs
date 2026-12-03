@@ -8,6 +8,7 @@ import { verifyDiaryBasket } from './diary-basket-scenario.mjs';
 import { installDiaryCopyFixture } from './diary-copy-fixture.mjs';
 import { verifyDiaryCopy } from './diary-copy-scenario.mjs';
 import { installDiaryFavoritesFixture, verifyDiaryFavorites } from './diary-favorites-scenario.mjs';
+import { installManualFoodFixture, verifyManualFood } from './manual-food-scenario.mjs';
 
 const pkg = 'com.potok.fitness.staging';
 const stagingHost = 'ozidryfvhkcbtpnulakq.supabase.co';
@@ -97,6 +98,7 @@ try {
       (${installDiaryBasketFixture})(${JSON.stringify(stagingHost)});
       (${installDiaryCopyFixture})(${JSON.stringify(stagingHost)});
       (${installDiaryFavoritesFixture})(${JSON.stringify(stagingHost)});
+      (${installManualFoodFixture})(${JSON.stringify(stagingHost)});
     }`,
   });
   await command('Page.reload', { ignoreCache: true });
@@ -160,6 +162,7 @@ try {
   await verifyDiaryBasket({ evaluate, waitFor, go, reload: () => command('Page.reload', { ignoreCache: true }) });
   await verifyDiaryCopy({ evaluate, waitFor, go });
   await verifyDiaryFavorites({ evaluate, waitFor, go });
+  await verifyManualFood({ evaluate, waitFor, go, reload: () => command('Page.reload', { ignoreCache: true }) });
 } finally {
   ws?.close();
   adb('forward', '--remove', 'tcp:' + port);
