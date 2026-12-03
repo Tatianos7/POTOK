@@ -464,7 +464,7 @@ test('authenticated canonical edit persists and preserves units even when the lo
   const update = t.mock.method(svc, 'updateCanonicalDiaryEntryWithEnforcement', async (): Promise<DiaryEntryRecord> => ({
     id: entry.id, user_id: 'user-1', date: '2026-03-18', meal_type: 'breakfast',
     canonical_food_id: entry.foodId, product_name: entry.food.name, weight: 150, calories: 232.5,
-    protein: 19.5, fat: 16.5, carbs: 1.65, fiber: null, idempotency_key: entry.idempotencyKey,
+    protein: 19.5, fat: 16.5, carbs: 1.65, fiber: null, idempotency_key: entry.idempotencyKey ?? null,
     created_at: '2026-03-18', base_unit: 'г', display_unit: 'кг', display_amount: 0.15,
   }));
   const reconcile = t.mock.method(svc, 'reconcileLocalDiaryEntry', () => {});
@@ -472,6 +472,7 @@ test('authenticated canonical edit persists and preserves units even when the lo
     ...entry, weight: 150, displayUnit: 'кг', displayAmount: 0.15,
   });
   const [, id, payload] = update.mock.calls[0].arguments;
+  assert.ok(payload);
   assert.equal(id, entry.id);
   assert.equal(payload.display_unit, 'кг');
   assert.equal(payload.display_amount, 0.15);
