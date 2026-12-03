@@ -9,6 +9,7 @@ import { FoodSearchBottomActions } from '../components/NutritionBottomActions';
 import FoodMultiAddCartSheet from '../components/FoodMultiAddCartSheet';
 import { Food, MealEntry, UserCustomFood } from '../types';
 import { useAuth } from '../context/AuthContext';
+import { DiaryCreateServiceError } from '../services/diaryCreateService';
 import { mealService } from '../services/mealService';
 import { foodService, isSuspiciousAllZeroCatalogFood } from '../services/foodService';
 import { getFoodDisplayName } from '../utils/foodDisplayName';
@@ -56,6 +57,7 @@ const FoodSearch = () => {
   const [highlightedDraftKey, setHighlightedDraftKey] = useState<string | null>(null);
   const [multiAddError, setMultiAddError] = useState<string | null>(null);
   const [isBatchSaving, setIsBatchSaving] = useState(false);
+  const batchSaveInFlight = useRef(false);
   const [isCartSheetOpen, setIsCartSheetOpen] = useState(false);
   const highlightTimeoutRef = useRef<number | null>(null);
   const searchOverlayRef = useRef<HTMLDivElement>(null);
@@ -293,7 +295,7 @@ const FoodSearch = () => {
   };
 
   const handleSaveMultiAdd = async () => {
-    if (!user?.id || !selectedMealType || isBatchSaving) return;
+    if (!user?.id || !selectedMealType || batchSaveInFlight.current) return;
 
     if (!isFoodDiaryMultiAddBasketValid(multiAddDrafts)) {
       setMultiAddError('Проверьте вес каждого продукта перед сохранением.');
@@ -309,12 +311,13 @@ const FoodSearch = () => {
       return;
     }
 
+    batchSaveInFlight.current = true;
     setIsBatchSaving(true);
     setMultiAddError(null);
     try {
       const diaryNavigationState = await saveDiaryEntriesForReturnToDiary({
-        addMealEntry: (userId, date, mealType, mealEntry) =>
-          mealService.addMealEntry(userId, date, mealType, mealEntry),
+        addMealEntries: (userId, date, mealType, basket) =>
+          mealService.addMealEntries(userId, date, mealType, basket),
         userId: user.id,
         selectedDate,
         mealType: selectedMealType,
@@ -335,8 +338,13 @@ const FoodSearch = () => {
       navigate('/nutrition', { state: diaryNavigationState });
     } catch (error) {
       console.error('[FoodSearch] Failed to save multi-add basket:', error);
-      setMultiAddError('Не удалось сохранить все продукты. Корзина осталась на экране, попробуйте ещё раз.');
+      setMultiAddError(
+        error instanceof DiaryCreateServiceError && error.code === 'idempotency_conflict_payload_mismatch'
+          ? 'В дневнике уже есть этот продукт с другой порцией. Уберите его из корзины или измените порцию в дневнике.'
+          : 'Не удалось подтвердить сохранение корзины. Проверьте соединение и попробуйте ещё раз.'
+      );
     } finally {
+      batchSaveInFlight.current = false;
       setIsBatchSaving(false);
     }
   };
@@ -512,7 +520,11 @@ const FoodSearch = () => {
       ];
       
       // Сохраняем в localStorage
-      localStorage.setItem(`recent_food_searches_${user.id}`, JSON.stringify(updated));
+      try {
+        localStorage.setItem(`recent_food_searches_${user.id}`, JSON.stringify(updated));
+      } catch {
+        // Recent searches are optional; storage failure must not invalidate a saved diary entry.
+      }
       
       return updated;
     });

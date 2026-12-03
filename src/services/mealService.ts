@@ -11,6 +11,7 @@ import { coachRuntime } from './coachRuntime';
 import { getLocalDayKey } from '../utils/dayKey';
 import {
   buildDiaryInsertPayload,
+  createDiaryBasket,
   DiaryCreateService,
   DiaryCreateServiceError,
   parseDiaryNutrient,
@@ -19,6 +20,8 @@ import {
   type DiaryFoodRecord,
   type DiaryInsertPayload,
 } from './diaryCreateService';
+
+const DIARY_ENTRY_COLUMNS = 'id,user_id,date,meal_type,canonical_food_id,product_name,weight,calories,protein,fat,carbs,fiber,idempotency_key,created_at,base_unit,display_unit,display_amount';
 
 export type MealSyncStatus = 'synced' | 'local_only' | 'failed';
 
@@ -281,7 +284,7 @@ class MealService {
         findByUserAndIdempotencyKey: async (userId: string, idempotencyKey: string): Promise<DiaryEntryRecord | null> => {
           const { data, error } = await sb
             .from('food_diary_entries')
-            .select('id,user_id,date,meal_type,canonical_food_id,product_name,weight,calories,protein,fat,carbs,fiber,idempotency_key,created_at')
+            .select(DIARY_ENTRY_COLUMNS)
             .eq('user_id', userId)
             .eq('idempotency_key', idempotencyKey)
             .maybeSingle();
@@ -293,7 +296,7 @@ class MealService {
           const { data, error } = await sb
             .from('food_diary_entries')
             .insert(payload)
-            .select('id,user_id,date,meal_type,canonical_food_id,product_name,weight,calories,protein,fat,carbs,fiber,idempotency_key,created_at')
+            .select(DIARY_ENTRY_COLUMNS)
             .single();
 
           if (error) throw error;
@@ -339,7 +342,9 @@ class MealService {
       .update(payload)
       .eq('id', entryId)
       .eq('user_id', authUserId)
-      .select('id,user_id,date,meal_type,canonical_food_id,product_name,weight,calories,protein,fat,carbs,fiber,idempotency_key,created_at')
+      .eq('date', request.date)
+      .eq('meal_type', request.meal_type)
+      .select(DIARY_ENTRY_COLUMNS)
       .single();
 
     if (error) throw error;
@@ -364,7 +369,7 @@ class MealService {
     const idempotencyKey = this.normalizeIdempotencyKey(entry.idempotencyKey, date, mealType, entry.foodId);
     const { data: existing, error: existingError } = await supabase
       .from('food_diary_entries')
-      .select('id,user_id,date,meal_type,canonical_food_id,product_name,weight,calories,protein,fat,carbs,fiber,idempotency_key,created_at')
+      .select(DIARY_ENTRY_COLUMNS)
       .eq('user_id', authUserId)
       .eq('idempotency_key', idempotencyKey)
       .maybeSingle();
@@ -407,7 +412,7 @@ class MealService {
     const { data, error } = await supabase
       .from('food_diary_entries')
       .insert(payload)
-      .select('id,user_id,date,meal_type,canonical_food_id,product_name,weight,calories,protein,fat,carbs,fiber,idempotency_key,created_at')
+      .select(DIARY_ENTRY_COLUMNS)
       .single();
 
     if (error) throw error;
@@ -421,21 +426,26 @@ class MealService {
     idempotencyKey: string,
     record: DiaryEntryRecord
   ): void {
-    const meals = this.getMealsFromLocalStorage(userId, date) || this.createEmptyMeals(date);
-    const reconciled = this.mapSupabaseEntryToMealEntry(record);
-    const index = meals[mealType].findIndex((entry) => entry.idempotencyKey === idempotencyKey);
+    this.reconcileLocalDiaryEntries(userId, date, mealType, [{ record, idempotencyKey }]);
+  }
 
-    if (index >= 0) {
-      meals[mealType][index] = {
-        ...meals[mealType][index],
-        ...reconciled,
-        idempotencyKey,
-      };
-    } else {
-      meals[mealType].push({
-        ...reconciled,
-        idempotencyKey,
-      });
+  private reconcileLocalDiaryEntries(
+    userId: string,
+    date: string,
+    mealType: 'breakfast' | 'lunch' | 'dinner' | 'snack',
+    entries: { record: DiaryEntryRecord; idempotencyKey: string }[],
+  ): void {
+    const meals = this.getMealsFromLocalStorage(userId, date) || this.createEmptyMeals(date);
+    for (const { record, idempotencyKey } of entries) {
+      const reconciled = this.mapSupabaseEntryToMealEntry(record);
+      const index = meals[mealType].findIndex((entry) =>
+        entry.id === reconciled.id || (idempotencyKey && entry.idempotencyKey === idempotencyKey)
+      );
+      if (index >= 0) {
+        meals[mealType][index] = { ...meals[mealType][index], ...reconciled, idempotencyKey };
+      } else {
+        meals[mealType].push({ ...reconciled, idempotencyKey });
+      }
     }
 
     const localSaved = this.saveMealsToLocalStorage(userId, meals);
@@ -469,7 +479,7 @@ class MealService {
       protein: totalProtein * per100Factor,
       fat: totalFat * per100Factor,
       carbs: totalCarbs * per100Factor,
-      fiber: Number(entry.fiber ?? 0),
+      fiber: nullableNumber(entry.fiber) === null ? null : Number(entry.fiber) * per100Factor,
       unit: entry.base_unit ?? 'г',
       category: undefined,
       brand: null,
@@ -1064,6 +1074,107 @@ class MealService {
     }
   }
 
+  async addMealEntries(
+    userId: string,
+    date: string,
+    mealType: 'breakfast' | 'lunch' | 'dinner' | 'snack',
+    entries: MealEntry[],
+  ): Promise<MealEntry[]> {
+    if (!entries.length) return [];
+    const generation = this.syncGeneration;
+    const sessionUserId = await this.requireSessionUser(userId);
+    const { foodsRepo, supabase: sb } = this.getDiaryRepositories();
+    const requests = entries.map((entry) => {
+      if (!this.isCanonicalDiaryEntry(entry)) {
+        throw new DiaryCreateServiceError('invalid_basket', 'Basket accepts only canonical products');
+      }
+      return this.toDiaryCreateRequest(sessionUserId, date, mealType, entry);
+    });
+    const checkGeneration = () => {
+      if (generation !== this.syncGeneration) throw new Error('sync_reset');
+    };
+    const results = await createDiaryBasket(sessionUserId, requests, {
+      foodsRepo,
+      diaryRepo: {
+        findByKeys: async (ownerId, keys) => {
+          checkGeneration();
+          // Bound the encoded PostgREST filter length.
+          const records: DiaryEntryRecord[] = [];
+          for (let i = 0; i < keys.length; i += 40) {
+            const { data, error } = await sb.from('food_diary_entries')
+              .select(DIARY_ENTRY_COLUMNS).eq('user_id', ownerId).in('idempotency_key', keys.slice(i, i + 40));
+            if (error) throw error;
+            records.push(...((data ?? []) as DiaryEntryRecord[]));
+          }
+          return records;
+        },
+        insertAll: async (payloads) => {
+          checkGeneration();
+          // One PostgREST request and one SQL INSERT. Do not ignore conflicts or upsert.
+          const { data, error } = await sb.from('food_diary_entries')
+            .insert(payloads).select(DIARY_ENTRY_COLUMNS);
+          if (error) throw error;
+          return (data ?? []) as DiaryEntryRecord[];
+        },
+      },
+    });
+    checkGeneration();
+
+    this.reconcileLocalDiaryEntries(sessionUserId, date, mealType, results.map(({ entry }) => ({
+      record: entry, idempotencyKey: entry.idempotency_key ?? '',
+    })));
+    results.forEach(({ entry, idempotent_replay }, index) => {
+      if (!idempotent_replay) {
+        void this.notifyCanonicalFoodAdded(userId, date, mealType, entries[index], entry).catch((error) => {
+          console.warn('[mealService] Post-save basket notification failed:', error);
+        });
+      }
+    });
+    return results.map(({ entry }) => this.mapSupabaseEntryToMealEntry(entry));
+  }
+
+  private async notifyCanonicalFoodAdded(
+    userId: string,
+    date: string,
+    mealType: 'breakfast' | 'lunch' | 'dinner' | 'snack',
+    entry: MealEntry,
+    record: DiaryEntryRecord,
+  ): Promise<void> {
+    void trackEvent({
+      name: 'add_food',
+      userId,
+      metadata: {
+        date,
+        meal_type: mealType,
+        food_id: entry.foodId,
+        food_name: entry.food?.name,
+        calories: record.calories,
+      },
+    });
+
+    await coachRuntime.handleUserEvent(
+      {
+        type: 'MealLogged',
+        timestamp: new Date().toISOString(),
+        payload: {
+          date,
+          meal_type: mealType,
+          calories: record.calories,
+          protein: record.protein,
+          food_id: record.canonical_food_id,
+        },
+        confidence: 0.8,
+        safetyClass: 'normal',
+        trustImpact: 0,
+      },
+      {
+        screen: 'Today',
+        userMode: 'Manual',
+        subscriptionState: 'Free',
+      }
+    );
+  }
+
   // Add meal entry to a specific meal type
   async addMealEntry(
     userId: string,
@@ -1088,39 +1199,7 @@ class MealService {
       this.reconcileLocalDiaryEntry(sessionUserId, date, mealType, request.idempotency_key ?? '', result.entry);
       const persistedEntry = this.mapSupabaseEntryToMealEntry(result.entry);
 
-      void trackEvent({
-        name: 'add_food',
-        userId,
-        metadata: {
-          date,
-          meal_type: mealType,
-          food_id: entry.foodId,
-          food_name: entry.food?.name,
-          calories: result.entry.calories,
-        },
-      });
-
-      await coachRuntime.handleUserEvent(
-        {
-          type: 'MealLogged',
-          timestamp: new Date().toISOString(),
-          payload: {
-            date,
-            meal_type: mealType,
-            calories: result.entry.calories,
-            protein: result.entry.protein,
-            food_id: result.entry.canonical_food_id,
-          },
-          confidence: 0.8,
-          safetyClass: 'normal',
-          trustImpact: 0,
-        },
-        {
-          screen: 'Today',
-          userMode: 'Manual',
-          subscriptionState: 'Free',
-        }
-      );
+      await this.notifyCanonicalFoodAdded(userId, date, mealType, entry, result.entry);
       return persistedEntry;
     }
 
@@ -1327,72 +1406,73 @@ class MealService {
     // Берём актуальные данные из localStorage (быстрее и не даёт устаревших значений)
     const meals = this.getMealsFromLocalStorage(userId, date) || this.createEmptyMeals(date);
     const index = meals[mealType].findIndex((entry) => entry.id === entryId);
-    if (index !== -1) {
-      const normalizedEntry: MealEntry = {
-        ...updatedEntry,
-        weight: Number(updatedEntry.weight) || 0,
-        calories: Number(updatedEntry.calories) || 0,
-        protein: Number(updatedEntry.protein) || 0,
-        fat: Number(updatedEntry.fat) || 0,
-        carbs: Number(updatedEntry.carbs) || 0,
-        note: updatedEntry.note || null, // Сохраняем заметку
-        baseUnit: updatedEntry.baseUnit || 'г',
-        displayUnit: updatedEntry.displayUnit || 'г',
-        displayAmount: Number(updatedEntry.displayAmount ?? updatedEntry.weight) || 0,
-        idempotencyKey: updatedEntry.idempotencyKey || this.buildIdempotencyKey(date, mealType, updatedEntry.foodId),
-        canonicalFoodId: this.resolveCanonicalFoodId(updatedEntry),
-      };
-      meals[mealType][index] = normalizedEntry;
-
-      if (!canSyncSupabase) {
-        const localSaved = this.saveMealsToLocalStorage(userId, meals);
-        this.setSyncStatus(userId, date, localSaved ? 'local_only' : 'failed');
-        this.publishFoodDiaryChanged({ userId, date });
-        return;
-      }
-
-      const sessionUserId = userId;
-      if (this.isCanonicalDiaryEntry(normalizedEntry)) {
-        const request = this.toDiaryCreateRequest(sessionUserId, date, mealType, normalizedEntry);
-        const record = await this.updateCanonicalDiaryEntryWithEnforcement(sessionUserId, entryId, request);
-        this.reconcileLocalDiaryEntry(sessionUserId, date, mealType, request.idempotency_key ?? '', record);
-        return;
-      }
-
-      if (normalizedEntry.recipeId) {
-        if (!supabase) {
-          throw new Error('Supabase не инициализирован');
-        }
-        const { data, error } = await supabase
-          .from('food_diary_entries')
-          .update({
-            product_name: (normalizedEntry.food?.name || 'Unknown').trim() || 'Unknown',
-            protein: Number(normalizedEntry.protein) || 0,
-            fat: Number(normalizedEntry.fat) || 0,
-            carbs: Number(normalizedEntry.carbs) || 0,
-            fiber: Number(normalizedEntry.food?.fiber ?? 0),
-            calories: Number(normalizedEntry.calories) || 0,
-            weight: Number(normalizedEntry.weight) || 0,
-            base_unit: normalizedEntry.baseUnit || 'г',
-            display_unit: normalizedEntry.displayUnit || normalizedEntry.baseUnit || 'г',
-            display_amount: Number(normalizedEntry.displayAmount ?? normalizedEntry.weight) || 0,
-            canonical_food_id: null,
-          })
-          .eq('id', entryId)
-          .eq('user_id', sessionUserId)
-          .select('id,user_id,date,meal_type,canonical_food_id,product_name,weight,calories,protein,fat,carbs,fiber,idempotency_key,created_at')
-          .single();
-
-        if (error) throw error;
-        this.reconcileLocalDiaryEntry(sessionUserId, date, mealType, normalizedEntry.idempotencyKey ?? '', data as DiaryEntryRecord);
-        return;
-      }
-
-      throw new DiaryCreateServiceError(
-        'resolver_not_resolved',
-        'Legacy diary update path without resolved canonical identity is blocked'
-      );
+    if (index < 0) {
+      if (!this.isCanonicalDiaryEntry(updatedEntry)) return;
+      if (!canSyncSupabase) throw new Error('diary_entry_unavailable');
     }
+    const normalizedEntry: MealEntry = {
+      ...updatedEntry,
+      weight: Number(updatedEntry.weight) || 0,
+      calories: Number(updatedEntry.calories) || 0,
+      protein: Number(updatedEntry.protein) || 0,
+      fat: Number(updatedEntry.fat) || 0,
+      carbs: Number(updatedEntry.carbs) || 0,
+      note: updatedEntry.note || null, // Сохраняем заметку
+      baseUnit: updatedEntry.baseUnit || 'г',
+      displayUnit: updatedEntry.displayUnit || 'г',
+      displayAmount: Number(updatedEntry.displayAmount ?? updatedEntry.weight) || 0,
+      idempotencyKey: updatedEntry.idempotencyKey || this.buildIdempotencyKey(date, mealType, updatedEntry.foodId),
+      canonicalFoodId: this.resolveCanonicalFoodId(updatedEntry),
+    };
+    if (!canSyncSupabase) {
+      meals[mealType][index] = normalizedEntry;
+      const localSaved = this.saveMealsToLocalStorage(userId, meals);
+      this.setSyncStatus(userId, date, localSaved ? 'local_only' : 'failed');
+      this.publishFoodDiaryChanged({ userId, date });
+      return;
+    }
+
+    const sessionUserId = userId;
+    if (this.isCanonicalDiaryEntry(normalizedEntry)) {
+      const request = this.toDiaryCreateRequest(sessionUserId, date, mealType, normalizedEntry);
+      const record = await this.updateCanonicalDiaryEntryWithEnforcement(sessionUserId, entryId, request);
+      this.reconcileLocalDiaryEntry(sessionUserId, date, mealType, request.idempotency_key ?? '', record);
+      return;
+    }
+
+    if (normalizedEntry.recipeId) {
+      if (!supabase) {
+        throw new Error('Supabase не инициализирован');
+      }
+      const { data, error } = await supabase
+        .from('food_diary_entries')
+        .update({
+          product_name: (normalizedEntry.food?.name || 'Unknown').trim() || 'Unknown',
+          protein: Number(normalizedEntry.protein) || 0,
+          fat: Number(normalizedEntry.fat) || 0,
+          carbs: Number(normalizedEntry.carbs) || 0,
+          fiber: Number(normalizedEntry.food?.fiber ?? 0),
+          calories: Number(normalizedEntry.calories) || 0,
+          weight: Number(normalizedEntry.weight) || 0,
+          base_unit: normalizedEntry.baseUnit || 'г',
+          display_unit: normalizedEntry.displayUnit || normalizedEntry.baseUnit || 'г',
+          display_amount: Number(normalizedEntry.displayAmount ?? normalizedEntry.weight) || 0,
+          canonical_food_id: null,
+        })
+        .eq('id', entryId)
+        .eq('user_id', sessionUserId)
+        .select(DIARY_ENTRY_COLUMNS)
+        .single();
+
+      if (error) throw error;
+      this.reconcileLocalDiaryEntry(sessionUserId, date, mealType, normalizedEntry.idempotencyKey ?? '', data as DiaryEntryRecord);
+      return;
+    }
+
+    throw new DiaryCreateServiceError(
+      'resolver_not_resolved',
+      'Legacy diary update path without resolved canonical identity is blocked'
+    );
   }
 
   // Update water intake
