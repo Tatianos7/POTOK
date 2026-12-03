@@ -5,7 +5,7 @@ import type { DailyMeals, MealEntry } from '../../types';
 import { mealService } from '../mealService';
 import { mealEntryNotesService } from '../mealEntryNotesService';
 import { recipeDiaryService } from '../recipeDiaryService';
-import { DiaryCreateServiceError } from '../diaryCreateService';
+import { DiaryCreateServiceError, type CreateDiaryEntryRequest, type DiaryEntryRecord } from '../diaryCreateService';
 
 function createEmptyMeals(date: string): DailyMeals {
   return {
@@ -449,4 +449,44 @@ test('reconcileLocalDiaryEntry keeps persisted non-zero snapshot values', () => 
   } finally {
     Object.assign(svc, original);
   }
+});
+
+test('authenticated canonical edit persists and preserves units even when the local diary cache is empty', async (t) => {
+  const svc = mealService as unknown as {
+    requireSessionUser(userId: string): Promise<string>;
+    getMealsFromLocalStorage(userId: string, date: string): DailyMeals | null;
+    updateCanonicalDiaryEntryWithEnforcement(userId: string, id: string, request: CreateDiaryEntryRequest): Promise<DiaryEntryRecord>;
+    reconcileLocalDiaryEntry(): void;
+  };
+  const entry = createCanonicalEntry();
+  t.mock.method(svc, 'requireSessionUser', async () => 'user-1');
+  t.mock.method(svc, 'getMealsFromLocalStorage', () => null);
+  const update = t.mock.method(svc, 'updateCanonicalDiaryEntryWithEnforcement', async (): Promise<DiaryEntryRecord> => ({
+    id: entry.id, user_id: 'user-1', date: '2026-03-18', meal_type: 'breakfast',
+    canonical_food_id: entry.foodId, product_name: entry.food.name, weight: 150, calories: 232.5,
+    protein: 19.5, fat: 16.5, carbs: 1.65, fiber: null, idempotency_key: entry.idempotencyKey,
+    created_at: '2026-03-18', base_unit: 'г', display_unit: 'кг', display_amount: 0.15,
+  }));
+  const reconcile = t.mock.method(svc, 'reconcileLocalDiaryEntry', () => {});
+  await mealService.updateMealEntry('user-1', '2026-03-18', 'breakfast', entry.id, {
+    ...entry, weight: 150, displayUnit: 'кг', displayAmount: 0.15,
+  });
+  const [, id, payload] = update.mock.calls[0].arguments;
+  assert.equal(id, entry.id);
+  assert.equal(payload.display_unit, 'кг');
+  assert.equal(payload.display_amount, 0.15);
+  assert.equal(reconcile.mock.callCount(), 1);
+});
+
+test('readback preserves the portion unit and does not invent fiber for unknown snapshots', () => {
+  const row = {
+    id: 'existing', product_name: 'Яблоко', weight: 150, calories: 78,
+    protein: 0.45, fat: 0.3, carbs: 18, fiber: null,
+    base_unit: 'г', display_unit: 'кг', display_amount: 0.15,
+  };
+  const svc = mealService as unknown as { mapSupabaseEntryToMealEntry(record: unknown): MealEntry };
+  const entry = svc.mapSupabaseEntryToMealEntry(row);
+  assert.deepEqual([entry.weight, entry.displayUnit, entry.displayAmount, entry.food.fiber], [150, 'кг', 0.15, null]);
+  const withFiber = svc.mapSupabaseEntryToMealEntry({ ...row, fiber: 6 });
+  assert.equal(withFiber.food.fiber, 4);
 });

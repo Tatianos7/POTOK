@@ -3,6 +3,9 @@ import { execFileSync } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
 import { installGoalWeightFixture } from './goal-weight-fixture.mjs';
 
+import { installDiaryBasketFixture } from './diary-basket-fixture.mjs';
+import { verifyDiaryBasket } from './diary-basket-scenario.mjs';
+
 const pkg = 'com.potok.fitness.staging';
 const stagingHost = 'ozidryfvhkcbtpnulakq.supabase.co';
 const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8', timeout: 60_000 }).trim();
@@ -86,7 +89,10 @@ try {
 
   await command('Page.enable');
   await command('Page.addScriptToEvaluateOnNewDocument', {
-    source: `if (location.origin === 'https://localhost') (${installGoalWeightFixture})(${JSON.stringify(stagingHost)});`,
+    source: `if (location.origin === 'https://localhost') {
+      (${installGoalWeightFixture})(${JSON.stringify(stagingHost)});
+      (${installDiaryBasketFixture})(${JSON.stringify(stagingHost)});
+    }`,
   });
   await command('Page.reload', { ignoreCache: true });
   await waitFor('offline fixture boot', () => evaluate('Boolean(window.__potokAndroidGoalFixture)'));
@@ -145,6 +151,8 @@ try {
   })()`), true);
   await waitFor('explanation shows unchanged macros', () => text('120 г белка, 56 г жиров и 194 г углеводов'));
   console.log('PASS: Measurements → Goals updates weight, distance and estimate without rewriting calories or macros');
+  await go('/nutrition/search');
+  await verifyDiaryBasket({ evaluate, waitFor, go, reload: () => command('Page.reload', { ignoreCache: true }) });
 } finally {
   ws?.close();
   adb('forward', '--remove', 'tcp:' + port);

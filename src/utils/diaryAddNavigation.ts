@@ -19,7 +19,9 @@ interface SaveDiaryEntryParams {
 }
 
 interface SaveDiaryEntriesParams {
-  addMealEntry: AddMealEntryFn;
+  addMealEntries: (
+    userId: string, date: string, mealType: MealType, entries: MealEntry[],
+  ) => Promise<unknown>;
   userId: string;
   selectedDate: string;
   mealType: MealType;
@@ -36,9 +38,7 @@ export async function saveDiaryEntryForReturnToDiary(
 export async function saveDiaryEntriesForReturnToDiary(
   params: SaveDiaryEntriesParams
 ): Promise<{ selectedDate: string; mealType: MealType }> {
-  for (const entry of params.entries) {
-    await params.addMealEntry(params.userId, params.selectedDate, params.mealType, entry);
-  }
+  await params.addMealEntries(params.userId, params.selectedDate, params.mealType, params.entries);
 
   return {
     ...buildDiaryReturnNavigationState(params.selectedDate),

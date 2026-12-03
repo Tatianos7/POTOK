@@ -71,6 +71,9 @@ export interface DiaryEntryRecord {
   fiber: number | null;
   idempotency_key: string | null;
   created_at: string;
+  base_unit?: string | null;
+  display_unit?: string | null;
+  display_amount?: number | null;
 }
 
 export interface DiaryInsertPayload {
@@ -96,6 +99,12 @@ export interface DiaryRepository {
   insert(payload: DiaryInsertPayload): Promise<DiaryEntryRecord>;
 }
 
+// The storage adapter must use a single atomic INSERT, not upsert or a loop.
+export interface DiaryBasketRepository {
+  findByKeys(userId: string, keys: string[]): Promise<DiaryEntryRecord[]>;
+  insertAll(payloads: DiaryInsertPayload[]): Promise<DiaryEntryRecord[]>;
+}
+
 export interface FoodsRepository {
   findById(foodId: string): Promise<DiaryFoodRecord | null>;
 }
@@ -119,7 +128,8 @@ export class DiaryCreateServiceError extends Error {
       | 'invalid_date'
       | 'invalid_food_macros'
       | 'idempotency_conflict_payload_mismatch'
-      | 'unauthorized_user_scope',
+      | 'unauthorized_user_scope'
+      | 'invalid_basket',
     message: string
   ) {
     super(message);
@@ -229,6 +239,93 @@ function matchesSemanticPayload(existing: DiaryEntryRecord, request: CreateDiary
   );
 }
 
+// Match PostgreSQL numeric(8,2) rounding on positive decimal gram values.
+const storageWeight = (weight: number): number => Math.round(Number(`${weight}e2`)) / 100;
+
+function validateDiaryRequest(authUserId: string, request: CreateDiaryEntryRequest): void {
+  if (authUserId !== request.user_id) {
+    throw new DiaryCreateServiceError('unauthorized_user_scope', 'User scope mismatch');
+  }
+
+  assertValidDate(request.date);
+  assertValidMealType(request.meal_type);
+  assertValidWeight(request.weight_g);
+  assertResolvedResolver(request.resolver);
+}
+
+export async function createDiaryBasket(
+  authUserId: string,
+  requests: CreateDiaryEntryRequest[],
+  deps: { diaryRepo: DiaryBasketRepository; foodsRepo: FoodsRepository },
+): Promise<CreateDiaryEntryResult[]> {
+  const keys = new Set<string>();
+  const first = requests[0];
+  if (!first) return [];
+
+  for (const request of requests) {
+    validateDiaryRequest(authUserId, request);
+    const key = request.idempotency_key;
+    const amount = request.display_amount ?? request.weight_g;
+    const storedWeight = storageWeight(request.weight_g);
+    if (!key || keys.has(key) || request.date !== first.date || request.meal_type !== first.meal_type
+      || !(storedWeight > 0 && storedWeight <= 999999.99) || !Number.isFinite(amount) || amount <= 0) {
+      throw new DiaryCreateServiceError('invalid_basket', 'Invalid or duplicate basket entry');
+    }
+    keys.add(key);
+  }
+
+  const readExisting = async () => {
+    const rows = await deps.diaryRepo.findByKeys(authUserId, [...keys]);
+    const byKey = new Map(rows.map((row) => [row.idempotency_key, row]));
+    for (const request of requests) {
+      const row = byKey.get(request.idempotency_key!);
+      if (row && (
+        row.user_id !== authUserId
+        || !matchesSemanticPayload(row, { ...request, weight_g: storageWeight(request.weight_g) }, request.resolver.canonical_food_id!)
+        || (row.base_unit ?? 'г') !== (request.base_unit ?? 'г')
+        || (row.display_unit ?? 'г') !== (request.display_unit ?? request.base_unit ?? 'г')
+        || Number(row.display_amount ?? row.weight) !== (request.display_amount ?? request.weight_g)
+      )) {
+        throw new DiaryCreateServiceError(
+          'idempotency_conflict_payload_mismatch', 'Existing basket entry has a different portion or product'
+        );
+      }
+    }
+    return byKey;
+  };
+
+  const existing = await readExisting();
+  const missing = requests.filter((request) => !existing.has(request.idempotency_key!));
+  const result = (inserted: Map<string | null, DiaryEntryRecord>, replays: Map<string | null, DiaryEntryRecord>) =>
+    requests.map((request): CreateDiaryEntryResult => {
+      const key = request.idempotency_key!;
+      const entry = inserted.get(key) ?? replays.get(key);
+      if (!entry || entry.user_id !== authUserId) throw new Error('incomplete_diary_basket_response');
+      return { entry, idempotent_replay: !inserted.has(key) };
+    });
+
+  if (!missing.length) return result(new Map(), existing);
+
+  // Finish all canonical/visibility/snapshot checks before any write.
+  const payloads = await Promise.all(missing.map((request) => buildDiaryInsertPayload(authUserId, request, deps.foodsRepo)));
+  try {
+    const inserted = await deps.diaryRepo.insertAll(payloads);
+    return result(new Map(inserted.map((row) => [row.idempotency_key, row])), existing);
+  } catch (writeError) {
+    // A concurrent retry or a lost response may have already committed the batch.
+    // Never attempt another write here, and never accept a partially matching batch.
+    let recovered: Map<string | null, DiaryEntryRecord>;
+    try {
+      recovered = await readExisting();
+    } catch (readError) {
+      if (readError instanceof DiaryCreateServiceError) throw readError;
+      throw writeError;
+    }
+    if (recovered.size === requests.length) return result(new Map(), recovered);
+    throw writeError;
+  }
+}
+
 function isUniqueViolation(error: unknown): boolean {
   if (!error || typeof error !== 'object') return false;
   const code = String((error as { code?: string }).code ?? '').toUpperCase();
@@ -245,21 +342,12 @@ export class DiaryCreateService {
   constructor(private readonly deps: DiaryCreateDeps) {}
 
   async create(authUserId: string, request: CreateDiaryEntryRequest): Promise<CreateDiaryEntryResult> {
-    if (authUserId !== request.user_id) {
-      throw new DiaryCreateServiceError('unauthorized_user_scope', 'User scope mismatch');
-    }
-
-    assertValidDate(request.date);
-    assertValidMealType(request.meal_type);
-
-    assertValidWeight(request.weight_g);
-
-    assertResolvedResolver(request.resolver);
+    validateDiaryRequest(authUserId, request);
 
     if (request.idempotency_key) {
       const existing = await this.deps.diaryRepo.findByUserAndIdempotencyKey(request.user_id, request.idempotency_key);
       if (existing) {
-        if (!matchesSemanticPayload(existing, request, request.resolver.canonical_food_id)) {
+        if (!matchesSemanticPayload(existing, request, request.resolver.canonical_food_id!)) {
           throw new DiaryCreateServiceError(
             'idempotency_conflict_payload_mismatch',
             'Existing idempotency key has a different payload'
@@ -312,15 +400,7 @@ export async function buildDiaryInsertPayload(
   request: CreateDiaryEntryRequest,
   foodsRepo: FoodsRepository
 ): Promise<DiaryInsertPayload> {
-  if (authUserId !== request.user_id) {
-    throw new DiaryCreateServiceError('unauthorized_user_scope', 'User scope mismatch');
-  }
-
-  assertValidDate(request.date);
-  assertValidMealType(request.meal_type);
-
-  assertValidWeight(request.weight_g);
-
+  validateDiaryRequest(authUserId, request);
   assertResolvedResolver(request.resolver);
 
   const food = await foodsRepo.findById(request.resolver.canonical_food_id);
