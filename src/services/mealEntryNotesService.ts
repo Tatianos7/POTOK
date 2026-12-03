@@ -90,7 +90,7 @@ class MealEntryNotesService {
   /**
    * Получить все заметки для массива записей приёма пищи
    */
-  async getNotesByEntryIds(userId: string, mealEntryIds: string[]): Promise<Record<string, string>> {
+  async getNotesByEntryIds(userId: string, mealEntryIds: string[], options: { strict?: boolean } = {}): Promise<Record<string, string>> {
     const validIds = mealEntryIds.filter((id) => this.isUuid(id));
     const client = this.getSupabaseClient();
     if (!client || validIds.length === 0) {
@@ -100,6 +100,8 @@ class MealEntryNotesService {
     try {
       const sessionUserId = await this.getSessionUserId(userId);
 
+      if (options.strict && sessionUserId !== userId) throw new Error('auth_mismatch');
+
       const { data, error } = await client
         .from('meal_entry_notes')
         .select('meal_entry_id, text')
@@ -107,6 +109,7 @@ class MealEntryNotesService {
         .in('meal_entry_id', validIds);
 
       if (error) {
+        if (options.strict && error.code !== 'PGRST205') throw error;
         // Если таблица не найдена, это значит, что SQL схема не выполнена
         if (error.code === 'PGRST205') {
           console.warn('[mealEntryNotesService] Table meal_entry_notes not found. Please run SQL schema from supabase/meal_entry_notes_schema.sql');
@@ -128,9 +131,23 @@ class MealEntryNotesService {
 
       return notesMap;
     } catch (error) {
+      if (options.strict) throw error;
       console.error('[mealEntryNotesService] Error getting notes:', error);
       return {};
     }
+  }
+
+  async copyNotesIfMissing(userId: string, notes: { entryId: string; text: string }[]): Promise<void> {
+    if (!notes.length) return;
+    const client = this.getSupabaseClient();
+    if (!client || notes.some(({ entryId }) => !this.isUuid(entryId))) throw new Error('invalid_copy_note_target');
+    const owner = await this.getSessionUserId(userId);
+    if (owner !== userId) throw new Error('auth_mismatch');
+    const { error } = await client.from('meal_entry_notes').upsert(
+      notes.map(({ entryId, text }) => ({ user_id: owner, meal_entry_id: entryId, text })),
+      { onConflict: 'meal_entry_id', ignoreDuplicates: true },
+    );
+    if (error) throw error;
   }
 
   /**

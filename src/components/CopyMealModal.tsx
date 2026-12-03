@@ -1,13 +1,16 @@
-import { useState, useEffect } from 'react';
+import { useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { MealEntry } from '../types';
 import { getFoodDisplayName } from '../utils/foodDisplayName';
+import { getLocalDayKey } from '../utils/dayKey';
+import { formatDisplayAmount } from '../utils/foodUnits';
+import { DiaryCreateServiceError, type DiaryMealType } from '../services/diaryCreateService';
 
 interface CopyMealModalProps {
-  isOpen: boolean;
   onClose: () => void;
-  onCopy: (targetDate: string, targetMealType: 'breakfast' | 'lunch' | 'dinner' | 'snack', selectedEntryIds?: string[]) => void;
-  sourceMealType: 'breakfast' | 'lunch' | 'dinner' | 'snack';
+  onCopy: (targetDate: string, targetMealType: DiaryMealType, selectedEntryIds: string[]) => Promise<void>;
+  sourceDate: string;
+  sourceMealType: DiaryMealType;
   entries: MealEntry[];
 }
 
@@ -18,103 +21,85 @@ const mealTypeNames: Record<'breakfast' | 'lunch' | 'dinner' | 'snack', string> 
   snack: 'Перекус',
 };
 
-const CopyMealModal = ({ isOpen, onClose, onCopy, sourceMealType, entries }: CopyMealModalProps) => {
-  const [selectedDate, setSelectedDate] = useState(() => {
-    const today = new Date();
-    const year = today.getFullYear();
-    const month = String(today.getMonth() + 1).padStart(2, '0');
-    const day = String(today.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
-  });
-  const [selectedMealType, setSelectedMealType] = useState<'breakfast' | 'lunch' | 'dinner' | 'snack'>(sourceMealType);
+const copyErrorText = (error: unknown): string => {
+  if (error instanceof DiaryCreateServiceError) {
+    switch (error.code) {
+      case 'copy_source_changed': return 'Исходный приём пищи изменился. Откройте копирование заново.';
+      case 'copy_plan_unavailable': return 'Копирование на будущую дату недоступно в этой версии. Можно выбрать сегодня.';
+      case 'idempotency_conflict_payload_mismatch':
+        return 'В выбранном приёме уже есть продукт с другой порцией или КБЖУ. Ничего не перезаписано.';
+      case 'resolver_not_resolved':
+      case 'canonical_food_not_found':
+      case 'canonical_food_not_root':
+      case 'canonical_food_not_visible':
+        return 'Один из выбранных продуктов больше не связан с каталогом. Снимите его отметку, чтобы скопировать остальные.';
+      default: break;
+    }
+  }
+  return 'Не удалось подтвердить копирование. Проверьте соединение и попробуйте ещё раз.';
+};
+
+const CopyMealModal = ({ onClose, onCopy, sourceDate, sourceMealType, entries }: CopyMealModalProps) => {
+  const todayStr = getLocalDayKey();
+  const maxDate = new Date();
+  maxDate.setDate(maxDate.getDate() + 14);
+  const maxDateStr = getLocalDayKey(maxDate);
+  const [selectedDate, setSelectedDate] = useState(todayStr);
+  const [selectedMealType, setSelectedMealType] = useState<DiaryMealType>(sourceMealType);
   const [copyAll, setCopyAll] = useState(true);
-  const [selectedEntryIds, setSelectedEntryIds] = useState<Set<string>>(new Set());
+  const [selectedEntryIds, setSelectedEntryIds] = useState(() => new Set(entries.map((entry) => entry.id)));
+  const [isSaving, setIsSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const inFlight = useRef(false);
+  const sameMeal = sourceDate === selectedDate && sourceMealType === selectedMealType;
+  const canCopy = entries.length > 0 && (copyAll || selectedEntryIds.size > 0) && !sameMeal;
 
-  // Инициализируем выбранные продукты при открытии модального окна
-  useEffect(() => {
-    if (isOpen) {
-      setCopyAll(true);
-      setSelectedEntryIds(new Set(entries.map(e => e.id)));
+  const handleCopy = async () => {
+    if (inFlight.current || !canCopy) return;
+    inFlight.current = true;
+    setIsSaving(true);
+    setError(null);
+    try {
+      await onCopy(selectedDate, selectedMealType, copyAll ? entries.map((entry) => entry.id) : [...selectedEntryIds]);
+      onClose();
+    } catch (failure) {
+      console.error('[CopyMealModal] Copy failed:', failure);
+      setError(copyErrorText(failure));
+    } finally {
+      inFlight.current = false;
+      setIsSaving(false);
     }
-  }, [isOpen, entries]);
-
-  // Обновляем выбранные продукты при изменении copyAll
-  useEffect(() => {
-    if (copyAll) {
-      setSelectedEntryIds(new Set(entries.map(e => e.id)));
-    }
-  }, [copyAll, entries]);
-
-  if (!isOpen) return null;
-
-  // Получаем сегодняшнюю дату
-  const getTodayDate = () => {
-    const today = new Date();
-    const year = today.getFullYear();
-    const month = String(today.getMonth() + 1).padStart(2, '0');
-    const day = String(today.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
-  };
-
-  // Получаем максимальную дату (+14 дней)
-  const getMaxDate = () => {
-    const today = new Date();
-    today.setDate(today.getDate() + 14);
-    const year = today.getFullYear();
-    const month = String(today.getMonth() + 1).padStart(2, '0');
-    const day = String(today.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
-  };
-
-  const todayStr = getTodayDate();
-  const maxDateStr = getMaxDate();
-
-  const handleCopy = () => {
-    if (entries.length === 0) {
-      alert('Нет продуктов для копирования');
-      return;
-    }
-
-    // Проверяем, что выбраны продукты (если не копируем весь приём пищи)
-    if (!copyAll && selectedEntryIds.size === 0) {
-      alert('Выберите хотя бы один продукт для копирования');
-      return;
-    }
-
-    // Передаём выбранные ID продуктов (или undefined, если копируем весь приём пищи)
-    const entryIdsToCopy = copyAll ? undefined : Array.from(selectedEntryIds);
-    onCopy(selectedDate, selectedMealType, entryIdsToCopy);
-    onClose();
   };
 
   const handleToggleEntry = (entryId: string) => {
-    const newSelected = new Set(selectedEntryIds);
-    if (newSelected.has(entryId)) {
-      newSelected.delete(entryId);
-    } else {
-      newSelected.add(entryId);
-    }
-    setSelectedEntryIds(newSelected);
+    setError(null);
+    setSelectedEntryIds((previous) => {
+      const next = new Set(previous);
+      if (next.has(entryId)) next.delete(entryId);
+      else next.add(entryId);
+      return next;
+    });
   };
 
   const handleDateChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const newDate = e.target.value;
-    // Проверяем, что дата в допустимом диапазоне
     if (newDate >= todayStr && newDate <= maxDateStr) {
+      setError(null);
       setSelectedDate(newDate);
     }
   };
 
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-end justify-center z-50">
-      <div className="bg-white dark:bg-gray-800 rounded-t-2xl w-full max-w-md max-h-[90vh] overflow-y-auto">
+      <div role="dialog" aria-modal="true" aria-labelledby="copy-meal-title" className="bg-white dark:bg-gray-800 rounded-t-2xl w-full max-w-md max-h-[90vh] overflow-y-auto">
         {/* Header */}
         <div className="flex items-center justify-between p-4 border-b border-gray-200 dark:border-gray-700">
-          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
+          <h2 id="copy-meal-title" className="text-lg font-semibold text-gray-900 dark:text-white">
             Копировать приём пищи
           </h2>
           <button
             onClick={onClose}
+            disabled={isSaving}
             className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors"
             aria-label="Закрыть"
           >
@@ -133,6 +118,7 @@ const CopyMealModal = ({ isOpen, onClose, onCopy, sourceMealType, entries }: Cop
               <input
                 type="date"
                 value={selectedDate}
+                disabled={isSaving}
                 onChange={handleDateChange}
                 min={todayStr}
                 max={maxDateStr}
@@ -160,7 +146,8 @@ const CopyMealModal = ({ isOpen, onClose, onCopy, sourceMealType, entries }: Cop
                     name="mealType"
                     value={mealType}
                     checked={selectedMealType === mealType}
-                    onChange={() => setSelectedMealType(mealType)}
+                    disabled={isSaving}
+                    onChange={() => { setError(null); setSelectedMealType(mealType); }}
                     className="w-4 h-4 text-green-600 focus:ring-green-500 border-gray-300 dark:border-gray-600 accent-green-600"
                   />
                   <span className="ml-3 text-sm font-medium text-gray-900 dark:text-white">
@@ -182,7 +169,9 @@ const CopyMealModal = ({ isOpen, onClose, onCopy, sourceMealType, entries }: Cop
               <input
                 type="checkbox"
                 checked={copyAll}
-                onChange={(e) => setCopyAll(e.target.checked)}
+                aria-label="Копировать весь приём пищи"
+                disabled={isSaving}
+                onChange={(e) => { setError(null); setCopyAll(e.target.checked); }}
                 className="w-4 h-4 text-green-600 focus:ring-green-500 border-gray-300 dark:border-gray-600 accent-green-600"
               />
               <span className="ml-3 text-sm font-medium text-gray-900 dark:text-white">
@@ -193,7 +182,7 @@ const CopyMealModal = ({ isOpen, onClose, onCopy, sourceMealType, entries }: Cop
             {/* Список продуктов */}
             <div className={`space-y-2 ${copyAll ? 'opacity-50 pointer-events-none' : ''}`}>
               {entries.map((entry) => {
-                const isSelected = selectedEntryIds.has(entry.id);
+                const isSelected = copyAll || selectedEntryIds.has(entry.id);
                 return (
                   <label
                     key={entry.id}
@@ -204,8 +193,9 @@ const CopyMealModal = ({ isOpen, onClose, onCopy, sourceMealType, entries }: Cop
                     <input
                       type="checkbox"
                       checked={isSelected}
+                      aria-label={getFoodDisplayName(entry.food)}
                       onChange={() => handleToggleEntry(entry.id)}
-                      disabled={copyAll}
+                      disabled={copyAll || isSaving}
                       className="mt-1 w-4 h-4 text-green-600 focus:ring-green-500 border-gray-300 dark:border-gray-600 accent-green-600 disabled:opacity-50"
                     />
                     <div className="ml-3 flex-1 min-w-0">
@@ -213,7 +203,7 @@ const CopyMealModal = ({ isOpen, onClose, onCopy, sourceMealType, entries }: Cop
                         {getFoodDisplayName(entry.food)}
                       </p>
                       <div className="flex items-center gap-3 mt-1 text-xs text-gray-500 dark:text-gray-400">
-                        <span>{Math.round(entry.weight)} г</span>
+                        <span>{formatDisplayAmount(entry.displayAmount, entry.displayUnit) || `${entry.weight} г`}</span>
                         <span>•</span>
                         <span>{Math.round(entry.calories)} ккал</span>
                         <span>•</span>
@@ -243,22 +233,26 @@ const CopyMealModal = ({ isOpen, onClose, onCopy, sourceMealType, entries }: Cop
           </div>
         </div>
 
+        {(error || sameMeal) && (
+          <p role="alert" className="px-4 pb-3 text-sm text-red-600 dark:text-red-400">
+            {error || 'Выберите другой приём пищи или дату.'}
+          </p>
+        )}
         {/* Footer buttons */}
         <div className="p-4 border-t border-gray-200 dark:border-gray-700 flex gap-3">
           <button
             onClick={onClose}
+            disabled={isSaving}
             className="flex-1 py-3 px-4 rounded-lg border-2 border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-white font-medium hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
           >
             Отмена
           </button>
           <button
             onClick={handleCopy}
-            disabled={
-              !copyAll && selectedEntryIds.size === 0
-            }
+            disabled={!canCopy || isSaving}
             className="flex-1 py-3 px-4 rounded-lg bg-green-600 text-white font-medium hover:bg-green-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            Копировать
+            {isSaving ? 'Копируем…' : 'Копировать'}
           </button>
         </div>
       </div>

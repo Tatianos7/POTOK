@@ -93,8 +93,11 @@ const FoodDiary = () => {
   const [isEditEntryModalOpen, setIsEditEntryModalOpen] = useState(false);
   
   // State для копирования приёма пищи
-  const [isCopyMealModalOpen, setIsCopyMealModalOpen] = useState(false);
-  const [copyingMealType, setCopyingMealType] = useState<'breakfast' | 'lunch' | 'dinner' | 'snack' | null>(null);
+  const [copyingMeal, setCopyingMeal] = useState<{
+    date: string;
+    type: 'breakfast' | 'lunch' | 'dinner' | 'snack';
+    entries: MealEntry[];
+  } | null>(null);
   
   // State для подтверждения удаления приёма пищи
   const [isDeleteMealModalOpen, setIsDeleteMealModalOpen] = useState(false);
@@ -208,13 +211,6 @@ const FoodDiary = () => {
     { id: 'dinner', name: 'УЖИН', icon: Utensils },
     { id: 'snack', name: 'ПЕРЕКУС', icon: Apple },
   ];
-
-  const mealTypeNames: Record<'breakfast' | 'lunch' | 'dinner' | 'snack', string> = {
-    breakfast: 'Завтрак',
-    lunch: 'Обед',
-    dinner: 'Ужин',
-    snack: 'Перекус',
-  };
 
   const reloadMeals = useCallback(async (options?: { silent?: boolean }) => {
     if (!user?.id) return;
@@ -1106,6 +1102,17 @@ const FoodDiary = () => {
               </div>
             )}
             
+            {mealEntries.length > 0 && (
+              <button
+                type="button"
+                onClick={() => onCopyMeal(mealType)}
+                aria-label={`Копировать: ${meal.name.toLowerCase()}`}
+                className="mt-1 inline-flex min-h-9 items-center gap-1.5 rounded px-1 text-xs font-medium text-green-700 hover:bg-green-50 dark:text-green-400 dark:hover:bg-green-900/30"
+              >
+                <Copy className="h-4 w-4 shrink-0" aria-hidden="true" />
+                Копировать
+              </button>
+            )}
             {/* Отображение заметки (всегда видна, даже если блок свёрнут) */}
             {mealNote && (
               <div className="mt-2 relative">
@@ -1196,16 +1203,6 @@ const FoodDiary = () => {
                 >
                   <Heart className="w-5 h-5 mb-1" />
                   <span>Сохранить как рецепт</span>
-                </button>
-                <button
-                  onClick={() => {
-                    setMenuOpen(false);
-                    onCopyMeal(mealType);
-                  }}
-                  className="flex flex-col items-center text-xs text-gray-800 dark:text-gray-200 hover:opacity-70 transition-opacity"
-                >
-                  <Copy className="w-5 h-5 mb-1" />
-                  <span>Копировать</span>
                 </button>
                 <button
                   onClick={() => {
@@ -1507,10 +1504,7 @@ const FoodDiary = () => {
                   mealTotals={mealTotals}
                   isExpanded={isExpanded}
                   toggleMealExpanded={toggleMealExpanded}
-                  onCopyMeal={(mealType) => {
-                    setCopyingMealType(mealType);
-                    setIsCopyMealModalOpen(true);
-                  }}
+                  onCopyMeal={(type) => setCopyingMeal({ date: selectedDate, type, entries: mealEntries })}
                   onDeleteMeal={handleDeleteMealClick}
                   onNoteClick={handleNoteClick}
                   onDeleteNote={handleDeleteNote}
@@ -1842,43 +1836,23 @@ const FoodDiary = () => {
         onDelete={handleDeleteEntry}
       />
 
-      {copyingMealType && (
+      {copyingMeal && (
         <CopyMealModal
-          isOpen={isCopyMealModalOpen}
-          onClose={() => {
-            setIsCopyMealModalOpen(false);
-            setCopyingMealType(null);
-          }}
-          sourceMealType={copyingMealType}
-          entries={dailyMeals?.[copyingMealType] || []}
+          onClose={() => setCopyingMeal(null)}
+          sourceDate={copyingMeal.date}
+          sourceMealType={copyingMeal.type}
+          entries={copyingMeal.entries}
           onCopy={async (targetDate, targetMealType, selectedEntryIds) => {
-            if (!user?.id || !copyingMealType) return;
-            
-            try {
-              await mealService.copyMeal(
-                user.id,
-                selectedDate,
-                copyingMealType,
-                targetDate,
-                targetMealType,
-                selectedEntryIds
-              );
-              
-              // Обновляем UI независимо от даты (данные уже в localStorage)
-              // Если копируем на текущую дату, обновляем сразу
-              if (targetDate === selectedDate) {
-                // Используем getMealsForDate для получения актуальных данных из localStorage
-                const updatedMeals = await mealService.getMealsForDate(user.id, selectedDate);
-                setDailyMeals(updatedMeals);
-              }
-              // Если копируем на другую дату, данные уже сохранены в localStorage
-              // При переключении на эту дату useEffect автоматически загрузит актуальные данные
-              
-              // Показываем уведомление об успехе
-              alert(`Приём пищи скопирован на ${targetDate} в ${mealTypeNames[targetMealType]}`);
-            } catch (error) {
-              reportError('Не удалось скопировать приём пищи. Проверьте соединение и попробуйте снова.', error);
-              alert('Ошибка при копировании приёма пищи');
+            if (!user?.id) throw new Error('auth_required');
+            await mealService.copyMeal(
+              user.id, copyingMeal.date, copyingMeal.type, targetDate, targetMealType, selectedEntryIds,
+            );
+            setSuccessMessage('Приём пищи скопирован');
+            setExpandedMeals((previous) => ({ ...previous, [targetMealType]: true }));
+            if (targetDate === selectedDate) {
+              await reloadMeals({ silent: true });
+            } else {
+              navigate('/nutrition', { replace: true, state: { selectedDate: targetDate, mealType: targetMealType } });
             }
           }}
         />

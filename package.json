@@ -13,7 +13,7 @@
     "dry-run:food-import": "tsx scripts/dry-run-food-import.ts",
     "db-dry-run:food-import": "tsx scripts/db-dry-run-food-import.ts",
     "import:food-core": "tsx scripts/import-food-core.ts",
-    "test:diary": "tsx --test src/services/__tests__/diaryCreateService.test.ts src/services/__tests__/mealService.diary-enforcement.test.ts src/services/__tests__/diaryBasket.test.ts src/utils/__tests__/diaryAddNavigation.test.ts",
+    "test:diary": "tsx --test src/services/__tests__/diaryCreateService.test.ts src/services/__tests__/mealService.diary-enforcement.test.ts src/services/__tests__/diaryBasket.test.ts src/services/__tests__/diaryCopy.test.ts src/utils/__tests__/diaryAddNavigation.test.ts",
     "test:diary:bugfix": "tsx --test src/services/__tests__/foodService.search-mapping.test.ts src/services/__tests__/diaryCreateService.test.ts src/services/__tests__/mealService.diary-enforcement.test.ts",
     "test:diary:integration": "tsx --test src/services/__tests__/diaryCreateService.integration.test.ts",
     "test:pages:fallback": "node --test scripts/create-github-pages-fallback.test.mjs",

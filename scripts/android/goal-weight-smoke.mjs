@@ -5,6 +5,8 @@ import { installGoalWeightFixture } from './goal-weight-fixture.mjs';
 
 import { installDiaryBasketFixture } from './diary-basket-fixture.mjs';
 import { verifyDiaryBasket } from './diary-basket-scenario.mjs';
+import { installDiaryCopyFixture } from './diary-copy-fixture.mjs';
+import { verifyDiaryCopy } from './diary-copy-scenario.mjs';
 
 const pkg = 'com.potok.fitness.staging';
 const stagingHost = 'ozidryfvhkcbtpnulakq.supabase.co';
@@ -75,9 +77,9 @@ try {
     if (value.exceptionDetails) throw new Error(value.exceptionDetails.exception?.description ?? 'WebView JS exception');
     return value.result.value;
   }
-  async function go(path) {
+  async function go(path, usr = null) {
     await evaluate(`(() => {
-      const state = { ...history.state, idx: (history.state?.idx ?? 0) + 1 };
+      const state = { ...history.state, usr: ${JSON.stringify(usr)}, key: Math.random().toString(36), idx: (history.state?.idx ?? 0) + 1 };
       history.pushState(state, '', ${JSON.stringify(path)});
       dispatchEvent(new PopStateEvent('popstate', { state }));
     })()`);
@@ -92,6 +94,7 @@ try {
     source: `if (location.origin === 'https://localhost') {
       (${installGoalWeightFixture})(${JSON.stringify(stagingHost)});
       (${installDiaryBasketFixture})(${JSON.stringify(stagingHost)});
+      (${installDiaryCopyFixture})(${JSON.stringify(stagingHost)});
     }`,
   });
   await command('Page.reload', { ignoreCache: true });
@@ -153,6 +156,7 @@ try {
   console.log('PASS: Measurements → Goals updates weight, distance and estimate without rewriting calories or macros');
   await go('/nutrition/search');
   await verifyDiaryBasket({ evaluate, waitFor, go, reload: () => command('Page.reload', { ignoreCache: true }) });
+  await verifyDiaryCopy({ evaluate, waitFor, go });
 } finally {
   ws?.close();
   adb('forward', '--remove', 'tcp:' + port);
