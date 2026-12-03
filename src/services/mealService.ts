@@ -1414,6 +1414,7 @@ class MealService {
       await this.requireSessionUser(userId);
       canSyncSupabase = true;
     } catch (error) {
+      if (this.isCanonicalDiaryEntry(updatedEntry)) throw error;
       if (!this.isAuthGuardError(error)) {
         console.warn('[mealService] updateMealEntry: sync guard failed');
       }

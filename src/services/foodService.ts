@@ -1099,12 +1099,14 @@ class FoodService {
    */
   async createUserFood(
     food: Food,
-    userId: string
+    userId: string,
+    requestId?: string,
   ): Promise<UserCustomFood> {
     if (!supabase) {
       throw new Error('Supabase не инициализирован');
     }
     const sessionUserId = await this.getSessionUserId(userId);
+    if (requestId && (sessionUserId !== userId || !this.isValidUUID(requestId))) throw new Error('manual_food_scope_mismatch');
     assertValidFoodMacros({
       calories: Number(food.calories),
       protein: Number(food.protein),
@@ -1122,7 +1124,8 @@ class FoodService {
 
     // Синхронизируем с Supabase
     try {
-      const { data, error } = await supabase.from('foods').insert({
+      const pending = {
+        ...(requestId ? { id: requestId } : {}),
         name: userFood.name,
         name_original: userFood.name_original || null,
         barcode: userFood.barcode,
@@ -1136,7 +1139,7 @@ class FoodService {
         brand: userFood.brand,
         source: 'user',
         created_by_user_id: sessionUserId,
-        canonical_food_id: null,
+        canonical_food_id: requestId ?? null,
         normalized_name: userFood.normalized_name,
         normalized_brand: userFood.normalized_brand,
         nutrition_version: userFood.nutrition_version ?? 1,
@@ -1150,15 +1153,36 @@ class FoodService {
         aliases: userFood.aliases || [],
         auto_filled: userFood.autoFilled || false,
         popularity: userFood.popularity || 0,
-      }).select('*').single();
-
-      if (error) {
-        console.error('[FoodService] Error saving to Supabase:', error);
-        throw error;
+      };
+      let data;
+      try {
+        const created = await supabase.from('foods').insert(pending).select('*').single();
+        if (created.error) throw created.error;
+        data = created.data;
+      } catch (writeError) {
+        if (!requestId) throw writeError;
+        // A response can be lost after a successful insert. An exact owned
+        // receipt is a replay; never attach a different food with the same name.
+        const existing = await supabase.from('foods').select('*')
+          .eq('id', requestId).eq('created_by_user_id', sessionUserId).maybeSingle();
+        const row = existing.data;
+        if (!existing.error && !row && (writeError as { code?: string })?.code === '23505') {
+          throw new Error('manual_food_name_conflict');
+        }
+        if (existing.error || !row || row.id !== requestId || row.canonical_food_id !== requestId ||
+          row.source !== 'user' || row.created_by_user_id !== sessionUserId ||
+          row.name !== pending.name || (row.brand ?? null) !== (pending.brand ?? null) ||
+          row.unit !== pending.unit || (row.fiber === null ? null : Number(row.fiber)) !== pending.fiber ||
+          !(['calories', 'protein', 'fat', 'carbs'] as const).every((field) => Number(row[field]) === pending[field])) {
+          throw writeError;
+        }
+        data = row;
       }
       if (!data?.id) {
         throw new Error('[FoodService] Supabase did not return id for created food');
       }
+      if (requestId && (data.id !== requestId || data.canonical_food_id !== requestId ||
+        data.source !== 'user' || data.created_by_user_id !== sessionUserId)) throw new Error('manual_food_invalid_receipt');
       if (!data.canonical_food_id) {
         const { error: canonicalError } = await supabase
           .from('foods')
@@ -1174,8 +1198,10 @@ class FoodService {
       userFood.id = data.id;
       userFood.canonical_food_id = data.canonical_food_id || data.id;
       const userFoods = this.loadUserFoods(sessionUserId);
-      userFoods.push(userFood);
-      this.saveUserFoods(sessionUserId, userFoods);
+      const index = userFoods.findIndex((previous) => previous.id === userFood.id);
+      if (index >= 0) userFoods[index] = userFood;
+      else userFoods.push(userFood);
+      try { this.saveUserFoods(sessionUserId, userFoods); } catch { /* The server has already saved the product. */ }
     } catch (error) {
       console.error('[FoodService] Error syncing with Supabase:', error);
       throw error;
@@ -1312,7 +1338,8 @@ class FoodService {
    */
   async createCustomFood(
     userId: string,
-    data: Omit<Food, 'id' | 'source' | 'created_by_user_id' | 'createdAt' | 'updatedAt'>
+    data: Omit<Food, 'id' | 'source' | 'created_by_user_id' | 'createdAt' | 'updatedAt'>,
+    requestId?: string,
   ): Promise<UserCustomFood> {
     const food: Food = {
       ...this.normalizeFood(data),
@@ -1320,7 +1347,7 @@ class FoodService {
       created_by_user_id: userId,
     };
 
-    return this.createUserFood(food, userId);
+    return this.createUserFood(food, userId, requestId);
   }
 
   /**
@@ -1330,9 +1357,10 @@ class FoodService {
    */
   async createManualBrandedFood(
     userId: string,
-    data: Omit<Food, 'id' | 'source' | 'created_by_user_id' | 'createdAt' | 'updatedAt'>
+    data: Omit<Food, 'id' | 'source' | 'created_by_user_id' | 'createdAt' | 'updatedAt'>,
+    requestId?: string,
   ): Promise<UserCustomFood> {
-    return this.createCustomFood(userId, data);
+    return this.createCustomFood(userId, data, requestId);
   }
 
   saveFood(food: Food): void {

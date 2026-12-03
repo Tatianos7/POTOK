@@ -50,6 +50,9 @@ jobs:
             if [ -f src/utils/__tests__/nativeManualFoodSnapshotV1.test.ts ]; then
               tests+=(src/utils/__tests__/nativeManualFoodSnapshotV1.test.ts)
             fi
+            if [ -f src/services/__tests__/nativeManualFoodDiaryV1.test.ts ]; then
+              tests+=(src/services/__tests__/nativeManualFoodDiaryV1.test.ts)
+            fi
             if [ -f src/server/__tests__/nutritionIntegrityReviewedEvidenceAdapterV1.test.ts ]; then
               tests+=(src/server/__tests__/nutritionIntegrityReviewedEvidenceAdapterV1.test.ts)
             fi
@@ -60,6 +63,14 @@ jobs:
           else
             echo "Nutrition Integrity V1 tests are not present in this PR; skipping."
           fi
+
+      - name: Native diary in disposable PostgreSQL
+        if: ${{ hashFiles('scripts/contracts/native-manual-food-diary-v1.acceptance.mts') != '' }}
+        shell: bash
+        run: |
+          npm install --prefix "$RUNNER_TEMP/potok-native-pg" --no-audit --no-fund @electric-sql/pglite@0.3.15
+          export POTOK_PGLITE_MODULE="$RUNNER_TEMP/potok-native-pg/node_modules/@electric-sql/pglite/dist/index.js"
+          node --import tsx scripts/contracts/native-manual-food-diary-v1.acceptance.mts
 
       - name: P5-01 pending generation read-only regressions
         run: |
