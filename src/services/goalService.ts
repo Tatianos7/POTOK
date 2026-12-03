@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabaseClient';
+import { isGoalEnergyConsistent } from '../utils/goalProjection';
 
 export type GoalTrainingPlace = 'none' | 'home' | 'gym';
 
@@ -60,6 +61,9 @@ class GoalService {
     if (invalid) {
       throw new Error('[goalService] Invalid goal values');
     }
+    if (!isGoalEnergyConsistent(goal.calories, goal.protein, goal.fat, goal.carbs)) {
+      throw new Error('[goalService] Goal energy does not match macros');
+    }
   }
 
   private logSupabaseErrorOnce(context: string, error: unknown): void {
@@ -90,10 +94,17 @@ class GoalService {
     }
 
     if (userId && userId !== data.user.id) {
-      console.warn('[goalService] Передан userId не совпадает с сессией');
+      throw new Error('Пользователь не совпадает с текущей сессией');
     }
 
     return data.user.id;
+  }
+
+  private async getLocalSessionUserId(userId: string): Promise<string | null> {
+    if (!supabase) return null;
+    const { data, error } = await supabase.auth.getSession();
+    if (error || !data.session?.user?.id || data.session.user.id !== userId) return null;
+    return data.session.user.id;
   }
 
   // Get user goal from Supabase or localStorage
@@ -101,6 +112,9 @@ class GoalService {
     if (!userId) {
       return null;
     }
+
+    const sessionUserId = await this.getLocalSessionUserId(userId).catch(() => null);
+    if (!sessionUserId) return null;
 
     let canUseLocalFallback = true;
 
@@ -163,7 +177,7 @@ class GoalService {
 
     // Fallback to localStorage
     try {
-      const stored = localStorage.getItem(`goal_${userId}`);
+      const stored = localStorage.getItem(`goal_${sessionUserId}`);
       if (stored) {
         const parsed = JSON.parse(stored);
         const calories = Number(parsed.calories);
@@ -217,6 +231,9 @@ class GoalService {
       };
     }
 
+    const localSessionUserId = await this.getLocalSessionUserId(userId).catch(() => null);
+    if (!localSessionUserId) return { status: 'failed', remoteSaved, localSaved };
+
     // Try to save to Supabase
     if (supabase) {
       try {
@@ -266,14 +283,16 @@ class GoalService {
         if (goal.height !== undefined) payload.height = goal.height;
         if (goal.lifestyle !== undefined) payload.lifestyle = goal.lifestyle;
         if (goal.intensity !== undefined) payload.intensity = goal.intensity;
-        const { error } = await supabase
+        const { data: savedGoal, error } = await supabase
           .from('user_goals')
           .upsert(payload, {
             onConflict: 'user_id',
-          });
+          })
+          .select('user_id')
+          .maybeSingle();
 
-        if (error) {
-          this.logSupabaseErrorOnce('user_goals upsert', error);
+        if (error || savedGoal?.user_id !== sessionUserId) {
+          this.logSupabaseErrorOnce('user_goals upsert', error ?? new Error('goal_write_unconfirmed'));
         } else {
           remoteSaved = true;
         }
@@ -285,7 +304,10 @@ class GoalService {
 
     // Always persist a local fallback for manual flow
     try {
-      const existing = localStorage.getItem(`goal_${userId}`);
+      if (await this.getLocalSessionUserId(userId) !== localSessionUserId) {
+        return { status: getGoalSaveStatus(remoteSaved, false), remoteSaved, localSaved: false };
+      }
+      const existing = localStorage.getItem(`goal_${localSessionUserId}`);
       const parsed = existing ? JSON.parse(existing) : {};
       const updated = {
         ...parsed,
@@ -308,7 +330,7 @@ class GoalService {
         lifestyle: goal.lifestyle ?? parsed.lifestyle,
         intensity: goal.intensity ?? parsed.intensity,
       };
-      localStorage.setItem(`goal_${userId}`, JSON.stringify(updated));
+      localStorage.setItem(`goal_${localSessionUserId}`, JSON.stringify(updated));
       localSaved = true;
     } catch (error) {
       console.warn('[goalService] Failed to persist local goal cache:', error);

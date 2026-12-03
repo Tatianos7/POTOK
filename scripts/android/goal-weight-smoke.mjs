@@ -1,0 +1,151 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { setTimeout as delay } from 'node:timers/promises';
+import { installGoalWeightFixture } from './goal-weight-fixture.mjs';
+
+const pkg = 'com.potok.fitness.staging';
+const stagingHost = 'ozidryfvhkcbtpnulakq.supabase.co';
+const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8', timeout: 60_000 }).trim();
+
+async function waitFor(label, check, ms = 40_000) {
+  const end = Date.now() + ms;
+  let last;
+  while (Date.now() < end) {
+    try {
+      const value = await check();
+      if (value) return value;
+    } catch (error) {
+      last = error;
+    }
+    await delay(350);
+  }
+  throw new Error('Timed out: ' + label, { cause: last });
+}
+
+const apk = process.argv[2];
+assert.ok(apk, 'Pass the debug APK path');
+adb('install', '-r', apk);
+adb('shell', 'am', 'start', '-W', '-n', pkg + '/com.potok.fitness.MainActivity');
+const pid = await waitFor('POTOK Android process', () => adb('shell', 'pidof', pkg));
+assert.match(pid, /^\d+$/, 'Expected exactly one app process');
+const port = adb('forward', 'tcp:0', 'localabstract:webview_devtools_remote_' + pid);
+
+let ws;
+let sequence = 0;
+const pending = new Map();
+try {
+  const target = await waitFor('Android WebView DevTools target', async () => {
+    const res = await fetch('http://127.0.0.1:' + port + '/json/list', { signal: AbortSignal.timeout(3000) });
+    return (await res.json()).find((page) => page.type === 'page' && new URL(page.url).hostname === 'localhost' && page.webSocketDebuggerUrl);
+  });
+  const endpoint = new URL(target.webSocketDebuggerUrl);
+  endpoint.host = '127.0.0.1:' + port;
+  ws = new WebSocket(endpoint);
+  await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('WebView WebSocket timed out')), 10_000);
+    ws.addEventListener('open', () => { clearTimeout(timer); resolve(); }, { once: true });
+    ws.addEventListener('error', () => { clearTimeout(timer); reject(new Error('WebView WebSocket failed')); }, { once: true });
+  });
+  ws.addEventListener('message', ({ data }) => {
+    const event = JSON.parse(data);
+    pending.get(event.id)?.(event);
+  });
+
+  function command(method, params = {}) {
+    return new Promise((resolve, reject) => {
+      const id = ++sequence;
+      const timer = setTimeout(() => {
+        pending.delete(id);
+        reject(new Error(method + ' timed out'));
+      }, 10_000);
+      pending.set(id, (event) => {
+        clearTimeout(timer);
+        pending.delete(id);
+        if (event.error) reject(new Error(method + ': ' + event.error.message));
+        else resolve(event.result);
+      });
+      ws.send(JSON.stringify({ id, method, params }));
+    });
+  }
+  async function evaluate(expression) {
+    const value = await command('Runtime.evaluate', { expression, returnByValue: true });
+    if (value.exceptionDetails) throw new Error(value.exceptionDetails.exception?.description ?? 'WebView JS exception');
+    return value.result.value;
+  }
+  async function go(path) {
+    await evaluate(`(() => {
+      const state = { ...history.state, idx: (history.state?.idx ?? 0) + 1 };
+      history.pushState(state, '', ${JSON.stringify(path)});
+      dispatchEvent(new PopStateEvent('popstate', { state }));
+    })()`);
+  }
+  const text = (value) => evaluate('document.body?.innerText.includes(' + JSON.stringify(value) + ')');
+
+  await waitFor('visible Android login screen (not a white screen)', () => text('Вход в аккаунт'), 65_000);
+  console.log('PASS: Installed APK renders its login screen on Android');
+
+  await command('Page.enable');
+  await command('Page.addScriptToEvaluateOnNewDocument', {
+    source: `if (location.origin === 'https://localhost') (${installGoalWeightFixture})(${JSON.stringify(stagingHost)});`,
+  });
+  await command('Page.reload', { ignoreCache: true });
+  await waitFor('offline fixture boot', () => evaluate('Boolean(window.__potokAndroidGoalFixture)'));
+  // AuthContext and its redirects are asynchronous. Reattempt the first route until authenticated.
+  await waitFor('goal before new weight', async () => {
+    if (await text('80 кг') && await text('10.0 кг')) return true;
+    if (await evaluate("location.pathname !== '/goals'")) await go('/goals');
+    return false;
+  });
+  const remaining = () => evaluate(`
+    [...document.querySelectorAll('p')].find((el) => el.textContent.trim() === 'Осталось:')?.nextElementSibling?.textContent.trim()
+  `);
+  const previous = await remaining();
+  assert.match(previous, /месяц|день|дня|дней/);
+
+  await go('/measurements');
+  const weightControl = `
+    [...document.querySelectorAll('span')].find((el) => el.textContent.trim().toUpperCase() === 'ВЕС')
+      ?.parentElement?.nextElementSibling?.querySelector('input')
+  `;
+  await waitFor('editable weight input', () => evaluate(`Boolean((${weightControl}) && [...document.querySelectorAll('button')].some((el) => el.textContent.trim() === 'СОХРАНИТЬ' && !el.disabled))`));
+  assert.equal(await evaluate(`(() => {
+    const input = (${weightControl});
+    if (!input) return false;
+    input.focus();
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, '74');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.blur();
+    return true;
+  })()`), true);
+  assert.equal(await evaluate(`(() => {
+    const save = [...document.querySelectorAll('button')].find((el) => el.textContent.trim() === 'СОХРАНИТЬ' && !el.disabled);
+    if (!save) return false;
+    save.click();
+    return true;
+  })()`), true);
+  await waitFor('measurement save confirmation', () => text('Сохранено. Смотри в «Прогресс»'));
+  assert.equal(await evaluate(`(() => {
+    const s = window.__potokAndroidGoalFixture;
+    const weight = (rows) => Number(rows?.find((row) => row.id === 'weight')?.value);
+    return s.currentWrites === 1 && s.historyWrites === 1 && s.goalWrites === 0 &&
+      weight(s.current) === 74 && weight(s.history[0]?.measurements) === 74;
+  })()`), true, 'Both measurement writes must succeed without modifying the goal');
+
+  await go('/goals');
+  await waitFor('updated weight and distance', async () => await text('74 кг') && await text('4.0 кг'));
+  const next = await remaining();
+  assert.match(next, /месяц|день|дня|дней/);
+  assert.notEqual(next, previous, 'Goal time estimate must change');
+  assert.match(await evaluate("document.body.innerText"), /калории\s+1760/i, 'Daily calories must stay unchanged');
+  assert.equal(await evaluate(`(() => {
+    const button = [...document.querySelectorAll('button')].find((el) => el.textContent.trim() === 'Почему так?');
+    if (!button) return false;
+    button.click();
+    return true;
+  })()`), true);
+  await waitFor('explanation shows unchanged macros', () => text('120 г белка, 56 г жиров и 194 г углеводов'));
+  console.log('PASS: Measurements → Goals updates weight, distance and estimate without rewriting calories or macros');
+} finally {
+  ws?.close();
+  adb('forward', '--remove', 'tcp:' + port);
+}

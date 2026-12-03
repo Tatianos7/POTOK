@@ -320,6 +320,10 @@ const Measurements = () => {
     if (lastAutoloadUserIdRef.current === user.id) return;
 
     lastAutoloadUserIdRef.current = user.id;
+    initReqIdRef.current += 1;
+    saveReqIdRef.current += 1;
+    resetDraftAfterSave();
+    setIsSaving(false);
     didAutoRetryRef.current = false;
     setIsInitialLoad(true);
     setRuntimeStatus('loading');
@@ -328,7 +332,7 @@ const Measurements = () => {
       console.debug('[Measurements] autoload', { source: 'auth-ready' });
     }
     void loadMeasurementsState({ allowAutoRetry: true, source: 'autoload' });
-  }, [authStatus, isAuthReady, loadMeasurementsState, navigate, user?.id]);
+  }, [authStatus, isAuthReady, loadMeasurementsState, navigate, resetDraftAfterSave, user?.id]);
 
   useEffect(() => {
     if (!showSavedPrompt) return;
@@ -419,10 +423,11 @@ const Measurements = () => {
     setDraftMeasurements((prev) =>
       prev.map((m) => {
         if (m.id === id) {
+          if (m.value.trim() === '') return m;
           const numValue = parseFloat(m.value);
           return {
             ...m,
-            value: isNaN(numValue) ? '0' : numValue.toFixed(1),
+            value: isNaN(numValue) ? '' : numValue.toFixed(1),
           };
         }
         return m;
@@ -557,18 +562,14 @@ const Measurements = () => {
         setSaveMessage('Введите хотя бы одно значение');
         return;
       }
+      if (measurementPatch.some((item) => !Number.isFinite(Number(item.value)) || Number(item.value) <= 0)) {
+        setSaveError('Замер должен быть больше нуля. Проверьте введённые значения.');
+        return;
+      }
 
       if (import.meta.env.DEV) {
         console.debug('[measurements] save:photos:prepare:start');
       }
-      await runWithTimeout(
-        measurementsService.saveCurrentMeasurementsValues(user.id, sanitizedMeasurements),
-        SAVE_TIMEOUT_MS
-      );
-      if (import.meta.env.DEV) {
-        console.debug('[measurements] save:photos:prepare:done');
-      }
-
       const currentPhotos = photos.filter((photo) => photo !== '');
       const currentAdditionalPhotos = safeAdditionalPhotosDraft.filter((photo) => photo !== '');
       const currentPhotoUploadSources = photos
@@ -578,23 +579,19 @@ const Measurements = () => {
         .map((photo, index) => (photo !== '' ? additionalPhotoUploadFilesRef.current[index] ?? photo : null))
         .filter((source): source is File | string => source !== null);
       const currentDate = toIsoDay(new Date());
-      const cachedHistory = measurementsService.getMeasurementHistoryCache(user.id) ?? [];
-      let history = cachedHistory;
-      if (cachedHistory.length === 0) {
-        if (import.meta.env.DEV) {
-          console.debug('[measurements] save:remote:start');
-        }
-        devPerfStart('m:getMeasurementHistory:start');
-        history = await runWithTimeout(measurementsService.getMeasurementHistory(user.id), SAVE_TIMEOUT_MS);
-        devPerfEnd(
-          'm:getMeasurementHistory:start',
-          'm:getMeasurementHistory:end',
-          'Measurements:getMeasurementHistory',
-          { rows: history.length }
-        );
-        if (import.meta.env.DEV) {
-          console.debug('[measurements] save:remote:done');
-        }
+      if (import.meta.env.DEV) {
+        console.debug('[measurements] save:remote:start');
+      }
+      devPerfStart('m:getMeasurementHistory:start');
+      const history = await runWithTimeout(measurementsService.getMeasurementHistory(user.id, true), SAVE_TIMEOUT_MS);
+      devPerfEnd(
+        'm:getMeasurementHistory:start',
+        'm:getMeasurementHistory:end',
+        'Measurements:getMeasurementHistory',
+        { rows: history.length }
+      );
+      if (import.meta.env.DEV) {
+        console.debug('[measurements] save:remote:done');
       }
       const existingTodayEntry = history.find((entry) => entry.date === currentDate);
 
@@ -604,6 +601,13 @@ const Measurements = () => {
 
       const shouldSaveHistory =
         mergedMeasurements.length > 0 || mergedPhotos.length > 0 || mergedAdditionalPhotos.length > 0;
+
+      if (measurementPatch.length > 0) {
+        await runWithTimeout(
+          measurementsService.saveCurrentMeasurementsValues(user.id, measurementPatch),
+          SAVE_TIMEOUT_MS
+        );
+      }
 
       if (shouldSaveHistory) {
         if (import.meta.env.DEV) {

@@ -1,0 +1,93 @@
+name: POTOK Android PR Build
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+# Debug build and isolated emulator validation only. No release signing or deployment.
+permissions:
+  contents: read
+
+concurrency:
+  group: potok-android-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  assemble-debug:
+    name: Android debug build
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    steps:
+      - name: Checkout proposed code
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Build web assets for Android validation
+        id: build-web
+        run: |
+          if [[ -n "$POTOK_STAGING_KEY" ]]; then
+            echo "staging-configured=true" >> "$GITHUB_OUTPUT"
+            export VITE_SUPABASE_ANON_KEY="$POTOK_STAGING_KEY"
+          else
+            # The emulator uses isolated fixtures; no real backend access is required.
+            echo "staging-configured=false" >> "$GITHUB_OUTPUT"
+            export VITE_SUPABASE_ANON_KEY=android-ci-fixture-only
+          fi
+          npm run build -- --mode mobile
+          node --input-type=module -e "import { readFileSync } from 'node:fs'; const html = readFileSync('dist/index.html', 'utf8'); if (!/src=\"\\/assets\\//.test(html) || html.includes('/POTOK/assets/')) process.exit(1)"
+        env:
+          VITE_SUPABASE_URL: https://ozidryfvhkcbtpnulakq.supabase.co
+          POTOK_STAGING_KEY: ${{ secrets.POTOK_STAGING_PUBLISHABLE_KEY }}
+
+      - name: Sync assets to Android
+        run: npx --no-install cap sync android
+
+      - name: Assemble debug APK
+        working-directory: android
+        run: bash ./gradlew --no-daemon assembleDebug
+
+      # Only a connected Staging build is useful for device testing.
+      - name: Upload Staging APK for device testing
+        if: steps.build-web.outputs.staging-configured == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: potok-staging-android-debug
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Allow Android hardware virtualization
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-potok-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Verify APK and Measurements → Goals on Android
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-boot-timeout: 360
+          script: node scripts/android/goal-weight-smoke.mjs android/app/build/outputs/apk/debug/app-debug.apk

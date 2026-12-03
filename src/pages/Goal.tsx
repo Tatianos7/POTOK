@@ -1,13 +1,15 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { X } from 'lucide-react';
 import CreateGoalModal, { GoalFormData } from '../components/CreateGoalModal';
 import EditGoalModal from '../components/EditGoalModal';
 import { goalService, normalizeGoalTrainingPlace, type GoalTrainingPlace } from '../services/goalService';
+import { measurementsService, type MeasurementHistory } from '../services/measurementsService';
 import AiAdviceBlock from '../components/AiAdviceBlock';
 import { uiRuntimeAdapter, type RuntimeStatus } from '../services/uiRuntimeAdapter';
-import { calculateGoalTimeline, type GoalMode } from '../utils/goalProjection';
+import { calculateBMR, calculateGoalTimeline, getActivityFactor, isGoalEnergyConsistent, type GoalMode } from '../utils/goalProjection';
+import { latestRecordedWeight, weightLeftToGoal } from '../utils/goalWeight';
 
 const SHOW_GOAL_PDF_RECOMMENDATIONS = false;
 
@@ -72,6 +74,10 @@ interface GoalData {
   monthsToGoal?: number;
   bmr?: number;
   tdee?: number;
+  gender?: 'male' | 'female';
+  age?: number;
+  height?: number;
+  lifestyle?: string;
   surplusPerDay?: number;
   kgPerWeek?: number;
   calories: string;
@@ -80,21 +86,25 @@ interface GoalData {
   carbs: string;
 }
 
+const EMPTY_GOAL_DATA: GoalData = {
+  goalType: '',
+  targetWeight: '',
+  startDate: '',
+  trainingPlace: 'home',
+  calories: '',
+  proteins: '',
+  fats: '',
+  carbs: '',
+};
+
 const Goal = () => {
-  const { user } = useAuth();
+  const { user, authStatus } = useAuth();
   const navigate = useNavigate();
   const [isCreateGoalModalOpen, setIsCreateGoalModalOpen] = useState(false);
   const [isEditGoalModalOpen, setIsEditGoalModalOpen] = useState(false);
-  const [goalData, setGoalData] = useState<GoalData>({
-    goalType: '',
-    targetWeight: '',
-    startDate: '',
-    trainingPlace: 'home',
-    calories: '',
-    proteins: '',
-    fats: '',
-    carbs: '',
-  });
+  const [goalData, setGoalData] = useState<GoalData>(EMPTY_GOAL_DATA);
+  const [recordedWeight, setRecordedWeight] = useState<number | null>(null);
+  const loadRequestIdRef = useRef(0);
   const [runtimeStatus, setRuntimeStatus] = useState<RuntimeStatus>('loading');
   const [runtimeMessage, setRuntimeMessage] = useState<string | null>(null);
   const [trustMessage, setTrustMessage] = useState<string | null>(null);
@@ -103,11 +113,17 @@ const Goal = () => {
 
   const loadGoalState = useCallback(async () => {
     if (!user?.id) return;
+    const requestId = ++loadRequestIdRef.current;
     setRuntimeStatus('loading');
     setRuntimeMessage(null);
     setTrustMessage(null);
     try {
-      const state = await uiRuntimeAdapter.getGoalState(user.id);
+      const [state, history] = await Promise.all([
+        uiRuntimeAdapter.getGoalState(user.id),
+        measurementsService.getMeasurementHistory(user.id).catch(() => [] as MeasurementHistory[]),
+      ]);
+      if (requestId !== loadRequestIdRef.current) return;
+      setRecordedWeight(latestRecordedWeight(history, state.goal?.start_date));
       setRuntimeStatus(state.status);
       setRuntimeMessage(state.message || null);
       setTrustMessage(state.trust?.message ?? null);
@@ -138,6 +154,10 @@ const Goal = () => {
                 : prev.trainingPlace ?? 'home',
           bmr: source?.bmr ?? fallback.bmr ?? prev.bmr,
           tdee: source?.tdee ?? fallback.tdee ?? prev.tdee,
+          gender: source?.gender ?? fallback.gender ?? prev.gender,
+          age: source?.age ?? fallback.age ?? prev.age,
+          height: source?.height ?? fallback.height ?? prev.height,
+          lifestyle: source?.lifestyle ?? fallback.lifestyle ?? prev.lifestyle,
           monthsToGoal: hasRemoteGoal
             ? source?.months_to_goal ?? 0
             : allowLocalFallback
@@ -160,20 +180,32 @@ const Goal = () => {
         return enriched;
       });
     } catch (error) {
+      if (requestId !== loadRequestIdRef.current) return;
       setRuntimeStatus('error');
       setRuntimeMessage('Не удалось загрузить цель.');
       setTrustMessage('Проверьте соединение и попробуйте снова.');
     }
   }, [user?.id]);
 
-  const bmrValue = Number(goalData.bmr);
-  const tdeeValue = Number(goalData.tdee);
+  const currentWeight = recordedWeight ?? Number(goalData.currentWeight);
+  const canRecalculateExpenditure = recordedWeight !== null &&
+    (goalData.gender === 'male' || goalData.gender === 'female') &&
+    Number.isFinite(goalData.age) && Number(goalData.age) > 0 &&
+    Number.isFinite(goalData.height) && Number(goalData.height) > 0 &&
+    Boolean(goalData.lifestyle);
+  const bmrValue = canRecalculateExpenditure
+    ? Math.round(calculateBMR(goalData.gender!, currentWeight, Number(goalData.height), Number(goalData.age)))
+    : Number(goalData.bmr);
+  const tdeeValue = canRecalculateExpenditure
+    ? Math.round(bmrValue * getActivityFactor(goalData.lifestyle!))
+    : Number(goalData.tdee);
   const caloriesValue = Number(goalData.calories);
-  const derived = useMemo(() => computeDerivedGoal(goalData), [goalData]);
+  const derived = useMemo(
+    () => computeDerivedGoal({ ...goalData, currentWeight: String(currentWeight), tdee: tdeeValue }),
+    [goalData, currentWeight, tdeeValue],
+  );
   const monthsValue = derived.monthsToGoal;
   const daysToGoalValue = derived.daysToGoal;
-  const surplusValue = derived.surplusPerDay;
-  const deficitValue = derived.deficitPerDay;
   const kgPerWeekValue = derived.kgPerWeek;
   const isGainGoal = derived.isGain;
   const isMaintainGoal = normalizeGoalMode(goalData.goalType) === 'maintain';
@@ -186,13 +218,25 @@ const Goal = () => {
     caloriesValue > 0;
 
   useEffect(() => {
-    if (!user) {
+    if (authStatus === 'unauthenticated') {
       navigate('/login');
       return;
     }
+    if (authStatus !== 'authenticated' || !user?.id) return;
+    setGoalData(EMPTY_GOAL_DATA);
+    setRecordedWeight(null);
+    void loadGoalState();
+    return () => { loadRequestIdRef.current += 1; };
+  }, [authStatus, user?.id, navigate, loadGoalState]);
 
-    loadGoalState();
-  }, [user, navigate, loadGoalState]);
+  useEffect(() => {
+    if (!user?.id) return;
+    const onMeasurementsSaved = (event: Event) => {
+      if ((event as CustomEvent<{ userId?: string }>).detail?.userId === user.id) void loadGoalState();
+    };
+    window.addEventListener('potok:measurements:saved', onMeasurementsSaved);
+    return () => window.removeEventListener('potok:measurements:saved', onMeasurementsSaved);
+  }, [user?.id, loadGoalState]);
 
   useEffect(() => {
     if (!import.meta.env.DEV) return;
@@ -229,7 +273,11 @@ const Goal = () => {
   };
 
   const handleSaveEdit = async (data: { calories: string; proteins: string; fats: string; carbs: string }) => {
-    if (!user?.id) return;
+    if (!user?.id) throw new Error('not_authenticated');
+    if (!isGoalEnergyConsistent(Number(data.calories), Number(data.proteins), Number(data.fats), Number(data.carbs))) {
+      setSaveNotice({ type: 'error', text: 'Калории и БЖУ не совпадают. Проверьте значения.' });
+      throw new Error('inconsistent_goal_energy');
+    }
     const isMaintainGoal = normalizeGoalMode(goalData.goalType) === 'maintain';
     setSaveNotice(null);
     try {
@@ -250,7 +298,7 @@ const Goal = () => {
       });
       if (saveResult.status === 'failed') {
         setSaveNotice(getGoalSaveNotice(saveResult.status));
-        return;
+        throw new Error('goal_save_failed');
       }
 
       const updatedGoalData: GoalData = {
@@ -294,24 +342,6 @@ const Goal = () => {
     navigate('/');
   };
 
-  // Расчет оставшихся дней до цели
-  const calculateDaysRemaining = (): number => {
-    if (!goalData.endDate) return 0;
-    
-    const today = new Date();
-    today.setHours(0, 0, 0, 0); // Сбрасываем время для точного сравнения дней
-    
-    const endDate = new Date(goalData.endDate);
-    endDate.setHours(0, 0, 0, 0);
-    
-    const diffTime = endDate.getTime() - today.getTime();
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-    
-    return Math.max(0, diffDays); // Не показываем отрицательные значения
-  };
-
-  const daysRemaining = calculateDaysRemaining();
-
   // Форматирование дней с правильным склонением
   const formatDays = (days: number): string => {
     if (days === 0) return '0 дней';
@@ -333,14 +363,15 @@ const Goal = () => {
 
   // Расчет разницы в весе до цели
   const calculateWeightDifference = (): string => {
-    if (!goalData.currentWeight || !goalData.targetWeight) return '-';
+    if (!Number.isFinite(currentWeight) || currentWeight <= 0 || !goalData.targetWeight) return '-';
     
-    const current = parseFloat(goalData.currentWeight);
+    const current = currentWeight;
     const target = parseFloat(goalData.targetWeight);
     
     if (isNaN(current) || isNaN(target)) return '-';
     
-    const difference = Math.abs(current - target);
+    const difference = weightLeftToGoal(normalizeGoalMode(goalData.goalType), current, target);
+    if (difference === null) return '-';
     
     // Округляем до одного знака после запятой
     return difference.toFixed(1);
@@ -349,14 +380,17 @@ const Goal = () => {
   const weightDifference = calculateWeightDifference();
   const hasDaysToGoal = Number.isFinite(daysToGoalValue) && daysToGoalValue > 0;
   const hasMonthsToGoal = Number.isFinite(monthsValue) && monthsValue > 0;
+  const targetReached = weightDifference !== '-' && Number(weightDifference) === 0;
   const remainingLabel =
     isMaintainGoal
       ? 'Цель активна'
+      : targetReached
+        ? 'Цель достигнута'
       : hasDaysToGoal && daysToGoalValue < 31
       ? formatDays(Math.ceil(daysToGoalValue))
       : hasMonthsToGoal
         ? `~${Math.ceil(monthsValue)} месяцев`
-        : null;
+        : 'Нет прогноза';
 
   // Форматирование даты из YYYY-MM-DD в DD.MM.YYYY
   const formatDate = (dateString: string): string => {
@@ -450,13 +484,19 @@ const Goal = () => {
             </div>
             <div className="grid grid-cols-1 min-[376px]:grid-cols-2 gap-3 min-[376px]:gap-4 w-full max-w-full">
               <div className="flex items-center justify-between gap-2 w-full max-w-full overflow-hidden">
-                <p className="text-xs min-[376px]:text-sm text-gray-600 dark:text-gray-400 flex-shrink-0">Вес:</p>
+                <p className="text-xs min-[376px]:text-sm text-gray-600 dark:text-gray-400 flex-shrink-0">Текущий вес:</p>
+                <p className="text-sm min-[376px]:text-base font-medium text-gray-900 dark:text-white whitespace-nowrap flex-shrink-0">
+                  {currentWeight > 0 ? `${currentWeight} кг` : '-'}
+                </p>
+              </div>
+              <div className="flex items-center justify-between gap-2 w-full max-w-full overflow-hidden">
+                <p className="text-xs min-[376px]:text-sm text-gray-600 dark:text-gray-400 flex-shrink-0">Целевой вес:</p>
                 <p className="text-sm min-[376px]:text-base font-medium text-gray-900 dark:text-white whitespace-nowrap flex-shrink-0">
                   {goalData.targetWeight || '-'}
                 </p>
               </div>
               <div className="flex items-center justify-between gap-2 w-full max-w-full overflow-hidden">
-                <p className="text-xs min-[376px]:text-sm text-gray-600 dark:text-gray-400 flex-shrink-0">До цели:</p>
+                <p className="text-xs min-[376px]:text-sm text-gray-600 dark:text-gray-400 flex-shrink-0">{isMaintainGoal ? 'Отклонение:' : 'До цели:'}</p>
                 <p className="text-sm min-[376px]:text-base font-medium text-gray-900 dark:text-white whitespace-nowrap flex-shrink-0">
                   {weightDifference !== '-' ? `${weightDifference} кг` : '-'}
                 </p>
@@ -478,7 +518,7 @@ const Goal = () => {
               <div className="flex items-center justify-between gap-2 w-full max-w-full overflow-hidden">
                 <p className="text-xs min-[376px]:text-sm text-gray-600 dark:text-gray-400 flex-shrink-0">Осталось:</p>
                 <p className="text-sm min-[376px]:text-base font-medium text-gray-900 dark:text-white whitespace-nowrap flex-shrink-0">
-                  {remainingLabel ?? (goalData.endDate ? formatDays(daysRemaining) : '-')}
+                  {remainingLabel}
                 </p>
               </div>
             </div>
@@ -487,7 +527,7 @@ const Goal = () => {
           {/* Daily Calorie and Macronutrient Section */}
           <div className="mb-4 min-[376px]:mb-6 w-full max-w-full overflow-hidden">
             <h2 className="text-xs min-[376px]:text-sm text-gray-600 dark:text-gray-400 mb-3 min-[376px]:mb-4 break-words overflow-wrap-anywhere">
-              Суточный калораж для достижения цели:
+              Ваши суточные КБЖУ:
             </h2>
             <div className="grid grid-cols-2 gap-2 min-[376px]:gap-4 w-full max-w-full">
               <div className="w-full max-w-full overflow-hidden">
@@ -535,37 +575,45 @@ const Goal = () => {
               </button>
               {isWhyOpen && (
                 <div className="mt-3 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-xs text-gray-700">
-                  {isGainGoal ? (
-                    surplusValue > 0 ? (
+                  <p>Ваши текущие КБЖУ: {goalData.proteins} г белка, {goalData.fats} г жиров и {goalData.carbs} г углеводов. Калории соответствуют этим значениям.</p>
+                  <p>Расход энергии ниже — расчётная оценка с учётом активности{canRecalculateExpenditure ? ' и последнего записанного веса' : ''}. После записи нового веса сохранённые КБЖУ сами не меняются.</p>
+                  {isMaintainGoal ? (
+                    <>
+                      <p>Ваш базовый обмен — около {Math.round(bmrValue)} ккал, расход с учётом активности — около {Math.round(tdeeValue)} ккал в день.</p>
+                      <p>Для поддержания веса ориентир — примерно {Math.round(tdeeValue)} ккал в день. Сейчас вы выбрали {Math.round(caloriesValue)} ккал в день ({caloriesValue >= tdeeValue ? '+' : '−'}{Math.abs(Math.round(caloriesValue - tdeeValue))} ккал к расчётному расходу).</p>
+                      <p>У поддержки веса нет даты достижения: цель действует постоянно. Реальный вес можно отслеживать в «Замерах».</p>
+                    </>
+                  ) : isGainGoal ? (
+                    caloriesValue > tdeeValue ? (
                       <>
                         <p>Ваш базовый обмен — {Math.round(bmrValue)} ккал.</p>
                         <p>С учётом активности вы тратите примерно {Math.round(tdeeValue)} ккал в день.</p>
                         <p>
-                          Для набора массы мы добавили безопасный профицит: +{Math.round(surplusValue)} ккал/день →{' '}
+                          При выбранном калораже разница с расчётным расходом составляет +{Math.round(caloriesValue - tdeeValue)} ккал/день →{' '}
                           {Math.round(caloriesValue)} ккал/день.
                         </p>
                         <p>
-                          Это даёт темп около ~{Number.isFinite(kgPerWeekValue) ? kgPerWeekValue.toFixed(2) : '0.00'} кг/нед — без резкого набора жира.
+                          Оценка темпа: около {Number.isFinite(kgPerWeekValue) ? kgPerWeekValue.toFixed(2) : '0.00'} кг/нед.
                         </p>
                         {Number.isFinite(monthsValue) && monthsValue > 0 && (
-                          <p>При стабильном соблюдении режима вы выйдете на цель примерно за ~{Math.ceil(monthsValue)} мес.</p>
+                          <p>Расчётное время достижения цели: около {Math.ceil(monthsValue)} мес. Фактический темп может отличаться.</p>
                         )}
                       </>
                     ) : (
                       <>
                         <p>Сейчас калораж не даёт профицит относительно вашего расхода.</p>
                         <p>Чтобы набирать массу, нужно быть в плюсе: хотя бы +150–300 ккал/день.</p>
-                        <p>Попробуйте увеличить калории или выбрать более активный режим тренировок.</p>
+                        <p>При выбранных калориях срок достижения цели оценить нельзя. Если хотите набирать массу, можно изменить калории.</p>
                       </>
                     )
                   ) : (
                     <>
-                      <p>Мы рассчитали ваш базовый обмен — {Math.round(bmrValue)} ккал.</p>
-                      <p>С учётом активности ваш расход — {Math.round(tdeeValue)} ккал.</p>
-                      {deficitValue > 0 ? (
+                      <p>Ваш базовый обмен — около {Math.round(bmrValue)} ккал.</p>
+                      <p>Расход с учётом активности — около {Math.round(tdeeValue)} ккал.</p>
+                      {caloriesValue < tdeeValue ? (
                         <>
                           <p>
-                            Чтобы снижать вес без стресса, мы заложили дефицит: {Math.round(deficitValue)} ккал/день →{' '}
+                            При выбранном калораже разница с расчётным расходом составляет {Math.round(tdeeValue - caloriesValue)} ккал/день →{' '}
                             {Math.round(caloriesValue)} ккал/день.
                           </p>
                           {caloriesValue < bmrValue ? (
@@ -582,19 +630,18 @@ const Goal = () => {
                             </>
                           ) : (
                             <p>
-                              Это даёт темп около ~{Number.isFinite(kgPerWeekValue) ? kgPerWeekValue.toFixed(2) : '0.00'} кг/нед —
-                              без резких скачков.
+                              Оценка темпа: около {Number.isFinite(kgPerWeekValue) ? kgPerWeekValue.toFixed(2) : '0.00'} кг/нед.
                             </p>
                           )}
                           {Number.isFinite(monthsValue) && monthsValue > 0 && (
-                            <p>При стабильном соблюдении режима вы выйдете на цель примерно за ~{Math.ceil(monthsValue)} мес.</p>
+                            <p>Расчётное время достижения цели: около {Math.ceil(monthsValue)} мес. Фактический темп может отличаться.</p>
                           )}
                         </>
                       ) : (
                         <>
                           <p>Сейчас калораж не даёт дефицит относительно вашего расхода.</p>
                           <p>Чтобы снижать вес, нужен минус: хотя бы 150–300 ккал/день.</p>
-                          <p>Попробуйте уменьшить калории или выбрать более активный режим тренировок.</p>
+                          <p>При выбранных калориях срок достижения цели оценить нельзя. Если хотите снижать вес, можно изменить калории.</p>
                         </>
                       )}
                     </>
@@ -659,7 +706,7 @@ const Goal = () => {
           carbs: goalData.carbs || '',
         }}
         bmr={Number.isFinite(bmrValue) ? bmrValue : null}
-        weight={Number.isFinite(Number(goalData.currentWeight)) ? Number(goalData.currentWeight) : null}
+        weight={Number.isFinite(currentWeight) && currentWeight > 0 ? currentWeight : null}
       />
     </div>
   );
