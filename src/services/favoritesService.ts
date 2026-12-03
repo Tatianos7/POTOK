@@ -3,8 +3,9 @@ import { foodService } from './foodService';
 import { supabase } from '../lib/supabaseClient';
 import { canonicalFoodResolver } from './canonicalFoodResolver';
 
-interface FavoriteEntry {
+export interface FavoriteEntry {
   productId: string;
+  productName?: string;
   usage: number;
   addedAt: string;
   canonicalFoodId?: string | null;
@@ -191,6 +192,7 @@ export const favoritesService = {
           // Convert Supabase data to FavoriteEntry format
           const entries: FavoriteEntry[] = data.map((item) => ({
             productId: item.canonical_food_id || item.product_name,
+            productName: item.product_name,
             usage: item.usage_count || 0,
             addedAt: item.created_at,
             canonicalFoodId: item.canonical_food_id ?? null,
@@ -198,7 +200,7 @@ export const favoritesService = {
           // Sync to localStorage
           const all = loadAll();
           all[sessionUserId] = entries;
-          saveAll(all);
+          try { saveAll(all); } catch { /* A storage failure must not hide an online list. */ }
           return entries;
         }
       } catch (err) {
@@ -278,6 +280,7 @@ export const favoritesService = {
         if (idx >= 0) return;
         list.push({
           productId: canonicalFoodId || productId,
+          productName: favoriteKey,
           usage: 0,
           addedAt: new Date().toISOString(),
           canonicalFoodId,

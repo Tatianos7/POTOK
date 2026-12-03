@@ -1,4 +1,7 @@
-import { Food } from '../types';
+import type { Food } from '../types';
+import type { FavoriteEntry } from '../services/favoritesService';
+import { isValidCanonicalFoodId, resolveCanonicalFoodId } from './foodDiaryMultiAdd';
+import { normalizeFoodText } from './foodNormalizer';
 
 export interface FavoriteFoodCandidate {
   foodId: string;
@@ -13,38 +16,65 @@ export type FavoriteFoodSelectionResult =
   | { kind: 'not_found' };
 
 export interface FavoriteFoodSelectionDeps {
-  getFoodById: (foodId: string, userId?: string) => Food | null;
-  search: (query: string, options?: { limit?: number; userId?: string }) => Promise<Food[]>;
-  hydrateFoodForDiarySelection: (food: Food, userId?: string) => Promise<Food>;
+  getFoodByIdFresh: (foodId: string, userId?: string) => Promise<Food | null>;
+  resolveExact: (name: string, userId?: string) => Promise<{ status: string; food: Food | null }>;
   isSuspiciousFood: (food: Food) => boolean;
 }
 
+export const safeFavoriteWeight = (weight: number | undefined): number =>
+  weight !== undefined && Number.isFinite(weight) && weight > 0 ? weight : 100;
+
+export function makeDiaryFavoriteCandidates(
+  favorites: readonly FavoriteEntry[],
+  recent: readonly FavoriteFoodCandidate[],
+  cachedFood: (id: string) => Food | null,
+): FavoriteFoodCandidate[] {
+  const weights = new Map<string, number>();
+  for (const item of recent) {
+    if (item.foodId && !weights.has(item.foodId)) weights.set(item.foodId, item.weight);
+  }
+  const seen = new Set<string>();
+  return favorites.flatMap((entry) => {
+    const foodId = (isValidCanonicalFoodId(entry.canonicalFoodId) ? entry.canonicalFoodId : '')
+      || (isValidCanonicalFoodId(entry.productId) ? entry.productId : '');
+    if (!foodId && !entry.productId?.trim()) return [];
+    const foodName = entry.productName?.trim() || (foodId ? cachedFood(foodId)?.name : entry.productId) || 'Сохранённый продукт';
+    const key = foodId || normalizeFoodText(foodName);
+    if (!key || seen.has(key)) return [];
+    seen.add(key);
+    return [{
+      foodId, foodName, lastUsedAt: entry.addedAt,
+      weight: safeFavoriteWeight(weights.get(foodId)),
+    }];
+  });
+}
+
 export async function resolveFavoriteFoodForAdd(
-  recentFood: FavoriteFoodCandidate,
+  candidate: FavoriteFoodCandidate,
   userId: string | undefined,
-  deps: FavoriteFoodSelectionDeps
+  deps: FavoriteFoodSelectionDeps,
 ): Promise<FavoriteFoodSelectionResult> {
-  let food: Food | null = null;
-
-  if (recentFood.foodId && recentFood.foodId.trim()) {
-    food = deps.getFoodById(recentFood.foodId, userId);
+  const id = candidate.foodId.trim();
+  let selected: Food | null = null;
+  if (isValidCanonicalFoodId(id)) {
+    // A missing saved ID must not be silently replaced with a different food.
+    selected = await deps.getFoodByIdFresh(id, userId);
+    if (selected?.id !== id) return { kind: 'not_found' };
+  } else {
+    // Legacy favorites with only a name use the complete exact resolver, never the first ranked hit.
+    if (!candidate.foodName.trim()) return { kind: 'not_found' };
+    const exact = await deps.resolveExact(candidate.foodName, userId);
+    if (exact.status === 'resolved') selected = exact.food;
   }
 
-  if (!food) {
-    const searchResults = await deps.search(recentFood.foodName.trim(), { limit: 5, userId });
-    if (searchResults.length > 0) {
-      food = searchResults[0];
-    }
-  }
-
-  if (!food) {
+  if (!selected) return { kind: 'not_found' };
+  const rootId = resolveCanonicalFoodId(selected);
+  if (!rootId) return { kind: 'not_found' };
+  const root = selected.id === rootId ? selected : await deps.getFoodByIdFresh(rootId, userId);
+  if (!root || root.id !== rootId || resolveCanonicalFoodId(root) !== rootId ||
+    !(root.source === 'core' || root.source === 'brand' || (userId && root.source === 'user' && root.created_by_user_id === userId))) {
     return { kind: 'not_found' };
   }
-
-  const hydrated = await deps.hydrateFoodForDiarySelection(food, userId);
-  if (deps.isSuspiciousFood(hydrated)) {
-    return { kind: 'blocked_suspicious_zero', food: hydrated };
-  }
-
-  return { kind: 'resolved', food: hydrated };
+  if (deps.isSuspiciousFood(root)) return { kind: 'blocked_suspicious_zero', food: root };
+  return { kind: 'resolved', food: root };
 }
