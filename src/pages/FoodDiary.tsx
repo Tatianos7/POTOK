@@ -44,7 +44,8 @@ import {
   readForwardDay, removeForwardEntry, type FreeDiaryForwardRow,
 } from '../services/freeDiaryForwardCopyV1';
 import { useNativeManualDiaryPilot } from '../hooks/useNativeManualDiaryPilot';
-import { copyMixedFoodDiaryV1, mixedFoodDiaryCopyStagingEnabled } from '../services/mixedFoodDiaryCopyV1';
+import { capturedRecipeCopyTransport, recipeAnalyzerCaptureEnabled } from '../services/recipeAnalyzerCaptureV1';
+import { copyMixedFoodDiaryV1, isCapturedRecipeCopyEntry, mixedGramKey, mixedFoodDiaryCopyStagingEnabled } from '../services/mixedFoodDiaryCopyV1';
 import { copyNativeManualFoodDiaryV1, NativeManualCopyError } from '../services/nativeManualFoodCopyV1';
 import { summarizeDiaryWithNativeRowsV1, type NativeManualDiaryRowV1 } from '../services/nativeManualFoodDiaryV1';
 import { getLocalDayKey } from '../utils/dayKey';
@@ -2013,11 +2014,16 @@ const FoodDiary = () => {
           } : undefined}
           onCopy={async (targetDate, targetMealType, selectedEntryIds) => {
             const owner = user.id;
-            if (copyingMeal.nativeEntries.length && copyingMeal.entries.length) {
-              if (!mixedCopyEnabled) throw new NativeManualCopyError('mixed_source');
-              await copyMixedFoodDiaryV1(nativeManualFoodStagingTransport(owner, pilot), owner, {
+            const hasMixedRows = copyingMeal.nativeEntries.length > 0 && copyingMeal.entries.length > 0;
+            const hasCapturedRecipe = recipeAnalyzerCaptureEnabled && !copyingMeal.nativeEntries.length &&
+              copyingMeal.entries.some(entry => selectedEntryIds.includes(entry.id) && isCapturedRecipeCopyEntry(entry));
+            if (hasMixedRows || hasCapturedRecipe) {
+              if (hasMixedRows && !mixedCopyEnabled) throw new NativeManualCopyError('mixed_source');
+              const transport = hasMixedRows ? nativeManualFoodStagingTransport(owner, pilot) : capturedRecipeCopyTransport(owner);
+              await copyMixedFoodDiaryV1(transport, owner, {
                 sourceDate: copyingMeal.date, sourceMeal: copyingMeal.type, targetDate, targetMeal: targetMealType,
-                gramEntries: copyingMeal.entries, nativeEntries: copyingMeal.nativeEntries, selectedKeys: selectedEntryIds,
+                gramEntries: copyingMeal.entries, nativeEntries: copyingMeal.nativeEntries,
+                selectedKeys: hasMixedRows ? selectedEntryIds : selectedEntryIds.map(mixedGramKey),
               });
               // The RPC has committed both ledgers. Replace a possibly stale
               // destination cache with a complete server snapshot before showing it.

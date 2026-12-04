@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 
 interface SaveRecipeModalProps {
@@ -26,6 +26,7 @@ const SaveRecipeModal = ({
 }: SaveRecipeModalProps) => {
   const [name, setName] = useState(initialName);
   const [isSaving, setIsSaving] = useState(false);
+  const saveInFlight = useRef(false);
 
   useEffect(() => {
     if (isOpen) {
@@ -37,15 +38,18 @@ const SaveRecipeModal = ({
   if (!isOpen) return null;
 
   const handleSave = async () => {
+    if (saveInFlight.current) return;
     const trimmedName = name.trim();
     if (!trimmedName) {
       alert('Введите название рецепта');
       return;
     }
+    saveInFlight.current = true;
     setIsSaving(true);
     try {
       await onSave(trimmedName);
     } finally {
+      saveInFlight.current = false;
       setIsSaving(false);
     }
   };
@@ -53,7 +57,7 @@ const SaveRecipeModal = ({
   return (
     <div
       className="fixed inset-0 z-50 flex items-end justify-center bg-black bg-opacity-50 animate-fade-in"
-      onClick={onClose}
+      onClick={() => { if (!saveInFlight.current) onClose(); }}
     >
       <div
         className="w-full max-w-md bg-white dark:bg-gray-900 rounded-t-3xl shadow-2xl p-5 space-y-4 animate-slide-up"
@@ -63,7 +67,7 @@ const SaveRecipeModal = ({
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-semibold text-gray-900 dark:text-white">Сохранить рецепт</h3>
           <button
-            onClick={onClose}
+            onClick={() => { if (!saveInFlight.current) onClose(); }}
             className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
             aria-label="Закрыть"
           >

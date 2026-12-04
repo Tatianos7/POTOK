@@ -46,21 +46,22 @@ export function calcTotals(items: CalculatedIngredient[]): NutritionTotals {
     calories: (total.calories * 100) / weight100,
   };
 
-  const round = (n: number) => Math.round(n * 100) / 100;
+  // Keep the original precision until persistence or rendering.
+  return { total, per100 };
+}
 
-  return {
-    total: {
-      proteins: round(total.proteins),
-      fats: round(total.fats),
-      carbs: round(total.carbs),
-      calories: round(total.calories),
-      weight: round(total.weight),
-    },
-    per100: {
-      proteins: round(per100.proteins),
-      fats: round(per100.fats),
-      carbs: round(per100.carbs),
-      calories: round(per100.calories),
-    },
+export function calcRecipeDiaryPortion(
+  per100: NutritionTotals['per100'],
+  weight: number,
+): NutritionTotals['per100'] | null {
+  if (!Number.isFinite(weight) || weight <= 0 ||
+      !Object.values(per100).every(value => Number.isFinite(value) && value >= 0)) return null;
+  const multiplier = weight / 100;
+  const totals = {
+    calories: per100.calories * multiplier,
+    proteins: per100.proteins * multiplier,
+    fats: per100.fats * multiplier,
+    carbs: per100.carbs * multiplier,
   };
+  return Object.values(totals).every(Number.isFinite) ? totals : null;
 }
