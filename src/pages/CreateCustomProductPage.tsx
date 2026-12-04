@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { X } from 'lucide-react';
+import { useNativeManualDiaryPilot } from '../hooks/useNativeManualDiaryPilot';
 import { useAuth } from '../context/AuthContext';
 import { foodService } from '../services/foodService';
 import { mealService } from '../services/mealService';
@@ -34,6 +35,8 @@ const CreateCustomProductPage = ({ variant = 'custom' }: { variant?: 'custom' | 
   const navigate = useNavigate();
   const location = useLocation();
   const { user } = useAuth();
+  const pilot = useNativeManualDiaryPilot(user?.id);
+  const nativeWriteEnabled = nativeManualFoodStagingEnabled || pilot;
   const selectedDate = resolveDiarySelectedDateFromState(location.state, getLocalDayKey());
   const requestedMeal = (location.state as { mealType?: DiaryMealType } | null)?.mealType;
   const [name, setName] = useState('');
@@ -45,7 +48,7 @@ const CreateCustomProductPage = ({ variant = 'custom' }: { variant?: 'custom' | 
   const [weight, setWeight] = useState('100');
   const [basis, setBasis] = useState<'grams' | 'PER_100_ML' | 'PER_PORTION'>('grams');
   const [nativeAmount, setNativeAmount] = useState('');
-  const native = nativeManualFoodStagingEnabled && basis !== 'grams';
+  const native = nativeWriteEnabled && basis !== 'grams';
   const unit = basis === 'PER_100_ML' ? 'ml' : 'portion';
   const portionLabel = native ? (unit === 'ml' ? 'Объём для дневника (мл)' : 'Количество порций для дневника') : 'Порция для дневника (г)';
 
@@ -67,6 +70,10 @@ const CreateCustomProductPage = ({ variant = 'custom' }: { variant?: 'custom' | 
     if (!userId || inFlight.current) return;
     if (request.current && request.current.userId !== userId) {
       setError('Аккаунт изменился. Откройте форму заново.');
+      return;
+    }
+    if (!native && basis !== 'grams') {
+      setError('Ввод в мл и порциях сейчас недоступен. Откройте форму заново.');
       return;
     }
     if (native) {
@@ -102,7 +109,7 @@ const CreateCustomProductPage = ({ variant = 'custom' }: { variant?: 'custom' | 
       setIsSaving(true);
       setError(null);
       try {
-        await nativeManualFoodStagingClient(userId).save(pending.input);
+        await nativeManualFoodStagingClient(userId, pilot).save(pending.input);
         if (currentUserId.current === userId) {
           navigate('/nutrition', { replace: true, state: { selectedDate: pending.input.date, mealType: pending.input.mealType } });
         }
@@ -241,7 +248,7 @@ const CreateCustomProductPage = ({ variant = 'custom' }: { variant?: 'custom' | 
             Пищевая ценность
           </label>
 
-          {nativeManualFoodStagingEnabled ? (
+          {nativeWriteEnabled ? (
             <label className="mb-4 block text-sm font-medium">
               КБЖУ указаны
               <select aria-label="Основа КБЖУ" value={basis} onChange={(event) => {

@@ -1,10 +1,10 @@
-import { nativeManualDiaryCompatReaderEnabled, nativeManualFoodStagingEnabled, nativeManualDiaryReadTransport } from './nativeManualFoodStaging';
+import { nativeManualDiaryCompatReaderEnabled, nativeManualFoodStagingEnabled, nativeManualDiaryReadTransport, nativeManualDiaryWebPilot } from './nativeManualFoodStaging';
 
 const env = (import.meta as unknown as { env?: Record<string, unknown> }).env;
 // Off until the separate additive read contract is approved and installed.
 export const nativeProgressStagingEnabled = nativeManualFoodStagingEnabled &&
   env?.VITE_NATIVE_MANUAL_PROGRESS_STAGING === 'true';
-export const nativeProgressReadEnabled = nativeProgressStagingEnabled || nativeManualDiaryCompatReaderEnabled;
+export const nativeProgressReadEnabled = nativeProgressStagingEnabled || nativeManualDiaryCompatReaderEnabled || nativeManualDiaryWebPilot;
 
 export type NativeProgressDay = Readonly<{
   date: string;

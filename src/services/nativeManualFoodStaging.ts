@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core';
 import { supabase } from '../lib/supabaseClient';
 import { createNativeManualFoodDiaryV1, type NativeManualDiaryTransportV1 } from './nativeManualFoodDiaryV1';
 
@@ -20,8 +21,19 @@ export const nativeManualDiaryCompatReaderEnabled = isNativeManualDiaryCompatRea
 export const nativeManualFoodStagingEnabled = !nativeManualDiaryCompatReaderEnabled && isNativeManualFoodStaging(
   env?.VITE_NATIVE_MANUAL_DIARY_STAGING, env?.VITE_SUPABASE_URL,
 );
+// Set only in the GitHub Pages build. Android stays on its existing release path.
+export const nativeManualDiaryWebPilot = env?.VITE_NATIVE_MANUAL_DIARY_WEB_PILOT === 'true' &&
+  env?.VITE_SUPABASE_URL === 'https://dtsdnhbcwpbfrhcazqkb.supabase.co' && !Capacitor.isNativePlatform();
 export const nativeManualDiaryReadEnabled =
-  nativeManualFoodStagingEnabled || nativeManualDiaryCompatReaderEnabled;
+  nativeManualFoodStagingEnabled || nativeManualDiaryCompatReaderEnabled || nativeManualDiaryWebPilot;
+
+export async function fetchNativeManualDiaryPilotAccess(ownerId: string): Promise<boolean> {
+  if (!nativeManualDiaryWebPilot || !supabase) return false;
+  const session = await supabase.auth.getSession();
+  if (session.error || session.data.session?.user.id !== ownerId) return false;
+  const {data, error} = await supabase.rpc('native_manual_diary_web_pilot_access_v1');
+  return !error && data === true;
+}
 
 const diaryReadNames = new Set([
   'read_native_manual_food_diary_day_v1', 'read_native_manual_diary_progress_v1',
@@ -38,8 +50,9 @@ export const nativeManualFoodCopyStagingEnabled = isNativeManualFoodCopyStaging(
   nativeManualFoodStagingEnabled, env?.VITE_NATIVE_MANUAL_COPY_STAGING,
 );
 
-function nativeManualDiaryTransport(ownerId: string, readOnly: boolean): NativeManualDiaryTransportV1 {
-  const available = readOnly ? nativeManualDiaryReadEnabled : nativeManualFoodStagingEnabled;
+function nativeManualDiaryTransport(ownerId: string, readOnly: boolean, pilot = false): NativeManualDiaryTransportV1 {
+  const available = readOnly ? nativeManualDiaryReadEnabled :
+    nativeManualFoodStagingEnabled || (nativeManualDiaryWebPilot && pilot);
   if (!available || !supabase) throw new Error('native_diary_unavailable');
   const sb = supabase;
   return {
@@ -60,14 +73,14 @@ export function nativeManualDiaryReadTransport(ownerId: string) {
   return nativeManualDiaryTransport(ownerId, true);
 }
 
-export function nativeManualFoodStagingTransport(ownerId: string) {
-  return nativeManualDiaryTransport(ownerId, false);
+export function nativeManualFoodStagingTransport(ownerId: string, pilot = false) {
+  return nativeManualDiaryTransport(ownerId, false, pilot);
 }
 
 export function readNativeManualDiaryDay(ownerId: string, date: string) {
   return createNativeManualFoodDiaryV1(nativeManualDiaryReadTransport(ownerId), ownerId).readDay(date);
 }
 
-export function nativeManualFoodStagingClient(ownerId: string) {
-  return createNativeManualFoodDiaryV1(nativeManualFoodStagingTransport(ownerId), ownerId);
+export function nativeManualFoodStagingClient(ownerId: string, pilot = false) {
+  return createNativeManualFoodDiaryV1(nativeManualFoodStagingTransport(ownerId, pilot), ownerId);
 }
