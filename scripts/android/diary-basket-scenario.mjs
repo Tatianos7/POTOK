@@ -51,7 +51,7 @@ export async function verifyDiaryBasket({ evaluate, waitFor, go, reload }) {
   await waitFor('diary shows both saved products', async () =>
     await evaluate("location.pathname === '/nutrition'") && await text('Тестовое яблоко') && await text('Тестовая овсянка'));
   assert.deepEqual(await evaluate(`${state}.writes`), [2, 2], 'Confirmed replay must not write new rows');
-  assert.equal(await click('span', 'Тестовое яблоко'), true);
+  await waitFor('saved apple is mounted and clickable', () => click('span', 'Тестовое яблоко'));
   await waitFor('open portion editor', () => evaluate('Boolean(document.querySelector(\'input[placeholder="150"]\'))'));
   assert.equal(await input('input[placeholder="150"]', '125'), true);
   assert.equal(await click('button', 'СОХРАНИТЬ'), true);

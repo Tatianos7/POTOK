@@ -46,7 +46,7 @@ jobs:
         shell: bash
         run: |
           if [ -f src/utils/__tests__/nutritionIntegrityV1.test.ts ]; then
-            tests=(src/utils/__tests__/nutritionIntegrityV1.test.ts src/services/__tests__/progressNutritionService.test.ts src/services/__tests__/nativeManualDiaryProgressV1.test.ts src/services/__tests__/nativeManualFoodCopyV1.test.ts)
+            tests=(src/utils/__tests__/nutritionIntegrityV1.test.ts src/services/__tests__/progressNutritionService.test.ts src/services/__tests__/nativeManualDiaryProgressV1.test.ts src/services/__tests__/nativeManualFoodCopyV1.test.ts src/services/__tests__/mixedFoodDiaryCopyV1.test.ts)
             if [ -f src/utils/__tests__/nativeManualFoodSnapshotV1.test.ts ]; then
               tests+=(src/utils/__tests__/nativeManualFoodSnapshotV1.test.ts)
             fi
@@ -79,6 +79,7 @@ jobs:
           VITE_NATIVE_MANUAL_DIARY_STAGING: 'true'
           VITE_NATIVE_MANUAL_PROGRESS_STAGING: 'true'
           VITE_NATIVE_MANUAL_COPY_STAGING: 'true'
+          VITE_NATIVE_MANUAL_MIXED_COPY_STAGING: 'true'
           VITE_SUPABASE_URL: https://ozidryfvhkcbtpnulakq.supabase.co
           VITE_SUPABASE_ANON_KEY: android-ci-fixture-only
         run: |

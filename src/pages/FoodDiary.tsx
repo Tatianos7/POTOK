@@ -38,6 +38,7 @@ import {
   nativeManualFoodStagingEnabled, nativeManualFoodStagingClient,
   nativeManualFoodCopyStagingEnabled, nativeManualFoodStagingTransport,
 } from '../services/nativeManualFoodStaging';
+import { copyMixedFoodDiaryV1, mixedFoodDiaryCopyStagingEnabled } from '../services/mixedFoodDiaryCopyV1';
 import { copyNativeManualFoodDiaryV1, NativeManualCopyError } from '../services/nativeManualFoodCopyV1';
 import { summarizeDiaryWithNativeRowsV1, type NativeManualDiaryRowV1 } from '../services/nativeManualFoodDiaryV1';
 import { getLocalDayKey } from '../utils/dayKey';
@@ -241,7 +242,7 @@ const FoodDiary = () => {
     try {
       const owner = user.id;
       const [state, nativeRows] = await Promise.all([
-        uiRuntimeAdapter.getFoodDiaryState(owner, selectedDate),
+        uiRuntimeAdapter.getFoodDiaryState(owner, selectedDate, { fresh: mixedFoodDiaryCopyStagingEnabled }),
         nativeManualFoodStagingEnabled
           ? Promise.resolve().then(() => nativeManualFoodStagingClient(owner).readDay(selectedDate)).catch(() => null)
           : Promise.resolve([]),
@@ -1126,7 +1127,7 @@ const FoodDiary = () => {
     const hasEntries = mealEntries.length > 0 || nativeEntries.length > 0;
     const hasNative = nativeEntries.length > 0;
     const mixed = hasNative && mealEntries.length > 0;
-    const canCopyMeal = hasEntries && !mixed && (!hasNative || nativeManualFoodCopyStagingEnabled);
+    const canCopyMeal = hasEntries && (mixed ? mixedFoodDiaryCopyStagingEnabled : !hasNative || nativeManualFoodCopyStagingEnabled);
     return (
       <div className="border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 overflow-visible">
         <div className="relative flex items-center py-3 border-b border-gray-200 dark:border-gray-700">
@@ -1167,7 +1168,7 @@ const FoodDiary = () => {
             )}
             {hasNative && <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
               {mixed
-                ? 'Смешанный приём в граммах, мл или порциях пока нельзя копировать или сохранить как рецепт.'
+                ? (canCopyMeal ? 'Смешанный приём пока нельзя сохранить как рецепт.' : 'Смешанный приём в граммах, мл или порциях пока нельзя копировать или сохранить как рецепт.')
                 : canCopyMeal
                   ? 'Приём в мл или порциях пока нельзя сохранить как рецепт.'
                   : 'Копирование и сохранение такого приёма как рецепта пока недоступны.'}
@@ -1934,10 +1935,20 @@ const FoodDiary = () => {
           sourceMealType={copyingMeal.type}
           entries={copyingMeal.entries}
           nativeEntries={copyingMeal.nativeEntries}
+          allowMixed={mixedFoodDiaryCopyStagingEnabled}
           onCopy={async (targetDate, targetMealType, selectedEntryIds) => {
             const owner = user.id;
-            if (copyingMeal.nativeEntries.length) {
-              if (!nativeManualFoodCopyStagingEnabled || copyingMeal.entries.length > 0) throw new NativeManualCopyError('invalid');
+            if (copyingMeal.nativeEntries.length && copyingMeal.entries.length) {
+              if (!mixedFoodDiaryCopyStagingEnabled) throw new NativeManualCopyError('mixed_source');
+              await copyMixedFoodDiaryV1(nativeManualFoodStagingTransport(owner), owner, {
+                sourceDate: copyingMeal.date, sourceMeal: copyingMeal.type, targetDate, targetMeal: targetMealType,
+                gramEntries: copyingMeal.entries, nativeEntries: copyingMeal.nativeEntries, selectedKeys: selectedEntryIds,
+              });
+              // The RPC has committed both ledgers. Replace a possibly stale
+              // destination cache with a complete server snapshot before showing it.
+              await mealService.getFoodDiaryByDate(owner, targetDate, { strict: true });
+            } else if (copyingMeal.nativeEntries.length) {
+              if (!nativeManualFoodCopyStagingEnabled) throw new NativeManualCopyError('invalid');
               const ids = new Set(selectedEntryIds);
               const rows = copyingMeal.nativeEntries.filter((row) => ids.has(row.id));
               if (rows.length !== ids.size) throw new NativeManualCopyError('source_changed');

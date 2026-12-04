@@ -1,3 +1,4 @@
+import { gramLedgerFixture } from './native-manual-food-diary-v1.fixture.mjs';
 /** Disposable integrated PostgreSQL acceptance. Never accepts a database URL. */
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -43,15 +44,17 @@ try {
     create role service_role;
     create schema auth;
     create table auth.users(id uuid primary key);
-    create table public.food_diary_entries(user_id uuid not null, date date not null, meal_type text not null);
+
     create function auth.uid() returns uuid language sql stable
       as $$select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid$$;
     insert into auth.users values ('${owner}'), ('${second}');
   `);
   const root = new URL('../../supabase/migration_drafts/20261203_native_manual_food_diary_v1.sql', import.meta.url);
+  await db.exec(gramLedgerFixture);
   await db.exec(await readFile(root, 'utf8'));
   await db.exec(await readFile(new URL('20261204_native_manual_diary_progress_v1.sql', root), 'utf8'));
   await db.exec(await readFile(new URL('20261204_native_manual_food_diary_copy_v1.sql', root), 'utf8'));
+  await db.exec(await readFile(new URL('20261204_mixed_food_diary_copy_v1.sql', root), 'utf8'));
   const progress = (from = day, to = day) => collectNativeProgressDays(from, to, async (pFrom,pTo) =>
     (await db.query('select public.read_native_manual_diary_progress_v1($1::date,$2::date) as data',[pFrom,pTo])).rows[0].data);
   await db.exec('set role anon');
@@ -133,6 +136,7 @@ try {
   await db.exec('reset role');
   await db.exec(await readFile(new URL('20261203_native_manual_food_diary_v1.acceptance.sql', root), 'utf8'));
   await db.exec(await readFile(new URL('20261204_native_manual_food_diary_copy_v1.acceptance.sql', root), 'utf8'));
+  await db.exec(await readFile(new URL('20261204_mixed_food_diary_copy_v1.acceptance.sql', root), 'utf8'));
   console.log('PASS: native diary save, exact replay, readback, mixed totals, edit, delete and account isolation in disposable PostgreSQL');
 } finally {
   await db.close();

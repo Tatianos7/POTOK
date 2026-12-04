@@ -1,3 +1,4 @@
+import { gramLedgerFixture } from './native-manual-food-diary-v1.fixture.mjs';
 /** Run against a localhost mobile-mode build with the Staging-only flag enabled. */
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -29,16 +30,26 @@ const legacy = {
 try {
   await db.exec(`create role anon; create role authenticated; create role service_role;
     create schema auth; create table auth.users(id uuid primary key);
-    create table public.food_diary_entries(user_id uuid not null, date date not null, meal_type text not null);
+
     create function auth.uid() returns uuid language sql stable
     as $$select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid$$;
     insert into auth.users values ('${owner}');`);
+  await db.exec(gramLedgerFixture);
   await db.exec(await readFile(new URL('../../supabase/migration_drafts/20261203_native_manual_food_diary_v1.sql', import.meta.url), 'utf8'));
   await db.exec(await readFile(new URL('../../supabase/migration_drafts/20261204_native_manual_diary_progress_v1.sql', import.meta.url), 'utf8'));
   await db.exec(await readFile(new URL('../../supabase/migration_drafts/20261204_native_manual_food_diary_copy_v1.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../../supabase/migration_drafts/20261204_mixed_food_diary_copy_v1.sql', import.meta.url), 'utf8'));
+  const writeGram = (row) => db.query(
+    'insert into public.food_diary_entries(id,user_id,date,meal_type,canonical_food_id,product_name,weight,calories,protein,fat,carbs,fiber,display_unit,display_amount,base_unit) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)',
+    [row.id,row.user_id,row.date,row.meal_type,row.canonical_food_id,row.product_name,row.weight,row.calories,row.protein,row.fat,row.carbs,row.fiber,row.display_unit,row.display_amount,row.base_unit],
+  );
+  await db.query("insert into public.foods values ($1,$1,'core',null)",[legacy.canonical_food_id]);
+  await writeGram(legacy);
   await db.exec(`set role authenticated; set request.jwt.claim.sub = '${owner}'`);
   const page = await browser.newPage({ viewport: { width: 360, height: 800 }, timezoneId: 'Europe/Moscow' });
   const sql = {
+    copy_mixed_food_diary_v1: ['select public.copy_mixed_food_diary_v1($1::date,$2::text,$3::date,$4::text,$5::uuid[],$6::text[],$7::uuid[],$8::text[],$9::text) as data',
+      p => [p.p_source_day,p.p_source_meal_type,p.p_target_day,p.p_target_meal_type,p.p_gram_source_ids,p.p_gram_expected_amounts,p.p_native_source_ids,p.p_native_expected_amounts,p.p_time_zone]],
     copy_native_manual_food_diary_v1: ['select public.copy_native_manual_food_diary_v1($1::date,$2::text,$3::date,$4::text,$5::uuid[],$6::text[],$7::text) as data',
       p => [p.p_source_day,p.p_source_meal_type,p.p_target_day,p.p_target_meal_type,p.p_source_ids,p.p_expected_amounts,p.p_time_zone]],
     read_native_manual_diary_progress_v1: ['select public.read_native_manual_diary_progress_v1($1::date,$2::date) as data', p => [p.p_from,p.p_to]],
@@ -49,21 +60,37 @@ try {
       p => [p.p_day,p.p_entry_id,p.p_expected_amount,p.p_amount]],
   };
   let loseSaveResponse = true;
+  let loseMixedResponse = true;
   await page.route(/https?:\/\/[^/]+\.supabase\.co\//, async (route) => {
     const request = route.request();
     const url = new URL(request.url());
     const key = url.pathname.split('/').pop();
     const spec = url.hostname === host && sql[key];
-    if (!spec || !url.pathname.startsWith('/rest/v1/rpc/')) return route.abort();
+    const gramRead = url.hostname === host && url.pathname === '/rest/v1/food_diary_entries' &&
+      (request.method() === 'GET' || request.method() === 'OPTIONS');
+    if (!gramRead && (!spec || !url.pathname.startsWith('/rest/v1/rpc/'))) return route.abort();
     const headers = {
       'access-control-allow-origin': origin.origin, 'access-control-allow-headers': '*', 'access-control-allow-methods': 'POST,OPTIONS',
     };
     if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
     try {
+      if (gramRead) {
+        const filters = url.searchParams.getAll('date');
+        const wanted = d => filters.includes('eq.' + d) ||
+          filters.some(x=>x.startsWith('gte.') && d >= x.slice(4)) && filters.some(x=>x.startsWith('lte.') && d <= x.slice(4));
+        const grams=(await db.query('select * from public.food_diary_entries')).rows
+          .map(row=>({...row, date:typeof row.date==='string'?row.date:row.date.toISOString().slice(0,10)}))
+          .filter(row=>wanted(row.date));
+        return route.fulfill({headers,json:grams});
+      }
       const result = await db.query(spec[0], spec[1](request.postDataJSON()));
       if (key === 'save_native_manual_food_diary_v1' && loseSaveResponse) {
         loseSaveResponse = false;
         return route.abort(); // Write committed; browser may safely try the exact same request.
+      }
+      if (key === 'copy_mixed_food_diary_v1' && loseMixedResponse) {
+        loseMixedResponse = false;
+        return route.abort();
       }
       return route.fulfill({ headers, json: result.rows[0].data });
     } catch (issue) {
@@ -77,17 +104,9 @@ try {
     window.fetch = (input, init) => {
       const request = new Request(input, init);
       const url = new URL(request.url);
-      if (url.hostname === ${JSON.stringify(host)} && url.pathname.startsWith('/rest/v1/rpc/') &&
-          /_native_manual_(food_diary|diary_progress)/.test(url.pathname)) return network(input, init);
-      if (url.hostname === ${JSON.stringify(host)} && url.pathname === '/rest/v1/food_diary_entries' && request.method === 'GET') {
-        return Promise.resolve(new Response(JSON.stringify(
-          (() => {
-            const filters = url.searchParams.getAll('date'), day = ${JSON.stringify(day)};
-            return filters.includes('eq.' + day) || filters.some(x=>x.startsWith('gte.') && day >= x.slice(4)) &&
-              filters.some(x=>x.startsWith('lte.') && day <= x.slice(4)) ? [${JSON.stringify(legacy)}] : [];
-          })()),
-          { headers: { 'content-type': 'application/json' } }));
-      }
+      if (url.hostname === ${JSON.stringify(host)} &&
+          ((url.pathname.startsWith('/rest/v1/rpc/') && /_native_manual_(food_diary|diary_progress)|copy_mixed_food_diary/.test(url.pathname)) ||
+           (url.pathname === '/rest/v1/food_diary_entries' && request.method === 'GET'))) return network(input, init);
       return regular(input, init);
     };
   ` });
@@ -161,7 +180,8 @@ try {
   // A stale gram cache could still show a native-only meal. The server sees
   // the actual gram row and must reject whole-meal copy before writing.
   await db.exec('reset role');
-  await db.query("insert into public.food_diary_entries values ($1::uuid,$2::date,'lunch')",[owner,day]);
+  await writeGram({...legacy,id:'00000000-1000-4000-8000-100000000009',
+    meal_type:'lunch',product_name:'Граммовая запись для копии'});
   await db.exec('set role authenticated');
   await page.getByRole('button',{name:'Копировать: обед',exact:true}).click();
   const mixed = page.getByRole('dialog');
@@ -170,5 +190,28 @@ try {
   await expectText(mixed.getByRole('alert'),'грамм');
   const current=(await db.query('select public.read_native_manual_food_diary_day_v1($1::date) as data',[day])).rows[0].data;
   assert.equal(current.length,1);
+  await mixed.getByRole('button',{name:'Закрыть',exact:true}).click();
+  await page.evaluate(() => {
+    Object.keys(localStorage).filter(k=>k.startsWith('potok_daily_meals_')).forEach(k=>localStorage.removeItem(k));
+  });
+  await page.reload();
+  await go('/nutrition', { selectedDate: day, mealType: 'lunch' });
+  await fill({ name: 'Пробная порция', basis: 'PER_PORTION', amount: '0,5', kcal: '80' });
+  await expectText(page.getByLabel('Итого за день'),'353');
+  await page.getByRole('button',{name:'Копировать: обед',exact:true}).click();
+  const combo=page.getByRole('dialog');
+  await expectText(combo,'Граммовая запись для копии');
+  await expectText(combo,'150 мл');
+  await expectText(combo,'0,5 порц.');
+  await combo.locator('input[value=snack]').check();
+  await combo.getByRole('button',{name:'Копировать',exact:true}).click();
+  await combo.getByRole('alert').waitFor();
+  await combo.getByRole('button',{name:'Копировать',exact:true}).click();
+  await expectText(page.getByLabel('Итого за день'),'607');
+  const snapshot=(await db.query('select public.read_native_manual_food_diary_day_v1($1::date) as data',[day])).rows[0].data;
+  assert.deepEqual(snapshot.filter(r=>r.meal_type==='snack').map(r=>[r.amount,r.totals.calories]).sort(),
+    [['0.500','40.000'],['150.000','113.250']]);
+  const gramCopy=(await db.query("select weight::text,calories::text from public.food_diary_entries where meal_type='snack'")).rows;
+  assert.deepEqual(gramCopy,[{weight:'150.00',calories:'100.00'}]);
   console.log('PASS: mobile UI → disposable database → retry, reload, edit, delete, and atomic copy and replay, mixed day totals and Progress');
 } finally { await browser.close(); await db.close(); }

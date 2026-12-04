@@ -5,6 +5,7 @@ import { getFoodDisplayName } from '../utils/foodDisplayName';
 import { getLocalDayKey } from '../utils/dayKey';
 import { formatDisplayAmount } from '../utils/foodUnits';
 import { DiaryCreateServiceError, type DiaryMealType } from '../services/diaryCreateService';
+import { MixedCopyError, mixedGramKey, mixedNativeKey } from '../services/mixedFoodDiaryCopyV1';
 import { NativeManualCopyError } from '../services/nativeManualFoodCopyV1';
 import type { NativeManualDiaryRowV1 } from '../services/nativeManualFoodDiaryV1';
 import { formatNativeDiaryNumber } from './NativeManualDiaryEditor';
@@ -16,6 +17,7 @@ interface CopyMealModalProps {
   sourceMealType: DiaryMealType;
   entries: MealEntry[];
   nativeEntries?: readonly NativeManualDiaryRowV1[];
+  allowMixed?: boolean;
 }
 
 const mealTypeNames: Record<'breakfast' | 'lunch' | 'dinner' | 'snack', string> = {
@@ -26,6 +28,15 @@ const mealTypeNames: Record<'breakfast' | 'lunch' | 'dinner' | 'snack', string> 
 };
 
 const copyErrorText = (error: unknown): string => {
+  if (error instanceof MixedCopyError) {
+    switch (error.code) {
+      case 'source_changed': return 'Исходные записи изменились. Обновите дневник и откройте копирование заново.';
+      case 'unsupported_source': return 'В выбранных есть запись, которую нельзя перенести с подтверждёнными КБЖУ. Ничего не скопировано. Снимите отметку с этой записи или вернитесь в дневник.';
+      case 'destination_conflict': return 'В выбранном приёме уже есть отличающаяся запись. Ничего не перезаписано.';
+      case 'invalid': return 'Проверьте выбранные продукты и дату. Приём можно перенести только на сегодня или прошлый день.';
+      default: break;
+    }
+  }
   if (error instanceof NativeManualCopyError) {
     switch (error.code) {
       case 'mixed_source': return 'Этот приём уже содержит и записи в граммах, и записи в мл или порциях. Закройте окно и обновите дневник.';
@@ -52,7 +63,7 @@ const copyErrorText = (error: unknown): string => {
   return 'Не удалось подтвердить копирование. Проверьте соединение и попробуйте ещё раз.';
 };
 
-const CopyMealModal = ({ onClose, onCopy, sourceDate, sourceMealType, entries, nativeEntries }: CopyMealModalProps) => {
+const CopyMealModal = ({ onClose, onCopy, sourceDate, sourceMealType, entries, nativeEntries, allowMixed = false }: CopyMealModalProps) => {
   const today = new Date();
   const todayStr = getLocalDayKey(today);
   const copyNative = !!nativeEntries?.length;
@@ -61,8 +72,8 @@ const CopyMealModal = ({ onClose, onCopy, sourceDate, sourceMealType, entries, n
   limitDate.setDate(limitDate.getDate() + (copyNative ? -14 : 14));
   const minDateStr = copyNative ? getLocalDayKey(limitDate) : todayStr;
   const maxDateStr = copyNative ? todayStr : getLocalDayKey(limitDate);
-  const rows = copyNative ? nativeEntries.map((row) => ({
-    id: row.id,
+  const nativeRows = (nativeEntries ?? []).map((row) => ({
+    id: mixed ? mixedNativeKey(row.id) : row.id,
     name: [row.name, row.brand].filter(Boolean).join(' · '),
     amount: formatNativeDiaryNumber(row.snapshot.amount) + (row.snapshot.unit === 'ml' ? ' мл' : ' порц.'),
     calories: formatNativeDiaryNumber(row.snapshot.totals.calories),
@@ -70,14 +81,16 @@ const CopyMealModal = ({ onClose, onCopy, sourceDate, sourceMealType, entries, n
     fat: formatNativeDiaryNumber(row.snapshot.totals.fat),
     carbs: formatNativeDiaryNumber(row.snapshot.totals.carbs),
     note: null,
-  })) : entries.map((entry) => ({
-    id: entry.id,
+  }));
+  const gramRows = entries.map((entry) => ({
+    id: mixed ? mixedGramKey(entry.id) : entry.id,
     name: getFoodDisplayName(entry.food),
     amount: formatDisplayAmount(entry.displayAmount, entry.displayUnit) || `${entry.weight} г`,
     calories: String(Math.round(entry.calories)),
     protein: entry.protein.toFixed(1), fat: entry.fat.toFixed(1), carbs: entry.carbs.toFixed(1),
     note: entry.note,
   }));
+  const rows = [...gramRows, ...nativeRows];
   const [selectedDate, setSelectedDate] = useState(todayStr);
   const [selectedMealType, setSelectedMealType] = useState<DiaryMealType>(sourceMealType);
   const [copyAll, setCopyAll] = useState(true);
@@ -86,7 +99,7 @@ const CopyMealModal = ({ onClose, onCopy, sourceDate, sourceMealType, entries, n
   const [error, setError] = useState<string | null>(null);
   const inFlight = useRef(false);
   const sameMeal = sourceDate === selectedDate && sourceMealType === selectedMealType;
-  const canCopy = !mixed && rows.length > 0 && (copyAll || selectedEntryIds.size > 0) && !sameMeal;
+  const canCopy = (!mixed || allowMixed) && rows.length > 0 && (copyAll || selectedEntryIds.size > 0) && !sameMeal;
 
   const handleCopy = async () => {
     if (inFlight.current || !canCopy) return;
