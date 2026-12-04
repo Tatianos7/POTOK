@@ -123,6 +123,7 @@ try {
   await page.getByText('200 мл',{exact:true}).waitFor({timeout:15000});
   await page.getByText('0,5 порц.',{exact:true}).waitFor({timeout:15000});
   assert.equal(await page.getByRole('button',{name:'Изменить: QA native drink'}).count(),0);
+  await page.getByRole('button',{name:'Меню приёма пищи: обед',exact:true}).click();
   assert.equal(await page.getByRole('button',{name:'Копировать: обед',exact:true}).count(),0);
   await go('/progress/nutrition', null);
   await page.getByText('289 ккал/день',{exact:true}).first().waitFor({timeout:15000});

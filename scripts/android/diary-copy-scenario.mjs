@@ -14,7 +14,9 @@ export async function verifyDiaryCopy({ evaluate, waitFor, go }) {
   await evaluate(`${state}.seed()`);
   await go('/goals');
   await go('/nutrition', { selectedDate: yesterday, mealType: 'breakfast' });
-  assert.equal(await waitFor('copy action visible on yesterday’s breakfast', () =>
+  assert.equal(await waitFor('meal menu visible on yesterday’s breakfast', () =>
+    click('button[aria-label="Меню приёма пищи: завтрак"]')), true);
+  assert.equal(await waitFor('copy action visible in the meal menu', () =>
     click('button[aria-label="Копировать: завтрак"]')), true);
   await waitFor('copy dialog is open', () => text('Копировать весь приём пищи'));
   const all = 'input[type="checkbox"][aria-label="Копировать весь приём пищи"]';
