@@ -89,7 +89,7 @@ export async function saveRecipeAnalyzerCapture(input: AnalyzerCapture) {
       grams: item.quantity_g ?? item.gramsEquivalent ?? item.amountGrams,
       quantity: item.originalAmount ?? item.quantity ?? item.amount,
       unit: item.unit || 'g',
-      display_amount: item.originalAmount != null ? String(item.originalAmount) : item.displayAmount ?? item.amountText ?? null,
+      display_amount: item.displayAmount ?? (item.originalAmount != null ? String(item.originalAmount) : null),
       display_unit: item.originalUnit ?? item.displayUnit ?? null,
       calories: item.calories, proteins: item.proteins, fats: item.fats, carbs: item.carbs,
     })),

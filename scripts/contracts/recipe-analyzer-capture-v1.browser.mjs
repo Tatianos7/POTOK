@@ -32,10 +32,20 @@ try {
     const headers={'access-control-allow-origin':origin.origin,'access-control-allow-headers':'*','access-control-allow-methods':'GET,POST,OPTIONS','access-control-expose-headers':'content-range'};
     if (url.hostname!==host) return route.abort();
     if (req.method()==='OPTIONS') return route.fulfill({status:204,headers});
-    if (table==='foods' && req.method()==='GET') return route.fulfill({headers:{...headers,'content-range':'0-0/1'},json:[{
-      id:firstIngredient.canonical_food_id,canonical_food_id:firstIngredient.canonical_food_id,source:'core',name:'Яблоко',
-      normalized_name:'яблоко',calories:75.5,protein:2,fat:3,carbs:4,fiber:0.5,is_searchable:true,needs_review:false,
-    }]});
+    if (table==='foods' && req.method()==='GET') {
+      const qaFoods = [
+        {id:firstIngredient.canonical_food_id,name:'Яблоко',calories:75.5,protein:2,fat:3,carbs:4,fiber:0.5},
+        {id:'00000000-9000-4000-8000-100000000031',name:'Говядина',calories:0,protein:0,fat:0,carbs:0},
+        {id:'00000000-9000-4000-8000-100000000032',name:'Говядина постная',calories:158,protein:22.2,fat:7.1,carbs:0},
+        {id:'00000000-9000-4000-8000-100000000033',name:'Яйцо куриное',calories:143,protein:12.5,fat:9.5,carbs:0.7},
+        {id:'00000000-9000-4000-8000-100000000034',name:'Морковь',calories:35,protein:1.3,fat:0.1,carbs:6.9},
+        {id:'00000000-9000-4000-8000-100000000035',name:'Масло подсолнечное',calories:900,protein:0,fat:99.9,carbs:0},
+        {id:'00000000-9000-4000-8000-100000000036',name:'Майонез Лёгкий',calories:299,protein:0.3,fat:30,carbs:5.2},
+      ].map(f=>({...f,canonical_food_id:f.id,source:'core',normalized_name:f.name.toLowerCase(),is_searchable:true,needs_review:false}));
+      const exact = url.searchParams.get('normalized_name');
+      const data = exact?.startsWith('eq.') ? qaFoods.filter(f=>f.normalized_name===exact.slice(3)) : qaFoods;
+      return route.fulfill({headers:{...headers,'content-range':data.length ? `0-${data.length-1}/${data.length}` : '*/0'},json:data});
+    }
     if (table==='food_aliases' && req.method()==='GET') return route.fulfill({headers:{...headers,'content-range':'*/0'},json:[]});
     if (table==='food_diary_entries' && req.method()==='GET') {
       const filters=url.searchParams.getAll('date');
@@ -89,6 +99,26 @@ try {
   await page.getByText('80 кг',{exact:true}).waitFor({timeout:15000});
   await go('/nutrition/recipe-analyzer',{selectedDate:day,mealType:'lunch'});
   await page.getByPlaceholder('Введите название рецепта').fill('Новый рецепт QA');
+  const analyze = async (ingredients) => {
+    await page.locator('textarea').fill(ingredients);
+    await page.getByRole('button',{name:'Анализировать',exact:true}).click();
+  };
+  await analyze('250 г. Говядины, 1 ложка майонеза, 2 шт куриных яйца, 1 морковь. 15 мл масла растительного');
+  await page.getByText('Расчёт неполный.',{exact:false}).waitFor();
+  assert.equal(await page.locator('[data-testid^="recipe-ingredient-quantity-"]').count(),5);
+  assert.match(await page.getByTestId('recipe-ingredient-quantity-4').innerText(),/15 мл/);
+  assert.equal(await page.getByRole('button',{name:'СОХРАНИТЬ В ДНЕВНИК',exact:true}).isEnabled(),false);
+  assert.equal(await page.getByLabel('Итог рецепта').count(),0);
+  await page.getByText(/нет подтверждённых КБЖУ/).waitFor();
+  await page.getByText(/чайная или столовая ложка/).waitFor();
+  await analyze('250 г говядина постная; 15 г майонез лёгкий; 2 шт куриных яйца; 1 морковь; 15 мл масла подсолнечного');
+  await page.getByLabel('Итог рецепта').getByText('739,65 ккал',{exact:true}).waitFor();
+  assert.match(await page.getByTestId('recipe-ingredient-quantity-4').innerText(),/15 мл/);
+  assert.match(await page.getByTestId('recipe-ingredient-quantity-4').innerText(),/вес оценён/);
+  assert.equal(await page.getByRole('button',{name:'СОХРАНИТЬ В ДНЕВНИК',exact:true}).isEnabled(),true);
+  await page.locator('textarea').fill('200 г морковь');
+  assert.equal(await page.getByRole('button',{name:'СОХРАНИТЬ В ДНЕВНИК',exact:true}).isEnabled(),false);
+
   await page.locator('textarea').fill('100 г яблоко');
   await page.getByRole('button',{name:'Анализировать',exact:true}).click();
   await page.getByText('яблоко',{exact:true}).first().waitFor({timeout:15000});

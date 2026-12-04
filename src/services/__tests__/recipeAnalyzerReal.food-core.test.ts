@@ -417,3 +417,47 @@ test('recipe parser keeps example piece-style ingredients analyzable', async () 
     (foodService as any).search = originalSearch;
   }
 });
+
+test('screenshot input yields five separate rows with honest quantities and no invented conversions', () => {
+  const input = '250 г. Говядины, 1 ложка майонеза, 2 шт куриных яйца, 1 морковь. 15 мл масла растительного';
+  const parsed = parseRecipeText(input);
+  assert.deepEqual(parsed.map(i => [i.name,i.amountText,i.quantity_g]), [
+    ['говядина','250 г',250], ['майонез','1 ложка',0], ['яйцо куриное','2 шт',110],
+    ['морковь','1 шт',60], ['масло растительное','15 мл',13.5],
+  ]);
+  assert.match(parsed[1].unitConversionWarning ?? '', /чайная или столовая/);
+  assert.deepEqual(parsed.filter(i => i.weightIsEstimate).map(i => i.name), ['яйцо куриное','морковь','масло растительное']);
+});
+
+test('decimal commas, fractions, teaspoon punctuation, name-first after full stops and qualified names', () => {
+  const parsed = parseRecipeText('1,5 ч. л. масла оливкового; 200 г творога 5%; вода 0,5 л; ½ ст.л. масла подсолнечного. Морковь 100 г');
+  assert.deepEqual(parsed.map(i => [i.name,i.amountText,i.quantity_g]), [
+    ['масло оливковое','1,5 ч. л.',6.75], ['творог 5%','200 г',200],
+    ['вода','0,5 л',500], ['масло подсолнечное','½ ст.л.',6.75], ['Морковь','100 г',100],
+  ]);
+  for (const bad of ['150 мл молока','1 ч. л. соли','2 шт лука порея','-10 г говядины','1/0 г соли','2 г яблоко 3 г банан']) {
+    assert.ok(parseRecipeText(bad)[0].unitConversionWarning, bad);
+    assert.equal(parseRecipeText(bad)[0].quantity_g,0,bad);
+  }
+  assert.equal(parseRecipeText('250 г. говядина')[0].name, 'говядина');
+  assert.equal(parseRecipeText('0,5кг яблока')[0].quantity_g, 500);
+});
+
+test('zero-macro catalog placeholders are not accepted while legitimate zero water stays valid', async () => {
+  const invalidBeef={...FOOD_CORE[4],calories:0,protein:0,fat:0,carbs:0};
+  const realBeef={...FOOD_CORE[4],id:'88888888-8888-4888-8888-888888888888',canonical_food_id:'88888888-8888-4888-8888-888888888888',name:'Говядина постная',normalized_name:'говядина постная',aliases:[]};
+  const old=foodService.search;
+  foodService.search=async () => [invalidBeef,realBeef] as any;
+  try {
+    const rows=await analyzeReal('250 г говядины; 100 мл воды; 40 г говядина постная', {
+      resolve: async (name) => resolveExactFoodCandidates(name,[invalidBeef,realBeef,FOOD_CORE[2]] as any),
+    });
+    assert.equal(rows[0].resolution_reason,'invalid_nutrition');
+    assert.equal(rows[0].canonical_food_id,null);
+    assert.deepEqual(rows[0].candidate_food_names,['Говядина постная']);
+    assert.equal(rows[1].resolution_status,'resolved');
+    assert.equal(rows[1].calories,0);
+    assert.equal(rows[2].calories,187*0.4);
+    assert.equal(calcTotals(rows).total.weight,140);
+  } finally { foodService.search=old; }
+});
