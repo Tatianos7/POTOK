@@ -16,8 +16,10 @@ const { PGlite } = await import(moduleAt('POTOK_PGLITE_MODULE'));
 const { default: runtime } = await import(moduleAt('POTOK_CHROMIUM_MODULE'));
 const db = await PGlite.create();
 const browser = await chromium.launch({ executablePath: await runtime.executablePath(), args: runtime.args });
-const host = 'ozidryfvhkcbtpnulakq.supabase.co';
+const pilot = process.env.POTOK_TEST_WEB_PILOT === 'true';
+const host = pilot ? 'dtsdnhbcwpbfrhcazqkb.supabase.co' : 'ozidryfvhkcbtpnulakq.supabase.co';
 const owner = '0bdf0804-0bdf-4080-a0bf-08040bdf0804';
+const other = '0bdf0804-0bdf-4080-a0bf-08040bdf0805';
 const todayParts = Object.fromEntries(new Intl.DateTimeFormat('en-CA',
   {timeZone:'Europe/Moscow',year:'numeric', month:'2-digit', day:'2-digit'}).formatToParts(new Date()).map(x=>[x.type,x.value]));
 const day = `${todayParts.year}-${todayParts.month}-${todayParts.day}`;
@@ -33,12 +35,20 @@ try {
 
     create function auth.uid() returns uuid language sql stable
     as $$select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid$$;
-    insert into auth.users values ('${owner}');`);
+    insert into auth.users values ('${owner}'), ('${other}');`);
   await db.exec(gramLedgerFixture);
-  await db.exec(await readFile(new URL('../../supabase/migration_drafts/20261203_native_manual_food_diary_v1.sql', import.meta.url), 'utf8'));
-  await db.exec(await readFile(new URL('../../supabase/migration_drafts/20261204_native_manual_diary_progress_v1.sql', import.meta.url), 'utf8'));
-  await db.exec(await readFile(new URL('../../supabase/migration_drafts/20261204_native_manual_food_diary_copy_v1.sql', import.meta.url), 'utf8'));
-  await db.exec(await readFile(new URL('../../supabase/migration_drafts/20261204_mixed_food_diary_copy_v1.sql', import.meta.url), 'utf8'));
+  if (pilot) {
+    for (const migration of ['20261204_native_diary_reader_only_v1.sql','20261204_native_diary_web_pilot_v1.sql']) {
+      await db.exec(await readFile(new URL('../../supabase/migration_drafts/' + migration, import.meta.url), 'utf8'));
+    }
+    await db.exec(`insert into potok_native_manual_v1.web_pilot(user_id) values ('${owner}');`);
+    await assert.rejects(db.exec(`insert into potok_native_manual_v1.web_pilot(user_id) values ('${other}');`), {code:'23505'});
+  } else {
+    await db.exec(await readFile(new URL('../../supabase/migration_drafts/20261203_native_manual_food_diary_v1.sql', import.meta.url), 'utf8'));
+    await db.exec(await readFile(new URL('../../supabase/migration_drafts/20261204_native_manual_diary_progress_v1.sql', import.meta.url), 'utf8'));
+    await db.exec(await readFile(new URL('../../supabase/migration_drafts/20261204_native_manual_food_diary_copy_v1.sql', import.meta.url), 'utf8'));
+    await db.exec(await readFile(new URL('../../supabase/migration_drafts/20261204_mixed_food_diary_copy_v1.sql', import.meta.url), 'utf8'));
+  }
   const writeGram = (row) => db.query(
     'insert into public.food_diary_entries(id,user_id,date,meal_type,canonical_food_id,product_name,weight,calories,protein,fat,carbs,fiber,display_unit,display_amount,base_unit) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)',
     [row.id,row.user_id,row.date,row.meal_type,row.canonical_food_id,row.product_name,row.weight,row.calories,row.protein,row.fat,row.carbs,row.fiber,row.display_unit,row.display_amount,row.base_unit],
@@ -48,6 +58,7 @@ try {
   await db.exec(`set role authenticated; set request.jwt.claim.sub = '${owner}'`);
   const page = await browser.newPage({ viewport: { width: 360, height: 800 }, timezoneId: 'Europe/Moscow' });
   const sql = {
+    native_manual_diary_web_pilot_access_v1: ['select public.native_manual_diary_web_pilot_access_v1() as data', () => []],
     copy_mixed_food_diary_v1: ['select public.copy_mixed_food_diary_v1($1::date,$2::text,$3::date,$4::text,$5::uuid[],$6::text[],$7::uuid[],$8::text[],$9::text) as data',
       p => [p.p_source_day,p.p_source_meal_type,p.p_target_day,p.p_target_meal_type,p.p_gram_source_ids,p.p_gram_expected_amounts,p.p_native_source_ids,p.p_native_expected_amounts,p.p_time_zone]],
     copy_native_manual_food_diary_v1: ['select public.copy_native_manual_food_diary_v1($1::date,$2::text,$3::date,$4::text,$5::uuid[],$6::text[],$7::text) as data',
@@ -105,7 +116,7 @@ try {
       const request = new Request(input, init);
       const url = new URL(request.url);
       if (url.hostname === ${JSON.stringify(host)} &&
-          ((url.pathname.startsWith('/rest/v1/rpc/') && /_native_manual_(food_diary|diary_progress)|copy_mixed_food_diary/.test(url.pathname)) ||
+          ((url.pathname.startsWith('/rest/v1/rpc/') && /_native_manual_(food_diary|diary_progress)|copy_mixed_food_diary|native_manual_diary_web_pilot_access/.test(url.pathname)) ||
            (url.pathname === '/rest/v1/food_diary_entries' && request.method === 'GET'))) return network(input, init);
       return regular(input, init);
     };
@@ -213,5 +224,32 @@ try {
     [['0.500','40.000'],['150.000','113.250']]);
   const gramCopy=(await db.query("select weight::text,calories::text from public.food_diary_entries where meal_type='snack'")).rows;
   assert.deepEqual(gramCopy,[{weight:'150.00',calories:'100.00'}]);
+  if (pilot) {
+    await db.exec(`reset role; set role authenticated; set request.jwt.claim.sub = '${other}';`);
+    assert.equal((await db.query('select public.native_manual_diary_web_pilot_access_v1() as a')).rows[0].a,false);
+    assert.deepEqual((await db.query('select public.read_native_manual_food_diary_day_v1($1::date) as data',[day])).rows[0].data,[]);
+    const actions = [
+      ['save_native_manual_food_diary_v1', "'00000000-1000-4000-8000-100000000088','00000000-1000-4000-8000-100000000089',current_date,'lunch','Not allowed','PER_100_ML','ml','1','{}',null,'UTC'"],
+      ['mutate_native_manual_food_diary_v1', "current_date,'00000000-1000-4000-8000-100000000089','1','2'"],
+      ['copy_native_manual_food_diary_v1', "current_date,'lunch',current_date,'dinner',array[]::uuid[],array[]::text[],'UTC'"],
+      ['copy_mixed_food_diary_v1', "current_date,'lunch',current_date,'dinner',array[]::uuid[],array[]::text[],array[]::uuid[],array[]::text[],'UTC'"],
+    ];
+    for (const [fn,args] of actions) {
+      await assert.rejects(db.query(`select public.${fn}(${args})`), {code:'42501',message:'native_diary_pilot_unavailable'});
+    }
+    await db.exec('reset role; set role anon;');
+    await assert.rejects(db.query('select public.native_manual_diary_web_pilot_access_v1()'),{code:'42501'});
+    await db.exec(`reset role; delete from potok_native_manual_v1.web_pilot; set role authenticated; set request.jwt.claim.sub = '${owner}';`);
+    assert.equal((await db.query('select public.native_manual_diary_web_pilot_access_v1() as a')).rows[0].a,false);
+    await assert.rejects(db.query(`select public.${actions[0][0]}(${actions[0][1]})`), {code:'42501'});
+    assert.deepEqual((await db.query('select public.read_native_manual_food_diary_day_v1($1::date) as data',[day])).rows[0].data,snapshot);
+    let statusSeen = page.waitForResponse(r => r.url().endsWith('/rpc/native_manual_diary_web_pilot_access_v1') && r.request().method()==='POST');
+    await page.reload();
+    await go('/nutrition/create-custom-product', { selectedDate: day, mealType: 'lunch' });
+    assert.equal(await (await statusSeen).json(),false);
+    await page.getByPlaceholder('Введите название продукта').waitFor();
+    assert.equal(await page.getByLabel('Основа КБЖУ').count(),0);
+    console.log('PASS: one approved account, denied writes for other accounts and after pause, retained totals and no new controls after pause');
+  }
   console.log('PASS: mobile UI → disposable database → retry, reload, edit, delete, and atomic copy and replay, mixed day totals and Progress');
 } finally { await browser.close(); await db.close(); }

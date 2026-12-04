@@ -39,6 +39,7 @@ import {
   nativeManualDiaryReadEnabled, nativeManualDiaryCompatReaderEnabled, readNativeManualDiaryDay,
   nativeManualFoodCopyStagingEnabled, nativeManualFoodStagingTransport,
 } from '../services/nativeManualFoodStaging';
+import { useNativeManualDiaryPilot } from '../hooks/useNativeManualDiaryPilot';
 import { copyMixedFoodDiaryV1, mixedFoodDiaryCopyStagingEnabled } from '../services/mixedFoodDiaryCopyV1';
 import { copyNativeManualFoodDiaryV1, NativeManualCopyError } from '../services/nativeManualFoodCopyV1';
 import { summarizeDiaryWithNativeRowsV1, type NativeManualDiaryRowV1 } from '../services/nativeManualFoodDiaryV1';
@@ -49,6 +50,10 @@ const FoodDiary = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { user } = useAuth();
+  const pilot = useNativeManualDiaryPilot(user?.id);
+  const nativeWriteEnabled = nativeManualFoodStagingEnabled || pilot;
+  const nativeCopyEnabled = nativeManualFoodCopyStagingEnabled || pilot;
+  const mixedCopyEnabled = mixedFoodDiaryCopyStagingEnabled || pilot;
   // Получаем сегодняшнюю дату в локальном времени (не UTC)
   const getTodayDate = () => getLocalDayKey();
   const [selectedDate, setSelectedDate] = useState(() =>
@@ -243,7 +248,7 @@ const FoodDiary = () => {
     try {
       const owner = user.id;
       const [state, nativeRows] = await Promise.all([
-        uiRuntimeAdapter.getFoodDiaryState(owner, selectedDate, { fresh: mixedFoodDiaryCopyStagingEnabled || nativeManualDiaryCompatReaderEnabled }),
+        uiRuntimeAdapter.getFoodDiaryState(owner, selectedDate, { fresh: mixedCopyEnabled || nativeManualDiaryCompatReaderEnabled }),
         nativeManualDiaryReadEnabled
           ? Promise.resolve().then(() => readNativeManualDiaryDay(owner, selectedDate)).catch(() => null)
           : Promise.resolve([]),
@@ -297,7 +302,7 @@ const FoodDiary = () => {
         setIsLoading(false);
       }
     }
-  }, [selectedDate, user?.id]);
+  }, [selectedDate, user?.id, mixedCopyEnabled]);
 
   // Load meals for selected date (приоритет localStorage для мгновенного отображения)
   useEffect(() => {
@@ -379,8 +384,8 @@ const FoodDiary = () => {
   const closeNative = () => { setNativeEditing(null); void reloadMeals({ silent: true }); };
   const submitNative = async (row: NativeManualDiaryRowV1, amount: string | null) => {
     const owner = user?.id;
-    if (!owner || row.snapshot.ownerId !== owner || row.date !== selectedDate || !nativeManualFoodStagingEnabled) return;
-    const client = nativeManualFoodStagingClient(owner);
+    if (!owner || row.snapshot.ownerId !== owner || row.date !== selectedDate || !nativeWriteEnabled) return;
+    const client = nativeManualFoodStagingClient(owner, pilot);
     if (amount === null) await client.remove(row); else await client.changeAmount(row, amount);
     if (activeNativeScope.current.owner === owner && activeNativeScope.current.day === row.date) {
       setNativeEditing(null);
@@ -1144,7 +1149,7 @@ const FoodDiary = () => {
     const hasEntries = mealEntries.length > 0 || nativeEntries.length > 0;
     const hasNative = nativeEntries.length > 0;
     const mixed = hasNative && mealEntries.length > 0;
-    const canCopyMeal = hasEntries && (mixed ? mixedFoodDiaryCopyStagingEnabled : !hasNative || nativeManualFoodCopyStagingEnabled);
+    const canCopyMeal = hasEntries && (mixed ? mixedCopyEnabled : !hasNative || nativeCopyEnabled);
     return (
       <div className="border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 overflow-visible">
         <div className="relative flex items-center py-3 border-b border-gray-200 dark:border-gray-700">
@@ -1316,9 +1321,9 @@ const FoodDiary = () => {
           >
             <div className="space-y-2">
               {nativeEntries.map((row) => {
-                const NativeRow = nativeManualFoodStagingEnabled ? 'button' : 'div';
+                const NativeRow = nativeWriteEnabled ? 'button' : 'div';
                 return <NativeRow key={'native-' + row.id}
-                  {...(nativeManualFoodStagingEnabled
+                  {...(nativeWriteEnabled
                     ? { type: 'button' as const, onClick: () => setNativeEditing(row), 'aria-label': `Изменить: ${row.name}` }
                     : {})}
                   className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm dark:text-white">
@@ -1928,7 +1933,7 @@ const FoodDiary = () => {
         />
       )}
 
-      {nativeManualFoodStagingEnabled && nativeEditing && nativeEditing.snapshot.ownerId === user.id && nativeEditing.date === selectedDate && (
+      {nativeWriteEnabled && nativeEditing && nativeEditing.snapshot.ownerId === user.id && nativeEditing.date === selectedDate && (
         <NativeManualDiaryEditor key={nativeEditing.id} row={nativeEditing}
           onChange={(amount) => submitNative(nativeEditing, amount)}
           onDelete={() => submitNative(nativeEditing, null)} onClose={closeNative} />
@@ -1955,12 +1960,12 @@ const FoodDiary = () => {
           sourceMealType={copyingMeal.type}
           entries={copyingMeal.entries}
           nativeEntries={copyingMeal.nativeEntries}
-          allowMixed={mixedFoodDiaryCopyStagingEnabled}
+          allowMixed={mixedCopyEnabled}
           onCopy={async (targetDate, targetMealType, selectedEntryIds) => {
             const owner = user.id;
             if (copyingMeal.nativeEntries.length && copyingMeal.entries.length) {
-              if (!mixedFoodDiaryCopyStagingEnabled) throw new NativeManualCopyError('mixed_source');
-              await copyMixedFoodDiaryV1(nativeManualFoodStagingTransport(owner), owner, {
+              if (!mixedCopyEnabled) throw new NativeManualCopyError('mixed_source');
+              await copyMixedFoodDiaryV1(nativeManualFoodStagingTransport(owner, pilot), owner, {
                 sourceDate: copyingMeal.date, sourceMeal: copyingMeal.type, targetDate, targetMeal: targetMealType,
                 gramEntries: copyingMeal.entries, nativeEntries: copyingMeal.nativeEntries, selectedKeys: selectedEntryIds,
               });
@@ -1968,11 +1973,11 @@ const FoodDiary = () => {
               // destination cache with a complete server snapshot before showing it.
               await mealService.getFoodDiaryByDate(owner, targetDate, { strict: true });
             } else if (copyingMeal.nativeEntries.length) {
-              if (!nativeManualFoodCopyStagingEnabled) throw new NativeManualCopyError('invalid');
+              if (!nativeCopyEnabled) throw new NativeManualCopyError('invalid');
               const ids = new Set(selectedEntryIds);
               const rows = copyingMeal.nativeEntries.filter((row) => ids.has(row.id));
               if (rows.length !== ids.size) throw new NativeManualCopyError('source_changed');
-              await copyNativeManualFoodDiaryV1(nativeManualFoodStagingTransport(owner), owner, {
+              await copyNativeManualFoodDiaryV1(nativeManualFoodStagingTransport(owner, pilot), owner, {
                 sourceDate: copyingMeal.date, sourceMealType: copyingMeal.type, targetDate, targetMealType, rows,
               });
             } else {
