@@ -106,23 +106,30 @@ const CopyMealModal = ({ onClose, onCopy, sourceDate, sourceMealType, entries, n
   const futureRows=forwardEntries.map(row=>({id:`f:${row.id}`,forwardKey:`f:${row.id}`,name:row.name,
     amount:`${formatNativeDiaryNumber(String(row.amount))} ${row.unit}`,calories:String(row.calories),
     protein:String(row.protein),fat:String(row.fat),carbs:String(row.carbs),note:null}));
-  const [forward,setForward]=useState(futureRows.length>0);
-  const [futureDate,setFutureDate]=useState(minForward);
-  const [days,setDays]=useState<string[]>([]);
-  const rows=forward ? [...gramRows,...nativeRows,...futureRows] : [...gramRows,...nativeRows];
-  const [selectedDate, setSelectedDate] = useState(todayStr);
+  const futureOnly = futureRows.length > 0;
+  const minDate = futureOnly ? minForward : minDateStr;
+  const maxDate = onForwardCopy ? '9999-12-31' : todayStr;
+  const [days, setDays] = useState<string[]>([]);
+  const [selectedDate, setSelectedDate] = useState(futureOnly ? minForward : todayStr);
+  const forward = days.length > 0 || selectedDate > todayStr || futureOnly;
+  const rows = forward ? [...gramRows, ...nativeRows, ...futureRows] : [...gramRows, ...nativeRows];
   const [selectedMealType, setSelectedMealType] = useState<DiaryMealType>(sourceMealType);
   const [copyAll, setCopyAll] = useState(true);
-  const [selectedEntryIds, setSelectedEntryIds] = useState(() => new Set(rows.map((entry) => entry.id)));
+  const [selectedEntryIds, setSelectedEntryIds] = useState(() => new Set([...gramRows, ...nativeRows, ...futureRows].map((entry) => entry.id)));
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const inFlight = useRef(false);
-  const sameMeal = !forward && sourceDate === selectedDate && sourceMealType === selectedMealType;
-  const validDay = (day:string) => isFreeDiaryDate(day) && day>=minForward &&
-    (day!==sourceDate || selectedMealType!==sourceMealType);
-  const targets=days.length?days.slice().sort():validDay(futureDate)?[futureDate]:[];
-  const selection=rows.filter(row=>copyAll || selectedEntryIds.has(row.id));
-  const canCopy=selection.length>0 && (forward ? !!onForwardCopy && targets.length>0 && targets.every(validDay) : (!mixed || allowMixed) && !sameMeal);
+  const sameMeal = sourceDate === selectedDate && sourceMealType === selectedMealType;
+  const validDate = (date: string) => isFreeDiaryDate(date) && date >= minDate && date <= maxDate;
+  const targets = [...new Set([...days, ...(selectedDate ? [selectedDate] : [])])].sort();
+  const validFutureTargets = targets.length > 0 && targets.length <= freeDiaryMaxCopyDays &&
+    targets.every(date => validDate(date) && date >= minForward &&
+      (date !== sourceDate || selectedMealType !== sourceMealType));
+  const mixingDates = days.length > 0 && selectedDate !== '' && selectedDate < minForward;
+  const selection = rows.filter(row => copyAll || selectedEntryIds.has(row.id));
+  const canCopy = selection.length > 0 && (forward
+    ? !!onForwardCopy && validFutureTargets
+    : validDate(selectedDate) && (!mixed || allowMixed) && !sameMeal);
 
   const handleCopy = async () => {
     if (inFlight.current || !canCopy) return;
@@ -152,12 +159,10 @@ const CopyMealModal = ({ onClose, onCopy, sourceDate, sourceMealType, entries, n
     });
   };
 
-  const handleDateChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const newDate = e.target.value;
-    if (isFreeDiaryDate(newDate) && newDate >= minDateStr && newDate <= todayStr) {
-      setError(null);
-      setSelectedDate(newDate);
-    }
+  const handleDateChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    setError(null);
+    const date = event.target.value;
+    if (date === '' || validDate(date)) setSelectedDate(date);
   };
 
   return (
@@ -180,34 +185,36 @@ const CopyMealModal = ({ onClose, onCopy, sourceDate, sourceMealType, entries, n
 
         {/* Content */}
         <div className="p-4 space-y-6">
-          {onForwardCopy && <label className="flex items-center gap-2 text-sm font-medium">
-            <input type="checkbox" checked={forward} disabled={isSaving || futureRows.length>0}
-              onChange={event=>{setError(null);setForward(event.target.checked);}} />На будущие даты
-          </label>}
-          {forward ? <div className="space-y-2">
-            <label htmlFor="copy-future-date" className="block text-sm font-medium">Выберите будущую дату</label>
-            <div className="flex flex-wrap gap-2">
-              <input id="copy-future-date" type="date" min={minForward} max="9999-12-31" value={futureDate}
-                disabled={isSaving} onChange={e=>{setError(null);setFutureDate(e.target.value);}}
-                className="min-w-0 flex-1 rounded-lg border p-2 dark:bg-gray-700" />
-              <button type="button" className="rounded-lg border px-2 text-sm disabled:opacity-50"
-                disabled={isSaving || !validDay(futureDate) || days.includes(futureDate) || days.length>=freeDiaryMaxCopyDays}
-                onClick={()=>setDays(previous=>[...previous,futureDate])}>Добавить дату</button>
-            </div>
-            {days.length>0 && <ul aria-label="Выбранные даты" className="flex flex-wrap gap-2">
-              {days.slice().sort().map(day=><li key={day}><button type="button" disabled={isSaving}
-                aria-label={`Убрать дату ${day}`} className="rounded-lg border px-2 py-1 text-sm"
-                onClick={()=>setDays(previous=>previous.filter(value=>value!==day))}>{day.split('-').reverse().join('.')} ×</button></li>)}
-            </ul>}
-            <p className="text-xs text-gray-500 dark:text-gray-400">Можно выбрать любую будущую дату. Для нескольких дней добавьте каждую дату в список.</p>
-            <p className="text-sm font-medium">Дат для копирования: {targets.length}</p>
-          </div> : <div>
-            <label htmlFor="copy-day" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Выберите дату</label>
+          <div className="space-y-2">
+            <label htmlFor="copy-day" className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+              Выберите дату
+            </label>
             <input id="copy-day" type="date" value={selectedDate} disabled={isSaving}
-              onChange={handleDateChange} min={minDateStr} max={todayStr}
-              className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white" />
-            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{copyNative ? 'Сегодня или один из 14 предыдущих дней' : 'Сегодня'}</p>
-          </div>}
+              onChange={handleDateChange} min={minDate} max={maxDate}
+              className="w-full rounded-lg border border-gray-300 bg-white px-4 py-2 text-gray-900 dark:border-gray-600 dark:bg-gray-700 dark:text-white" />
+            {onForwardCopy && selectedDate >= minForward && days.length < freeDiaryMaxCopyDays - 1 && (
+              <button type="button" className="rounded-lg border border-gray-300 px-3 py-2 text-sm disabled:opacity-50"
+                disabled={isSaving || sameMeal}
+                onClick={() => {
+                  setError(null);
+                  setDays(previous => [...new Set([...previous, selectedDate])]);
+                  setSelectedDate('');
+                }}>Добавить ещё дату</button>
+            )}
+            {days.length > 0 && <ul aria-label="Выбранные даты" className="flex flex-wrap gap-2">
+              {days.slice().sort().map(date => <li key={date}>
+                <button type="button" disabled={isSaving} aria-label={`Убрать дату ${date}`}
+                  className="rounded-lg border border-gray-300 px-2 py-1 text-sm"
+                  onClick={() => { setError(null); setDays(previous => previous.filter(value => value !== date)); }}>
+                  {date.split('-').reverse().join('.')} ×
+                </button>
+              </li>)}
+            </ul>}
+            {mixingDates && <p className="text-sm text-red-600 dark:text-red-400">
+              Для копирования на сегодня или в прошлое уберите из списка будущие даты.
+            </p>}
+            {days.length > 0 && validFutureTargets && <p className="text-sm font-medium">Дат для копирования: {targets.length}</p>}
+          </div>
 
           {/* Выбор приёма пищи */}
           <div>

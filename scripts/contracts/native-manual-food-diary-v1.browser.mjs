@@ -250,15 +250,26 @@ try {
     await expectText(page.getByLabel('Итого за день'),'607');
     await openCopyMenu();
     const modal=page.getByRole('dialog');
-    await modal.getByLabel('На будущие даты').check();
-    const date1=later(day,1), date2=later(day,45);
-    for(const date of [date1,date2]) {
-      await modal.getByLabel('Выберите будущую дату').fill(date);
-      await modal.getByRole('button',{name:'Добавить дату',exact:true}).click();
-    }
-    assert.equal(await modal.getByLabel('Выбранные даты').getByRole('listitem').count(),2);
+    assert.equal(await modal.getByRole('checkbox',{name:'На будущие даты',exact:true}).count(),0);
+    const date1=later(day,1), date2=later(day,45), dateSingle=later(day,5);
+    const calendar=modal.getByLabel('Выберите дату',{exact:true});
+    assert.equal(await modal.locator('input[type=date]').count(),1);
+    assert.equal(await calendar.getAttribute('max'),'9999-12-31');
+    await calendar.fill(dateSingle);
     const submit=()=>modal.getByRole('button',{name:'Копировать',exact:true}).click();
+    // A single future date needs neither a checkbox nor the add-date button.
     await submit(); await modal.getByRole('alert').waitFor(); await submit();
+    await expectText(page.getByLabel('Итого за день'),'253');
+    const one=(await db.query('select public.read_free_diary_forward_day_v1($1::date) as data',[dateSingle])).rows[0].data;
+    assert.equal(one.length,3);
+    await go('/nutrition',{selectedDate:day,mealType:'lunch'});
+    await expectText(page.getByLabel('Итого за день'),'607');
+    await openCopyMenu();
+    await calendar.fill(date1);
+    await modal.getByRole('button',{name:'Добавить ещё дату',exact:true}).click();
+    await calendar.fill(date2);
+    await expectText(modal.getByText('Дат для копирования:',{exact:false}),'2');
+    await submit();
     await expectText(page.getByLabel('Итого за день'),'253');
     for (const label of ['150 мл · 113,25 ккал','0,5 порц. · 40 ккал','150 г · 100 ккал']) {
       await page.getByText(label,{exact:true}).waitFor();
