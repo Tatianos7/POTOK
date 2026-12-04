@@ -1,5 +1,5 @@
 import { supabase } from '../lib/supabaseClient';
-import { createNativeManualFoodDiaryV1 } from './nativeManualFoodDiaryV1';
+import { createNativeManualFoodDiaryV1, type NativeManualDiaryTransportV1 } from './nativeManualFoodDiaryV1';
 
 export function isNativeManualFoodStaging(flag: unknown, backend: unknown): boolean {
   return flag === 'true' && backend === 'https://ozidryfvhkcbtpnulakq.supabase.co';
@@ -11,10 +11,18 @@ export const nativeManualFoodStagingEnabled = isNativeManualFoodStaging(
   env?.VITE_NATIVE_MANUAL_DIARY_STAGING, env?.VITE_SUPABASE_URL,
 );
 
-export function nativeManualFoodStagingClient(ownerId: string) {
+export function isNativeManualFoodCopyStaging(baseEnabled: boolean, flag: unknown): boolean {
+  return baseEnabled && flag === 'true';
+}
+
+export const nativeManualFoodCopyStagingEnabled = isNativeManualFoodCopyStaging(
+  nativeManualFoodStagingEnabled, env?.VITE_NATIVE_MANUAL_COPY_STAGING,
+);
+
+export function nativeManualFoodStagingTransport(ownerId: string): NativeManualDiaryTransportV1 {
   if (!nativeManualFoodStagingEnabled || !supabase) throw new Error('native_diary_unavailable');
   const sb = supabase;
-  return createNativeManualFoodDiaryV1({
+  return {
     async rpc(name, args) {
       const session = await sb.auth.getSession();
       if (session.error || session.data.session?.user.id !== ownerId) {
@@ -22,5 +30,9 @@ export function nativeManualFoodStagingClient(ownerId: string) {
       }
       return sb.rpc(name, args);
     },
-  }, ownerId);
+  };
+}
+
+export function nativeManualFoodStagingClient(ownerId: string) {
+  return createNativeManualFoodDiaryV1(nativeManualFoodStagingTransport(ownerId), ownerId);
 }

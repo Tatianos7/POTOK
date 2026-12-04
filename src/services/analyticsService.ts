@@ -1,3 +1,4 @@
+import { addProgressAmounts, readNativeProgressDays } from './nativeManualDiaryProgressV1';
 import { supabase } from '../lib/supabaseClient';
 import { useAuth } from '../context/AuthContext';
 import type { MeasurementHistory } from './measurementsService';
@@ -143,7 +144,7 @@ export async function getProgressTrends(
     .gte('day', fromDate)
     .lte('day', toDate);
 
-  const [foodRes, workoutDaysRes, measurementResByDay] = await Promise.all([
+  const [foodRes, workoutDaysRes, measurementResByDay, nativeDays] = await Promise.all([
     supabase
       .from('food_diary_entries')
       .select('date, calories, protein, fat, carbs')
@@ -157,6 +158,7 @@ export async function getProgressTrends(
       .gte('date', fromDate)
       .lte('date', toDate),
     measurementByDayPromise,
+    readNativeProgressDays(sessionUserId, fromDate, toDate),
   ]);
 
   if (foodRes.error) throw foodRes.error;
@@ -200,6 +202,14 @@ export async function getProgressTrends(
     existing.carbs = (existing.carbs ?? 0) + Number(row.carbs || 0);
     pointsMap.set(date, existing);
   });
+
+  for (const day of nativeDays) {
+    const existing = pointsMap.get(day.date) ?? { date: day.date };
+    for (const key of ['calories', 'protein', 'fat', 'carbs'] as const) {
+      existing[key] = addProgressAmounts(existing[key] ?? 0, day[key]);
+    }
+    pointsMap.set(day.date, existing);
+  }
 
   (workoutEntries || []).forEach((row: any) => {
     const date = row.workout_day?.date;

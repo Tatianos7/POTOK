@@ -91,6 +91,7 @@ export interface NutritionStats {
   coverage?: {
     included_canonical_count: number;
     included_recipe_snapshot_count: number;
+    included_native_count?: number;
     excluded_fallback_count: number;
     excluded_unresolved_count: number;
   };

@@ -1,6 +1,7 @@
 import { supabase } from '../lib/supabaseClient';
 import { goalService } from './goalService';
 import type { NutritionStats } from '../types/progressDashboard';
+import { addProgressAmounts, readNativeProgressDays, type NativeProgressDay } from './nativeManualDiaryProgressV1';
 
 export type NutritionProgressPeriod = 'day' | 'week' | 'month' | 'year';
 interface NutritionAggregationContext {
@@ -51,6 +52,7 @@ interface ProgressNutritionDeps {
   diaryRepo: NutritionDiaryRepository;
   foodsRepo: NutritionFoodsRepository;
   goalRepo: NutritionGoalRepository;
+  nativeDays?: typeof readNativeProgressDays;
 }
 
 const safeNumber = (value: unknown): number => {
@@ -123,13 +125,14 @@ export function aggregateNutritionProgress(
   foodNamesById: Map<string, string>,
   anchorDate: string,
   period: NutritionProgressPeriod,
-  goalTargets: NutritionGoalTargets | number | null
+  goalTargets: NutritionGoalTargets | number | null,
+  nativeDays: readonly NativeProgressDay[] = [],
 ): NutritionStats {
   return aggregateNutritionProgressForContext(
     rows,
     foodNamesById,
     getAggregationContext(anchorDate, period),
-    normalizeGoalTargets(goalTargets)
+    normalizeGoalTargets(goalTargets), nativeDays,
   );
 }
 
@@ -178,7 +181,8 @@ function aggregateNutritionProgressForContext(
   rows: DiaryNutritionRow[],
   foodNamesById: Map<string, string>,
   context: NutritionAggregationContext,
-  goalTargets: NutritionGoalTargets
+  goalTargets: NutritionGoalTargets,
+  nativeDays: readonly NativeProgressDay[] = [],
 ): NutritionStats {
   let includedCanonicalCount = 0;
   let includedRecipeSnapshotCount = 0;
@@ -238,8 +242,23 @@ function aggregateNutritionProgressForContext(
     { calories: 0, protein: 0, fat: 0, carbs: 0 }
   );
 
+  // Native summaries affect nutrients and coverage, but not rankings by grams.
+  // They are produced from a separate owner-scoped table, not copied from the gram ledger.
+  const nativeDates = new Set<string>();
+  let nativeCount = 0;
+  for (const day of nativeDays) {
+    if (day.date < context.startDate || day.date > context.endDate || nativeDates.has(day.date)) {
+      throw new Error('native_progress_invalid_response');
+    }
+    nativeDates.add(day.date);
+    nativeCount += day.entryCount;
+    for (const key of ['calories', 'protein', 'fat', 'carbs'] as const) {
+      totals[key] = addProgressAmounts(totals[key], day[key]);
+    }
+    dailyCaloriesAccumulator.set(day.date, addProgressAmounts(dailyCaloriesAccumulator.get(day.date) ?? 0, day.calories));
+  }
   const dayCount = context.dayCount;
-  const hasData = includedRows.length > 0;
+  const hasData = includedRows.length > 0 || nativeCount > 0;
   const daysWithData = dailyCaloriesAccumulator.size;
   const coverageRatio = dayCount > 0 ? daysWithData / dayCount : 0;
   const periodTargetCalories =
@@ -334,6 +353,7 @@ function aggregateNutritionProgressForContext(
     coverage: {
       included_canonical_count: includedCanonicalCount,
       included_recipe_snapshot_count: includedRecipeSnapshotCount,
+      ...(nativeCount > 0 ? { included_native_count: nativeCount } : {}),
       excluded_fallback_count: excludedFallbackCount,
       excluded_unresolved_count: excludedUnresolvedCount,
     },
@@ -345,9 +365,10 @@ class ProgressNutritionService {
 
   async getNutritionProgress(userId: string, anchorDate: string, period: NutritionProgressPeriod): Promise<NutritionStats> {
     const context = getAggregationContext(anchorDate, period);
-    const [rows, goal] = await Promise.all([
+    const [rows, goal, nativeDays] = await Promise.all([
       this.deps.diaryRepo.listByUserAndDateRange(userId, context.startDate, context.endDate),
       this.deps.goalRepo.getUserGoal(userId),
+      this.deps.nativeDays?.(userId, context.startDate, context.endDate) ?? [],
     ]);
 
     const canonicalFoodIds = [...new Set(rows.map((row) => row.canonical_food_id).filter((id): id is string => Boolean(id)))];
@@ -356,7 +377,7 @@ class ProgressNutritionService {
 
     const goalTargets = normalizeGoalTargets(goal);
 
-    return aggregateNutritionProgressForContext(rows, foodNamesById, context, goalTargets);
+    return aggregateNutritionProgressForContext(rows, foodNamesById, context, goalTargets, nativeDays);
   }
 
   async getNutritionProgressForRange(userId: string, startDate: string, endDate: string): Promise<NutritionStats> {
@@ -370,9 +391,10 @@ class ProgressNutritionService {
       dayCount,
     };
 
-    const [rows, goal] = await Promise.all([
+    const [rows, goal, nativeDays] = await Promise.all([
       this.deps.diaryRepo.listByUserAndDateRange(userId, startDate, endDate),
       this.deps.goalRepo.getUserGoal(userId),
+      this.deps.nativeDays?.(userId, context.startDate, context.endDate) ?? [],
     ]);
 
     const canonicalFoodIds = [...new Set(rows.map((row) => row.canonical_food_id).filter((id): id is string => Boolean(id)))];
@@ -381,11 +403,12 @@ class ProgressNutritionService {
 
     const goalTargets = normalizeGoalTargets(goal);
 
-    return aggregateNutritionProgressForContext(rows, foodNamesById, context, goalTargets);
+    return aggregateNutritionProgressForContext(rows, foodNamesById, context, goalTargets, nativeDays);
   }
 }
 
 const defaultDeps: ProgressNutritionDeps = {
+  nativeDays: readNativeProgressDays,
   diaryRepo: {
     async listByUserAndDateRange(userId: string, fromDate: string, toDate: string): Promise<DiaryNutritionRow[]> {
       if (!supabase) {

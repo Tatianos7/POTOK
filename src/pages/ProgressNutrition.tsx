@@ -180,6 +180,7 @@ const ProgressNutrition: FC = () => {
     let isMounted = true;
     setLoading(true);
     setError(null);
+    setData(null);
 
     progressNutritionService
       .getNutritionProgress(user.id, anchorDate, period)
@@ -259,7 +260,8 @@ const ProgressNutrition: FC = () => {
   }, [data?.average?.calories, data?.calories?.has_data, period]);
 
   const nutritionRecommendation = useMemo(() => {
-    const topCalorieFoods = [...(data?.topFoods ?? [])]
+    // A weight-ranked list does not include foods without a known gram mass.
+    const topCalorieFoods = [...(data?.coverage?.included_native_count ? [] : data?.topFoods ?? [])]
       .filter((item) => item.total_calories > 0)
       .sort((a, b) => b.total_calories - a.total_calories);
     const calorieDenseFoods = topCalorieFoods.filter((item) => isCalorieDenseFoodName(item.product_name));
@@ -340,6 +342,7 @@ const ProgressNutrition: FC = () => {
     };
   }, [
     data?.calories?.total,
+    data?.coverage?.included_native_count,
     data?.deficit?.is_visible,
     data?.deficit?.value,
     data?.macros,

@@ -17,7 +17,10 @@ const db = await PGlite.create();
 const browser = await chromium.launch({ executablePath: await runtime.executablePath(), args: runtime.args });
 const host = 'ozidryfvhkcbtpnulakq.supabase.co';
 const owner = '0bdf0804-0bdf-4080-a0bf-08040bdf0804';
-const day = '2025-01-15';
+const todayParts = Object.fromEntries(new Intl.DateTimeFormat('en-CA',
+  {timeZone:'Europe/Moscow',year:'numeric', month:'2-digit', day:'2-digit'}).formatToParts(new Date()).map(x=>[x.type,x.value]));
+const day = `${todayParts.year}-${todayParts.month}-${todayParts.day}`;
+const targetDay = new Date(Date.parse(day + 'T00:00:00Z') - 86400000).toISOString().slice(0, 10);
 const legacy = {
   user_id: owner, date: day, id: '00000000-1000-4000-8000-100000000001', meal_type: 'breakfast',
   canonical_food_id: '00000000-1000-4000-8000-100000000002', product_name: 'Старая запись',
@@ -26,13 +29,19 @@ const legacy = {
 try {
   await db.exec(`create role anon; create role authenticated; create role service_role;
     create schema auth; create table auth.users(id uuid primary key);
+    create table public.food_diary_entries(user_id uuid not null, date date not null, meal_type text not null);
     create function auth.uid() returns uuid language sql stable
     as $$select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid$$;
     insert into auth.users values ('${owner}');`);
   await db.exec(await readFile(new URL('../../supabase/migration_drafts/20261203_native_manual_food_diary_v1.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../../supabase/migration_drafts/20261204_native_manual_diary_progress_v1.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../../supabase/migration_drafts/20261204_native_manual_food_diary_copy_v1.sql', import.meta.url), 'utf8'));
   await db.exec(`set role authenticated; set request.jwt.claim.sub = '${owner}'`);
   const page = await browser.newPage({ viewport: { width: 360, height: 800 }, timezoneId: 'Europe/Moscow' });
   const sql = {
+    copy_native_manual_food_diary_v1: ['select public.copy_native_manual_food_diary_v1($1::date,$2::text,$3::date,$4::text,$5::uuid[],$6::text[],$7::text) as data',
+      p => [p.p_source_day,p.p_source_meal_type,p.p_target_day,p.p_target_meal_type,p.p_source_ids,p.p_expected_amounts,p.p_time_zone]],
+    read_native_manual_diary_progress_v1: ['select public.read_native_manual_diary_progress_v1($1::date,$2::date) as data', p => [p.p_from,p.p_to]],
     save_native_manual_food_diary_v1: ['select public.save_native_manual_food_diary_v1($1::uuid, $2::uuid,$3::date,$4::text,$5::text,$6::text,$7::text,$8::text,$9::jsonb,$10::text,$11::text) as data',
       p => [p.p_food_id,p.p_entry_id,p.p_day,p.p_meal_type,p.p_name,p.p_basis,p.p_unit,p.p_amount,JSON.stringify(p.p_per_basis),p.p_brand,p.p_time_zone]],
     read_native_manual_food_diary_day_v1: ['select public.read_native_manual_food_diary_day_v1($1::date) as data', p => [p.p_day]],
@@ -69,10 +78,14 @@ try {
       const request = new Request(input, init);
       const url = new URL(request.url);
       if (url.hostname === ${JSON.stringify(host)} && url.pathname.startsWith('/rest/v1/rpc/') &&
-          /_native_manual_food_diary/.test(url.pathname)) return network(input, init);
+          /_native_manual_(food_diary|diary_progress)/.test(url.pathname)) return network(input, init);
       if (url.hostname === ${JSON.stringify(host)} && url.pathname === '/rest/v1/food_diary_entries' && request.method === 'GET') {
         return Promise.resolve(new Response(JSON.stringify(
-          url.searchParams.get('date') === 'eq.' + ${JSON.stringify(day)} ? [${JSON.stringify(legacy)}] : []),
+          (() => {
+            const filters = url.searchParams.getAll('date'), day = ${JSON.stringify(day)};
+            return filters.includes('eq.' + day) || filters.some(x=>x.startsWith('gte.') && day >= x.slice(4)) &&
+              filters.some(x=>x.startsWith('lte.') && day <= x.slice(4)) ? [${JSON.stringify(legacy)}] : [];
+          })()),
           { headers: { 'content-type': 'application/json' } }));
       }
       return regular(input, init);
@@ -105,6 +118,24 @@ try {
   await fill({ name: 'Пробная порция', basis: 'PER_PORTION', amount: '0,5', kcal: '80' });
   await expectText(page.getByRole('button',{name:'Изменить: Пробная порция'}),'0,5 порц.');
   await expectText(page.getByLabel('Итого за день'),'291');
+  const copyToPreviousDay = async () => {
+    await page.getByRole('button',{name:'Копировать: обед',exact:true}).click();
+    const modal = page.getByRole('dialog');
+    await modal.locator('input[type=date]').fill(targetDay);
+    await modal.getByRole('button',{name:'Копировать',exact:true}).click();
+    await expectText(page.getByRole('button',{name:'Изменить: Пробный напиток'}),'200 мл');
+    await expectText(page.getByRole('button',{name:'Изменить: Пробная порция'}),'0,5 порц.');
+    await expectText(page.getByLabel('Итого за день'),'191');
+  };
+  await copyToPreviousDay();
+  await go('/nutrition', { selectedDate: day, mealType: 'lunch' });
+  await expectText(page.getByLabel('Итого за день'),'291');
+  await copyToPreviousDay();
+  const copied = (await db.query('select public.read_native_manual_food_diary_day_v1($1::date) as data',[targetDay])).rows[0].data;
+  assert.equal(copied.length,2);
+  assert.deepEqual(copied.map(row=>[row.amount,row.totals.calories]).sort(),[['0.500','40.000'],['200.000','151.000']]);
+  await go('/nutrition', { selectedDate: day, mealType: 'lunch' });
+  await expectText(page.getByLabel('Итого за день'),'291');
   await page.reload();
   await go('/nutrition', { selectedDate: day, mealType: 'lunch' });
   await expectText(page.getByRole('button',{name:'Изменить: Пробный напиток'}),'151 ккал');
@@ -113,6 +144,10 @@ try {
   await expectText(page.getByLabel('КБЖУ записи'), '113,25 ккал');
   await page.getByRole('dialog').getByRole('button',{name:'Сохранить', exact:true}).click();
   await expectText(page.getByRole('button',{name:'Изменить: Пробный напиток'}),'150 мл');
+  await expectText(page.getByLabel('Итого за день'),'253');
+  await go('/progress/nutrition', null);
+  await page.getByText('253 ккал/день',{exact:true}).first().waitFor({timeout:15000});
+  await go('/nutrition', { selectedDate: day, mealType: 'lunch' });
   await expectText(page.getByLabel('Итого за день'),'253');
   await page.getByRole('button',{name:'Изменить: Пробная порция'}).click();
   await page.getByRole('button',{name:'Удалить запись'}).click();
@@ -123,5 +158,17 @@ try {
   assert.equal(rr.rows[0].data.length, 1);
   assert.equal(rr.rows[0].data[0].amount, '150.000');
   assert.equal(rr.rows[0].data[0].normalized_grams, null);
-  console.log('PASS: mobile UI → disposable database → retry, reload, edit, delete, and mixed day totals');
+  // A stale gram cache could still show a native-only meal. The server sees
+  // the actual gram row and must reject whole-meal copy before writing.
+  await db.exec('reset role');
+  await db.query("insert into public.food_diary_entries values ($1::uuid,$2::date,'lunch')",[owner,day]);
+  await db.exec('set role authenticated');
+  await page.getByRole('button',{name:'Копировать: обед',exact:true}).click();
+  const mixed = page.getByRole('dialog');
+  await mixed.locator('input[value=snack]').check();
+  await mixed.getByRole('button',{name:'Копировать',exact:true}).click();
+  await expectText(mixed.getByRole('alert'),'грамм');
+  const current=(await db.query('select public.read_native_manual_food_diary_day_v1($1::date) as data',[day])).rows[0].data;
+  assert.equal(current.length,1);
+  console.log('PASS: mobile UI → disposable database → retry, reload, edit, delete, and atomic copy and replay, mixed day totals and Progress');
 } finally { await browser.close(); await db.close(); }

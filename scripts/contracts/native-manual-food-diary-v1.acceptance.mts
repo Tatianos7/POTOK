@@ -2,6 +2,8 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
+import { collectNativeProgressDays } from '../../src/services/nativeManualDiaryProgressV1';
+import { aggregateNutritionProgress } from '../../src/services/progressNutritionService';
 import type { DailyMeals, MealEntry } from '../../src/types/index';
 import {
   createNativeManualFoodDiaryV1, summarizeDiaryWithNativeRowsV1,
@@ -41,12 +43,20 @@ try {
     create role service_role;
     create schema auth;
     create table auth.users(id uuid primary key);
+    create table public.food_diary_entries(user_id uuid not null, date date not null, meal_type text not null);
     create function auth.uid() returns uuid language sql stable
       as $$select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid$$;
     insert into auth.users values ('${owner}'), ('${second}');
   `);
   const root = new URL('../../supabase/migration_drafts/20261203_native_manual_food_diary_v1.sql', import.meta.url);
   await db.exec(await readFile(root, 'utf8'));
+  await db.exec(await readFile(new URL('20261204_native_manual_diary_progress_v1.sql', root), 'utf8'));
+  await db.exec(await readFile(new URL('20261204_native_manual_food_diary_copy_v1.sql', root), 'utf8'));
+  const progress = (from = day, to = day) => collectNativeProgressDays(from, to, async (pFrom,pTo) =>
+    (await db.query('select public.read_native_manual_diary_progress_v1($1::date,$2::date) as data',[pFrom,pTo])).rows[0].data);
+  await db.exec('set role anon');
+  await assert.rejects(progress(), { code:'42501' });
+  await db.exec('reset role');
   const rpc: NativeManualDiaryTransportV1['rpc'] = async (name, p) => {
     try {
       if (name === 'save_native_manual_food_diary_v1') {
@@ -84,6 +94,16 @@ try {
   assert.deepEqual(replay, added);
   const halfServing = await writer.save(half);
   assert.equal(halfServing.snapshot.amount, '0.500');
+  const nativeDays = await progress('2025-01-09', day);
+  assert.deepEqual(nativeDays,[{date:day,entryCount:2,calories:343.75,protein:16.25,fat:7.5,carbs:25.625}]);
+  const legacyRows = [{
+    id:'existing',user_id:owner,date:day,canonical_food_id:'old-food',product_name:'Старая запись',
+    weight:150,calories:146.26,protein:4.12,fat:6.35,carbs:10.77,idempotency_key:'existing-key',
+  }];
+  const nutrition = aggregateNutritionProgress(legacyRows,new Map(),day,'week',null,nativeDays);
+  assert.equal(nutrition.total.calories,490);
+  assert.equal(nutrition.coverage?.included_native_count,2);
+  assert.equal(nutrition.topFoods?.[0]?.total_weight_g,150);
   const before = JSON.stringify(legacy);
   const reopened = await (await authenticate(owner)).readDay(day);
   assert.equal(reopened.length, 2);
@@ -103,13 +123,16 @@ try {
   await writer.remove(edited);
   await writer.remove(edited);
   assert.deepEqual(await writer.readDay(day), [halfServing]);
+  assert.equal((await progress())[0].calories,68.75);
   await assert.rejects(writer.save(args), { code: '23505' });
   const another = await authenticate(second);
   assert.deepEqual(await another.readDay(day), []);
+  assert.deepEqual(await progress(), []);
   await assert.rejects(another.changeAmount({...halfServing, snapshot: {...halfServing.snapshot, ownerId: second}}, '1'), { code: 'P0002' });
   // SQL assertions run under their own temporary accounts and transaction.
   await db.exec('reset role');
   await db.exec(await readFile(new URL('20261203_native_manual_food_diary_v1.acceptance.sql', root), 'utf8'));
+  await db.exec(await readFile(new URL('20261204_native_manual_food_diary_copy_v1.acceptance.sql', root), 'utf8'));
   console.log('PASS: native diary save, exact replay, readback, mixed totals, edit, delete and account isolation in disposable PostgreSQL');
 } finally {
   await db.close();

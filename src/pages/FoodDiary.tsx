@@ -34,7 +34,11 @@ import Button from '../ui/components/Button';
 import StateContainer from '../ui/components/StateContainer';
 import { colors, spacing, typography } from '../ui/theme/tokens';
 import NativeManualDiaryEditor, { formatNativeDiaryNumber } from '../components/NativeManualDiaryEditor';
-import { nativeManualFoodStagingEnabled, nativeManualFoodStagingClient } from '../services/nativeManualFoodStaging';
+import {
+  nativeManualFoodStagingEnabled, nativeManualFoodStagingClient,
+  nativeManualFoodCopyStagingEnabled, nativeManualFoodStagingTransport,
+} from '../services/nativeManualFoodStaging';
+import { copyNativeManualFoodDiaryV1, NativeManualCopyError } from '../services/nativeManualFoodCopyV1';
 import { summarizeDiaryWithNativeRowsV1, type NativeManualDiaryRowV1 } from '../services/nativeManualFoodDiaryV1';
 import { getLocalDayKey } from '../utils/dayKey';
 import { resolveDiarySelectedDateFromState } from '../utils/foodDiaryNavigation';
@@ -106,6 +110,8 @@ const FoodDiary = () => {
     date: string;
     type: 'breakfast' | 'lunch' | 'dinner' | 'snack';
     entries: MealEntry[];
+    nativeEntries: readonly NativeManualDiaryRowV1[];
+    owner: string;
   } | null>(null);
   
   // State для подтверждения удаления приёма пищи
@@ -1119,6 +1125,8 @@ const FoodDiary = () => {
 
     const hasEntries = mealEntries.length > 0 || nativeEntries.length > 0;
     const hasNative = nativeEntries.length > 0;
+    const mixed = hasNative && mealEntries.length > 0;
+    const canCopyMeal = hasEntries && !mixed && (!hasNative || nativeManualFoodCopyStagingEnabled);
     return (
       <div className="border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 overflow-visible">
         <div className="relative flex items-center py-3 border-b border-gray-200 dark:border-gray-700">
@@ -1146,7 +1154,7 @@ const FoodDiary = () => {
               </div>
             )}
             
-            {hasEntries && !hasNative && (
+            {canCopyMeal && (
               <button
                 type="button"
                 onClick={() => onCopyMeal(mealType)}
@@ -1158,7 +1166,11 @@ const FoodDiary = () => {
               </button>
             )}
             {hasNative && <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-              Записи в мл и порциях редактируются по отдельности. Копирование и сохранение такого приёма как рецепта пока недоступны.
+              {mixed
+                ? 'Смешанный приём в граммах, мл или порциях пока нельзя копировать или сохранить как рецепт.'
+                : canCopyMeal
+                  ? 'Приём в мл или порциях пока нельзя сохранить как рецепт.'
+                  : 'Копирование и сохранение такого приёма как рецепта пока недоступны.'}
             </p>}
             {/* Отображение заметки (всегда видна, даже если блок свёрнут) */}
             {mealNote && (
@@ -1476,7 +1488,7 @@ const FoodDiary = () => {
               {successMessage}
             </div>
           )}
-          {runtimeStatus === 'empty' && !isLoading && (
+          {runtimeStatus === 'empty' && !isLoading && summaryReady && nativeRows.length === 0 && (
             <div className="mb-4 rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-700">
               День пока пустой. Добавьте продукты, чтобы начать.
             </div>
@@ -1574,7 +1586,11 @@ const FoodDiary = () => {
                   mealTotals={mealTotals}
                   isExpanded={isExpanded}
                   toggleMealExpanded={toggleMealExpanded}
-                  onCopyMeal={(type) => setCopyingMeal({ date: selectedDate, type, entries: mealEntries })}
+                  onCopyMeal={(type) => {
+                    if (user?.id) setCopyingMeal({
+                      date: selectedDate, type, entries: mealEntries, nativeEntries, owner: user.id,
+                    });
+                  }}
                   onDeleteMeal={handleDeleteMealClick}
                   onNoteClick={handleNoteClick}
                   onDeleteNote={handleDeleteNote}
@@ -1911,17 +1927,35 @@ const FoodDiary = () => {
         onDelete={handleDeleteEntry}
       />
 
-      {copyingMeal && (
+      {copyingMeal && copyingMeal.owner === user.id && copyingMeal.date === selectedDate && (
         <CopyMealModal
           onClose={() => setCopyingMeal(null)}
           sourceDate={copyingMeal.date}
           sourceMealType={copyingMeal.type}
           entries={copyingMeal.entries}
+          nativeEntries={copyingMeal.nativeEntries}
           onCopy={async (targetDate, targetMealType, selectedEntryIds) => {
-            if (!user?.id) throw new Error('auth_required');
-            await mealService.copyMeal(
-              user.id, copyingMeal.date, copyingMeal.type, targetDate, targetMealType, selectedEntryIds,
-            );
+            const owner = user.id;
+            if (copyingMeal.nativeEntries.length) {
+              if (!nativeManualFoodCopyStagingEnabled || copyingMeal.entries.length > 0) throw new NativeManualCopyError('invalid');
+              const ids = new Set(selectedEntryIds);
+              const rows = copyingMeal.nativeEntries.filter((row) => ids.has(row.id));
+              if (rows.length !== ids.size) throw new NativeManualCopyError('source_changed');
+              await copyNativeManualFoodDiaryV1(nativeManualFoodStagingTransport(owner), owner, {
+                sourceDate: copyingMeal.date, sourceMealType: copyingMeal.type, targetDate, targetMealType, rows,
+              });
+            } else {
+              if (nativeManualFoodCopyStagingEnabled) {
+                // A native row may have been added on another device after the
+                // source modal opened. Never copy a cached gram-only subset.
+                const freshNativeRows = await nativeManualFoodStagingClient(owner).readDay(copyingMeal.date);
+                if (freshNativeRows.some((row) => row.mealType === copyingMeal.type)) throw new NativeManualCopyError('mixed_source');
+              }
+              await mealService.copyMeal(
+                owner, copyingMeal.date, copyingMeal.type, targetDate, targetMealType, selectedEntryIds,
+              );
+            }
+            if (activeNativeScope.current.owner !== owner || activeNativeScope.current.day !== copyingMeal.date) return;
             setSuccessMessage('Приём пищи скопирован');
             setExpandedMeals((previous) => ({ ...previous, [targetMealType]: true }));
             if (targetDate === selectedDate) {

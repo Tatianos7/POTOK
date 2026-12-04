@@ -2,6 +2,7 @@ import { supabase } from '../lib/supabaseClient';
 import { measurementsService } from './measurementsService';
 import { progressAggregatorService } from './progressAggregatorService';
 import { progressNutritionService } from './progressNutritionService';
+import { nativeProgressStagingEnabled } from './nativeManualDiaryProgressV1';
 import {
   CoachRecommendations,
   MeasurementsTable,
@@ -117,6 +118,10 @@ class ProgressDashboardService {
       this.saveCache(sessionUserId, period, 'nutrition', nutrition);
       return this.toSectionResult(nutrition);
     } catch (error) {
+      // A shared pre-upgrade cache may contain gram-only totals.
+      if (nativeProgressStagingEnabled) {
+        return this.toSectionResult<NutritionStats>(null, 'Не удалось загрузить полные итоги питания.');
+      }
       const cached = this.loadCache<NutritionStats>(sessionUserId, period, 'nutrition');
       if (cached) {
         return this.toSectionResult(cached, undefined, true);

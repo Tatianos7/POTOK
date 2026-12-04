@@ -578,3 +578,35 @@ test('no data state remains safe for scaled periods', async () => {
   assert.equal(result.deficit?.is_visible, false);
   assert.equal(result.deficit?.value, null);
 });
+
+test('native quantity days count once in nutrition, not in weight rankings', () => {
+  const snapshot = row({ calories: 100, protein: 4, fat: 4, carbs: 10, weight: 150 });
+  const result = aggregateNutritionProgress([snapshot], new Map(), '2026-03-18', 'day', 2000, [
+    {date:'2026-03-18',entryCount:2,calories:153.25,protein:7,fat:10.5,carbs:14},
+  ]);
+  assert.deepEqual(result.total, {calories:253,protein:11,fat:15,carbs:24});
+  assert.equal(result.coverage?.included_native_count, 2);
+  assert.equal(result.periodCoverage?.days_with_data, 1);
+  assert.deepEqual(result.topFoods?.map(item => item.total_weight_g), [150]);
+  assert.equal(snapshot.calories, 100);
+});
+
+test('native-only days are counted as real diary coverage even when nutrition is zero', () => {
+  const result = aggregateNutritionProgress([], new Map(), '2026-03-18', 'week', 2000, [
+    {date:'2026-03-17',entryCount:1,calories:0,protein:0,fat:0,carbs:0},
+  ]);
+  assert.equal(result.calories?.has_data, true);
+  assert.equal(result.periodCoverage?.days_with_data, 1);
+  assert.equal(result.deficit?.is_visible, false);
+  assert.deepEqual(result.topFoods, []);
+});
+
+test('native read errors fail the period rather than returning misleading legacy-only totals', async () => {
+  const service = new ProgressNutritionService({
+    diaryRepo:{listByUserAndDateRange:async() => [row({})]},
+    foodsRepo:{findNamesByIds:async() => []},
+    goalRepo:{getUserGoal:async() => null},
+    nativeDays:async() => { throw new Error('test native outage'); },
+  });
+  await assert.rejects(service.getNutritionProgress('user-1','2026-03-18','month'), /test native outage/);
+});
