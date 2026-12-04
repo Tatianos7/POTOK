@@ -3,14 +3,14 @@
  * Запуск: импортировать runParserTests и вызвать в консоли браузера
  */
 
-import { parseRecipeText } from './recipeParser';
+import { parseRecipeText, type NormalizedUnit } from './recipeParser';
 
 interface TestCase {
   input: string;
   expected: {
     name: string;
     amount: number | null;
-    unit: 'g' | 'ml' | 'pcs' | null;
+    unit: NormalizedUnit;
     amountText?: string;
   };
   description: string;
@@ -29,47 +29,47 @@ const TEST_CASES: TestCase[] = [
   },
   {
     input: '1–2 шт. морковки',
-    expected: { name: 'морковь', amount: 1.5, unit: 'pcs', amountText: '1.5 шт' },
+    expected: { name: 'морковь', amount: 1.5, unit: 'pcs', amountText: '1–2 шт' },
     description: 'Диапазон и штуки',
   },
   {
     input: 'чеснока 3 дольки',
-    expected: { name: 'чеснок', amount: 3, unit: 'pcs', amountText: '3 шт' },
+    expected: { name: 'чеснок', amount: 3, unit: 'clove', amountText: '3 дольки' },
     description: 'Дольки чеснока',
   },
   {
     input: '1 ч.л. масла',
-    expected: { name: 'масло', amount: 5, unit: 'ml', amountText: '1 ч.л.' },
+    expected: { name: 'масло', amount: 1, unit: 'tsp', amountText: '1 ч.л.' },
     description: 'Чайная ложка перед названием',
   },
   {
     input: 'масла оливкового 1 ч.л.',
-    expected: { name: 'масло оливковое', amount: 5, unit: 'ml', amountText: '1 ч.л.' },
+    expected: { name: 'масло оливковое', amount: 1, unit: 'tsp', amountText: '1 ч.л.' },
     description: 'Чайная ложка после названия',
   },
   {
     input: '2 ст.л. муки',
-    expected: { name: 'мука', amount: 30, unit: 'ml', amountText: '2 ст.л.' },
+    expected: { name: 'муки', amount: 2, unit: 'tbsp', amountText: '2 ст.л.' },
     description: 'Столовая ложка',
   },
   {
     input: '1 л молока',
-    expected: { name: 'молоко', amount: 1000, unit: 'ml', amountText: '1000 мл' },
+    expected: { name: 'молока', amount: 1000, unit: 'l', amountText: '1 л' },
     description: 'Литры перед названием',
   },
   {
     input: 'молока 1 л',
-    expected: { name: 'молоко', amount: 1000, unit: 'ml', amountText: '1000 мл' },
+    expected: { name: 'молока', amount: 1000, unit: 'l', amountText: '1 л' },
     description: 'Литры после названия',
   },
   {
     input: '10 гр сыра',
-    expected: { name: 'сыр', amount: 10, unit: 'g', amountText: '10 г' },
+    expected: { name: 'сыра', amount: 10, unit: 'g', amountText: '10 г' },
     description: 'Сокращение "гр"',
   },
   {
     input: '0.5 ч.л. куркумы',
-    expected: { name: 'куркума', amount: 2.5, unit: 'ml', amountText: '0.5 ч.л.' },
+    expected: { name: 'куркумы', amount: 0.5, unit: 'tsp', amountText: '0.5 ч.л.' },
     description: 'Дробное количество ложек',
   },
   {

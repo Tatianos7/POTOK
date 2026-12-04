@@ -8,62 +8,8 @@ interface Props {
 const RecipeIngredientsTable: React.FC<Props> = ({ items }) => {
   if (!items.length) return null;
 
-  const formatIngredientQuantity = (item: CalculatedIngredient): string => {
-    const amount = item.originalAmount ?? item.displayAmount;
-    const unit = item.originalUnit ?? item.displayUnit;
-
-    if (amount !== null && amount !== undefined && unit) {
-      return `${amount} ${unit}`;
-    }
-
-    if (item.amountText) {
-      return item.amountText;
-    }
-
-    return `${item.quantity_g ?? item.gramsEquivalent ?? item.amountGrams} г`;
-  };
-
-  // Функция для очистки названия продукта от единиц измерения и чисел
-  const cleanProductName = (name: string): string => {
-    let cleaned = name;
-    
-    // Удаляем все числа сначала
-    cleaned = cleaned.replace(/\d+[.,]?\d*\s*[–-]\s*\d+[.,]?\d*/g, ''); // диапазоны
-    cleaned = cleaned.replace(/\d+[.,]?\d*/g, ''); // обычные числа
-    cleaned = cleaned.replace(/\d+/g, ''); // любые оставшиеся числа
-    
-    // Агрессивное удаление единиц измерения (включая с точками и запятыми)
-    const unitPatterns = [
-      /\bгр?\.?\b/gi,  // г, гр, гр.
-      /\bкг\.?\b/gi,   // кг, кг.
-      /\bл\.?\b(?!\w)/gi,  // л, л. (но не часть слова)
-      /\bмл\.?\b/gi,   // мл, мл.
-      /\bшт\.?\b/gi,   // шт, шт.
-      /\bграмм\w*\.?\b/gi,
-      /\bлитр\w*\.?\b/gi,
-      /\bмиллилитр\w*\.?\b/gi,
-      /\bштук\w*\.?\b/gi,
-      /\bдольк\w*\.?\b/gi,
-      /\bзубчик\w*\.?\b/gi,
-      /\bч\.?\s*л\.?\b/gi,
-      /\bст\.?\s*л\.?\b/gi,
-      /чайная\s+ложка/gi,
-      /столовая\s+ложка/gi,
-    ];
-    
-    // Применяем несколько раз для гарантии
-    for (let i = 0; i < 3; i++) {
-      for (const pattern of unitPatterns) {
-        cleaned = cleaned.replace(pattern, ' ');
-      }
-    }
-    
-    // Удаляем точки, запятые и лишние пробелы
-    cleaned = cleaned.replace(/[.,;]/g, ' ');
-    cleaned = cleaned.replace(/\s+/g, ' ').trim();
-    
-    return cleaned;
-  };
+  const formatIngredientQuantity = (item: CalculatedIngredient): string =>
+    item.amountText || '—';
 
   return (
     <div className="w-full">
@@ -78,7 +24,7 @@ const RecipeIngredientsTable: React.FC<Props> = ({ items }) => {
         {items.map((i, idx) => (
           <div key={idx} className="grid grid-cols-6 px-2 py-2 text-sm">
             <div className="col-span-2 text-gray-900">
-              <div>{cleanProductName(i.name)}</div>
+              <div className="break-words">{i.name}</div>
               {i.resolution_status !== 'resolved' && (
                 <div className="mt-0.5 text-[10px] leading-snug text-amber-700">
                   {i.warning || 'Не найдено точное совпадение в каталоге.'}
@@ -101,6 +47,11 @@ const RecipeIngredientsTable: React.FC<Props> = ({ items }) => {
               data-grams-equivalent={i.quantity_g ?? i.gramsEquivalent ?? i.amountGrams}
             >
               {formatIngredientQuantity(i)}
+              {i.resolution_status === 'resolved' && i.weightIsEstimate && (
+                <div className="mt-1 text-[10px] text-gray-500">
+                  вес оценён: ≈ {i.quantity_g.toLocaleString('ru-RU', { maximumFractionDigits: 2 })} г
+                </div>
+              )}
             </div>
             <div className="text-right text-gray-800 text-xs">
               {i.resolution_status === 'resolved' ? (Math.round(i.proteins * 100) / 100).toFixed(2) : '—'}

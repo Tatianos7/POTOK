@@ -120,10 +120,7 @@ const RecipeAnalyzer = () => {
       proteins: item.proteins,
       fats: item.fats,
       carbs: item.carbs,
-      display_amount:
-        item.originalAmount !== null && item.originalAmount !== undefined
-          ? String(item.originalAmount)
-          : item.displayAmount ?? item.amountText ?? null,
+      display_amount: item.displayAmount ?? (item.originalAmount != null ? String(item.originalAmount) : null),
       display_unit: item.originalUnit ?? item.displayUnit ?? null,
     }));
 
@@ -389,7 +386,11 @@ const RecipeAnalyzer = () => {
           <label className="text-xs text-gray-700">Ингредиенты рецепта</label>
           <textarea
             value={ingredientsText}
-            onChange={(e) => setIngredientsText(e.target.value)}
+            onChange={(e) => {
+              analysisRequests.current.invalidate();
+              setAnalysisResult({ userId: user?.id, items: [] });
+              setIngredientsText(e.target.value);
+            }}
             placeholder={placeholderIngredients}
             className="w-full min-h-[110px] rounded-[12px] border border-gray-400 px-3 py-2 text-sm"
           />

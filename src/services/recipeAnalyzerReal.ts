@@ -1,5 +1,5 @@
 import { parseRecipeText } from '../utils/recipeParser';
-import { foodService } from './foodService';
+import { foodService, isSuspiciousAllZeroCatalogFood } from './foodService';
 import { CalculatedIngredient } from '../utils/nutritionCalculator';
 import { normalizeFoodText } from '../utils/foodNormalizer';
 import { canonicalFoodResolver, type FoodResolution } from './canonicalFoodResolver';
@@ -93,11 +93,13 @@ export async function analyzeRecipeTextReal(text: string, options: AnalyzerOptio
     const prod = resolution.food;
     const canonicalFoodId = prod.canonical_food_id;
     const nutrition = [prod.protein, prod.fat, prod.carbs, prod.calories];
-    if (nutrition.some((value) => !Number.isFinite(value) || value < 0 || !Number.isFinite(value * (gramsEquivalent / 100)))) {
+    if (isSuspiciousAllZeroCatalogFood(prod) || nutrition.some((value) => !Number.isFinite(value) || value < 0 || !Number.isFinite(value * (gramsEquivalent / 100)))) {
       results.push({
         ...p, proteins: 0, fats: 0, carbs: 0, calories: 0, canonical_food_id: null,
         resolution_status: 'unresolved', resolution_reason: 'invalid_nutrition',
-        warning: 'Пищевая ценность продукта требует проверки.',
+        warning: 'Для этого продукта нет подтверждённых КБЖУ. Уточните название или выберите другой вариант.',
+        candidate_food_names: unique((await foodService.search(p.name, { userId: options.userId, limit: 6 }).catch(() => []))
+          .filter(food => !isSuspiciousAllZeroCatalogFood(food) && food.id !== prod.id).map(food => food.name)).slice(0, 3),
       });
       continue;
     }

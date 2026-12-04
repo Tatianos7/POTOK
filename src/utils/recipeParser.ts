@@ -30,10 +30,15 @@ export interface ParsedRecipeIngredient {
   displayAmount: string | null;
   displayUnit: string | null;
   unitConversionWarning?: string | null;
+  weightIsEstimate?: boolean;
 }
 
-const RANGE_REGEX = /(\d+[.,]?\d*)\s*[–-]\s*(\d+[.,]?\d*)/;
-const NUMBER_REGEX = /\d+[.,]?\d*/;
+const DECIMAL = String.raw`\d+(?:[.,]\d+)?`;
+const FRACTIONS: Record<string, number> = { '½': 1/2, '¼': 1/4, '¾': 3/4, '⅓': 1/3, '⅔': 2/3 };
+const QUANTITY_RE = new RegExp(
+  `(?:${DECIMAL}\\s*[-–—]\\s*${DECIMAL}|(?:\\d+\\s+)?\\d+\\s*/\\s*\\d+|(?:\\d+\\s*)?[½¼¾⅓⅔]|${DECIMAL})`, 'gu',
+);
+type Quantity = { value: number; originalText: string; index: number; range: boolean };
 const WORD_BOUNDARY_LEFT = String.raw`(?:^|[^\p{L}\p{N}_])`;
 const WORD_BOUNDARY_RIGHT = String.raw`(?![\p{L}\p{N}_])`;
 
@@ -63,14 +68,14 @@ const UNIT_DEFINITIONS: UnitDefinition[] = [
   {
     norm: 'tbsp',
     display: 'столовая ложка',
-    variants: ['ст.л.', 'ст л', 'столовая ложка', 'столовые ложки', 'столовых ложек', 'ст ложка'],
+    variants: ['ст.л.', 'ст.л', 'ст. л.', 'ст. л', 'ст л', 'столовая ложка', 'столовую ложку', 'столовые ложки', 'столовых ложек', 'ст ложка'],
     calculation: 'product-rule',
     baseFactor: 1,
   },
   {
     norm: 'tsp',
     display: 'чайная ложка',
-    variants: ['ч.л.', 'ч л', 'чайная ложка', 'чайные ложки', 'чайных ложек', 'чайн. ложка'],
+    variants: ['ч.л.', 'ч.л', 'ч. л.', 'ч. л', 'ч л', 'чайная ложка', 'чайную ложку', 'чайные ложки', 'чайных ложек', 'чайн. ложка'],
     calculation: 'product-rule',
     baseFactor: 1,
   },
@@ -84,7 +89,7 @@ const UNIT_DEFINITIONS: UnitDefinition[] = [
   {
     norm: 'g',
     display: 'г',
-    variants: ['г', 'гр', 'гр.', 'грамм', 'грамма', 'граммов'],
+    variants: ['г', 'г.', 'гр', 'гр.', 'грамм', 'грамма', 'граммов'],
     calculation: 'mass',
     baseFactor: 1,
   },
@@ -153,7 +158,7 @@ const UNIT_VARIANTS = UNIT_DEFINITIONS.flatMap((unit) =>
 const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const makeUnitRegex = (variant: string, atStart: boolean, atEnd: boolean) => {
-  const escaped = escapeRegExp(variant).replace(/\\ /g, String.raw`\s+`);
+  const escaped = escapeRegExp(variant).replace(/\s+/g, String.raw`\s+`);
   const left = atStart ? String.raw`^\s*(?:-\s*)?` : WORD_BOUNDARY_LEFT;
   const right = atEnd ? String.raw`\s*$` : WORD_BOUNDARY_RIGHT;
   return new RegExp(`${left}(${escaped})${right}`, 'iu');
@@ -161,27 +166,23 @@ const makeUnitRegex = (variant: string, atStart: boolean, atEnd: boolean) => {
 
 const compact = (value: string) => value.replace(/\s+/g, ' ').trim();
 
-function parseNumber(text: string): { value: number; originalText: string; index: number } | null {
-  const rangeMatch = text.match(RANGE_REGEX);
-  if (rangeMatch && rangeMatch.index !== undefined) {
-    const a = parseFloat(rangeMatch[1].replace(',', '.'));
-    const b = parseFloat(rangeMatch[2].replace(',', '.'));
-    if (!Number.isNaN(a) && !Number.isNaN(b)) {
-      return { value: (a + b) / 2, originalText: rangeMatch[0], index: rangeMatch.index };
-    }
-  }
-
-  const numberMatch = text.match(NUMBER_REGEX);
-  if (numberMatch && numberMatch.index !== undefined) {
-    const value = parseFloat(numberMatch[0].replace(',', '.'));
-    if (!Number.isNaN(value)) {
-      return { value, originalText: numberMatch[0], index: numberMatch.index };
-    }
-  }
-
-  return null;
+function readQuantities(text: string): Quantity[] {
+  const decimal = (n: string) => Number(n.replace(',', '.'));
+  return Array.from(text.matchAll(QUANTITY_RE)).flatMap(match => {
+    const originalText = match[0];
+    const index = match.index ?? 0;
+    // Fat percentage or another label qualifier is not an ingredient amount.
+    if (/^\s*%/u.test(text.slice(index + originalText.length))) return [];
+    const range = originalText.split(/\s*[-–—]\s*/u);
+    const asciiFraction = originalText.match(/^(?:(\d+)\s+)?(\d+)\s*\/\s*(\d+)$/u);
+    const unicodeFraction = originalText.match(/^(\d+)?\s*([½¼¾⅓⅔])$/u);
+    const negative = /(?:^|\s)[-−]$/u.test(text.slice(0, index));
+    const value = negative ? NaN : range.length === 2 ? (decimal(range[0]) + decimal(range[1])) / 2 :
+      asciiFraction ? Number(asciiFraction[1] ?? 0) + Number(asciiFraction[2]) / Number(asciiFraction[3]) :
+      unicodeFraction ? Number(unicodeFraction[1] ?? 0) + FRACTIONS[unicodeFraction[2]] : decimal(originalText);
+    return [{ value, originalText, index, range: range.length === 2 }];
+  });
 }
-
 function findUnitNearNumber(text: string, numberStart: number, numberEnd: number): UnitMatch | null {
   const after = text.slice(numberEnd);
   for (const { unit, variant } of UNIT_VARIANTS) {
@@ -208,7 +209,7 @@ function findUnitNearNumber(text: string, numberStart: number, numberEnd: number
 
 function findUnknownUnitAfterNumber(text: string, numberEnd: number): UnknownUnitMatch | null {
   const after = text.slice(numberEnd);
-  const match = after.match(/^\s*([\p{L}]+(?:\s+[\p{L}]+)?)/u);
+  const match = after.match(/^\s*((?:мерк[а-яё]*|порци[а-яё]*|упаковк[а-яё]*|пачк[а-яё]*|банк[а-яё]*|горст[а-яё]*))(?!\p{L})/iu);
   if (!match || match.index === undefined) return null;
 
   const raw = compact(match[1]);
@@ -219,15 +220,24 @@ function findUnknownUnitAfterNumber(text: string, numberEnd: number): UnknownUni
 }
 
 function normalizeProductName(name: string): string {
-  let normalized = compact(name.replace(/[.,;]/g, ' '));
+  let normalized = compact(name.replace(/^[\s.,;:–—-]+|[\s.,;:–—-]+$/gu, ''));
 
   const replacements: Array<[RegExp, string]> = [
     [/чеснока$/iu, 'чеснок'],
-    [/морковки$/iu, 'морковь'],
+    [/^(?:яйц[аое]|яиц|курин(?:ых|ые|ое) яйц[аое]|куриных яиц|яйц[аое] курин(?:ых|ые|ое)|яиц куриных)$/iu, 'яйцо куриное'],
+    [/^говядины(?=\s|$)/iu, 'говядина'],
+    [/^майонеза(?=\s|$)/iu, 'майонез'],
+    [/^воды$/iu, 'вода'],
+    [/^творога(?=\s|$)/iu, 'творог'],
+    [/^(?:масла подсолнечного|подсолнечного масла)$/iu, 'масло подсолнечное'],
+    [/^растительного масла(?=\s|$)/iu, 'масло растительное'],
+    [/^(?:морковки|моркови)$/iu, 'морковь'],
     [/чечевицы$/iu, 'чечевица'],
     [/^луковиц[аыу]$/iu, 'лук'],
     [/масла\s+оливкового/giu, 'масло оливковое'],
     [/масла\s+растительного/giu, 'масло растительное'],
+    [/^(масло растительное) нерафинированного$/iu, '$1 нерафинированное'],
+    [/^(масло растительное) рафинированного$/iu, '$1 рафинированное'],
     [/масла$/iu, 'масло'],
   ];
 
@@ -247,7 +257,7 @@ function findImplicitPieceAfterNumber(text: string, numberEnd: number): UnitMatc
   const normalized = normalizeProductName(raw);
   if (!normalized) return null;
 
-  const hasPieceRule = Object.keys(pieceWeights).some((candidate) => normalized.includes(candidate));
+  const hasPieceRule = getPieceWeight(normalized, 'pcs') !== null;
   if (!hasPieceRule) return null;
 
   const unit = UNIT_DEFINITIONS.find((definition) => definition.norm === 'pcs');
@@ -273,13 +283,9 @@ function stripKnownUnits(text: string): string {
 
 function getPieceWeight(productName: string, unit: NormalizedUnit): number | null {
   const lowerName = productName.toLowerCase();
-
-  if (unit === 'clove' && lowerName.includes('чеснок')) {
-    return pieceWeights.чеснок ?? null;
-  }
-
-  const key = Object.keys(pieceWeights).find((candidate) => lowerName.includes(candidate));
-  return key ? pieceWeights[key] : null;
+  if (unit === 'clove') return lowerName === 'чеснок' ? pieceWeights.чеснок : null;
+  const key = lowerName === 'яйцо куриное' ? 'яйцо' : lowerName;
+  return Object.prototype.hasOwnProperty.call(pieceWeights, key) ? pieceWeights[key] : null;
 }
 
 function getProductSpecificWeight(productName: string, unit: NormalizedUnit): number | null {
@@ -287,10 +293,15 @@ function getProductSpecificWeight(productName: string, unit: NormalizedUnit): nu
   const lowerName = productName.toLowerCase();
 
   const directRule = productSpecificUnitConversions.find(
-    (rule) => rule.unit === unit && rule.productKeys.some((key) => lowerName.includes(key))
+    (rule) => rule.unit === unit && rule.productKeys.includes(lowerName)
   );
 
   if (directRule) return directRule.grams;
+  if (unit === 'tsp') {
+    const tablespoon = productSpecificUnitConversions.find(rule =>
+      rule.unit === 'tbsp' && rule.productKeys.includes(lowerName));
+    if (tablespoon) return tablespoon.grams / 3;
+  }
 
   if (unit === 'pcs' || unit === 'clove') {
     return getPieceWeight(productName, unit);
@@ -304,6 +315,9 @@ function convertToGrams(
   unit: UnitDefinition | null,
   productName: string
 ): { amountGrams: number; warning: string | null } {
+  if (!Number.isFinite(amount) || amount <= 0) {
+    return { amountGrams: 0, warning: 'Укажите положительное количество ингредиента.' };
+  }
   if (!unit) {
     return {
       amountGrams: 0,
@@ -315,14 +329,20 @@ function convertToGrams(
     return { amountGrams: amount * unit.baseFactor, warning: null };
   }
 
+  if (unit.norm === 'spoon') {
+    return { amountGrams: 0, warning: 'Уточните: чайная или столовая ложка. Для точного расчёта можно указать вес в граммах.' };
+  }
+
   if (unit.calculation === 'volume') {
-    const lowerName = productName.toLowerCase();
-    if (lowerName.includes('вода')) {
-      return { amountGrams: amount * unit.baseFactor, warning: null };
-    }
+    const milliliters = amount * unit.baseFactor;
+    if (productName.toLowerCase() === 'вода') return { amountGrams: milliliters, warning: null };
+    // A tablespoon is 15 ml in POTOK's recipe measures. Reuse an existing
+    // product rule rather than substituting 1 g/ml or guessing a new density.
+    const tablespoon = getProductSpecificWeight(productName, 'tbsp');
+    if (tablespoon !== null) return { amountGrams: milliliters * (tablespoon / 15), warning: null };
     return {
       amountGrams: 0,
-      warning: `Для единицы "${unit.display}" нет правила перевода в граммы для продукта "${productName}".`,
+      warning: `Для «${productName}» нет правила пересчёта из ${unit.display}. Укажите вес в граммах.`,
     };
   }
 
@@ -333,7 +353,7 @@ function convertToGrams(
 
   return {
     amountGrams: 0,
-    warning: `Для единицы "${unit.display}" нет правила перевода в граммы для продукта "${productName}".`,
+    warning: `Для единицы "${unit.display}" нет правила пересчёта для «${productName}». Укажите вес в граммах.`,
   };
 }
 
@@ -343,7 +363,7 @@ function buildName(
   unitInfo: UnitMatch | null,
   unknownUnitInfo: UnknownUnitMatch | null
 ): string {
-  const chars = Array.from(original);
+  const chars = original.split('');
   const clearSpan = (start: number, end: number) => {
     for (let i = Math.max(0, start); i < Math.min(chars.length, end); i += 1) {
       chars[i] = ' ';
@@ -359,18 +379,15 @@ function buildName(
     clearSpan(unknownUnitInfo.start, unknownUnitInfo.end);
   }
 
-  let name = chars.join('');
-  name = stripKnownUnits(name);
-  name = name.replace(/\d+[.,]?\d*\s*[–-]\s*\d+[.,]?\d*/g, ' ');
-  name = name.replace(/\d+[.,]?\d*/g, ' ');
-  return normalizeProductName(name);
+  return normalizeProductName(chars.join(''));
 }
 
 function parseLine(rawLine: string): ParsedRecipeIngredient | null {
   const original = rawLine.trim();
   if (!original) return null;
 
-  const numberInfo = parseNumber(original);
+  const quantities = readQuantities(original);
+  const numberInfo = quantities[0];
   if (!numberInfo) {
     const name = normalizeProductName(stripKnownUnits(original));
     return {
@@ -378,7 +395,7 @@ function parseLine(rawLine: string): ParsedRecipeIngredient | null {
       name: name || original,
       amount: null,
       unit: null,
-      amountText: name || original,
+      amountText: '',
       amountGrams: 0,
       gramsEquivalent: 0,
       originalAmount: null,
@@ -396,11 +413,17 @@ function parseLine(rawLine: string): ParsedRecipeIngredient | null {
   const unitInfo = findUnitNearNumber(original, numberStart, numberEnd) ?? findImplicitPieceAfterNumber(original, numberEnd);
   const unknownUnitInfo = unitInfo ? null : findUnknownUnitAfterNumber(original, numberEnd);
   const name = buildName(original, numberInfo, unitInfo, unknownUnitInfo);
-  const productName = name || normalizeProductName(original.replace(NUMBER_REGEX, ' ')) || original;
+  const productName = name || original;
   const amount = numberInfo.value;
-  const displayUnit = unitInfo?.unit.display ?? unknownUnitInfo?.raw ?? null;
-  const displayAmount = numberInfo.originalText;
-  const conversion = convertToGrams(amount, unitInfo?.unit ?? null, productName);
+  const displayUnit = unitInfo
+    ? (['tsp', 'tbsp', 'spoon', 'pinch', 'clove', 'slice', 'cup'].includes(unitInfo.unit.norm)
+      ? compact(unitInfo.raw) : unitInfo.unit.display)
+    : unknownUnitInfo?.raw ?? null;
+  const sign = /(?:^|\s)([-−])$/u.exec(original.slice(0, numberStart))?.[1] ?? '';
+  const displayAmount = sign + numberInfo.originalText;
+  const conversion = !name || quantities.length > 1
+    ? { amountGrams: 0, warning: !name ? 'Укажите название продукта.' : 'Укажите каждый ингредиент отдельно.' }
+    : convertToGrams(amount, unitInfo?.unit ?? null, productName);
   const gramsEquivalent = Math.round(conversion.amountGrams * 100) / 100;
   const amountText = displayUnit ? `${displayAmount} ${displayUnit}` : displayAmount;
 
@@ -412,25 +435,45 @@ function parseLine(rawLine: string): ParsedRecipeIngredient | null {
     amountText,
     amountGrams: gramsEquivalent,
     gramsEquivalent,
-    originalAmount: amount,
+    originalAmount: Number.isFinite(amount) ? amount : null,
     originalUnit: displayUnit,
-    quantity: amount,
+    quantity: Number.isFinite(amount) ? amount : null,
     quantity_g: gramsEquivalent,
     displayAmount,
     displayUnit,
     unitConversionWarning: conversion.warning,
+    weightIsEstimate: !conversion.warning && (numberInfo.range ||
+      (unitInfo?.unit.calculation !== 'mass' && productName.toLowerCase() !== 'вода')),
   };
 }
 
 export function parseRecipeText(text: string): ParsedRecipeIngredient[] {
   if (!text || !text.trim()) return [];
 
-  return text
-    .split(/[,\n]/)
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .map(parseLine)
-    .filter((value): value is ParsedRecipeIngredient => value !== null);
+  const chunks: string[] = [];
+  let start = 0;
+  for (let i = 0; i < text.length; i++) {
+    const char = text[i];
+    const isComma = char === ',' && !(/\d/u.test(text[i-1] ?? '') && /\d/u.test(text[i+1] ?? ''));
+    // A period inside «1,5», «г.» or «ст. л.» is not a delimiter; a
+    // finished ingredient followed by a new quantity may start a sentence.
+    let isSentence = false;
+    if (char === '.' && /\s/u.test(text[i+1] ?? '')) {
+      const current = parseLine(text.slice(start,i));
+      const next = text.slice(i+1).split(/[;\r\n]/u,1)[0].trim();
+      const nextQuantity = readQuantities(next)[0];
+      // Never split «1 ст. л.» or «250 г. говядины»: the prefix must
+      // already include a quantity, recognized unit AND a product.
+      isSentence = Boolean(current?.unit && current.name !== current.original && nextQuantity &&
+        !/^л(?:\.|\s|$)/iu.test(next) &&
+        (nextQuantity.index === 0 || !/[,.]/u.test(next.slice(0,nextQuantity.index))));
+    }
+    if (!isComma && !isSentence && char !== ';' && char !== '\n' && char !== '\r') continue;
+    chunks.push(text.slice(start,i));
+    start = i+1;
+  }
+  chunks.push(text.slice(start));
+  return chunks.map(parseLine).filter((value): value is ParsedRecipeIngredient => value !== null);
 }
 
 export function runParserTests(): void {

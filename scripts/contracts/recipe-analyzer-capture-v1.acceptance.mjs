@@ -118,8 +118,13 @@ async function run(PGlite) {
       p_ingredients:[{...firstIngredient,canonical_food_id:midpoint,grams:3,quantity:3,calories:0.015,proteins:0,fats:0,carbs:0}]}));
     assert.equal(half.recipe_id,null);
     assert.deepEqual((await db.query("select calories,fiber from public.food_diary_entries where id=$1",[half.entry_id])).rows[0],{calories:'0.01',fiber:null});
-    const recipeOnly=await runRecipeCapture(db,changed({p_mode:'recipe',p_day:null,p_meal_type:null,p_weight_g:null,p_name:'Recipe only'}));
+    const recipeOnly=await runRecipeCapture(db,changed({p_mode:'recipe',p_day:null,p_meal_type:null,p_weight_g:null,p_name:'Recipe only',
+      p_ingredients:[{...firstIngredient,display_amount:'100,0',display_unit:'г'}]}));
     assert.equal(recipeOnly.entry_id,null);
+    const storedIngredient = (await db.query('select ingredients->0 as ingredient from public.recipes where id=$1', [recipeOnly.recipe_id])).rows[0].ingredient;
+    assert.equal(storedIngredient.display_amount,'100,0');
+    assert.equal(storedIngredient.display_unit,'г');
+    assert.equal(storedIngredient.grams,100);
     await db.exec('reset role');
     await installRecipePilotFixture(db);
     await prepareRecipeCaptureOwner(db);

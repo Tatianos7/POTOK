@@ -19,9 +19,10 @@ test('analyzer result shows meaningful unresolved warning when recipe is not rea
     />
   );
 
-  assert.match(html, /нужно подтвердить ингредиенты из каталога/i);
+  assert.match(html, /нужно подтвердить ингредиенты и их количество/i);
   assert.match(html, /Молоко/);
   assert.match(html, /Сливки/);
+  assert.equal((html.match(/<button disabled=/g) ?? []).length, 3);
 });
 
 test('analyzer result renders original units while calculations can use gram equivalents', () => {
