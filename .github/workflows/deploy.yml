@@ -38,6 +38,7 @@ jobs:
       - name: Build
         run: npm run build
         env:
+          VITE_FREE_DIARY_FORWARD_COPY: ${{ github.ref == 'refs/heads/master' && 'true' || 'false' }}
           VITE_NATIVE_MANUAL_DIARY_WEB_PILOT: ${{ github.ref == 'refs/heads/master' && 'true' || 'false' }}
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || '' }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY || '' }}

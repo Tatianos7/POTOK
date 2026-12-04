@@ -57,6 +57,14 @@ export async function verifyNativeDiaryReader({ evaluate, waitFor, go }) {
     "Boolean(document.querySelector('[aria-label=\"Итого за день\"]')?.innerText.includes('289'))") &&
      await text('Веб-напиток') && await text('200 мл') && await text('Веб-порция') && await text('0,5 порц.'));
   assert.equal(await evaluate("Boolean(document.querySelector('[aria-label=\"Изменить: Веб-напиток\"]'))"),false);
+  assert.equal(await evaluate(`(() => {
+    const trigger = document.querySelector('[aria-label="Меню приёма пищи: обед"]');
+    if (!trigger) return false;
+    trigger.click();
+    return true;
+  })()`),true);
+  await waitFor('read-only meal menu open', () => evaluate(
+    `document.querySelector('[aria-label="Меню приёма пищи: обед"]')?.getAttribute('aria-expanded') === 'true'`));
   assert.equal(await evaluate("Boolean(document.querySelector('[aria-label=\"Копировать: обед\"]'))"),false);
   await go('/progress/nutrition');
   await waitFor('complete progress for diary day',()=>text('289 ккал/день'));

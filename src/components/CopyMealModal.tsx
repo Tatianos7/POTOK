@@ -8,6 +8,7 @@ import { DiaryCreateServiceError, type DiaryMealType } from '../services/diaryCr
 import { MixedCopyError, mixedGramKey, mixedNativeKey } from '../services/mixedFoodDiaryCopyV1';
 import { NativeManualCopyError } from '../services/nativeManualFoodCopyV1';
 import type { NativeManualDiaryRowV1 } from '../services/nativeManualFoodDiaryV1';
+import { ForwardError, freeDiaryMaxCopyDays, isFreeDiaryDate, type FreeDiaryForwardRow } from '../services/freeDiaryForwardCopyV1';
 import { formatNativeDiaryNumber } from './NativeManualDiaryEditor';
 
 interface CopyMealModalProps {
@@ -18,6 +19,8 @@ interface CopyMealModalProps {
   entries: MealEntry[];
   nativeEntries?: readonly NativeManualDiaryRowV1[];
   allowMixed?: boolean;
+  forwardEntries?: readonly FreeDiaryForwardRow[];
+  onForwardCopy?: (days:string[], meal:DiaryMealType, keys:string[])=>Promise<void>;
 }
 
 const mealTypeNames: Record<'breakfast' | 'lunch' | 'dinner' | 'snack', string> = {
@@ -28,6 +31,12 @@ const mealTypeNames: Record<'breakfast' | 'lunch' | 'dinner' | 'snack', string> 
 };
 
 const copyErrorText = (error: unknown): string => {
+  if (error instanceof ForwardError) {
+    if (error.code === 'P0002') return 'Исходный приём изменился. Откройте копирование заново.';
+    if (error.code === '23505') return 'На одной из дат копия уже была изменена или удалена. Остальные даты не изменены.';
+    if (error.code === '42501') return 'Копирование выбранных продуктов сейчас недоступно.';
+    if (error.code === '22023') return 'Проверьте выбранные даты и продукты. Ничего не скопировано.';
+  }
   if (error instanceof MixedCopyError) {
     switch (error.code) {
       case 'source_changed': return 'Исходные записи изменились. Обновите дневник и откройте копирование заново.';
@@ -63,17 +72,20 @@ const copyErrorText = (error: unknown): string => {
   return 'Не удалось подтвердить копирование. Проверьте соединение и попробуйте ещё раз.';
 };
 
-const CopyMealModal = ({ onClose, onCopy, sourceDate, sourceMealType, entries, nativeEntries, allowMixed = false }: CopyMealModalProps) => {
+const CopyMealModal = ({ onClose, onCopy, sourceDate, sourceMealType, entries, nativeEntries, allowMixed = false, forwardEntries = [], onForwardCopy }: CopyMealModalProps) => {
   const today = new Date();
   const todayStr = getLocalDayKey(today);
   const copyNative = !!nativeEntries?.length;
   const mixed = copyNative && entries.length > 0;
   const limitDate = new Date(today);
-  limitDate.setDate(limitDate.getDate() + (copyNative ? -14 : 14));
+  limitDate.setDate(limitDate.getDate() - 14);
   const minDateStr = copyNative ? getLocalDayKey(limitDate) : todayStr;
-  const maxDateStr = copyNative ? todayStr : getLocalDayKey(limitDate);
+  const tomorrow = new Date(today);
+  tomorrow.setDate(tomorrow.getDate()+1);
+  const minForward = getLocalDayKey(tomorrow);
   const nativeRows = (nativeEntries ?? []).map((row) => ({
     id: mixed ? mixedNativeKey(row.id) : row.id,
+    forwardKey: `n:${row.id}`,
     name: [row.name, row.brand].filter(Boolean).join(' · '),
     amount: formatNativeDiaryNumber(row.snapshot.amount) + (row.snapshot.unit === 'ml' ? ' мл' : ' порц.'),
     calories: formatNativeDiaryNumber(row.snapshot.totals.calories),
@@ -84,13 +96,20 @@ const CopyMealModal = ({ onClose, onCopy, sourceDate, sourceMealType, entries, n
   }));
   const gramRows = entries.map((entry) => ({
     id: mixed ? mixedGramKey(entry.id) : entry.id,
+    forwardKey: `g:${entry.id}`,
     name: getFoodDisplayName(entry.food),
     amount: formatDisplayAmount(entry.displayAmount, entry.displayUnit) || `${entry.weight} г`,
     calories: String(Math.round(entry.calories)),
     protein: entry.protein.toFixed(1), fat: entry.fat.toFixed(1), carbs: entry.carbs.toFixed(1),
     note: entry.note,
   }));
-  const rows = [...gramRows, ...nativeRows];
+  const futureRows=forwardEntries.map(row=>({id:`f:${row.id}`,forwardKey:`f:${row.id}`,name:row.name,
+    amount:`${formatNativeDiaryNumber(String(row.amount))} ${row.unit}`,calories:String(row.calories),
+    protein:String(row.protein),fat:String(row.fat),carbs:String(row.carbs),note:null}));
+  const [forward,setForward]=useState(futureRows.length>0);
+  const [futureDate,setFutureDate]=useState(minForward);
+  const [days,setDays]=useState<string[]>([]);
+  const rows=forward ? [...gramRows,...nativeRows,...futureRows] : [...gramRows,...nativeRows];
   const [selectedDate, setSelectedDate] = useState(todayStr);
   const [selectedMealType, setSelectedMealType] = useState<DiaryMealType>(sourceMealType);
   const [copyAll, setCopyAll] = useState(true);
@@ -98,8 +117,12 @@ const CopyMealModal = ({ onClose, onCopy, sourceDate, sourceMealType, entries, n
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const inFlight = useRef(false);
-  const sameMeal = sourceDate === selectedDate && sourceMealType === selectedMealType;
-  const canCopy = (!mixed || allowMixed) && rows.length > 0 && (copyAll || selectedEntryIds.size > 0) && !sameMeal;
+  const sameMeal = !forward && sourceDate === selectedDate && sourceMealType === selectedMealType;
+  const validDay = (day:string) => isFreeDiaryDate(day) && day>=minForward &&
+    (day!==sourceDate || selectedMealType!==sourceMealType);
+  const targets=days.length?days.slice().sort():validDay(futureDate)?[futureDate]:[];
+  const selection=rows.filter(row=>copyAll || selectedEntryIds.has(row.id));
+  const canCopy=selection.length>0 && (forward ? !!onForwardCopy && targets.length>0 && targets.every(validDay) : (!mixed || allowMixed) && !sameMeal);
 
   const handleCopy = async () => {
     if (inFlight.current || !canCopy) return;
@@ -107,7 +130,8 @@ const CopyMealModal = ({ onClose, onCopy, sourceDate, sourceMealType, entries, n
     setIsSaving(true);
     setError(null);
     try {
-      await onCopy(selectedDate, selectedMealType, copyAll ? rows.map((entry) => entry.id) : [...selectedEntryIds]);
+      if (forward && onForwardCopy) await onForwardCopy(targets,selectedMealType,selection.map(row=>row.forwardKey));
+      else await onCopy(selectedDate,selectedMealType,selection.map(row=>row.id));
       onClose();
     } catch (failure) {
       console.error('[CopyMealModal] Copy failed:', failure);
@@ -130,7 +154,7 @@ const CopyMealModal = ({ onClose, onCopy, sourceDate, sourceMealType, entries, n
 
   const handleDateChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const newDate = e.target.value;
-    if (newDate >= minDateStr && newDate <= maxDateStr) {
+    if (isFreeDiaryDate(newDate) && newDate >= minDateStr && newDate <= todayStr) {
       setError(null);
       setSelectedDate(newDate);
     }
@@ -156,26 +180,34 @@ const CopyMealModal = ({ onClose, onCopy, sourceDate, sourceMealType, entries, n
 
         {/* Content */}
         <div className="p-4 space-y-6">
-          {/* Выбор даты */}
-          <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-              Выберите дату
-            </label>
-            <div className="relative">
-              <input
-                type="date"
-                value={selectedDate}
-                disabled={isSaving}
-                onChange={handleDateChange}
-                min={minDateStr}
-                max={maxDateStr}
-                className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-green-500 focus:border-transparent"
-              />
+          {onForwardCopy && <label className="flex items-center gap-2 text-sm font-medium">
+            <input type="checkbox" checked={forward} disabled={isSaving || futureRows.length>0}
+              onChange={event=>{setError(null);setForward(event.target.checked);}} />На будущие даты
+          </label>}
+          {forward ? <div className="space-y-2">
+            <label htmlFor="copy-future-date" className="block text-sm font-medium">Выберите будущую дату</label>
+            <div className="flex flex-wrap gap-2">
+              <input id="copy-future-date" type="date" min={minForward} max="9999-12-31" value={futureDate}
+                disabled={isSaving} onChange={e=>{setError(null);setFutureDate(e.target.value);}}
+                className="min-w-0 flex-1 rounded-lg border p-2 dark:bg-gray-700" />
+              <button type="button" className="rounded-lg border px-2 text-sm disabled:opacity-50"
+                disabled={isSaving || !validDay(futureDate) || days.includes(futureDate) || days.length>=freeDiaryMaxCopyDays}
+                onClick={()=>setDays(previous=>[...previous,futureDate])}>Добавить дату</button>
             </div>
-            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-              {copyNative ? 'Сегодня или один из 14 предыдущих дней' : 'Можно выбрать дату от сегодня до +14 дней'}
-            </p>
-          </div>
+            {days.length>0 && <ul aria-label="Выбранные даты" className="flex flex-wrap gap-2">
+              {days.slice().sort().map(day=><li key={day}><button type="button" disabled={isSaving}
+                aria-label={`Убрать дату ${day}`} className="rounded-lg border px-2 py-1 text-sm"
+                onClick={()=>setDays(previous=>previous.filter(value=>value!==day))}>{day.split('-').reverse().join('.')} ×</button></li>)}
+            </ul>}
+            <p className="text-xs text-gray-500 dark:text-gray-400">Можно выбрать любую будущую дату. Для нескольких дней добавьте каждую дату в список.</p>
+            <p className="text-sm font-medium">Дат для копирования: {targets.length}</p>
+          </div> : <div>
+            <label htmlFor="copy-day" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Выберите дату</label>
+            <input id="copy-day" type="date" value={selectedDate} disabled={isSaving}
+              onChange={handleDateChange} min={minDateStr} max={todayStr}
+              className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white" />
+            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{copyNative ? 'Сегодня или один из 14 предыдущих дней' : 'Сегодня'}</p>
+          </div>}
 
           {/* Выбор приёма пищи */}
           <div>
@@ -210,7 +242,7 @@ const CopyMealModal = ({ onClose, onCopy, sourceDate, sourceMealType, entries, n
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">
               Что копировать
             </label>
-            {copyNative && <p className="mb-2 text-xs text-gray-500 dark:text-gray-400">
+            {(copyNative || forward) && <p className="mb-2 text-xs text-gray-500 dark:text-gray-400">
               Копируются продукты и их КБЖУ. Заметка к приёму не копируется.
             </p>}
             
@@ -276,7 +308,7 @@ const CopyMealModal = ({ onClose, onCopy, sourceDate, sourceMealType, entries, n
             {!copyAll && (
               <div className="mt-3 p-2 bg-gray-50 dark:bg-gray-900 rounded-lg">
                 <p className="text-xs text-gray-600 dark:text-gray-400">
-                  Выбрано: {selectedEntryIds.size} из {rows.length} {rows.length === 1 ? 'продукта' : 'продуктов'}
+                  Выбрано: {selection.length} из {rows.length} {rows.length === 1 ? 'продукта' : 'продуктов'}
                 </p>
               </div>
             )}

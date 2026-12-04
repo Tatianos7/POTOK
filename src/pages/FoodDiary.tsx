@@ -39,6 +39,10 @@ import {
   nativeManualDiaryReadEnabled, nativeManualDiaryCompatReaderEnabled, readNativeManualDiaryDay,
   nativeManualFoodCopyStagingEnabled, nativeManualFoodStagingTransport,
 } from '../services/nativeManualFoodStaging';
+import {
+  addForwardTotals, copyForward, freeDiaryForwardEnabled,
+  readForwardDay, removeForwardEntry, type FreeDiaryForwardRow,
+} from '../services/freeDiaryForwardCopyV1';
 import { useNativeManualDiaryPilot } from '../hooks/useNativeManualDiaryPilot';
 import { copyMixedFoodDiaryV1, mixedFoodDiaryCopyStagingEnabled } from '../services/mixedFoodDiaryCopyV1';
 import { copyNativeManualFoodDiaryV1, NativeManualCopyError } from '../services/nativeManualFoodCopyV1';
@@ -72,6 +76,8 @@ const FoodDiary = () => {
   const [runtimeStatus, setRuntimeStatus] = useState<RuntimeStatus>('loading');
   const [syncStatus, setSyncStatus] = useState<MealSyncStatus>('synced');
   const [nativeDay, setNativeDay] = useState<{ owner: string; date: string; rows: readonly NativeManualDiaryRowV1[] | null } | null>(null);
+  const [forwardDay, setForwardDay] = useState<{owner:string; date:string; rows:FreeDiaryForwardRow[] | null} | null>(null);
+  const removingForward=useRef(false);
   const [nativeEditing, setNativeEditing] = useState<NativeManualDiaryRowV1 | null>(null);
   const activeNativeScope = useRef({ owner: user?.id, day: selectedDate });
   activeNativeScope.current = { owner: user?.id, day: selectedDate };
@@ -118,6 +124,7 @@ const FoodDiary = () => {
     type: 'breakfast' | 'lunch' | 'dinner' | 'snack';
     entries: MealEntry[];
     nativeEntries: readonly NativeManualDiaryRowV1[];
+    forwardEntries: readonly FreeDiaryForwardRow[];
     owner: string;
   } | null>(null);
   
@@ -247,15 +254,17 @@ const FoodDiary = () => {
 
     try {
       const owner = user.id;
-      const [state, nativeRows] = await Promise.all([
+      const [state, nativeRows, futureRows] = await Promise.all([
         uiRuntimeAdapter.getFoodDiaryState(owner, selectedDate, { fresh: mixedCopyEnabled || nativeManualDiaryCompatReaderEnabled }),
         nativeManualDiaryReadEnabled
           ? Promise.resolve().then(() => readNativeManualDiaryDay(owner, selectedDate)).catch(() => null)
           : Promise.resolve([]),
+        freeDiaryForwardEnabled ? readForwardDay(owner,selectedDate).catch(()=>null) : Promise.resolve([]),
       ]);
       if (requestId !== requestIdRef.current || activeNativeScope.current.owner !== owner ||
           activeNativeScope.current.day !== selectedDate) return;
       if (nativeManualDiaryReadEnabled) setNativeDay({ owner, date: selectedDate, rows: nativeRows });
+      if (freeDiaryForwardEnabled) setForwardDay({owner,date:selectedDate,rows:futureRows});
       setRuntimeStatus(state.status);
       setSyncStatus(state.syncStatus ?? 'synced');
       setDailyMeals(
@@ -287,6 +296,7 @@ const FoodDiary = () => {
       setRuntimeStatus('error');
       setSyncStatus('failed');
       if (nativeManualDiaryReadEnabled) setNativeDay({ owner: user.id, date: selectedDate, rows: null });
+      if (freeDiaryForwardEnabled) setForwardDay({owner:user.id,date:selectedDate,rows:null});
       setErrorMessage('Не удалось загрузить дневник. Проверьте соединение и попробуйте снова.');
       setDailyMeals({
         date: selectedDate,
@@ -371,16 +381,31 @@ const FoodDiary = () => {
   const scopedNativeDay = nativeDay?.owner === user?.id && nativeDay?.date === selectedDate ? nativeDay : null;
   const nativeRows = scopedNativeDay?.rows ?? [];
   const nativeUnavailable = nativeManualDiaryReadEnabled && scopedNativeDay?.rows === null;
-  const sourcesReady = !nativeManualDiaryReadEnabled ||
-    (scopedNativeDay !== null && !nativeUnavailable && dailyMeals?.date === selectedDate &&
-      runtimeStatus !== 'error' && runtimeStatus !== 'offline' && syncStatus === 'synced');
+  const loadedForward=forwardDay?.owner===user?.id && forwardDay?.date===selectedDate ? forwardDay.rows : null;
+  const forwardRows=loadedForward ?? [];
+  const baseDayReady=dailyMeals?.date===selectedDate && runtimeStatus!=='error' && runtimeStatus!=='offline' && syncStatus==='synced';
+  const sourcesReady=(!freeDiaryForwardEnabled || (loadedForward!==null && baseDayReady)) &&
+    (!nativeManualDiaryReadEnabled || (scopedNativeDay!==null && !nativeUnavailable && baseDayReady));
   let mixedTotals: ReturnType<typeof summarizeDiaryWithNativeRowsV1> | null = null;
   let summaryReady = sourcesReady;
   if (sourcesReady && nativeRows.length && dailyMeals) {
     try { mixedTotals = summarizeDiaryWithNativeRowsV1(dailyMeals, nativeRows); }
     catch { summaryReady = false; }
   }
-  const dayTotals = mixedTotals?.total ?? (dailyMeals ? mealService.calculateDayTotals(dailyMeals) : { calories: 0, protein: 0, fat: 0, carbs: 0 });
+  const dayTotals=addForwardTotals(mixedTotals?.total ?? (dailyMeals ? mealService.calculateDayTotals(dailyMeals) :
+    {calories:0,protein:0,fat:0,carbs:0}),forwardRows);
+  const removeCopy=async(row:FreeDiaryForwardRow)=>{
+    const owner=user?.id;
+    const day=selectedDate;
+    if (!owner || removingForward.current || !window.confirm(`Удалить «${row.name}» только из этого дня?`)) return;
+    removingForward.current=true;
+    try {
+      await removeForwardEntry(owner,row.id);
+      if (activeNativeScope.current.owner===owner && activeNativeScope.current.day===day) await reloadMeals({silent:true});
+    } catch {
+      if (activeNativeScope.current.owner===owner && activeNativeScope.current.day===day) setErrorMessage('Не удалось подтвердить удаление. Обновите день и попробуйте ещё раз.');
+    } finally { removingForward.current=false; }
+  };
   const closeNative = () => { setNativeEditing(null); void reloadMeals({ silent: true }); };
   const submitNative = async (row: NativeManualDiaryRowV1, amount: string | null) => {
     const owner = user?.id;
@@ -443,7 +468,7 @@ const FoodDiary = () => {
 
   useEffect(() => {
     if (!user?.id) return;
-    if (!hasOverConsumption) return;
+    if (!hasOverConsumption || !summaryReady || selectedDate>getTodayDate() || forwardRows.length>0) return;
     const emitOverTarget = (type: string, value: number) => {
       if (value <= 0) return;
       const key = `${selectedDate}:${type}:${value}`;
@@ -470,7 +495,7 @@ const FoodDiary = () => {
     emitOverTarget('ProteinOverTarget', overProtein);
     emitOverTarget('FatOverTarget', overFat);
     emitOverTarget('CarbOverTarget', overCarbs);
-  }, [hasOverConsumption, overCalories, overCarbs, overFat, overProtein, selectedDate, user?.id]);
+  }, [hasOverConsumption, overCalories, overCarbs, overFat, overProtein, selectedDate, user?.id, summaryReady, forwardRows.length]);
 
   const reportError = (message: string, error?: unknown) => {
     console.error('[FoodDiary]', message, error);
@@ -1105,6 +1130,7 @@ const FoodDiary = () => {
     mealType: 'breakfast' | 'lunch' | 'dinner' | 'snack';
     mealEntries: MealEntry[];
     nativeEntries: readonly NativeManualDiaryRowV1[];
+    forwardEntries: readonly FreeDiaryForwardRow[];
     mealTotals: { calories: number; protein: number; fat: number; carbs: number } | null;
     isExpanded: boolean;
     toggleMealExpanded: (type: 'breakfast' | 'lunch' | 'dinner' | 'snack') => void;
@@ -1114,23 +1140,31 @@ const FoodDiary = () => {
     onDeleteNote?: (mealType: 'breakfast' | 'lunch' | 'dinner' | 'snack') => void;
     onSaveAsRecipe: (mealType: 'breakfast' | 'lunch' | 'dinner' | 'snack') => void;
     mealNote: string | null | undefined;
-  }> = ({ meal, mealType, mealEntries, nativeEntries, mealTotals, isExpanded, toggleMealExpanded, onCopyMeal, onDeleteMeal, onNoteClick, onDeleteNote, onSaveAsRecipe, mealNote }) => {
+  }> = ({ meal, mealType, mealEntries, nativeEntries, forwardEntries, mealTotals, isExpanded, toggleMealExpanded, onCopyMeal, onDeleteMeal, onNoteClick, onDeleteNote, onSaveAsRecipe, mealNote }) => {
     const [menuOpen, setMenuOpen] = useState(false);
     const menuRef = useRef<HTMLDivElement | null>(null);
+    const menuButtonRef = useRef<HTMLButtonElement | null>(null);
     const [noteMenuOpen, setNoteMenuOpen] = useState(false);
     const noteMenuRef = useRef<HTMLDivElement | null>(null);
 
-    // Закрытие по клику вне
     useEffect(() => {
+      if (!menuOpen) return;
       const handleClickOutside = (event: MouseEvent) => {
-        if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
+        const node = event.target as Node;
+        if (!menuRef.current?.contains(node) && !menuButtonRef.current?.contains(node)) setMenuOpen(false);
+      };
+      const handleEscape = (event: KeyboardEvent) => {
+        if (event.key === 'Escape') {
           setMenuOpen(false);
+          menuButtonRef.current?.focus();
         }
       };
-      if (menuOpen) {
-        document.addEventListener('mousedown', handleClickOutside);
-      }
-      return () => document.removeEventListener('mousedown', handleClickOutside);
+      document.addEventListener('mousedown', handleClickOutside);
+      document.addEventListener('keydown', handleEscape);
+      return () => {
+        document.removeEventListener('mousedown', handleClickOutside);
+        document.removeEventListener('keydown', handleEscape);
+      };
     }, [menuOpen]);
 
     // Закрытие меню заметки по клику вне
@@ -1146,7 +1180,7 @@ const FoodDiary = () => {
       return () => document.removeEventListener('mousedown', handleClickOutside);
     }, [noteMenuOpen]);
 
-    const hasEntries = mealEntries.length > 0 || nativeEntries.length > 0;
+    const hasEntries = mealEntries.length > 0 || nativeEntries.length > 0 || forwardEntries.length > 0;
     const hasNative = nativeEntries.length > 0;
     const mixed = hasNative && mealEntries.length > 0;
     const canCopyMeal = hasEntries && (mixed ? mixedCopyEnabled : !hasNative || nativeCopyEnabled);
@@ -1177,17 +1211,6 @@ const FoodDiary = () => {
               </div>
             )}
             
-            {canCopyMeal && (
-              <button
-                type="button"
-                onClick={() => onCopyMeal(mealType)}
-                aria-label={`Копировать: ${meal.name.toLowerCase()}`}
-                className="mt-1 inline-flex min-h-9 items-center gap-1.5 rounded px-1 text-xs font-medium text-green-700 hover:bg-green-50 dark:text-green-400 dark:hover:bg-green-900/30"
-              >
-                <Copy className="h-4 w-4 shrink-0" aria-hidden="true" />
-                Копировать
-              </button>
-            )}
             {hasNative && <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
               {mixed
                 ? (canCopyMeal ? 'Смешанный приём пока нельзя сохранить как рецепт.' : 'Смешанный приём в граммах, мл или порциях пока нельзя копировать или сохранить как рецепт.')
@@ -1242,9 +1265,12 @@ const FoodDiary = () => {
 
           <div className="flex items-center gap-2 ml-3">
             <button
+              ref={menuButtonRef}
+              type="button"
               onClick={() => setMenuOpen((v) => !v)}
               className="p-1.5 hover:bg-gray-100 dark:hover:bg-gray-700 rounded transition-colors"
-              aria-label="Меню приёма пищи"
+              aria-expanded={menuOpen}
+              aria-label={`Меню приёма пищи: ${meal.name.toLowerCase()}`}
             >
               <MoreVertical className="w-5 h-5 text-gray-600 dark:text-gray-400" />
             </button>
@@ -1273,42 +1299,45 @@ const FoodDiary = () => {
           {menuOpen && (
             <div
               ref={menuRef}
-              className="absolute bottom-full right-0 mb-2 z-40"
+              className="absolute right-0 top-full z-40 mt-1 flex w-52 max-w-full flex-col rounded-xl border border-gray-200 bg-white p-1 shadow-lg dark:border-gray-700 dark:bg-gray-800"
             >
-              <div className="flex items-center gap-2 mobile-lg:gap-4 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl py-3 shadow-lg">
-                {!hasNative && <>
+              {canCopyMeal && (
                 <button
-                  onClick={() => {
-                    setMenuOpen(false);
-                    onSaveAsRecipe(mealType);
-                  }}
-                  className="flex flex-col items-center text-xs text-gray-800 dark:text-gray-200 hover:opacity-70 transition-opacity"
+                  type="button"
+                  onClick={() => { setMenuOpen(false); onCopyMeal(mealType); }}
+                  aria-label={`Копировать: ${meal.name.toLowerCase()}`}
+                  className="flex min-h-11 items-center gap-2 rounded-lg px-3 text-left text-sm text-green-700 hover:bg-green-50 dark:text-green-400 dark:hover:bg-green-900/30"
                 >
-                  <Heart className="w-5 h-5 mb-1" />
-                  <span>Сохранить как рецепт</span>
+                  <Copy className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  Копировать
+                </button>
+              )}
+              {!hasNative && !forwardEntries.length && <>
+                <button
+                  type="button"
+                  onClick={() => { setMenuOpen(false); onSaveAsRecipe(mealType); }}
+                  className="flex min-h-11 items-center gap-2 rounded-lg px-3 text-left text-sm text-gray-800 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-gray-700"
+                >
+                  <Heart className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  Сохранить как рецепт
                 </button>
                 <button
-                  onClick={() => {
-                    setMenuOpen(false);
-                    onDeleteMeal(mealType);
-                  }}
-                  className="flex flex-col items-center text-xs text-gray-800 dark:text-gray-200 hover:opacity-70 transition-opacity"
+                  type="button"
+                  onClick={() => { setMenuOpen(false); onDeleteMeal(mealType); }}
+                  className="flex min-h-11 items-center gap-2 rounded-lg px-3 text-left text-sm text-gray-800 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-gray-700"
                 >
-                  <Trash2 className="w-5 h-5 mb-1" />
-                  <span>Удалить</span>
+                  <Trash2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  Удалить
                 </button>
-                </>}
-                <button
-                  onClick={() => {
-                    setMenuOpen(false);
-                    onNoteClick(mealType);
-                  }}
-                  className="flex flex-col items-center text-xs text-gray-800 dark:text-gray-200 hover:opacity-70 transition-opacity"
-                >
-                  <StickyNote className="w-5 h-5 mb-1" />
-                  <span>Заметка</span>
-                </button>
-              </div>
+              </>}
+              <button
+                type="button"
+                onClick={() => { setMenuOpen(false); onNoteClick(mealType); }}
+                className="flex min-h-11 items-center gap-2 rounded-lg px-3 text-left text-sm text-gray-800 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-gray-700"
+              >
+                <StickyNote className="h-4 w-4 shrink-0" aria-hidden="true" />
+                Заметка
+              </button>
             </div>
           )}
         </div>
@@ -1320,6 +1349,16 @@ const FoodDiary = () => {
             }`}
           >
             <div className="space-y-2">
+              {forwardEntries.map(row=><div key={row.id} className="flex items-center justify-between gap-2 border-b border-gray-100 p-3 dark:border-gray-700">
+                <div className="min-w-0">
+                  <p className="text-sm font-medium">{row.name}</p>
+                  <p className="text-xs text-gray-600 dark:text-gray-400">{formatNativeDiaryNumber(String(row.amount))} {row.unit} · {formatNativeDiaryNumber(String(row.calories))} ккал</p>
+                  <p className="text-xs text-gray-600 dark:text-gray-400">Б: {formatNativeDiaryNumber(String(row.protein))} · Ж: {formatNativeDiaryNumber(String(row.fat))} · У: {formatNativeDiaryNumber(String(row.carbs))}</p>
+                </div>
+                <button type="button" className="shrink-0 rounded p-2" onClick={()=>void removeCopy(row)} aria-label={`Удалить: ${row.name}`}>
+                  <Trash2 className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>)}
               {nativeEntries.map((row) => {
                 const NativeRow = nativeWriteEnabled ? 'button' : 'div';
                 return <NativeRow key={'native-' + row.id}
@@ -1443,6 +1482,7 @@ const FoodDiary = () => {
                 {isCalendarOpen && (
                   <InlineCalendar
                     selectedDate={selectedDate}
+                    maxDate={freeDiaryForwardEnabled ? "9999-12-31" : undefined}
                     onDateSelect={(date) => {
                       setSelectedDate(date);
                       setIsCalendarOpen(false);
@@ -1514,7 +1554,7 @@ const FoodDiary = () => {
               {successMessage}
             </div>
           )}
-          {runtimeStatus === 'empty' && !isLoading && summaryReady && nativeRows.length === 0 && (
+          {runtimeStatus === 'empty' && !isLoading && summaryReady && nativeRows.length === 0 && forwardRows.length===0 && (
             <div className="mb-4 rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-700">
               День пока пустой. Добавьте продукты, чтобы начать.
             </div>
@@ -1549,7 +1589,7 @@ const FoodDiary = () => {
           </div>
           )}
 
-          {nativeManualDiaryReadEnabled && !isLoading && !summaryReady && (
+          {(nativeManualDiaryReadEnabled || freeDiaryForwardEnabled) && !isLoading && !summaryReady && (
             <p className="mb-4 text-sm" role="status">
               Полные итоги временно недоступны.
               <button type="button" className="ml-2 underline" onClick={() => void reloadMeals()}>Повторить</button>
@@ -1560,7 +1600,7 @@ const FoodDiary = () => {
           <div className="mb-6 w-full" aria-label="Итого за день">
             <div className="flex flex-col min-[381px]:flex-row min-[381px]:items-center min-[381px]:justify-between">
               <h2 className="text-sm font-medium text-gray-900 dark:text-white uppercase mb-2 min-[381px]:mb-0">
-                УПОТРЕБЛЕНО
+                {selectedDate>getTodayDate() || forwardRows.length>0 ? 'НА ЭТОТ ДЕНЬ' : 'УПОТРЕБЛЕНО'}
               </h2>
               <div className="flex justify-between w-full min-[381px]:w-auto min-[381px]:justify-end" style={{ gap: '5px' }}>
                 <div className="text-center flex-1 min-[381px]:flex-none" style={{ padding: '0 5px' }}>
@@ -1599,7 +1639,8 @@ const FoodDiary = () => {
               const mealType = meal.id as 'breakfast' | 'lunch' | 'dinner' | 'snack';
               const mealEntries = dailyMeals?.[mealType] || [];
               const nativeEntries = nativeRows.filter((row) => row.mealType === mealType);
-              const mealTotals = summaryReady ? mixedTotals?.meals[mealType] ?? mealService.calculateMealTotals(mealEntries) : null;
+              const forwardEntries=forwardRows.filter(row=>row.meal===mealType);
+              const mealTotals=summaryReady ? addForwardTotals(mixedTotals?.meals[mealType] ?? mealService.calculateMealTotals(mealEntries),forwardEntries) : null;
               const isExpanded = expandedMeals[mealType];
 
               return (
@@ -1609,12 +1650,13 @@ const FoodDiary = () => {
                   mealType={mealType}
                   mealEntries={mealEntries}
                   nativeEntries={nativeEntries}
+                  forwardEntries={forwardEntries}
                   mealTotals={mealTotals}
                   isExpanded={isExpanded}
                   toggleMealExpanded={toggleMealExpanded}
                   onCopyMeal={(type) => {
                     if (user?.id) setCopyingMeal({
-                      date: selectedDate, type, entries: mealEntries, nativeEntries, owner: user.id,
+                      date: selectedDate, type, entries: mealEntries, nativeEntries, forwardEntries, owner: user.id,
                     });
                   }}
                   onDeleteMeal={handleDeleteMealClick}
@@ -1961,6 +2003,14 @@ const FoodDiary = () => {
           entries={copyingMeal.entries}
           nativeEntries={copyingMeal.nativeEntries}
           allowMixed={mixedCopyEnabled}
+          forwardEntries={copyingMeal.forwardEntries}
+          onForwardCopy={freeDiaryForwardEnabled ? async (targets,meal,keys)=>{
+            const owner=user.id;
+            await copyForward(owner,copyingMeal.date,copyingMeal.type,targets,meal,keys);
+            if (activeNativeScope.current.owner!==owner || activeNativeScope.current.day!==copyingMeal.date) return;
+            setSuccessMessage(targets.length===1 ? 'Приём пищи скопирован' : `Приём пищи скопирован на ${targets.length} выбранных дат`);
+            navigate('/nutrition',{replace:true,state:{selectedDate:targets[0],mealType:meal}});
+          } : undefined}
           onCopy={async (targetDate, targetMealType, selectedEntryIds) => {
             const owner = user.id;
             if (copyingMeal.nativeEntries.length && copyingMeal.entries.length) {
