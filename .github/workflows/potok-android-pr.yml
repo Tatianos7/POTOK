@@ -14,9 +14,13 @@ concurrency:
 
 jobs:
   assemble-debug:
-    name: Android debug build
+    name: Android debug build (${{ matrix.mode }})
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [legacy, reader]
 
     steps:
       - name: Checkout proposed code
@@ -57,6 +61,7 @@ jobs:
           node --input-type=module -e "import { readFileSync } from 'node:fs'; const html = readFileSync('dist/index.html', 'utf8'); if (!/src=\"\\/assets\\//.test(html) || html.includes('/POTOK/assets/')) process.exit(1)"
         env:
           VITE_SUPABASE_URL: https://ozidryfvhkcbtpnulakq.supabase.co
+          VITE_NATIVE_MANUAL_DIARY_COMPAT_READ: ${{ matrix.mode == 'reader' && 'staging' || '' }}
           POTOK_STAGING_KEY: ${{ secrets.POTOK_STAGING_PUBLISHABLE_KEY }}
 
       - name: Sync assets to Android
@@ -71,7 +76,7 @@ jobs:
         if: steps.build-web.outputs.staging-configured == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: potok-staging-android-debug
+          name: ${{ matrix.mode == 'reader' && 'potok-staging-android-reader-debug' || 'potok-staging-android-debug' }}
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 7
@@ -82,7 +87,9 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Verify APK, Measurements and Food Diary on Android
+      - name: Verify APK and selected compatibility flow on Android
+        env:
+          POTOK_ANDROID_READER_SMOKE: ${{ matrix.mode == 'reader' && '1' || '0' }}
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 35

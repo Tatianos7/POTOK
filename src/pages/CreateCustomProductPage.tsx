@@ -8,6 +8,9 @@ import { favoritesService } from '../services/favoritesService';
 import type { DiaryMealType } from '../services/diaryCreateService';
 import { getFoodDisplayName } from '../utils/foodDisplayName';
 import { getInvalidFoodMacroMessage, getInvalidFoodMacroReason } from '../utils/foodNormalizer';
+import { nativeManualFoodStagingClient, nativeManualFoodStagingEnabled } from '../services/nativeManualFoodStaging';
+import type { SaveNativeManualDiaryV1 } from '../services/nativeManualFoodDiaryV1';
+import { createNativeManualFoodSnapshotV1 } from '../utils/nativeManualFoodSnapshotV1';
 import { getLocalDayKey } from '../utils/dayKey';
 import { resolveDiarySelectedDateFromState } from '../utils/foodDiaryNavigation';
 import { parseManualPortionGrams, saveManualFoodDiaryPortion, type ManualFoodDiarySubmission, type ManualFoodCreateData } from '../utils/manualFoodFlow';
@@ -40,6 +43,12 @@ const CreateCustomProductPage = ({ variant = 'custom' }: { variant?: 'custom' | 
   const [carbs, setCarbs] = useState('');
   const [calories, setCalories] = useState('');
   const [weight, setWeight] = useState('100');
+  const [basis, setBasis] = useState<'grams' | 'PER_100_ML' | 'PER_PORTION'>('grams');
+  const [nativeAmount, setNativeAmount] = useState('');
+  const native = nativeManualFoodStagingEnabled && basis !== 'grams';
+  const unit = basis === 'PER_100_ML' ? 'ml' : 'portion';
+  const portionLabel = native ? (unit === 'ml' ? 'Объём для дневника (мл)' : 'Количество порций для дневника') : 'Порция для дневника (г)';
+
   const [category, setCategory] = useState<DiaryMealType>(
     requestedMeal === 'breakfast' || requestedMeal === 'dinner' || requestedMeal === 'snack' ? requestedMeal : 'lunch',
   );
@@ -49,6 +58,7 @@ const CreateCustomProductPage = ({ variant = 'custom' }: { variant?: 'custom' | 
   const [error, setError] = useState<string | null>(null);
   const inFlight = useRef(false);
   const request = useRef<ManualFoodDiarySubmission | null>(null);
+  const nativeRequest = useRef<{ ownerId: string; input: SaveNativeManualDiaryV1 } | null>(null);
   const currentUserId = useRef(user?.id);
   currentUserId.current = user?.id;
 
@@ -57,6 +67,57 @@ const CreateCustomProductPage = ({ variant = 'custom' }: { variant?: 'custom' | 
     if (!userId || inFlight.current) return;
     if (request.current && request.current.userId !== userId) {
       setError('Аккаунт изменился. Откройте форму заново.');
+      return;
+    }
+    if (native) {
+      if (nativeRequest.current && nativeRequest.current.ownerId !== userId) {
+        setError('Аккаунт изменился. Откройте форму заново.');
+        return;
+      }
+      if (!name.trim() || Array.from(name.trim()).length > 200 || Array.from(brandName.trim()).length > 120) {
+        setError('Укажите название до 200 символов и марку до 120 символов.');
+        return;
+      }
+      if (selectedDate > getLocalDayKey()) {
+        setError('Миллилитры и порции можно записывать только за сегодня или прошедший день.');
+        return;
+      }
+      const rawDecimal = (value: string) => value.trim().replace(',', '.');
+      const perBasis = { calories: rawDecimal(calories), protein: rawDecimal(protein), fat: rawDecimal(fat), carbs: rawDecimal(carbs), fiber: null };
+      const quantity: SaveNativeManualDiaryV1['quantity'] = { unit, amount: nativeAmount };
+      const pending = nativeRequest.current ?? {
+        ownerId: userId,
+        input: { foodId: crypto.randomUUID(), entryId: crypto.randomUUID(), date: selectedDate,
+          mealType: category, name, brand: brandName, perBasis, quantity, basis },
+      };
+      if (!createNativeManualFoodSnapshotV1({
+        basis, foodId: pending.input.foodId, ownerId: userId, perBasis,
+      }, quantity)) {
+        setError('Заполните все значения КБЖУ и укажите количество больше нуля. Допустимо до трёх знаков после запятой.');
+        return;
+      }
+      inFlight.current = true;
+      nativeRequest.current = pending;
+      setLocked(true);
+      setIsSaving(true);
+      setError(null);
+      try {
+        await nativeManualFoodStagingClient(userId).save(pending.input);
+        if (currentUserId.current === userId) {
+          navigate('/nutrition', { replace: true, state: { selectedDate: pending.input.date, mealType: pending.input.mealType } });
+        }
+      } catch (failure) {
+        const code = (failure as { code?: string } | null)?.code;
+        if (code === '22023') {
+          nativeRequest.current = null;
+          setLocked(false);
+        }
+        setError(code === '22023' ? 'База не приняла дату или количество. Проверьте ввод.'
+          : 'Не удалось подтвердить сохранение. Нажмите «Сохранить» ещё раз, чтобы повторить без дубля.');
+      } finally {
+        inFlight.current = false;
+        setIsSaving(false);
+      }
       return;
     }
     const mealWeight = parseManualPortionGrams(weight);
@@ -180,16 +241,33 @@ const CreateCustomProductPage = ({ variant = 'custom' }: { variant?: 'custom' | 
             Пищевая ценность
           </label>
 
-          <p className="mb-1 text-sm font-medium">КБЖУ на 100 г</p>
-          <p className="mb-4 text-xs text-gray-500 dark:text-gray-400">
-            Если на упаковке значения только на 100 мл или на порцию, не вводите их как значения на 100 г.
-          </p>
+          {nativeManualFoodStagingEnabled ? (
+            <label className="mb-4 block text-sm font-medium">
+              КБЖУ указаны
+              <select aria-label="Основа КБЖУ" value={basis} onChange={(event) => {
+                const value = event.target.value;
+                if (value !== 'grams' && value !== 'PER_100_ML' && value !== 'PER_PORTION') return;
+                setBasis(value); setNativeAmount(''); setError(null);
+                setCalories(''); setProtein(''); setFat(''); setCarbs('');
+              }} className="mt-1 w-full rounded-xl border border-gray-300 bg-white p-3 dark:border-gray-700 dark:bg-gray-800">
+                <option value="grams">на 100 г</option>
+                <option value="PER_100_ML">на 100 мл</option>
+                <option value="PER_PORTION">на одну порцию</option>
+              </select>
+            </label>
+          ) : <>
+            <p className="mb-1 text-sm font-medium">КБЖУ на 100 г</p>
+            <p className="mb-4 text-xs text-gray-500 dark:text-gray-400">
+              Если на упаковке значения только на 100 мл или на порцию, не вводите их как значения на 100 г.
+            </p>
+          </>}
           {/* Поля БЖУ */}
           <div className="grid grid-cols-2 gap-3 min-[380px]:grid-cols-4">
             <div>
               <label className="block text-xs text-gray-600 dark:text-gray-400 mb-1" htmlFor="manual-protein">белки</label>
               <input
-                type="number"
+                type={native ? "text" : "number"}
+                inputMode="decimal"
                 id="manual-protein"
                 value={protein}
                 onChange={(e) => setProtein(e.target.value)}
@@ -202,7 +280,8 @@ const CreateCustomProductPage = ({ variant = 'custom' }: { variant?: 'custom' | 
             <div>
               <label className="block text-xs text-gray-600 dark:text-gray-400 mb-1" htmlFor="manual-fat">жиры</label>
               <input
-                type="number"
+                type={native ? "text" : "number"}
+                inputMode="decimal"
                 id="manual-fat"
                 value={fat}
                 onChange={(e) => setFat(e.target.value)}
@@ -215,7 +294,8 @@ const CreateCustomProductPage = ({ variant = 'custom' }: { variant?: 'custom' | 
             <div>
               <label className="block text-xs text-gray-600 dark:text-gray-400 mb-1" htmlFor="manual-carbs">углеводы</label>
               <input
-                type="number"
+                type={native ? "text" : "number"}
+                inputMode="decimal"
                 id="manual-carbs"
                 value={carbs}
                 onChange={(e) => setCarbs(e.target.value)}
@@ -228,7 +308,8 @@ const CreateCustomProductPage = ({ variant = 'custom' }: { variant?: 'custom' | 
             <div>
               <label className="block text-xs text-gray-600 dark:text-gray-400 mb-1" htmlFor="manual-calories">калории</label>
               <input
-                type="number"
+                type={native ? "text" : "number"}
+                inputMode="decimal"
                 id="manual-calories"
                 value={calories}
                 onChange={(e) => setCalories(e.target.value)}
@@ -247,22 +328,23 @@ const CreateCustomProductPage = ({ variant = 'custom' }: { variant?: 'custom' | 
         {/* Вес продукта */}
         <div>
           <label className="block text-sm font-medium text-gray-900 dark:text-white mb-2">
-            Порция для дневника (г)
+            {portionLabel}
           </label>
           <input
-            type="number"
-            aria-label="Порция для дневника (г)"
+            type={native ? "text" : "number"}
+            aria-label={portionLabel}
             inputMode="decimal"
-            value={weight}
-            onChange={(e) => setWeight(e.target.value)}
-            placeholder="100"
+            value={native ? nativeAmount : weight}
+            onChange={(e) => native ? setNativeAmount(e.target.value) : setWeight(e.target.value)}
+            placeholder={native && unit === 'portion' ? 'Например, 0,5' : '100'}
             step="0.01"
             min="0.01"
             required
             className="w-full px-4 py-3 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-900 dark:focus:ring-gray-100"
           />
           <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-            Сколько вы хотите записать в выбранный приём пищи.
+            {native ? 'Количество из этикетки пересчитывается в КБЖУ. Вес в граммах не подставляется.'
+              : 'Сколько вы хотите записать в выбранный приём пищи.'}
           </p>
         </div>
 
@@ -326,6 +408,7 @@ const CreateCustomProductPage = ({ variant = 'custom' }: { variant?: 'custom' | 
       <BottomDockActions>
         <ProductEditorBottomActions
           variant={variant}
+          showFavorites={!native}
           addToFavorites={addToFavorites}
           onFavoritesChange={(value) => { if (!locked) setAddToFavorites(value); }}
           onSave={handleSave}

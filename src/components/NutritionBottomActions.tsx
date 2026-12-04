@@ -59,6 +59,7 @@ export function ProductEditorBottomActions({
   onSave,
   isSaving,
   canSave,
+  showFavorites = true,
 }: {
   variant: 'custom' | 'brand';
   addToFavorites: boolean;
@@ -66,10 +67,11 @@ export function ProductEditorBottomActions({
   onSave: () => void;
   isSaving: boolean;
   canSave: boolean;
+  showFavorites?: boolean;
 }) {
   return (
     <footer className={`bg-white dark:bg-gray-900 border-t border-gray-200 dark:border-gray-700 ${variant === 'custom' ? 'px-2 sm:px-4 md:px-6 lg:px-8' : 'px-4'} py-4 space-y-3`}>
-      <label className="flex items-center gap-3 cursor-pointer py-2">
+      {showFavorites && <label className="flex items-center gap-3 cursor-pointer py-2">
         <input
           type="checkbox"
           checked={addToFavorites}
@@ -77,7 +79,7 @@ export function ProductEditorBottomActions({
           className="w-5 h-5 text-green-600 focus:ring-green-500 rounded border-gray-300 dark:border-gray-700 accent-green-600"
         />
         <span className="text-sm font-medium text-gray-900 dark:text-white">Добавить в избранное</span>
-      </label>
+      </label>}
       <button
         onClick={onSave}
         disabled={isSaving || !canSave}

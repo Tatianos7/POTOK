@@ -372,14 +372,14 @@ class UiRuntimeAdapter {
     }
   }
 
-  async getFoodDiaryState(userId: string, date: string): Promise<FoodDiaryState> {
+  async getFoodDiaryState(userId: string, date: string, options?: { fresh?: boolean }): Promise<FoodDiaryState> {
     try {
       const [meals, goal] = await this.runWithTimeout(
         'FoodDiary',
         ['food_diary_entries', 'user_goals', 'local_cache'],
         () =>
           Promise.all([
-            mealService.getMealsForDate(userId, date),
+            options?.fresh ? mealService.getFoodDiaryByDate(userId, date, { strict: true }) : mealService.getMealsForDate(userId, date),
             goalService.getUserGoal(userId).catch(() => null),
           ])
       );

@@ -41,13 +41,18 @@ jobs:
       - name: Diary contract tests
         run: npm run test:diary
 
-      # Nutrition Integrity V1 lives in an unmerged Draft PR.
-      # Once included in a checked-out PR, run its isolated pure tests too.
+      # Isolated label and evidence contracts do not use a hosted database.
       - name: Nutrition Integrity V1 contract tests when present
         shell: bash
         run: |
           if [ -f src/utils/__tests__/nutritionIntegrityV1.test.ts ]; then
-            tests=(src/utils/__tests__/nutritionIntegrityV1.test.ts)
+            tests=(src/utils/__tests__/nutritionIntegrityV1.test.ts src/services/__tests__/progressNutritionService.test.ts src/services/__tests__/nativeManualDiaryProgressV1.test.ts src/services/__tests__/nativeManualFoodCopyV1.test.ts src/services/__tests__/mixedFoodDiaryCopyV1.test.ts)
+            if [ -f src/utils/__tests__/nativeManualFoodSnapshotV1.test.ts ]; then
+              tests+=(src/utils/__tests__/nativeManualFoodSnapshotV1.test.ts)
+            fi
+            if [ -f src/services/__tests__/nativeManualFoodDiaryV1.test.ts ]; then
+              tests+=(src/services/__tests__/nativeManualFoodDiaryV1.test.ts)
+            fi
             if [ -f src/server/__tests__/nutritionIntegrityReviewedEvidenceAdapterV1.test.ts ]; then
               tests+=(src/server/__tests__/nutritionIntegrityReviewedEvidenceAdapterV1.test.ts)
             fi
@@ -58,6 +63,35 @@ jobs:
           else
             echo "Nutrition Integrity V1 tests are not present in this PR; skipping."
           fi
+
+      - name: Native diary in disposable PostgreSQL
+        if: ${{ hashFiles('scripts/contracts/native-manual-food-diary-v1.acceptance.mts') != '' }}
+        shell: bash
+        run: |
+          npm install --prefix "$RUNNER_TEMP/potok-native-pg" --no-audit --no-fund @electric-sql/pglite@0.3.15
+          export POTOK_PGLITE_MODULE="$RUNNER_TEMP/potok-native-pg/node_modules/@electric-sql/pglite/dist/index.js"
+          node --import tsx scripts/contracts/native-manual-food-diary-v1.acceptance.mts
+
+      - name: Native diary mobile browser (local PostgreSQL)
+        if: ${{ hashFiles('scripts/contracts/native-manual-food-diary-v1.browser.mjs') != '' }}
+        shell: bash
+        env:
+          VITE_NATIVE_MANUAL_DIARY_STAGING: 'true'
+          VITE_NATIVE_MANUAL_PROGRESS_STAGING: 'true'
+          VITE_NATIVE_MANUAL_COPY_STAGING: 'true'
+          VITE_NATIVE_MANUAL_MIXED_COPY_STAGING: 'true'
+          VITE_SUPABASE_URL: https://ozidryfvhkcbtpnulakq.supabase.co
+          VITE_SUPABASE_ANON_KEY: android-ci-fixture-only
+        run: |
+          npm install --prefix "$RUNNER_TEMP/potok-native-pg" --no-audit --no-fund @electric-sql/pglite@0.3.15 @sparticuz/chromium@131.0.1
+          export POTOK_PGLITE_MODULE="$RUNNER_TEMP/potok-native-pg/node_modules/@electric-sql/pglite/dist/index.js"
+          export POTOK_CHROMIUM_MODULE="$RUNNER_TEMP/potok-native-pg/node_modules/@sparticuz/chromium/build/index.js"
+          npm run build -- --mode mobile
+          npx --no-install vite preview --mode mobile --host 127.0.0.1 --port 4625 --strictPort &
+          PREVIEW_PID=$!
+          trap 'kill "$PREVIEW_PID" 2>/dev/null || true' EXIT
+          for i in {1..25}; do curl -fsS http://127.0.0.1:4625/ >/dev/null 2>&1 && break; sleep .3; done
+          node scripts/contracts/native-manual-food-diary-v1.browser.mjs
 
       - name: P5-01 pending generation read-only regressions
         run: |

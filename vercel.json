@@ -1,5 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "git": {
+    "deploymentEnabled": {
+      "codex/diary-native-label-foundation": false
+    }
+  },
   "buildCommand": "node scripts/security/staging-preview-guard.mjs && npm run build -- --mode staging-preview",
   "outputDirectory": "dist",
   "rewrites": [
