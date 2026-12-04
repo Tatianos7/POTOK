@@ -8,6 +8,7 @@ import { verifyDiaryBasket } from './diary-basket-scenario.mjs';
 import { installDiaryCopyFixture } from './diary-copy-fixture.mjs';
 import { verifyDiaryCopy } from './diary-copy-scenario.mjs';
 import { installDiaryFavoritesFixture, verifyDiaryFavorites } from './diary-favorites-scenario.mjs';
+import { installNativeDiaryReadFixture, verifyNativeDiaryReader } from './native-diary-read-scenario.mjs';
 import { installManualFoodFixture, verifyManualFood } from './manual-food-scenario.mjs';
 
 const pkg = 'com.potok.fitness.staging';
@@ -30,6 +31,7 @@ async function waitFor(label, check, ms = 40_000) {
 }
 
 const apk = process.argv[2];
+const reader = process.env.POTOK_ANDROID_READER_SMOKE === '1';
 assert.ok(apk, 'Pass the debug APK path');
 adb('install', '-r', apk);
 adb('shell', 'am', 'start', '-W', '-n', pkg + '/com.potok.fitness.MainActivity');
@@ -95,10 +97,14 @@ try {
   await command('Page.addScriptToEvaluateOnNewDocument', {
     source: `if (location.origin === 'https://localhost') {
       (${installGoalWeightFixture})(${JSON.stringify(stagingHost)});
+      if (${reader}) {
+        (${installNativeDiaryReadFixture})(${JSON.stringify(stagingHost)});
+      } else {
       (${installDiaryBasketFixture})(${JSON.stringify(stagingHost)});
       (${installDiaryCopyFixture})(${JSON.stringify(stagingHost)});
       (${installDiaryFavoritesFixture})(${JSON.stringify(stagingHost)});
       (${installManualFoodFixture})(${JSON.stringify(stagingHost)});
+      }
     }`,
   });
   await command('Page.reload', { ignoreCache: true });
@@ -109,6 +115,9 @@ try {
     if (await evaluate("location.pathname !== '/goals'")) await go('/goals');
     return false;
   });
+  if (reader) {
+    await verifyNativeDiaryReader({ evaluate, waitFor, go });
+  } else {
   const remaining = () => evaluate(`
     [...document.querySelectorAll('p')].find((el) => el.textContent.trim() === 'Осталось:')?.nextElementSibling?.textContent.trim()
   `);
@@ -163,6 +172,7 @@ try {
   await verifyDiaryCopy({ evaluate, waitFor, go });
   await verifyDiaryFavorites({ evaluate, waitFor, go });
   await verifyManualFood({ evaluate, waitFor, go, reload: () => command('Page.reload', { ignoreCache: true }) });
+  }
 } finally {
   ws?.close();
   adb('forward', '--remove', 'tcp:' + port);

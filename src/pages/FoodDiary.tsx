@@ -36,6 +36,7 @@ import { colors, spacing, typography } from '../ui/theme/tokens';
 import NativeManualDiaryEditor, { formatNativeDiaryNumber } from '../components/NativeManualDiaryEditor';
 import {
   nativeManualFoodStagingEnabled, nativeManualFoodStagingClient,
+  nativeManualDiaryReadEnabled, nativeManualDiaryCompatReaderEnabled, readNativeManualDiaryDay,
   nativeManualFoodCopyStagingEnabled, nativeManualFoodStagingTransport,
 } from '../services/nativeManualFoodStaging';
 import { copyMixedFoodDiaryV1, mixedFoodDiaryCopyStagingEnabled } from '../services/mixedFoodDiaryCopyV1';
@@ -242,14 +243,14 @@ const FoodDiary = () => {
     try {
       const owner = user.id;
       const [state, nativeRows] = await Promise.all([
-        uiRuntimeAdapter.getFoodDiaryState(owner, selectedDate, { fresh: mixedFoodDiaryCopyStagingEnabled }),
-        nativeManualFoodStagingEnabled
-          ? Promise.resolve().then(() => nativeManualFoodStagingClient(owner).readDay(selectedDate)).catch(() => null)
+        uiRuntimeAdapter.getFoodDiaryState(owner, selectedDate, { fresh: mixedFoodDiaryCopyStagingEnabled || nativeManualDiaryCompatReaderEnabled }),
+        nativeManualDiaryReadEnabled
+          ? Promise.resolve().then(() => readNativeManualDiaryDay(owner, selectedDate)).catch(() => null)
           : Promise.resolve([]),
       ]);
       if (requestId !== requestIdRef.current || activeNativeScope.current.owner !== owner ||
           activeNativeScope.current.day !== selectedDate) return;
-      if (nativeManualFoodStagingEnabled) setNativeDay({ owner, date: selectedDate, rows: nativeRows });
+      if (nativeManualDiaryReadEnabled) setNativeDay({ owner, date: selectedDate, rows: nativeRows });
       setRuntimeStatus(state.status);
       setSyncStatus(state.syncStatus ?? 'synced');
       setDailyMeals(
@@ -280,7 +281,7 @@ const FoodDiary = () => {
       console.error('[FoodDiary] Error loading meals:', error);
       setRuntimeStatus('error');
       setSyncStatus('failed');
-      if (nativeManualFoodStagingEnabled) setNativeDay({ owner: user.id, date: selectedDate, rows: null });
+      if (nativeManualDiaryReadEnabled) setNativeDay({ owner: user.id, date: selectedDate, rows: null });
       setErrorMessage('Не удалось загрузить дневник. Проверьте соединение и попробуйте снова.');
       setDailyMeals({
         date: selectedDate,
@@ -364,8 +365,8 @@ const FoodDiary = () => {
   // Calculate totals
   const scopedNativeDay = nativeDay?.owner === user?.id && nativeDay?.date === selectedDate ? nativeDay : null;
   const nativeRows = scopedNativeDay?.rows ?? [];
-  const nativeUnavailable = nativeManualFoodStagingEnabled && scopedNativeDay?.rows === null;
-  const sourcesReady = !nativeManualFoodStagingEnabled ||
+  const nativeUnavailable = nativeManualDiaryReadEnabled && scopedNativeDay?.rows === null;
+  const sourcesReady = !nativeManualDiaryReadEnabled ||
     (scopedNativeDay !== null && !nativeUnavailable && dailyMeals?.date === selectedDate &&
       runtimeStatus !== 'error' && runtimeStatus !== 'offline' && syncStatus === 'synced');
   let mixedTotals: ReturnType<typeof summarizeDiaryWithNativeRowsV1> | null = null;
@@ -378,7 +379,7 @@ const FoodDiary = () => {
   const closeNative = () => { setNativeEditing(null); void reloadMeals({ silent: true }); };
   const submitNative = async (row: NativeManualDiaryRowV1, amount: string | null) => {
     const owner = user?.id;
-    if (!owner || row.snapshot.ownerId !== owner || row.date !== selectedDate) return;
+    if (!owner || row.snapshot.ownerId !== owner || row.date !== selectedDate || !nativeManualFoodStagingEnabled) return;
     const client = nativeManualFoodStagingClient(owner);
     if (amount === null) await client.remove(row); else await client.changeAmount(row, amount);
     if (activeNativeScope.current.owner === owner && activeNativeScope.current.day === row.date) {
@@ -877,6 +878,22 @@ const FoodDiary = () => {
     }
 
     const mealType = deletingMealType;
+    if (nativeManualDiaryReadEnabled) {
+      try {
+        const rows = await readNativeManualDiaryDay(user.id, selectedDate);
+        if (activeNativeScope.current.owner !== user.id || activeNativeScope.current.day !== selectedDate) return;
+        if (rows.some(row => row.mealType === mealType)) {
+          setIsDeleteMealModalOpen(false);
+          setDeletingMealType(null);
+          reportError('Приём содержит записи в мл или порциях. Удалите нужные записи по отдельности.');
+          await reloadMeals();
+          return;
+        }
+      } catch (issue) {
+        reportError('Не удалось проверить состав приёма. Ничего не удалено.', issue);
+        return;
+      }
+    }
     console.log('[FoodDiary] Clearing meal type:', mealType);
 
     // Оптимистичное обновление - сразу очищаем UI
@@ -1083,7 +1100,7 @@ const FoodDiary = () => {
     mealType: 'breakfast' | 'lunch' | 'dinner' | 'snack';
     mealEntries: MealEntry[];
     nativeEntries: readonly NativeManualDiaryRowV1[];
-    mealTotals: { calories: number; protein: number; fat: number; carbs: number };
+    mealTotals: { calories: number; protein: number; fat: number; carbs: number } | null;
     isExpanded: boolean;
     toggleMealExpanded: (type: 'breakfast' | 'lunch' | 'dinner' | 'snack') => void;
     onCopyMeal: (mealType: 'breakfast' | 'lunch' | 'dinner' | 'snack') => void;
@@ -1140,14 +1157,14 @@ const FoodDiary = () => {
               <h3 className="text-sm font-semibold text-gray-900 dark:text-white uppercase">
                 {meal.name}
               </h3>
-              {hasEntries && (
+              {hasEntries && mealTotals && (
                 <span className="text-xs text-gray-600 dark:text-gray-400 ml-2">
                   {Math.round(mealTotals.calories)}
                 </span>
               )}
             </div>
 
-            {hasEntries && (
+            {hasEntries && mealTotals && (
               <div className="flex items-center gap-3 text-xs text-gray-600 dark:text-gray-400">
                 <span>{mealTotals.protein.toFixed(2).replace('.', ',')}</span>
                 <span>{mealTotals.fat.toFixed(2).replace('.', ',')}</span>
@@ -1298,10 +1315,13 @@ const FoodDiary = () => {
             }`}
           >
             <div className="space-y-2">
-              {nativeEntries.map((row) => (
-                <button type="button" key={'native-' + row.id} onClick={() => setNativeEditing(row)}
-                  className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm dark:text-white"
-                  aria-label={`Изменить: ${row.name}`}>
+              {nativeEntries.map((row) => {
+                const NativeRow = nativeManualFoodStagingEnabled ? 'button' : 'div';
+                return <NativeRow key={'native-' + row.id}
+                  {...(nativeManualFoodStagingEnabled
+                    ? { type: 'button' as const, onClick: () => setNativeEditing(row), 'aria-label': `Изменить: ${row.name}` }
+                    : {})}
+                  className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm dark:text-white">
                   <span className="min-w-0">
                     <span className="block truncate font-medium">{[row.name, row.brand].filter(Boolean).join(' · ')}</span>
                     <span className="text-xs text-gray-600 dark:text-gray-300">
@@ -1309,8 +1329,8 @@ const FoodDiary = () => {
                     </span>
                   </span>
                   <span className="shrink-0">{formatNativeDiaryNumber(row.snapshot.totals.calories)} ккал</span>
-                </button>
-              ))}
+                </NativeRow>;
+              })}
               {mealEntries.map((entry) => {
                 const isEaten = eatenEntries[entry.id] || false;
                 return (
@@ -1524,7 +1544,7 @@ const FoodDiary = () => {
           </div>
           )}
 
-          {nativeManualFoodStagingEnabled && !isLoading && !summaryReady && (
+          {nativeManualDiaryReadEnabled && !isLoading && !summaryReady && (
             <p className="mb-4 text-sm" role="status">
               Полные итоги временно недоступны.
               <button type="button" className="ml-2 underline" onClick={() => void reloadMeals()}>Повторить</button>
@@ -1574,7 +1594,7 @@ const FoodDiary = () => {
               const mealType = meal.id as 'breakfast' | 'lunch' | 'dinner' | 'snack';
               const mealEntries = dailyMeals?.[mealType] || [];
               const nativeEntries = nativeRows.filter((row) => row.mealType === mealType);
-              const mealTotals = mixedTotals?.meals[mealType] ?? mealService.calculateMealTotals(mealEntries);
+              const mealTotals = summaryReady ? mixedTotals?.meals[mealType] ?? mealService.calculateMealTotals(mealEntries) : null;
               const isExpanded = expandedMeals[mealType];
 
               return (
@@ -1908,7 +1928,7 @@ const FoodDiary = () => {
         />
       )}
 
-      {nativeEditing && nativeEditing.snapshot.ownerId === user.id && nativeEditing.date === selectedDate && (
+      {nativeManualFoodStagingEnabled && nativeEditing && nativeEditing.snapshot.ownerId === user.id && nativeEditing.date === selectedDate && (
         <NativeManualDiaryEditor key={nativeEditing.id} row={nativeEditing}
           onChange={(amount) => submitNative(nativeEditing, amount)}
           onDelete={() => submitNative(nativeEditing, null)} onClose={closeNative} />
@@ -1956,10 +1976,10 @@ const FoodDiary = () => {
                 sourceDate: copyingMeal.date, sourceMealType: copyingMeal.type, targetDate, targetMealType, rows,
               });
             } else {
-              if (nativeManualFoodCopyStagingEnabled) {
+              if (nativeManualDiaryReadEnabled) {
                 // A native row may have been added on another device after the
                 // source modal opened. Never copy a cached gram-only subset.
-                const freshNativeRows = await nativeManualFoodStagingClient(owner).readDay(copyingMeal.date);
+                const freshNativeRows = await readNativeManualDiaryDay(owner, copyingMeal.date);
                 if (freshNativeRows.some((row) => row.mealType === copyingMeal.type)) throw new NativeManualCopyError('mixed_source');
               }
               await mealService.copyMeal(

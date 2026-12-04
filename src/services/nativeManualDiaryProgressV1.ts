@@ -1,9 +1,10 @@
-import { nativeManualFoodStagingEnabled, nativeManualFoodStagingTransport } from './nativeManualFoodStaging';
+import { nativeManualDiaryCompatReaderEnabled, nativeManualFoodStagingEnabled, nativeManualDiaryReadTransport } from './nativeManualFoodStaging';
 
 const env = (import.meta as unknown as { env?: Record<string, unknown> }).env;
 // Off until the separate additive read contract is approved and installed.
 export const nativeProgressStagingEnabled = nativeManualFoodStagingEnabled &&
   env?.VITE_NATIVE_MANUAL_PROGRESS_STAGING === 'true';
+export const nativeProgressReadEnabled = nativeProgressStagingEnabled || nativeManualDiaryCompatReaderEnabled;
 
 export type NativeProgressDay = Readonly<{
   date: string;
@@ -57,8 +58,8 @@ export async function collectNativeProgressDays(
 }
 
 export async function readNativeProgressDays(ownerId: string, start: string, end: string): Promise<NativeProgressDay[]> {
-  if (!nativeProgressStagingEnabled) return [];
-  const transport = nativeManualFoodStagingTransport(ownerId);
+  if (!nativeProgressReadEnabled) return [];
+  const transport = nativeManualDiaryReadTransport(ownerId);
   return collectNativeProgressDays(start, end, async (from, to) => {
     const { data, error } = await transport.rpc('read_native_manual_diary_progress_v1', { p_from: from, p_to: to });
     if (error) throw error;
