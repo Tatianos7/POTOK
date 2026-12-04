@@ -1,8 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { recipeDiaryService } from '../services/recipeDiaryService';
 import { useAuth } from '../context/AuthContext';
 import type { MealEntry } from '../types';
+import { calcRecipeDiaryPortion } from '../utils/nutritionCalculator';
 
 interface SaveRecipeToDiarySheetProps {
   isOpen: boolean;
@@ -48,35 +49,36 @@ const SaveRecipeToDiarySheet = ({
   const [weight, setWeight] = useState<number>(100);
   const [mealType, setMealType] = useState<'breakfast' | 'lunch' | 'dinner' | 'snack'>(defaultMealType || 'breakfast');
   const [isSaving, setIsSaving] = useState(false);
+  const saveInFlight = useRef(false);
 
-  const multiplier = useMemo(() => (weight && weight > 0 ? weight / 100 : 0), [weight]);
-  const calories = useMemo(() => Math.round(per100.calories * multiplier), [per100.calories, multiplier]);
-  const proteins = useMemo(() => Math.round(per100.proteins * multiplier * 10) / 10, [per100.proteins, multiplier]);
-  const fats = useMemo(() => Math.round(per100.fats * multiplier * 10) / 10, [per100.fats, multiplier]);
-  const carbs = useMemo(() => Math.round(per100.carbs * multiplier * 10) / 10, [per100.carbs, multiplier]);
+  const exactTotals = useMemo(() => calcRecipeDiaryPortion(per100, weight), [per100, weight]);
+  const formatNutrient = (value: number | undefined) => value === undefined
+    ? '—'
+    : new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 }).format(value);
 
   if (!isOpen) return null;
 
   const handleSave = async () => {
-    if (!user?.id || isSaving) return;
+    if (!user?.id || saveInFlight.current || !exactTotals) return;
     const targetMeal = defaultMealType || mealType;
+    saveInFlight.current = true;
     setIsSaving(true);
     try {
       const result = onSaveOverride
         ? await onSaveOverride({
             mealType: targetMeal,
-            weight: weight || 0,
+            weight,
             per100,
-            totals: { calories, proteins, fats, carbs },
+            totals: exactTotals,
           })
         : await recipeDiaryService.saveRecipeEntry({
             userId: user.id,
             date,
             mealType: targetMeal,
             recipeName: recipeName?.trim() || 'Рецепт',
-            weight: weight || 0,
+            weight,
             per100,
-            totals: { calories, proteins, fats, carbs },
+            totals: exactTotals,
           });
 
       if (!isSheetSaveControlResult(result) || result.closeSheet !== false) {
@@ -87,14 +89,15 @@ const SaveRecipeToDiarySheet = ({
       }
     } catch (error) {
       console.error('[SaveRecipeToDiarySheet] Error saving recipe to diary:', error);
-      alert('Не удалось сохранить рецепт в меню');
+      alert('Не удалось сохранить рецепт в дневник');
     } finally {
+      saveInFlight.current = false;
       setIsSaving(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black bg-opacity-50" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black bg-opacity-50" onClick={() => { if (!saveInFlight.current) onClose(); }}>
       <div
         className="w-full max-w-md bg-white dark:bg-gray-900 rounded-t-3xl shadow-2xl p-5 space-y-4"
         onClick={(e) => e.stopPropagation()}
@@ -107,7 +110,7 @@ const SaveRecipeToDiarySheet = ({
             <span className="text-[10px] text-gray-400">{date}</span>
           </div>
           <button
-            onClick={onClose}
+            onClick={() => { if (!saveInFlight.current) onClose(); }}
             className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
             aria-label="Закрыть"
           >
@@ -133,19 +136,19 @@ const SaveRecipeToDiarySheet = ({
         <div className="grid grid-cols-2 gap-3 text-center text-sm font-semibold">
           <div className="border-2 border-blue-400 rounded-xl py-3">
             <div className="text-gray-800 dark:text-white">Калории</div>
-            <div className="text-gray-900 dark:text-white text-lg">{calories}</div>
+            <div className="text-gray-900 dark:text-white text-lg">{formatNutrient(exactTotals?.calories)}</div>
           </div>
           <div className="border-2 border-orange-400 rounded-xl py-3">
             <div className="text-gray-800 dark:text-white">Белки</div>
-            <div className="text-gray-900 dark:text-white text-lg">{proteins}</div>
+            <div className="text-gray-900 dark:text-white text-lg">{formatNutrient(exactTotals?.proteins)}</div>
           </div>
           <div className="border-2 border-yellow-400 rounded-xl py-3">
             <div className="text-gray-800 dark:text-white">Жиры</div>
-            <div className="text-gray-900 dark:text-white text-lg">{fats}</div>
+            <div className="text-gray-900 dark:text-white text-lg">{formatNutrient(exactTotals?.fats)}</div>
           </div>
           <div className="border-2 border-green-500 rounded-xl py-3">
             <div className="text-gray-800 dark:text-white">Углеводы</div>
-            <div className="text-gray-900 dark:text-white text-lg">{carbs}</div>
+            <div className="text-gray-900 dark:text-white text-lg">{formatNutrient(exactTotals?.carbs)}</div>
           </div>
         </div>
 
@@ -169,13 +172,13 @@ const SaveRecipeToDiarySheet = ({
         <div className="space-y-2 pt-2">
           <button
             onClick={handleSave}
-            disabled={isSaving}
+            disabled={isSaving || !exactTotals}
             className="w-full py-3 rounded-xl bg-black text-white text-sm font-semibold hover:bg-gray-800"
           >
             {isSaving ? 'СОХРАНЕНИЕ...' : 'СОХРАНИТЬ'}
           </button>
           <button
-            onClick={onClose}
+            onClick={() => { if (!saveInFlight.current) onClose(); }}
             disabled={isSaving}
             className="w-full py-3 rounded-xl border border-gray-400 text-sm font-semibold text-gray-800 dark:text-gray-200"
           >

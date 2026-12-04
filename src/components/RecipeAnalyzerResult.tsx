@@ -49,7 +49,7 @@ const RecipeAnalyzerResult: React.FC<Props> = ({
           onClick={onSaveMenu}
           className="w-full h-12 rounded-full border border-gray-800 text-gray-900 text-sm font-semibold"
         >
-          СОХРАНИТЬ В МЕНЮ
+          СОХРАНИТЬ В ДНЕВНИК
         </button>
         <button
           onClick={onSaveRecipes}
@@ -61,7 +61,7 @@ const RecipeAnalyzerResult: React.FC<Props> = ({
           onClick={onSaveBoth}
           className="w-full h-12 rounded-full bg-black text-white text-sm font-semibold"
         >
-          СОХРАНИТЬ В МОИ РЕЦЕПТЫ И В МЕНЮ
+          СОХРАНИТЬ В МОИ РЕЦЕПТЫ И В ДНЕВНИК
         </button>
         {unresolvedIngredientNames.length > 0 && (
           <div className="px-1 text-[11px] text-amber-700">

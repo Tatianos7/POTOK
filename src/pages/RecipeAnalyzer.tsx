@@ -13,6 +13,10 @@ import { getLocalDayKey } from '../utils/dayKey';
 import { runCombinedRecipeSave } from '../utils/recipeCombinedSave';
 import { RecipeImageError, recipeImagesService } from '../services/recipeImagesService';
 import { createAuthRequestGuard } from '../utils/authRequestGuard';
+import {
+  analyzerCaptureErrorMessage, recipeAnalyzerCaptureEnabled, saveRecipeAnalyzerCapture,
+  type AnalyzerCapture,
+} from '../services/recipeAnalyzerCaptureV1';
 
 const placeholderIngredients =
   'Пример: 250 г говядина постная, 1–2 морковки, 1 луковица, 2 дольки чеснока, полтора литра молока, 400 г картофеля';
@@ -153,7 +157,7 @@ const RecipeAnalyzer = () => {
     }
     if (unresolvedIngredientNames.length > 0) {
       alert(
-        `Нельзя сохранить рецепт в меню: не все ингредиенты подтверждены каталогом.\nПроблемные ингредиенты: ${unresolvedIngredientNames.join(', ')}`
+        `Нельзя сохранить рецепт в дневник: не все ингредиенты подтверждены каталогом.\nПроблемные ингредиенты: ${unresolvedIngredientNames.join(', ')}`
       );
       return;
     }
@@ -179,6 +183,38 @@ const RecipeAnalyzer = () => {
     setIsSaveRecipeModalOpen(true);
   };
 
+  const handleCapture = async (input: AnalyzerCapture) => {
+    const saved = await saveRecipeAnalyzerCapture(input);
+    if (!saved.recipeId || !recipeImage) return null;
+    try {
+      return (await recipeImagesService.saveImage(input.userId, saved.recipeId, recipeImage)).warning ?? null;
+    } catch (issue) {
+      return issue instanceof RecipeImageError ? issue.userMessage : 'Рецепт сохранён, но фото не удалось сохранить';
+    }
+  };
+
+  const handleCaptureToDiary = async (params: {
+    mealType: 'breakfast' | 'lunch' | 'dinner' | 'snack'; weight: number;
+  }) => {
+    if (!user?.id) return { closeSheet: false, triggerOnSaved: false };
+    const mode = saveMode === 'combined' ? 'both' : 'diary';
+    try {
+      const photoWarning = await handleCapture({
+        mode, userId: user.id, ingredients: items,
+        name: (mode === 'both' ? pendingCombinedRecipeName?.trim() : name.trim()) || 'Рецепт',
+        destination: { day: selectedDate, mealType: params.mealType, weight: params.weight },
+      });
+      if (mode === 'both') {
+        setPendingCombinedRecipeName(null);
+        setSaveMode(null);
+        alert(photoWarning || 'Рецепт сохранён в «Мои рецепты» и добавлен в дневник');
+      }
+    } catch (issue) {
+      alert(analyzerCaptureErrorMessage(issue));
+      return { closeSheet: false, triggerOnSaved: false };
+    }
+  };
+
   const handleSaveRecipe = async (recipeName: string) => {
     if (!user?.id || items.length === 0) return;
 
@@ -186,6 +222,18 @@ const RecipeAnalyzer = () => {
       setPendingCombinedRecipeName(recipeName);
       setIsSaveRecipeModalOpen(false);
       setIsSaveOpen(true);
+      return;
+    }
+
+    if (recipeAnalyzerCaptureEnabled) {
+      try {
+        const warning = await handleCapture({ mode: 'recipe', userId: user.id, name: recipeName, ingredients: items });
+        setIsSaveRecipeModalOpen(false);
+        setSaveMode(null);
+        alert(warning || 'Рецепт сохранён в «Мои рецепты»');
+      } catch (issue) {
+        alert(analyzerCaptureErrorMessage(issue));
+      }
       return;
     }
 
@@ -287,19 +335,19 @@ const RecipeAnalyzer = () => {
     setSaveMode(null);
 
     if (result.recipe.status === 'fulfilled' && result.diary.status === 'fulfilled') {
-      alert(photoWarning || 'Рецепт сохранён в "Мои рецепты" и добавлен в меню');
+      alert(photoWarning || 'Рецепт сохранён в "Мои рецепты" и добавлен в дневник');
       return;
     }
 
     if (result.recipe.status === 'fulfilled' && result.diary.status === 'rejected') {
       console.error('[RecipeAnalyzer] Combined save partial success: diary failed', result.diary.reason);
-      alert('Рецепт сохранён в "Мои рецепты", но не удалось добавить его в меню');
+      alert('Рецепт сохранён в "Мои рецепты", но не удалось добавить его в дневник');
       return { closeSheet: true, triggerOnSaved: false };
     }
 
     if (result.recipe.status === 'rejected' && result.diary.status === 'fulfilled') {
       console.error('[RecipeAnalyzer] Combined save partial success: recipe failed', result.recipe.reason);
-      alert('Не удалось сохранить рецепт в "Мои рецепты", поэтому добавление в меню не выполнялось');
+      alert('Не удалось сохранить рецепт в "Мои рецепты", поэтому добавление в дневник не выполнялось');
       return { closeSheet: true, triggerOnSaved: true };
     }
 
@@ -307,7 +355,7 @@ const RecipeAnalyzer = () => {
       recipeError: result.recipe.reason,
       diaryError: result.diary.reason,
     });
-    alert('Не удалось сохранить рецепт ни в меню, ни в "Мои рецепты"');
+    alert('Не удалось сохранить рецепт ни в дневник, ни в "Мои рецепты"');
     return { closeSheet: false, triggerOnSaved: false };
   };
 
@@ -399,7 +447,9 @@ const RecipeAnalyzer = () => {
         defaultMealType={defaultMealType}
         date={selectedDate}
         onSaved={handleSaved}
-        onSaveOverride={saveMode === 'combined' ? handleCombinedSave : undefined}
+        onSaveOverride={recipeAnalyzerCaptureEnabled
+          ? handleCaptureToDiary
+          : saveMode === 'combined' ? handleCombinedSave : undefined}
       />
 
       <SaveRecipeModal

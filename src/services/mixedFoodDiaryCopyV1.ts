@@ -27,6 +27,10 @@ function validActualDay(date: string, today: string): boolean {
   return Number.isFinite(ms) && new Date(ms).toISOString().slice(0, 10) === date;
 }
 
+// A routing hint only. The RPC independently verifies ownership and the receipt.
+export const isCapturedRecipeCopyEntry = (row: MealEntry) =>
+  !row.canonicalFoodId && /:recipe_(capture|copy)_[0-9a-f-]{36}$/i.test(row.idempotencyKey ?? '');
+
 export async function copyMixedFoodDiaryV1(transport: NativeManualDiaryTransportV1, owner: string, input: {
   sourceDate: string; sourceMeal: DiaryMealType; targetDate: string; targetMeal: DiaryMealType;
   gramEntries: readonly MealEntry[]; nativeEntries: readonly NativeManualDiaryRowV1[];
@@ -37,7 +41,8 @@ export async function copyMixedFoodDiaryV1(transport: NativeManualDiaryTransport
   const keys = new Set(selectedKeys);
   if (!uuid.test(owner) || !validActualDay(sourceDate, today) || !validActualDay(targetDate, today) ||
       !mealTypes.includes(sourceMeal) || !mealTypes.includes(targetMeal) || (sourceDate === targetDate && sourceMeal === targetMeal) ||
-      !keys.size || keys.size > 100 || keys.size !== selectedKeys.length || !gramEntries.length || !nativeEntries.length) {
+      !keys.size || keys.size > 100 || keys.size !== selectedKeys.length || !gramEntries.length || (!nativeEntries.length &&
+      !gramEntries.some(row => keys.has(mixedGramKey(row.id)) && isCapturedRecipeCopyEntry(row)))) {
     throw new MixedCopyError('invalid');
   }
 
