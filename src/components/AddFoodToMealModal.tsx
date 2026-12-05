@@ -5,6 +5,7 @@ import { convertDisplayToGrams, FoodDisplayUnit } from '../utils/foodUnits';
 import { getFoodDisplayName } from '../utils/foodDisplayName';
 import FoodSourceBadge from './FoodSourceBadge';
 import { getQuickFoodPresets, getSafeDisplayUnit, getSupportedFoodDisplayUnits } from '../utils/foodMeasurementPresets';
+import { parseDiaryDisplayAmount } from '../utils/manualFoodFlow';
 import { submitModalAction } from '../utils/asyncModalSubmit';
 
 type Unit = FoodDisplayUnit;
@@ -37,12 +38,6 @@ const AddFoodToMealModal = ({ food, isOpen, onClose, onAdd, defaultWeight }: Add
   }, [food, defaultWeight]);
   const [isSaving, setIsSaving] = useState(false);
   const submitLock = useRef({ current: false });
-  const [calculated, setCalculated] = useState({
-    calories: 0,
-    protein: 0,
-    fat: 0,
-    carbs: 0,
-  });
   const supportedUnits = useMemo(
     () => (food ? getSupportedFoodDisplayUnits(food) : (['г'] as Unit[])),
     [food]
@@ -55,34 +50,16 @@ const AddFoodToMealModal = ({ food, isOpen, onClose, onAdd, defaultWeight }: Add
     [food]
   );
 
-  useEffect(() => {
-    if (food) {
-      calculateNutrients();
-    }
-  }, [food, quantity, unit]);
-
-  useEffect(() => {
-    if (!food) return;
-    const safeUnit = getSafeDisplayUnit(unit, supportedUnits);
-    if (safeUnit !== unit) {
-      setUnit(safeUnit);
-    }
-  }, [food, supportedUnits, unit]);
-
-  // Конвертируем количество в граммы для расчета КБЖУ
-  const calculateNutrients = () => {
-    if (!food) return;
-
-    const quantityNum = parseFloat(quantity) || 0;
-    const weightInGrams = convertDisplayToGrams(quantityNum, unit, food.name);
-    const k = weightInGrams / 100;
-
-    setCalculated({
-      calories: food.calories * k,
-      protein: food.protein * k,
-      fat: food.fat * k,
-      carbs: food.carbs * k,
-    });
+  const displayUnit = getSafeDisplayUnit(unit, supportedUnits);
+  const quantityNum = parseDiaryDisplayAmount(quantity, displayUnit);
+  const weightInGrams = quantityNum === null ? 0 : convertDisplayToGrams(quantityNum, displayUnit, food?.name);
+  const canMeasure = quantityNum !== null && Number.isFinite(weightInGrams) && weightInGrams > 0;
+  const factor = canMeasure ? weightInGrams / 100 : 0;
+  const calculated = {
+    calories: (food?.calories ?? 0) * factor,
+    protein: (food?.protein ?? 0) * factor,
+    fat: (food?.fat ?? 0) * factor,
+    carbs: (food?.carbs ?? 0) * factor,
   };
 
   // Обработчик быстрых кнопок
@@ -94,7 +71,7 @@ const AddFoodToMealModal = ({ food, isOpen, onClose, onAdd, defaultWeight }: Add
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!food || !quantity || parseFloat(quantity) <= 0) {
+    if (!food || !canMeasure || quantityNum === null) {
       return;
     }
 
@@ -104,9 +81,6 @@ const AddFoodToMealModal = ({ food, isOpen, onClose, onAdd, defaultWeight }: Add
     if (!canonicalFoodId) {
       return;
     }
-
-    const quantityNum = parseFloat(quantity);
-    const weightInGrams = convertDisplayToGrams(quantityNum, unit, food.name);
 
     const entry: MealEntry = {
       id: `meal_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
@@ -118,7 +92,7 @@ const AddFoodToMealModal = ({ food, isOpen, onClose, onAdd, defaultWeight }: Add
       fat: calculated.fat,
       carbs: calculated.carbs,
       baseUnit: 'г',
-      displayUnit: unit,
+      displayUnit,
       displayAmount: quantityNum,
       canonicalFoodId,
     };
@@ -145,8 +119,7 @@ const AddFoodToMealModal = ({ food, isOpen, onClose, onAdd, defaultWeight }: Add
   if (!isOpen || !food) return null;
 
   const canSubmit =
-    Boolean(quantity) &&
-    parseFloat(quantity) > 0 &&
+    canMeasure &&
     (isValidUUID(food.canonical_food_id) || isValidUUID(food.id));
 
   return (
@@ -211,24 +184,19 @@ const AddFoodToMealModal = ({ food, isOpen, onClose, onAdd, defaultWeight }: Add
             </label>
             <div className="flex gap-2 w-full max-w-full">
               <input
-                type="number"
+                type="text"
+                inputMode="decimal"
+                aria-label="Количество для добавления"
                 value={quantity}
                 disabled={isSaving}
-                onChange={(e) => {
-                  const value = e.target.value;
-                  if (value === '' || (!isNaN(parseFloat(value)) && parseFloat(value) >= 0)) {
-                    setQuantity(value);
-                  }
-                }}
-                min="0"
-                step={unit === 'шт' ? '1' : '0.1'}
+                onChange={(e) => setQuantity(e.target.value)}
                 className="flex-1 min-w-0 px-3 mobile-lg:px-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-green-500 max-w-full"
                 placeholder="100"
                 required
                 style={{ boxSizing: 'border-box' }}
               />
               <select
-                value={unit}
+                value={displayUnit}
                 onChange={(e) => setUnit(e.target.value as Unit)}
                 disabled={isSaving}
                 className="px-3 mobile-lg:px-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-green-500 flex-shrink-0"

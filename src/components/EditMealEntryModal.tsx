@@ -8,7 +8,7 @@ import MealNoteModal from './MealNoteModal';
 import { convertDisplayToGrams, FoodDisplayUnit } from '../utils/foodUnits';
 import { getQuickFoodPresets, getSafeDisplayUnit, getSupportedFoodDisplayUnits, restoreSavedDiaryPortion } from '../utils/foodMeasurementPresets';
 import FoodSourceBadge from './FoodSourceBadge';
-import { parseManualPortionGrams } from '../utils/manualFoodFlow';
+import { parseDiaryDisplayAmount } from '../utils/manualFoodFlow';
 import { submitModalAction } from '../utils/asyncModalSubmit';
 
 interface EditMealEntryModalProps {
@@ -44,12 +44,6 @@ const EditMealEntryModal = ({
   const [unit, setUnit] = useState<FoodDisplayUnit>('г');
   const [isSaving, setIsSaving] = useState(false);
   const submitLock = useRef({ current: false });
-  const [calculated, setCalculated] = useState({
-    calories: 0,
-    protein: 0,
-    fat: 0,
-    carbs: 0,
-  });
   const [note, setNote] = useState<string>('');
   const [isNoteModalOpen, setIsNoteModalOpen] = useState(false);
   const supportedUnits = useMemo(
@@ -73,23 +67,23 @@ const EditMealEntryModal = ({
       );
       setUnit(displayUnit);
       setAmount(displayAmount.toString());
-      const grams = convertDisplayToGrams(displayAmount, displayUnit, entry.food?.name);
-      calculateNutrients(grams);
       // Загружаем заметку, если она есть
       setNote(entry.note || '');
     }
   }, [entry, supportedUnits]);
 
-  useEffect(() => {
-    if (!entry) return;
-    const safeUnit = getSafeDisplayUnit(unit, supportedUnits);
-    if (safeUnit !== unit) {
-      setUnit(safeUnit);
-      const amountNum = parseFloat(amount) || 0;
-      const grams = convertDisplayToGrams(amountNum, safeUnit, entry.food?.name);
-      calculateNutrients(grams);
-    }
-  }, [entry, unit, amount, supportedUnits]);
+  const displayUnit = getSafeDisplayUnit(unit, supportedUnits);
+  const amountNum = parseDiaryDisplayAmount(amount, displayUnit);
+  const weightNum = amountNum === null ? 0 : convertDisplayToGrams(amountNum, displayUnit, entry?.food?.name);
+  const validPortion = amountNum !== null && Number.isFinite(weightNum) && weightNum > 0;
+  // Calculate the preview and persistence payload from the same parsed input.
+  const factor = validPortion ? weightNum / 100 : 0;
+  const calculated = {
+    calories: (entry?.food.calories ?? 0) * factor,
+    protein: (entry?.food.protein ?? 0) * factor,
+    fat: (entry?.food.fat ?? 0) * factor,
+    carbs: (entry?.food.carbs ?? 0) * factor,
+  };
 
   // Загружаем заметку из Supabase при открытии модального окна
   useEffect(() => {
@@ -106,27 +100,6 @@ const EditMealEntryModal = ({
     }
   }, [isOpen, entry, user?.id, source]);
 
-  const calculateNutrients = (weightInGrams: number) => {
-    if (!entry) return;
-
-    const k = weightInGrams / 100;
-    setCalculated({
-      calories: entry.food.calories * k,
-      protein: entry.food.protein * k,
-      fat: entry.food.fat * k,
-      carbs: entry.food.carbs * k,
-    });
-  };
-
-  const handleAmountChange = (value: string) => {
-    if (value === '' || (!isNaN(parseFloat(value)) && parseFloat(value) >= 0)) {
-      setAmount(value);
-      const amountNum = parseFloat(value) || 0;
-      const grams = convertDisplayToGrams(amountNum, unit, entry?.food?.name);
-      calculateNutrients(grams);
-    }
-  };
-
   const formatDate = (dateString: string) => {
     const date = new Date(dateString);
     const weekdays = ['воскресенье', 'понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота'];
@@ -140,16 +113,10 @@ const EditMealEntryModal = ({
   };
 
   const handleSave = async () => {
-    if (!entry || !amount || parseFloat(amount) <= 0) {
-      return;
-    }
-
-    const amountNum = unit === 'г' ? parseManualPortionGrams(amount) : Number(amount);
-    if (amountNum === null || !Number.isFinite(amountNum) || amountNum <= 0) {
+    if (!entry || !validPortion || amountNum === null) {
       alert('Проверьте количество. Для граммов можно указать до двух знаков после запятой.');
       return;
     }
-    const weightNum = convertDisplayToGrams(amountNum, unit, entry.food?.name);
     const updatedEntry: MealEntry = {
       ...entry,
       weight: weightNum,
@@ -158,7 +125,7 @@ const EditMealEntryModal = ({
       fat: calculated.fat,
       carbs: calculated.carbs,
       baseUnit: 'г',
-      displayUnit: unit,
+      displayUnit,
       displayAmount: amountNum,
     };
 
@@ -283,27 +250,20 @@ const EditMealEntryModal = ({
             <div className="flex items-center gap-2 flex-shrink-0">
               <span className="text-sm text-gray-500 dark:text-gray-400 whitespace-nowrap">Количество</span>
               <input
-                type="number"
+                type="text"
+                inputMode="decimal"
                 value={amount}
-                onChange={(e) => handleAmountChange(e.target.value)}
+                onChange={(e) => setAmount(e.target.value)}
                 disabled={isSaving}
-                min="0"
-                step={unit === 'шт' ? '1' : '0.01'}
                 aria-label="Количество порции"
                 className="w-20 px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-green-500 text-center flex-shrink-0"
                 placeholder="150"
                 style={{ boxSizing: 'border-box' }}
               />
               <select
-                value={unit}
+                value={displayUnit}
                 disabled={isSaving}
-                onChange={(e) => {
-                  const nextUnit = e.target.value as FoodDisplayUnit;
-                  setUnit(nextUnit);
-                  const amountNum = parseFloat(amount) || 0;
-                  const grams = convertDisplayToGrams(amountNum, nextUnit, entry?.food?.name);
-                  calculateNutrients(grams);
-                }}
+                onChange={(e) => setUnit(e.target.value as FoodDisplayUnit)}
                 className="px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-green-500"
               >
                 {supportedUnits.map((option) => (
@@ -323,8 +283,6 @@ const EditMealEntryModal = ({
                 onClick={() => {
                   setAmount(preset.quantity.toString());
                   setUnit(preset.unit);
-                  const grams = convertDisplayToGrams(preset.quantity, preset.unit, entry.food?.name);
-                  calculateNutrients(grams);
                 }}
                 className="px-4 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors disabled:opacity-50"
                 disabled={isSaving}
