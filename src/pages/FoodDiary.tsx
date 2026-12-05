@@ -80,8 +80,9 @@ const FoodDiary = () => {
   const [forwardDay, setForwardDay] = useState<{owner:string; date:string; rows:FreeDiaryForwardRow[] | null} | null>(null);
   const removingForward=useRef(false);
   const [nativeEditing, setNativeEditing] = useState<NativeManualDiaryRowV1 | null>(null);
-  const activeNativeScope = useRef({ owner: user?.id, day: selectedDate });
-  activeNativeScope.current = { owner: user?.id, day: selectedDate };
+  const diaryScope = useMemo(() => ({ owner: user?.id, day: selectedDate }), [user?.id, selectedDate]);
+  const activeNativeScope = useRef(diaryScope);
+  activeNativeScope.current = diaryScope;
   useEffect(() => { setNativeEditing(null); }, [user?.id, selectedDate]);
 
   
@@ -130,9 +131,21 @@ const FoodDiary = () => {
   } | null>(null);
   
   // State для подтверждения удаления приёма пищи
-  const [isDeleteMealModalOpen, setIsDeleteMealModalOpen] = useState(false);
-  const [deletingMealType, setDeletingMealType] = useState<'breakfast' | 'lunch' | 'dinner' | 'snack' | null>(null);
-  
+  const [mealToClear, setMealToClear] = useState<{
+    scope: typeof diaryScope;
+    mealType: NonNullable<typeof selectedMealType>;
+    entryIds: string[];
+  } | null>(null);
+
+  useEffect(() => {
+    setMealToClear(null);
+    setIsEditEntryModalOpen(false);
+    setEditingEntry(null);
+    setIsConfirmScannedFoodModalOpen(false);
+    setScannedFood(null);
+    setIsAddFoodModalOpen(false);
+  }, [diaryScope]);
+
   // State для заметки приёма пищи
   const [isNoteModalOpen, setIsNoteModalOpen] = useState(false);
   const [noteMealType, setNoteMealType] = useState<'breakfast' | 'lunch' | 'dinner' | 'snack' | null>(null);
@@ -250,8 +263,8 @@ const FoodDiary = () => {
     if (!silent) {
       setDailyMeals(null);
       setIsLoading(true);
+      setErrorMessage(null);
     }
-    setErrorMessage(null);
 
     try {
       const owner = user.id;
@@ -264,6 +277,7 @@ const FoodDiary = () => {
       ]);
       if (requestId !== requestIdRef.current || activeNativeScope.current.owner !== owner ||
           activeNativeScope.current.day !== selectedDate) return;
+      if (silent && state.status === 'error') return;
       if (nativeManualDiaryReadEnabled) setNativeDay({ owner, date: selectedDate, rows: nativeRows });
       if (freeDiaryForwardEnabled) setForwardDay({owner,date:selectedDate,rows:futureRows});
       setRuntimeStatus(state.status);
@@ -292,7 +306,8 @@ const FoodDiary = () => {
         setErrorMessage(state.message || 'Не удалось загрузить дневник. Проверьте соединение и попробуйте снова.');
       }
     } catch (error) {
-      if (requestId !== requestIdRef.current) return;
+      if (silent || requestId !== requestIdRef.current || activeNativeScope.current.owner !== user.id ||
+          activeNativeScope.current.day !== selectedDate) return;
       console.error('[FoodDiary] Error loading meals:', error);
       setRuntimeStatus('error');
       setSyncStatus('failed');
@@ -309,9 +324,7 @@ const FoodDiary = () => {
       });
     } finally {
       if (requestId !== requestIdRef.current) return;
-      if (!silent) {
-        setIsLoading(false);
-      }
+      setIsLoading(false);
     }
   }, [selectedDate, user?.id, mixedCopyEnabled]);
 
@@ -585,12 +598,16 @@ const FoodDiary = () => {
   const handleCameraScan = async (barcode: string) => {
     if (!user?.id) return;
 
+    const scope = diaryScope;
     setIsCameraModalOpen(false);
-    
+
     try {
       const food = await foodService.findByBarcode(barcode, user.id);
-      
-      if (food) {
+      if (activeNativeScope.current !== scope) return;
+
+      if (food && isSuspiciousAllZeroCatalogFood(food)) {
+        alert('Этот продукт временно скрыт: в каталоге повреждены КБЖУ. Выберите другой продукт.');
+      } else if (food) {
         setScannedFood(food);
         setIsConfirmScannedFoodModalOpen(true);
       } else {
@@ -598,6 +615,7 @@ const FoodDiary = () => {
         alert('Продукт не найден');
       }
     } catch (error) {
+      if (activeNativeScope.current !== scope) return;
       console.error('Error finding food by barcode:', error);
       alert('Ошибка при поиске продукта');
     }
@@ -608,7 +626,9 @@ const FoodDiary = () => {
     amount: number,
     unit: FoodDisplayUnit
   ) => {
-    if (!user?.id || !scannedFood || !dailyMeals) return;
+    if (!user?.id || !scannedFood || dailyMeals?.date !== diaryScope.day) {
+      throw new Error('diary_scope_changed');
+    }
 
     // Пересчитываем калории и БЖУ на основе веса
     const grams = convertDisplayToGrams(amount, unit, scannedFood.name);
@@ -628,50 +648,8 @@ const FoodDiary = () => {
       idempotencyKey: buildIdempotencyKey(mealType, scannedFood.id),
     };
 
-    const normalizedEntry = normalizeEntry(entry);
-
-    // Оптимистичное обновление - сразу обновляем UI
-    setDailyMeals((prev) => {
-      if (!prev) return prev;
-      const updated = { ...prev };
-      const list = [...updated[mealType]];
-      const existingIndex = list.findIndex(
-        (item) => item.idempotencyKey && item.idempotencyKey === normalizedEntry.idempotencyKey
-      );
-      if (existingIndex >= 0) {
-        list[existingIndex] = normalizedEntry;
-      } else {
-        list.push(normalizedEntry);
-      }
-      updated[mealType] = list;
-      return updated;
-    });
-    
-    // СРАЗУ разворачиваем блок приёма пищи синхронно
-    setExpandedMeals((prev) => ({
-      ...prev,
-      [mealType]: true,
-    }));
-
-    emitMealLogged({
-      date: selectedDate,
-      meal_type: mealType,
-      calories: normalizedEntry.calories,
-      protein: normalizedEntry.protein,
-      food_id: normalizedEntry.foodId,
-    });
-    
-    setIsConfirmScannedFoodModalOpen(false);
-    setScannedFood(null);
-
-    // Сохраняем в фоне (не перезагружаем данные, чтобы не потерять оптимистичное обновление)
-    mealService.addMealEntry(user.id, selectedDate, mealType, normalizedEntry).catch((error) => {
-      reportError('Не удалось сохранить продукт. Проверьте соединение и попробуйте снова.', error);
-      // В случае ошибки откатываем изменение
-      mealService.getFoodDiaryByDate(user.id, selectedDate).then((meals) => {
-        setDailyMeals(meals);
-      });
-    });
+    await saveConfirmedFood(user.id, mealType, entry);
+    if (activeNativeScope.current === diaryScope) handleRejectScannedFood();
   };
 
   const handleRejectScannedFood = () => {
@@ -679,77 +657,40 @@ const FoodDiary = () => {
     setScannedFood(null);
   };
 
-  const handleAddFood = async (entry: MealEntry) => {
-    if (!user?.id || !selectedMealType || !dailyMeals) {
-      console.warn('[FoodDiary] handleAddFood: missing required data', { user: !!user?.id, selectedMealType, dailyMeals: !!dailyMeals });
-      return;
-    }
-
-    const mealTypeToExpand = selectedMealType;
-    console.log('[FoodDiary] Adding food to', mealTypeToExpand, entry);
+  const saveConfirmedFood = async (
+    owner: string,
+    mealType: NonNullable<typeof selectedMealType>,
+    entry: MealEntry
+  ) => {
     const normalizedEntry = normalizeEntry({
       ...entry,
-      idempotencyKey: entry.idempotencyKey || buildIdempotencyKey(selectedMealType, entry.foodId),
+      idempotencyKey: entry.idempotencyKey || buildIdempotencyKey(mealType, entry.foodId),
     });
+    const saved = await mealService.addMealEntry(owner, diaryScope.day, mealType, normalizedEntry);
+    if (activeNativeScope.current !== diaryScope) return;
 
-    // Оптимистичное обновление - сразу обновляем UI
-    setDailyMeals((prev) => {
-      if (!prev) {
-        console.warn('[FoodDiary] No previous dailyMeals, creating new');
-        return {
-          date: selectedDate,
-          breakfast: [],
-          lunch: [],
-          dinner: [],
-          snack: [],
-          water: 0,
-          [selectedMealType]: [normalizedEntry],
-        };
-      }
-      const updated = { ...prev };
-      const list = [...(updated[selectedMealType] || [])];
-      const existingIndex = list.findIndex(
-        (item) => item.idempotencyKey && item.idempotencyKey === normalizedEntry.idempotencyKey
+    setDailyMeals(prev => {
+      if (!prev || prev.date !== diaryScope.day) return prev;
+      const list = [...prev[mealType]];
+      const index = list.findIndex(item =>
+        item.id === saved.id || (saved.idempotencyKey && item.idempotencyKey === saved.idempotencyKey)
       );
-      if (existingIndex >= 0) {
-        list[existingIndex] = normalizedEntry;
-      } else {
-        list.push(normalizedEntry);
-      }
-      updated[selectedMealType] = list;
-      console.log('[FoodDiary] Updated dailyMeals:', { mealType: selectedMealType, count: updated[selectedMealType].length });
-      return updated;
+      if (index >= 0) list[index] = saved;
+      else list.push(saved);
+      return { ...prev, [mealType]: list };
     });
-    
-    // СРАЗУ разворачиваем блок приёма пищи синхронно
-    setExpandedMeals((prev) => ({
-      ...prev,
-      [mealTypeToExpand]: true,
-    }));
-
-    emitMealLogged({
-      date: selectedDate,
-      meal_type: selectedMealType,
-      calories: normalizedEntry.calories,
-      protein: normalizedEntry.protein,
-      food_id: normalizedEntry.foodId,
-    });
-    
-    try {
-      await mealService.addMealEntry(user.id, selectedDate, selectedMealType, normalizedEntry);
-      setSuccessMessage('Добавлено в дневник');
-      setErrorMessage(null);
-      setIsAddFoodModalOpen(false);
-      setSelectedFood(null);
-      setSelectedMealType(null);
-    } catch (error) {
-      reportError('Не удалось сохранить продукт. Проверьте соединение и попробуйте снова.', error);
-      const meals = await mealService.getFoodDiaryByDate(user.id, selectedDate);
-      setDailyMeals(meals);
-      throw error;
-    }
+    setExpandedMeals(prev => ({ ...prev, [mealType]: true }));
+    setErrorMessage(null);
+    setSuccessMessage('Добавлено в дневник');
   };
 
+  const handleAddFood = async (entry: MealEntry) => {
+    if (!user?.id || !selectedMealType || dailyMeals?.date !== diaryScope.day) {
+      throw new Error('diary_scope_changed');
+    }
+    await saveConfirmedFood(user.id, selectedMealType, entry);
+    if (activeNativeScope.current === diaryScope) setSelectedMealType(null);
+  };
 
   const handleWaterClick = (index: number) => {
     if (!user?.id || !dailyMeals) return;
@@ -853,102 +794,57 @@ const FoodDiary = () => {
     }
   };
 
-  const handleDeleteEntry = async () => {
-    if (!user?.id || !selectedMealType || !editingEntry || !dailyMeals) {
-      console.warn('[FoodDiary] handleDeleteEntry: missing required data', { 
-        user: !!user?.id, 
-        selectedMealType, 
-        editingEntry: !!editingEntry, 
-        dailyMeals: !!dailyMeals 
-      });
-      return;
-    }
+  const removeConfirmedRows = (mealType: NonNullable<typeof selectedMealType>, entryIds: readonly string[]) => {
+    if (activeNativeScope.current !== diaryScope) return;
 
-    const entryIdToDelete = editingEntry.id;
-    const mealTypeToDelete = selectedMealType;
-
-    console.log('[FoodDiary] Deleting entry:', { entryId: entryIdToDelete, mealType: mealTypeToDelete });
-
-    // Оптимистичное обновление - сразу обновляем UI
-    setDailyMeals((prev) => {
-      if (!prev) {
-        console.warn('[FoodDiary] No previous dailyMeals for delete');
-        return prev;
-      }
-      const updated = { ...prev };
-      const beforeCount = updated[mealTypeToDelete]?.length || 0;
-      updated[mealTypeToDelete] = (updated[mealTypeToDelete] || []).filter((e) => e.id !== entryIdToDelete);
-      const afterCount = updated[mealTypeToDelete].length;
-      console.log('[FoodDiary] Entry deleted:', { mealType: mealTypeToDelete, beforeCount, afterCount });
-      return updated;
-    });
-    
-    try {
-      await mealService.removeMealEntry(user.id, selectedDate, mealTypeToDelete, entryIdToDelete);
-      setIsEditEntryModalOpen(false);
-      setEditingEntry(null);
-      setSelectedMealType(null);
-    } catch (error) {
-      reportError('Не удалось удалить продукт. Проверьте соединение и попробуйте снова.', error);
-      const meals = await mealService.getFoodDiaryByDate(user.id, selectedDate);
-      setDailyMeals(meals);
-      throw error;
-    }
+    const ids = new Set(entryIds);
+    setDailyMeals(prev => prev?.date === diaryScope.day
+      ? { ...prev, [mealType]: prev[mealType].filter(entry => !ids.has(entry.id)) }
+      : prev);
+    setErrorMessage(null);
+    setSuccessMessage(null);
   };
 
-  const handleDeleteMealClick = (mealType: 'breakfast' | 'lunch' | 'dinner' | 'snack') => {
-    // Открываем модальное окно подтверждения
-    setDeletingMealType(mealType);
-    setIsDeleteMealModalOpen(true);
+  const handleDeleteEntry = async () => {
+    if (!user?.id || !selectedMealType || !editingEntry || dailyMeals?.date !== diaryScope.day) {
+      throw new Error('diary_scope_changed');
+    }
+    const { id } = editingEntry;
+    await mealService.removeMealEntry(user.id, diaryScope.day, selectedMealType, id);
+    removeConfirmedRows(selectedMealType, [id]);
+  };
+
+  const handleDeleteMealClick = (mealType: NonNullable<typeof selectedMealType>) => {
+    if (!user?.id || dailyMeals?.date !== diaryScope.day || !dailyMeals[mealType].length) return;
+    setMealToClear({ scope: diaryScope, mealType, entryIds: dailyMeals[mealType].map(entry => entry.id) });
   };
 
   const handleClearMeal = async () => {
-    if (!user?.id || !dailyMeals || !deletingMealType) {
-      console.warn('[FoodDiary] handleClearMeal: missing required data', { user: !!user?.id, dailyMeals: !!dailyMeals, deletingMealType });
-      return;
+    if (!user?.id || !mealToClear || mealToClear.scope !== diaryScope) {
+      throw new Error('diary_scope_changed');
     }
 
-    const mealType = deletingMealType;
-    if (nativeManualDiaryReadEnabled) {
-      try {
-        const rows = await readNativeManualDiaryDay(user.id, selectedDate);
-        if (activeNativeScope.current.owner !== user.id || activeNativeScope.current.day !== selectedDate) return;
-        if (rows.some(row => row.mealType === mealType)) {
-          setIsDeleteMealModalOpen(false);
-          setDeletingMealType(null);
-          reportError('Приём содержит записи в мл или порциях. Удалите нужные записи по отдельности.');
-          await reloadMeals();
-          return;
-        }
-      } catch (issue) {
-        reportError('Не удалось проверить состав приёма. Ничего не удалено.', issue);
-        return;
-      }
-    }
-    console.log('[FoodDiary] Clearing meal type:', mealType);
-
-    // Оптимистичное обновление - сразу очищаем UI
-    setDailyMeals((prev) => {
-      if (!prev) {
-        console.warn('[FoodDiary] No previous dailyMeals');
-        return prev;
-      }
-      const updated = { ...prev };
-      updated[mealType] = [];
-      console.log('[FoodDiary] Meal type cleared:', mealType);
-      return updated;
+    const { mealType, entryIds } = mealToClear;
+    const owner = user.id;
+    const day = diaryScope.day;
+    const [nativeRows, plannedRows] = await Promise.all([
+      nativeManualDiaryReadEnabled ? readNativeManualDiaryDay(owner, day) : [],
+      freeDiaryForwardEnabled ? readForwardDay(owner, day) : [],
+    ]).catch(() => {
+      throw new Error('Не удалось проверить состав приёма. Ничего не удалено.');
     });
+    if (activeNativeScope.current !== diaryScope) return;
+    if (nativeRows.some(row => row.mealType === mealType) || plannedRows.some(row => row.meal === mealType)) {
+      throw new Error('В приёме есть записи в мл, порциях или из плана. Удалите нужные записи по отдельности.');
+    }
 
     try {
-      await mealService.clearMealType(user.id, selectedDate, mealType);
-      setIsDeleteMealModalOpen(false);
-      setDeletingMealType(null);
+      await mealService.clearMealType(owner, day, mealType, entryIds);
     } catch (error) {
-      reportError('Не удалось очистить приём пищи. Проверьте соединение и попробуйте снова.', error);
-      const meals = await mealService.getFoodDiaryByDate(user.id, selectedDate);
-      setDailyMeals(meals);
-      throw error;
+      console.error('[FoodDiary] Failed to clear meal:', error);
+      throw new Error('Не удалось подтвердить удаление. Проверьте соединение и попробуйте снова.');
     }
+    removeConfirmedRows(mealType, entryIds);
   };
 
   const handleNoteClick = (mealType: 'breakfast' | 'lunch' | 'dinner' | 'snack') => {
@@ -1818,6 +1714,7 @@ const FoodDiary = () => {
       )}
 
       <ScanConfirmBottomSheet
+        key={`${user.id}:${selectedDate}`}
         food={scannedFood}
         isOpen={isConfirmScannedFoodModalOpen}
         onConfirm={handleConfirmScannedFood}
@@ -1828,6 +1725,7 @@ const FoodDiary = () => {
         food={selectedFood}
         isOpen={isAddFoodModalOpen}
         onClose={() => {
+          if (activeNativeScope.current !== diaryScope) return;
           setIsAddFoodModalOpen(false);
           setSelectedFood(null);
         }}
@@ -1988,6 +1886,7 @@ const FoodDiary = () => {
         isOpen={isEditEntryModalOpen}
         source="meal"
         onClose={() => {
+          if (activeNativeScope.current !== diaryScope) return;
           setIsEditEntryModalOpen(false);
           setEditingEntry(null);
           setSelectedMealType(null);
@@ -2060,12 +1959,11 @@ const FoodDiary = () => {
       )}
 
       {/* Модальное окно подтверждения удаления приёма пищи */}
-      {deletingMealType && (
+      {mealToClear?.scope === diaryScope && (
         <DeleteMealConfirmModal
-          isOpen={isDeleteMealModalOpen}
+          isOpen
           onClose={() => {
-            setIsDeleteMealModalOpen(false);
-            setDeletingMealType(null);
+            if (activeNativeScope.current === diaryScope) setMealToClear(null);
           }}
           onConfirm={handleClearMeal}
         />
