@@ -11,6 +11,7 @@ export type NormalizedUnit =
   | 'tbsp'
   | 'spoon'
   | 'pinch'
+  | 'head'
   | 'clove'
   | 'slice'
   | 'cup'
@@ -98,6 +99,7 @@ const UNIT_DEFINITIONS: UnitDefinition[] = [
   { norm:'sprig', display:'веточка', variants:['веточка','веточки','веточек','ветка','ветки','веток'], calculation:'product-rule', baseFactor:1 },
   { norm:'bunch', display:'пучок', variants:['пучок','пучка','пучков','пучки'], calculation:'product-rule', baseFactor:1 },
   { norm:'package', display:'упаковка', variants:['упаковка','упаковки','упаковок','пачка','пачки','пачек','пакет','пакета','пакетов','пакетик','пакетика','пакетиков','саше','брикет','брикета','брикетов'], calculation:'product-rule', baseFactor:1 },
+  { norm:'head', display:'головка', variants:['головка','головки','головок','головку'], calculation:'product-rule', baseFactor:1 },
   { norm:'can', display:'банка', variants:['банка','банки','банок','баночка','баночки','баночек'], calculation:'product-rule', baseFactor:1 },
   { norm:'jar', display:'бутыль', variants:['бутыль','бутыли','бутылей'], calculation:'product-rule', baseFactor:1 },
   { norm:'bottle', display:'бутылка', variants:['бутылка','бутылки','бутылок'], calculation:'product-rule', baseFactor:1 },
@@ -352,6 +354,8 @@ function getProductSpecificWeight(productName: string, unit: NormalizedUnit): nu
     return direct?.grams ?? getPieceWeight(productName,unit);
   }
   const ref = culinaryReferenceFor(productName);
+  if (unit === 'head') return ['лук','лук репчатый'].includes(lowerName) ? getProductSpecificWeight(productName,'pcs') : null;
+  if (unit === 'can') return ref?.gramsPerCan ?? null;
   if (unit === 'portion') return ref?.gramsPerServing ??
     (lowerName === 'яйцо куриное' ? getPieceWeight(productName,'pcs') : null);
   if (unit === 'pinch') return ref?.gramsPerPinch ?? null;
@@ -400,7 +404,8 @@ function convertToGrams(
     }
   } else {
     const grams=getProductSpecificWeight(productName,unit.norm);
-    if (grams !== null) return {amountGrams:amount*grams,warning:null};
+    if (grams !== null) return {amountGrams:amount*grams,warning:null,
+      assumedMeasure: unit.norm === 'can' ? culinaryReferenceFor(productName)?.canAssumption : undefined};
   }
   return {
     amountGrams:0,
@@ -471,7 +476,15 @@ function parseLine(rawLine: string): ParsedRecipeIngredient | null {
   const unitInfo = findUnitNearNumber(measuredText, numberStart, numberEnd) ?? findImplicitPieceAfterNumber(measuredText, numberEnd);
   const unknownUnitInfo = unitInfo ? null : findUnknownUnitAfterNumber(measuredText, numberEnd);
   const name = buildName(measuredText, numberInfo, unitInfo, unknownUnitInfo);
-  const productName = name || original;
+  let productName = name || original;
+  if (unitInfo?.unit.norm === 'head' && /^(?:лука|лук|репчатого лука|лука репчатого|лук репчатый)$/iu.test(name)) {
+    productName = 'лук репчатый';
+  }
+  if (unitInfo?.unit.norm === 'can' &&
+      /^(?:фасол[ьи]|(?:белой\s+)?консервированной фасоли|белой фасоли(?: консервированной)?|фасоль белая консервированная|белая консервированная фасоль)$/iu.test(name)) {
+    // A generic can must use a canned food card, never the default for dry beans.
+    productName = 'фасоль белая консервированная';
+  }
   const amount = numberInfo.value;
   const displayUnit = unitInfo
     ? (unitInfo.unit.calculation === 'product-rule' && unitInfo.unit.norm !== 'pcs' ? compact(unitInfo.raw) : unitInfo.unit.display)

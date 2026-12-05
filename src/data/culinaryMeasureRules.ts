@@ -10,6 +10,8 @@ export type CulinaryReference = {
   gramsPerHandful?: number;
   gramsPerBunch?: number;
   gramsPerPinch?: number;
+  gramsPerCan?: number;
+  canAssumption?: string;
 };
 
 const salt: CulinaryReference = {
@@ -35,6 +37,12 @@ const parsley:CulinaryReference = {
   source:'https://www.ars.usda.gov/ARSUserFiles/80400530/pdf/6566/hfcs65_hhold_cdbk.pdf#page=92',
   gramsPerBunch:453.59237*0.125,gramsPerSprig:453.59237*0.007/5,
 };
+// Reference packaging only; do not apply to a specified sauce, brand or net mass.
+const plainCannedBeans: CulinaryReference = {
+  source:'https://www.don-product.ru/Heinz_FoodService_Catalogue_2016_small.pdf#page=21',
+  gramsPerCan:240,
+  canAssumption:'справочная банка: 240 г фасоли без заливки',
+};
 const references = new Map<string,CulinaryReference>([
   ...['соль','соль поваренная'].map(n=>[n,salt] as const),
   ...['майонез','майонез домашний (готовый)','майонез лёгкий','майонез диетический','майонез японский']
@@ -43,6 +51,7 @@ const references = new Map<string,CulinaryReference>([
   ...['сахар','сахар песок','сахар-песок'].map(n=>[n,sugar] as const),
   ...['миндаль','грецкий орех','грецкие орехи','кешью','фундук'].map(n=>[n,nuts] as const),
   ['петрушка',parsley],
+  ['фасоль белая консервированная',plainCannedBeans],
   ...['молоко','молоко коровье','молоко коровье свежее',...['0.1','0.7','1','1.5','2.5','3.2','3.6','4.5']
     .flatMap(fat=>[`молоко ${fat}%`,`молоко ${fat.replace('.',',')}%`])]
     .map(n=>[n,{source:'https://www.fao.org/fileadmin/templates/food_composition/documents/density_DB_v2_0_01.pdf#page=13',gramsPerMl:1.03}] as const),
