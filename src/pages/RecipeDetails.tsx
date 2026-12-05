@@ -9,6 +9,8 @@ import { recipeDiaryService } from '../services/recipeDiaryService';
 import { recipeNotesService } from '../services/recipeNotesService';
 import RecipeNoteModal from '../components/RecipeNoteModal';
 import { getLocalDayKey } from '../utils/dayKey';
+import { parseRecipeGrams, previewSavedRecipePortion } from '../utils/personalRecipePortion';
+import { personalRecipeErrorMessage } from '../services/personalRecipeAttempts';
 import { RecipeImageError, recipeImagesService } from '../services/recipeImagesService';
 
 const RecipeDetails = () => {
@@ -18,82 +20,50 @@ const RecipeDetails = () => {
   const { user } = useAuth();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [recipe, setRecipe] = useState<Recipe | null>(null);
-  const [weight, setWeight] = useState<number>(100);
+  const [weight, setWeight] = useState('100');
+  const [yieldText, setYieldText] = useState('');
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadVersion, setLoadVersion] = useState(0);
+  const [isSavingYield, setIsSavingYield] = useState(false);
+  const yieldSaveLock = useRef(false);
   const [isMealTypeModalOpen, setIsMealTypeModalOpen] = useState(false);
   const [isNoteModalOpen, setIsNoteModalOpen] = useState(false);
   const [recipeNote, setRecipeNote] = useState<string | null>(null);
 
   useEffect(() => {
     if (!id || !user?.id) return;
+    let active = true;
+    setRecipe(null);
+    setRecipeNote(null);
+    setLoadError(null);
+    setIsMealTypeModalOpen(false);
 
-    const loadRecipe = async () => {
-      const loadedRecipe = await recipesService.getRecipeById(id, user.id);
-      if (loadedRecipe) {
-        const displayImage = await recipeImagesService.getImageByRecipeId(user.id, id, loadedRecipe.image);
-        setRecipe({ ...loadedRecipe, image: displayImage ?? null });
-        // Загружаем заметку для рецепта
-        recipeNotesService.getNoteByRecipeId(user.id, id).then((note) => {
-          setRecipeNote(note);
-        }).catch((error) => {
-          console.error('[RecipeDetails] Error loading note:', error);
-        });
-      } else {
-        // Если рецепт не найден, возвращаемся назад
-        navigate(-1);
-      }
-    };
-
-    loadRecipe().catch((error) => {
-      console.error('[RecipeDetails] Error loading recipe:', error);
+    void recipesService.getRecipeById(id, user.id).then(async loadedRecipe => {
+      if (!active) return;
+      if (!loadedRecipe) { setLoadError('Рецепт не найден.'); return; }
+      const displayImage = await recipeImagesService.getImageByRecipeId(user.id, id, loadedRecipe.image).catch(() => null);
+      if (!active) return;
+      setRecipe({ ...loadedRecipe, image: displayImage ?? null });
+      setYieldText(loadedRecipe.cookedYieldGrams?.toString() ?? '');
+      void recipeNotesService.getNoteByRecipeId(user.id, id).then(note => {
+        if (active) setRecipeNote(note);
+      }).catch(() => {});
+    }).catch(error => {
+      if (!active) return;
+      console.error('[RecipeDetails] Could not load recipe:', error);
+      setLoadError('Не удалось загрузить рецепт. Проверьте соединение.');
     });
-  }, [id, user?.id, navigate]);
+    return () => { active = false; };
+  }, [id, user?.id, loadVersion]);
 
-  // Вычисляем КБЖУ на 100г из сохраненных данных
-  const macrosPer100 = useMemo(() => {
-    if (!recipe) return { calories: 0, proteins: 0, fats: 0, carbs: 0 };
-
-    // Если есть totalCalories, значит это рецепт из анализатора
-    // Нужно вычислить на 100г из totalCalories и общего веса
-    if (recipe.totalCalories && recipe.ingredients && recipe.ingredients.length > 0) {
-      // Вычисляем общий вес из ингредиентов
-      const totalWeight = recipe.ingredients.reduce((sum, ing) => sum + ing.grams, 0);
-      if (totalWeight > 0) {
-        return {
-          calories: (recipe.totalCalories * 100) / totalWeight,
-          proteins: (recipe.totalProteins! * 100) / totalWeight,
-          fats: (recipe.totalFats! * 100) / totalWeight,
-          carbs: (recipe.totalCarbs! * 100) / totalWeight,
-        };
-      }
-    }
-
-    // Если есть caloriesPer100, используем их
-    if (recipe.caloriesPer100) {
-      return {
-        calories: recipe.caloriesPer100,
-        proteins: recipe.proteinsPer100 || 0,
-        fats: recipe.fatsPer100 || 0,
-        carbs: recipe.carbsPer100 || 0,
-      };
-    }
-
-    return { calories: 0, proteins: 0, fats: 0, carbs: 0 };
-  }, [recipe]);
-
-  // Пересчитываем КБЖУ при изменении веса
-  const calculatedMacros = useMemo(() => {
-    const multiplier = weight / 100;
-    return {
-      calories: Math.round(macrosPer100.calories * multiplier),
-      proteins: Math.round(macrosPer100.proteins * multiplier * 10) / 10,
-      fats: Math.round(macrosPer100.fats * multiplier * 10) / 10,
-      carbs: Math.round(macrosPer100.carbs * multiplier * 10) / 10,
-    };
-  }, [weight, macrosPer100]);
-
-  const handleAddToMenu = () => {
-    setIsMealTypeModalOpen(true);
-  };
+  const weightGrams = parseRecipeGrams(weight);
+  const desiredYield = parseRecipeGrams(yieldText);
+  const validYield = !yieldText.trim() || desiredYield !== null;
+  const hasYieldChange = validYield && (recipe?.cookedYieldGrams ?? null) !== desiredYield;
+  const recipeForPreview = useMemo(() => recipe ? {
+    ...recipe, cookedYieldGrams: validYield ? desiredYield : recipe.cookedYieldGrams,
+  } : null, [recipe, validYield, desiredYield]);
+  const calculatedMacros = recipeForPreview ? previewSavedRecipePortion(recipeForPreview, weightGrams) : null;
 
   const handleAddPhotoClick = () => {
     fileInputRef.current?.click();
@@ -122,31 +92,46 @@ const RecipeDetails = () => {
   };
 
   const handleMealTypeSelected = async (mealType: 'breakfast' | 'lunch' | 'dinner' | 'snack', date: string) => {
-    if (!user?.id || !recipe) return;
-
+    if (!user?.id || !recipe || recipe.userId !== user.id || !weightGrams || hasYieldChange || !validYield) return;
     try {
-      await recipeDiaryService.saveRecipeEntry({
-        userId: user.id,
-        date,
-        mealType,
-        recipeName: recipe.name,
-        weight,
-        per100: macrosPer100,
-        totals: calculatedMacros,
+      await recipeDiaryService.addSavedPortion({
+        userId: user.id, date, mealType, recipeId: recipe.id, expectedUpdatedAt: recipe.updatedAt, weight: weightGrams,
       });
-
       setIsMealTypeModalOpen(false);
       navigate('/nutrition', { state: { selectedDate: date } });
     } catch (error) {
       console.error('[RecipeDetails] Error saving recipe to diary:', error);
-      alert('Не удалось сохранить рецепт в меню');
+      alert(personalRecipeErrorMessage(error));
     }
   };
 
-  if (!recipe) {
+  const handleSaveCookedYield = async () => {
+    if (!recipe || recipe.userId !== user?.id || !validYield || yieldSaveLock.current) return;
+    if (!hasYieldChange) { navigate(-1); return; }
+    yieldSaveLock.current = true;
+    setIsSavingYield(true);
+    try {
+      const saved = await recipesService.saveCookedYield(recipe, desiredYield);
+      setRecipe({ ...saved, image: recipe.image ?? null,
+        ingredients: saved.ingredients?.length ? saved.ingredients : recipe.ingredients });
+      setYieldText(saved.cookedYieldGrams?.toString() ?? '');
+    } catch (error) {
+      console.error('[RecipeDetails] Error saving recipe yield:', error);
+      alert(personalRecipeErrorMessage(error));
+    } finally {
+      yieldSaveLock.current = false;
+      setIsSavingYield(false);
+    }
+  };
+
+  if (!recipe || recipe.id !== id || recipe.userId !== user?.id) {
     return (
-      <div className="min-h-screen bg-white dark:bg-gray-900 flex items-center justify-center">
-        <div className="text-gray-500">Загрузка...</div>
+      <div className="min-h-screen bg-white dark:bg-gray-900 flex flex-col gap-3 items-center justify-center">
+        <p className="text-gray-500" role={loadError ? 'alert' : 'status'}>{loadError ?? 'Загрузка…'}</p>
+        {loadError && <>
+          <button type="button" className="underline" onClick={() => setLoadVersion(version => version + 1)}>Повторить</button>
+          <button type="button" className="underline" onClick={() => navigate(-1)}>Назад</button>
+        </>}
       </div>
     );
   }
@@ -185,14 +170,27 @@ const RecipeDetails = () => {
           <div className="flex items-center gap-2 flex-shrink-0">
             <span className="text-xs min-[376px]:text-sm text-gray-600 dark:text-gray-400 whitespace-nowrap">Вес, г</span>
             <input
-              type="number"
-              min={1}
+              inputMode="decimal"
+              aria-label="Вес порции, г"
               value={weight}
-              onChange={(e) => setWeight(Math.max(1, Number(e.target.value) || 100))}
+              onChange={(e) => setWeight(e.target.value)}
               className="w-16 min-[376px]:w-20 h-8 min-[376px]:h-10 border border-gray-300 dark:border-gray-700 rounded-lg px-2 text-xs min-[376px]:text-sm text-gray-900 dark:text-white bg-white dark:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-green-500"
               style={{ boxSizing: 'border-box' }}
             />
           </div>
+        </div>
+
+        <div className="space-y-1">
+          <label htmlFor="cooked-yield" className="text-sm text-gray-700 dark:text-gray-300">Вес готового блюда, г (необязательно)</label>
+          <input id="cooked-yield" inputMode="decimal" value={yieldText} disabled={isSavingYield}
+            onChange={event => setYieldText(event.target.value)}
+            className="block h-10 w-full rounded-lg border px-3 dark:bg-gray-800 dark:text-white" />
+          <p className="text-xs text-gray-600 dark:text-gray-400">
+            {validYield ? desiredYield ? 'КБЖУ порции рассчитаны по весу готового блюда.'
+              : 'Пока КБЖУ порции рассчитаны по весу исходных ингредиентов.'
+              : 'Укажите вес с точностью до двух знаков после запятой.'}
+            {hasYieldChange && ' Сохраните вес перед добавлением порции в дневник.'}
+          </p>
         </div>
 
         {/* Recipe Image */}
@@ -216,25 +214,25 @@ const RecipeDetails = () => {
           <div className="flex-shrink-0 flex flex-col items-center min-w-0 flex-1 min-[376px]:flex-none min-[376px]:min-w-[80px]">
             <div className="text-[10px] min-[376px]:text-xs text-gray-600 dark:text-gray-400 mb-1 min-[376px]:mb-2 text-center">Ккал</div>
             <div className="border-2 border-blue-400 rounded-xl py-2 min-[376px]:py-3 px-2 min-[376px]:px-3 text-center w-full max-w-full" style={{ boxSizing: 'border-box' }}>
-              <div className="text-sm min-[376px]:text-lg font-semibold text-gray-900 dark:text-white">{calculatedMacros.calories}</div>
+              <div className="text-sm min-[376px]:text-lg font-semibold text-gray-900 dark:text-white">{calculatedMacros?.calories ?? '—'}</div>
             </div>
           </div>
           <div className="flex-shrink-0 flex flex-col items-center min-w-0 flex-1 min-[376px]:flex-none min-[376px]:min-w-[80px]">
             <div className="text-[10px] min-[376px]:text-xs text-gray-600 dark:text-gray-400 mb-1 min-[376px]:mb-2 text-center">Белки</div>
             <div className="border-2 border-orange-400 rounded-xl py-2 min-[376px]:py-3 px-2 min-[376px]:px-3 text-center w-full max-w-full" style={{ boxSizing: 'border-box' }}>
-              <div className="text-sm min-[376px]:text-lg font-semibold text-gray-900 dark:text-white">{calculatedMacros.proteins}</div>
+              <div className="text-sm min-[376px]:text-lg font-semibold text-gray-900 dark:text-white">{calculatedMacros?.proteins ?? '—'}</div>
             </div>
           </div>
           <div className="flex-shrink-0 flex flex-col items-center min-w-0 flex-1 min-[376px]:flex-none min-[376px]:min-w-[80px]">
             <div className="text-[10px] min-[376px]:text-xs text-gray-600 dark:text-gray-400 mb-1 min-[376px]:mb-2 text-center">Жиры</div>
             <div className="border-2 border-yellow-400 rounded-xl py-2 min-[376px]:py-3 px-2 min-[376px]:px-3 text-center w-full max-w-full" style={{ boxSizing: 'border-box' }}>
-              <div className="text-sm min-[376px]:text-lg font-semibold text-gray-900 dark:text-white">{calculatedMacros.fats}</div>
+              <div className="text-sm min-[376px]:text-lg font-semibold text-gray-900 dark:text-white">{calculatedMacros?.fats ?? '—'}</div>
             </div>
           </div>
           <div className="flex-shrink-0 flex flex-col items-center min-w-0 flex-1 min-[376px]:flex-none min-[376px]:min-w-[80px]">
             <div className="text-[10px] min-[376px]:text-xs text-gray-600 dark:text-gray-400 mb-1 min-[376px]:mb-2 text-center">Углеводы</div>
             <div className="border-2 border-green-500 rounded-xl py-2 min-[376px]:py-3 px-2 min-[376px]:px-3 text-center w-full max-w-full" style={{ boxSizing: 'border-box' }}>
-              <div className="text-sm min-[376px]:text-lg font-semibold text-gray-900 dark:text-white">{calculatedMacros.carbs}</div>
+              <div className="text-sm min-[376px]:text-lg font-semibold text-gray-900 dark:text-white">{calculatedMacros?.carbs ?? '—'}</div>
             </div>
           </div>
         </div>
@@ -359,36 +357,20 @@ const RecipeDetails = () => {
             УДАЛИТЬ
           </button>
           <button
-            onClick={handleAddToMenu}
+            onClick={() => setIsMealTypeModalOpen(true)}
+            disabled={!calculatedMacros || !validYield || hasYieldChange || isSavingYield}
             className="w-full max-w-full min-[768px]:button-limited h-10 min-[376px]:h-12 rounded border-2 border-gray-800 dark:border-gray-300 text-gray-900 dark:text-white text-xs min-[376px]:text-sm font-semibold bg-white dark:bg-gray-900 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
             style={{ borderRadius: '12px', boxSizing: 'border-box' }}
           >
             СОХРАНИТЬ В МЕНЮ
           </button>
           <button
-            onClick={async () => {
-              if (!recipe || !user?.id) return;
-
-              try {
-                // Сохраняем текущее состояние рецепта со всеми изменениями
-                const updatedRecipe: Recipe = {
-                  ...recipe,
-                };
-
-                const savedRecipe = await recipesService.saveRecipe(updatedRecipe);
-                setRecipe({ ...savedRecipe, image: recipe.image ?? savedRecipe.image ?? null });
-                
-                // Закрываем карточку и возвращаемся назад
-                navigate(-1);
-              } catch (error) {
-                console.error('[RecipeDetails] Error saving recipe:', error);
-                alert('Ошибка при сохранении рецепта. Попробуйте ещё раз.');
-              }
-            }}
+            onClick={() => void handleSaveCookedYield()}
+            disabled={!validYield || isSavingYield}
             className="w-full max-w-full min-[768px]:button-limited h-10 min-[376px]:h-12 rounded bg-gray-800 dark:bg-gray-200 text-white dark:text-gray-900 text-xs min-[376px]:text-sm font-semibold hover:bg-gray-700 dark:hover:bg-gray-300 transition-colors"
             style={{ borderRadius: '12px', boxSizing: 'border-box' }}
           >
-            СОХРАНИТЬ
+            {isSavingYield ? 'СОХРАНЯЕМ…' : 'СОХРАНИТЬ'}
           </button>
         </div>
       </main>

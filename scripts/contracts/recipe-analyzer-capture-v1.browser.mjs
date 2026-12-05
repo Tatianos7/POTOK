@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
+import { installPersonalRecipeFixture, personalRecipeRpc } from './personal-recipe-integrity-v1.acceptance.mjs';
 import { installGoalWeightFixture } from '../android/goal-weight-fixture.mjs';
 import { makeRecipeCaptureFixture, runRecipeCapture, prepareRecipeCaptureOwner, installRecipePilotFixture, owner, day as targetDay, firstIngredient } from './recipe-analyzer-capture-v1.acceptance.mjs';
 
@@ -32,6 +33,7 @@ const qaFoods = [
       ].map(f=>({...f,canonical_food_id:f.id,source:'core',normalized_name:f.name.toLowerCase().replace(/[^a-z0-9а-яё]+/giu,' ').trim(),is_searchable:true,needs_review:false}));
 const session=installGoalWeightFixture.toString().replace('0bdf0804-0bdf-4080-a0bf-08040bdf0804',owner);
 try {
+  await installPersonalRecipeFixture(db);
   if(pages) await installRecipePilotFixture(db);
   for (const f of qaFoods.slice(1)) await db.query(
     'insert into public.foods (id,canonical_food_id,source,name,calories,protein,fat,carbs,fiber) values ($1,$1,$2,$3,$4,$5,$6,$7,$8)',
@@ -40,7 +42,7 @@ try {
   if(!pages) await db.query("select public.save_native_manual_food_diary_v1($1,$2,$3,'lunch','Тестовый лимонад','PER_100_ML','ml','200',$4::jsonb)",
     ['00000000-9000-4000-8000-100000000021','00000000-9000-4000-8000-100000000022',day,JSON.stringify({calories:'75.5',protein:'2',fat:'3',carbs:'4',fiber:null})]);
   const page=await browser.newPage({viewport:{width:360,height:800},timezoneId:'UTC'});
-  const attemptIds=[], alerts=[], errors=[];
+  const attemptIds=[], portionAttempts=[], alerts=[], errors=[];
   page.on('pageerror', issue=>errors.push(String(issue)));
   page.on('dialog',async d=>{ alerts.push(d.message()); await d.accept(); });
   await page.route('**/*', route => new URL(route.request().url()).origin === origin.origin ? route.continue() : route.abort());
@@ -55,6 +57,15 @@ try {
       return route.fulfill({headers:{...headers,'content-range':data.length ? `0-${data.length-1}/${data.length}` : '*/0'},json:data});
     }
     if (table==='food_aliases' && req.method()==='GET') return route.fulfill({headers:{...headers,'content-range':'*/0'},json:[]});
+    if (table==='recipes' && req.method()==='GET') {
+      const id=url.searchParams.get('id')?.slice(3);
+      return route.fulfill({headers,json:(await db.query('select * from public.recipes where id=$1',[id])).rows});
+    }
+    if (table==='recipe_ingredients' && req.method()==='GET') {
+      const id=url.searchParams.get('recipe_id')?.slice(4,-1);
+      const data=(await db.query('select i.recipe_id,i.food_id,i.amount_g, to_jsonb(f) as food from public.recipe_ingredients i join public.foods f on f.id=i.food_id where i.recipe_id=$1',[id])).rows;
+      return route.fulfill({headers,json:data});
+    }
     if (table==='food_diary_entries' && req.method()==='GET') {
       const filters=url.searchParams.getAll('date');
       const rows=(await db.query('select * from public.food_diary_entries')).rows
@@ -64,6 +75,15 @@ try {
     }
     const p=req.postDataJSON();
     try {
+      if (table==='set_personal_recipe_yield_v1') {
+        return route.fulfill({headers,json:await personalRecipeRpc(db,table,p)});
+      }
+      if (table==='add_saved_recipe_portion_v1') {
+        const data=await personalRecipeRpc(db,table,p);
+        portionAttempts.push(p.p_attempt_id);
+        if(portionAttempts.length===1)return route.abort();
+        return route.fulfill({headers,json:data});
+      }
       if (table==='native_manual_diary_web_pilot_access_v1') return route.fulfill({headers,json:false});
       if (table==='read_free_diary_forward_day_v1') return route.fulfill({headers,json:[]});
       if (table==='save_recipe_analyzer_capture_v1') {
@@ -95,7 +115,7 @@ try {
     window.fetch = (input, init) => {
       const req=new Request(input,init), u=new URL(req.url);
       if(u.hostname===${JSON.stringify(host)} &&
-         /^\\/rest\\/v1\\/(foods|food_aliases|food_diary_entries|rpc\\/(native_manual_diary_web_pilot_access_v1|read_free_diary_forward_day_v1|save_recipe_analyzer_capture_v1|read_native_manual_food_diary_day_v1|read_native_manual_diary_progress_v1|copy_mixed_food_diary_v1))$/.test(u.pathname)) return network(input,init);
+         /^\\/rest\\/v1\\/(foods|food_aliases|food_diary_entries|recipes|recipe_ingredients|rpc\\/(native_manual_diary_web_pilot_access_v1|read_free_diary_forward_day_v1|save_recipe_analyzer_capture_v1|set_personal_recipe_yield_v1|add_saved_recipe_portion_v1|read_native_manual_food_diary_day_v1|read_native_manual_diary_progress_v1|copy_mixed_food_diary_v1))$/.test(u.pathname)) return network(input,init);
       return regular(input,init);
     };
   `});
@@ -107,6 +127,11 @@ try {
   await page.getByText('80 кг',{exact:true}).waitFor({timeout:15000});
   await go('/nutrition/recipe-analyzer',{selectedDate:day,mealType:'lunch'});
   await page.getByPlaceholder('Введите название рецепта').fill('Новый рецепт QA');
+  await page.locator('textarea').fill('Черновик QA: 100 г яблока');
+  await page.reload();
+  await page.getByPlaceholder('Введите название рецепта').waitFor();
+  assert.equal(await page.getByPlaceholder('Введите название рецепта').inputValue(),'Новый рецепт QA');
+  assert.equal(await page.locator('textarea').inputValue(),'Черновик QA: 100 г яблока');
   const analyze = async (ingredients) => {
     await page.locator('textarea').fill(ingredients);
     await page.getByRole('button',{name:'Анализировать',exact:true}).click();
@@ -199,6 +224,39 @@ try {
   assert.match(savedPack.ingredients.at(-2).name,/консервированная/);
   const savedPackDiary=(await db.query("select calories from public.food_diary_entries where product_name='Фасоль и лук QA'")).rows[0];
   assert.equal(savedPackDiary.calories,'1187.82');
+  const firstRecipe=(await db.query("select id from public.recipes where name='Новый рецепт QA'")).rows[0];
+  const recipeRoute='/nutrition/recipes/'+firstRecipe.id;
+  await go(recipeRoute,{selectedDate:day});
+  const cooked=page.getByLabel('Вес готового блюда, г (необязательно)');
+  await cooked.waitFor();
+  const portion=page.getByLabel('Вес порции, г');
+  await portion.fill('150');
+  await page.getByText('113.25',{exact:true}).waitFor();
+  await cooked.fill('75');
+  await page.getByText('151',{exact:true}).waitFor();
+  const add=page.getByRole('button',{name:'СОХРАНИТЬ В МЕНЮ',exact:true});
+  assert.equal(await add.isDisabled(),true);
+  await page.getByRole('button',{name:'СОХРАНИТЬ',exact:true}).click();
+  await add.waitFor();
+  await page.waitForFunction(()=>Array.from(document.querySelectorAll('button')).some(x=>x.textContent.trim()==='СОХРАНИТЬ В МЕНЮ'&&!x.disabled));
+  await page.reload();
+  await cooked.waitFor();
+  assert.equal(await cooked.inputValue(),'75');
+  await portion.fill('150');
+  await add.click();
+  const confirm=page.getByRole('button',{name:'ДОБАВИТЬ В МЕНЮ',exact:true});
+  await confirm.click();
+  await confirm.waitFor();
+  assert.match(alerts.at(-1),/Сохранение не подтверждено/);
+  await confirm.click();
+  await page.getByLabel('Итого за день').waitFor();
+  assert.equal(portionAttempts.length,2);
+  assert.equal(portionAttempts[0],portionAttempts[1]);
+  assert.deepEqual((await db.query("select calories from public.food_diary_entries where meal_type='breakfast' and product_name='Новый рецепт QA'")).rows,[{calories:'151.00'}]);
+  assert.equal((await db.query("select calories from public.food_diary_entries where date=$1 and meal_type='lunch' and product_name='Новый рецепт QA'",[day])).rows[0].calories,'113.25');
+  await go('/nutrition/recipe-analyzer',{selectedDate:day,mealType:'lunch'});
+  await page.getByPlaceholder('Введите название рецепта').waitFor();
+  assert.equal(await page.locator('textarea').inputValue(),'');
   assert.deepEqual(errors,[]);
   console.log('PASS mobile Chromium: combined save, lost reply replay, exact diary and progress, '+(pages?'standard Pages account recipe copy':'mixed copy'));
 } finally { await browser.close(); await db.close(); }

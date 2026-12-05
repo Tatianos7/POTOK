@@ -72,7 +72,8 @@ jobs:
           export POTOK_PGLITE_MODULE="$RUNNER_TEMP/potok-native-pg/node_modules/@electric-sql/pglite/dist/index.js"
           node --import tsx scripts/contracts/native-manual-food-diary-v1.acceptance.mts
           node scripts/contracts/recipe-analyzer-capture-v1.acceptance.mjs
-          node --import tsx --test src/utils/__tests__/recipeDiaryPortionPrecision.test.ts src/services/__tests__/recipeAnalyzerCaptureRelease.test.ts src/services/__tests__/recipeAnalyzerReal.food-core.test.ts src/components/__tests__/RecipeAnalyzerResult.test.tsx
+          node scripts/contracts/personal-recipe-integrity-v1.acceptance.mjs
+          node --import tsx --test src/utils/__tests__/recipeAnalyzerDraft.test.ts src/services/__tests__/recipeDetailsSaveContract.test.ts src/utils/__tests__/recipeDiaryPortionPrecision.test.ts src/services/__tests__/recipeAnalyzerCaptureRelease.test.ts src/services/__tests__/recipeAnalyzerReal.food-core.test.ts src/components/__tests__/RecipeAnalyzerResult.test.tsx
 
       - name: Native diary mobile browser (local PostgreSQL)
         if: ${{ hashFiles('scripts/contracts/native-manual-food-diary-v1.browser.mjs') != '' }}
