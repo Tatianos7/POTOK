@@ -8,9 +8,10 @@ interface ProductCardProps {
   onClick: () => void;
   onAddClick?: () => void;
   isAdded?: boolean;
+  favoriteAction?: React.ReactNode;
 }
 
-const ProductCard = ({ food, onClick, onAddClick, isAdded = false }: ProductCardProps) => {
+const ProductCard = ({ food, onClick, onAddClick, isAdded = false, favoriteAction }: ProductCardProps) => {
   return (
     <div
       className="w-full max-w-full flex items-stretch gap-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 overflow-hidden"
@@ -76,6 +77,7 @@ const ProductCard = ({ food, onClick, onAddClick, isAdded = false }: ProductCard
         </div>
       </button>
 
+      {favoriteAction}
       {onAddClick && (
         <button
           type="button"

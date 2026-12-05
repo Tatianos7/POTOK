@@ -1338,11 +1338,18 @@ const FoodDiary = () => {
     runtimeStatus === 'empty' && nativeRows.length === 0
       ? 'Пока нет данных для выбранной даты. Добавьте продукты.'
       : errorMessage || undefined;
+  const favoriteUnconfirmed = Boolean(user?.id &&
+    (location.state as { favoriteUnconfirmedFor?: string } | null)?.favoriteUnconfirmedFor === user.id);
   const containerStatus = runtimeStatus === 'loading' ? 'loading' : 'active';
 
   return (
     <>
     <ScreenContainer backgroundColor="#FFFFFF">
+        {favoriteUnconfirmed && (
+          <p role="status" className="mb-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+            Продукт записан в дневник. Добавление в избранное не подтверждено: его можно повторить через поиск.
+          </p>
+        )}
         <header style={{ marginBottom: spacing.lg }}>
           <div className="flex items-center justify-between" style={{ marginBottom: spacing.sm }}>
             <div style={{ width: 32 }} />

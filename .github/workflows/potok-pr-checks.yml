@@ -123,6 +123,7 @@ jobs:
         run: |
           export POTOK_CHROMIUM_MODULE="$RUNNER_TEMP/potok-native-pg/node_modules/@sparticuz/chromium/build/index.js"
           node scripts/contracts/diary-mutation-confirmation.browser.mjs
+          node scripts/contracts/food-search-favorites.browser.mjs
 
       - name: P5-01 pending generation read-only regressions
         run: |

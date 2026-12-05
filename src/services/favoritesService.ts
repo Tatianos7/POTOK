@@ -1,9 +1,12 @@
 import { Food } from '../types';
 import { foodService } from './foodService';
 import { supabase } from '../lib/supabaseClient';
+import { makeFavoriteRowId } from '../utils/favoriteRowId';
+import { getFoodDisplayName } from '../utils/foodDisplayName';
 import { canonicalFoodResolver } from './canonicalFoodResolver';
 
 export interface FavoriteEntry {
+  rowId?: string;
   productId: string;
   productName?: string;
   usage: number;
@@ -11,38 +14,19 @@ export interface FavoriteEntry {
   canonicalFoodId?: string | null;
 }
 
-interface FavoriteProductsTableClient {
-  upsert(payload: any, options: { onConflict: string }): Promise<{ error: any }>;
-  selectIdByKey(params: {
-    userId: string;
-    canonicalFoodId: string | null;
-    productName: string;
-  }): Promise<{ data: { id: string } | null; error: any }>;
-  insert(payload: any): Promise<{ error: any }>;
-}
-
-const STORAGE_KEY = 'potok_favorites_v1';
-
-const loadAll = (): Record<string, FavoriteEntry[]> => {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return {};
-    return JSON.parse(raw);
-  } catch {
-    return {};
-  }
-};
-
-const saveAll = (data: Record<string, FavoriteEntry[]>) => {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-};
-
 const getSessionUserId = async (userId?: string): Promise<string> => {
   if (!supabase) {
     throw new Error('Supabase не инициализирован');
   }
 
-  const { data, error } = await supabase.auth.getUser();
+  const request = supabase.auth.getUser();
+  let deadline: ReturnType<typeof setTimeout> | undefined;
+  const { data, error } = await Promise.race([
+    request,
+    new Promise<never>((_, reject) => {
+      deadline = setTimeout(() => reject(new Error('favorites_unavailable')), 6000);
+    }),
+  ]).finally(() => { if (deadline !== undefined) clearTimeout(deadline); });
   if (error || !data?.user?.id) {
     throw new Error('Пользователь не авторизован');
   }
@@ -57,22 +41,6 @@ const getSessionUserId = async (userId?: string): Promise<string> => {
 const isValidUUID = (value?: string | null): boolean => {
   if (!value) return false;
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
-};
-
-const isMissingCanonicalColumnError = (error: any): boolean => {
-  const code = String(error?.code ?? '').toUpperCase();
-  const message = String(error?.message ?? '').toLowerCase();
-  return code === '42703' || message.includes('canonical_food_id');
-};
-
-const isMissingOnConflictConstraintError = (error: any): boolean => {
-  const message = String(error?.message ?? '').toLowerCase();
-  return message.includes('no unique or exclusion constraint matching the on conflict specification');
-};
-
-const resolveFavoriteKey = (userId: string, productId: string): string => {
-  const food = foodService.getFoodById(productId, userId);
-  return food?.name?.trim() || productId;
 };
 
 export const resolveCanonicalFavoriteId = async (
@@ -98,340 +66,78 @@ export const resolveCanonicalFavoriteId = async (
   return null;
 };
 
-const resolveFoodByFavoriteEntry = (userId: string, entry: FavoriteEntry): Food | null => {
-  if (isValidUUID(entry.canonicalFoodId ?? null)) {
-    const byCanonical = foodService.getFoodById(entry.canonicalFoodId as string, userId);
-    if (byCanonical) return byCanonical;
-  }
-
-  if (isValidUUID(entry.productId)) {
-    const byId = foodService.getFoodById(entry.productId, userId);
-    if (byId) return byId;
-  }
-
-  return (
-    foodService.getFoodById(entry.productId, userId) ||
-    foodService.getAllFoods(userId).find((f) => f.name === entry.productId) ||
-    null
-  );
-};
-
-export async function saveFavoriteProductWithFallback(
-  client: FavoriteProductsTableClient,
-  params: {
-    userId: string;
-    canonicalFoodId: string | null;
-    productName: string;
-    payload: any;
-  }
-): Promise<{ error: any; usedFallback: boolean }> {
-  let usedFallback = false;
-  let { error } = await client.upsert(params.payload, { onConflict: 'user_id,product_name' });
-
-  if (error && isMissingCanonicalColumnError(error)) {
-    const { canonical_food_id, ...fallbackPayload } = params.payload;
-    const retry = await client.upsert(fallbackPayload, { onConflict: 'user_id,product_name' });
-    error = retry.error;
-  }
-
-  if (error && isMissingOnConflictConstraintError(error)) {
-    usedFallback = true;
-    let { data: existing, error: selectError } = await client.selectIdByKey({
-      userId: params.userId,
-      canonicalFoodId: params.canonicalFoodId,
-      productName: params.productName,
-    });
-
-    if (selectError && params.canonicalFoodId && isMissingCanonicalColumnError(selectError)) {
-      const retry = await client.selectIdByKey({
-        userId: params.userId,
-        canonicalFoodId: null,
-        productName: params.productName,
-      });
-      existing = retry.data;
-      selectError = retry.error;
-    }
-
-    if (selectError) {
-      return { error: selectError, usedFallback };
-    }
-
-    if (!existing?.id) {
-      let insertResult = await client.insert(params.payload);
-      if (insertResult.error && isMissingCanonicalColumnError(insertResult.error)) {
-        const { canonical_food_id, ...fallbackPayload } = params.payload;
-        insertResult = await client.insert(fallbackPayload);
-      }
-      error = insertResult.error;
-    } else {
-      error = null;
-    }
-  }
-
-  return { error, usedFallback };
+function toFavoriteEntry(row: {
+  id: string; product_name: string; usage_count: number; created_at: string; canonical_food_id?: string | null;
+}): FavoriteEntry {
+  return {
+    rowId: row.id,
+    productId: row.canonical_food_id || row.product_name,
+    productName: row.product_name,
+    usage: row.usage_count || 0,
+    addedAt: row.created_at,
+    canonicalFoodId: row.canonical_food_id ?? null,
+  };
 }
 
 export const favoritesService = {
   async getFavorites(userId: string): Promise<FavoriteEntry[]> {
-    const limit = 500;
-    // Try Supabase first
-    if (supabase) {
-      try {
-        const sessionUserId = await getSessionUserId(userId);
-        const { data, error } = await supabase
-          .from('favorite_products')
-          .select('*')
-          .eq('user_id', sessionUserId)
-          .order('usage_count', { ascending: false })
-          .limit(limit);
-
-        if (error) {
-          console.error('[favoritesService] Supabase error:', error);
-          // Fallback to localStorage
-        } else if (data) {
-          // Convert Supabase data to FavoriteEntry format
-          const entries: FavoriteEntry[] = data.map((item) => ({
-            productId: item.canonical_food_id || item.product_name,
-            productName: item.product_name,
-            usage: item.usage_count || 0,
-            addedAt: item.created_at,
-            canonicalFoodId: item.canonical_food_id ?? null,
-          }));
-          // Sync to localStorage
-          const all = loadAll();
-          all[sessionUserId] = entries;
-          try { saveAll(all); } catch { /* A storage failure must not hide an online list. */ }
-          return entries;
-        }
-      } catch (err) {
-        console.error('[favoritesService] Supabase connection error:', err);
-        // Fallback to localStorage
-      }
-    }
-
-    // Fallback to localStorage
-    const all = loadAll();
     const sessionUserId = await getSessionUserId(userId);
-    return all[sessionUserId] || [];
+    if (!supabase) throw new Error('favorites_unavailable');
+    const { data, error } = await supabase.from('favorite_products').select('*')
+      .eq('user_id', sessionUserId).order('usage_count', { ascending: false }).limit(500)
+      .abortSignal(AbortSignal.timeout(6000));
+    if (error || !data) throw error ?? new Error('favorites_unavailable');
+    return data.filter(row => row.user_id === sessionUserId).map(toFavoriteEntry);
   },
 
-  async addToFavorites(userId: string, productId: string) {
-    const sessionUserId = await getSessionUserId(userId);
-    const favoriteKey = resolveFavoriteKey(sessionUserId, productId);
-    // Get food info
-    const food = foodService.getFoodById(productId, sessionUserId);
-    if (!food) {
-      console.error('[favoritesService] Food not found:', productId);
-      return;
+  async addToFavorites(userId: string, product: string | Food): Promise<FavoriteEntry> {
+    const owner = await getSessionUserId(userId);
+    if (!supabase) throw new Error('favorites_unavailable');
+    const food = typeof product === 'string' ? foodService.getFoodById(product, owner) : product;
+    if (!food || !(food.source === 'core' || food.source === 'brand' ||
+        (food.source === 'user' && food.created_by_user_id === owner))) {
+      throw new Error('favorite_food_not_found');
     }
+    const canonical = await resolveCanonicalFavoriteId(owner, food.id, food);
+    if (!canonical) throw new Error('favorite_food_not_found');
+    const known = await supabase.from('favorite_products').select('*').eq('user_id', owner)
+      .eq('canonical_food_id', canonical).limit(1).abortSignal(AbortSignal.timeout(6000));
+    if (known.error) throw known.error;
+    if (known.data?.[0]?.user_id === owner && known.data[0].canonical_food_id === canonical) return toFavoriteEntry(known.data[0]);
 
-    // Try to save to Supabase
-    if (supabase) {
-      try {
-        const supabaseClient = supabase;
-        const canonicalFoodId = await resolveCanonicalFavoriteId(sessionUserId, productId, food);
-        const payload: any = {
-          user_id: sessionUserId,
-          product_name: favoriteKey,
-          canonical_food_id: canonicalFoodId,
-          protein: food.protein,
-          fat: food.fat,
-          carbs: food.carbs,
-          calories: food.calories,
-          usage_count: 0,
-        };
+    const name = getFoodDisplayName(food).trim();
+    if (!name) throw new Error('favorite_food_not_found');
+    const id = await makeFavoriteRowId(owner, canonical);
+    const payload = {
+      id, user_id: owner, product_name: name, canonical_food_id: canonical,
+      protein: food.protein, fat: food.fat, carbs: food.carbs, calories: food.calories,
+    };
+    // A repeat may follow a lost reply. Never overwrite another product or reset usage.
+    const write = await supabase.from('favorite_products')
+      .upsert(payload, { onConflict: 'id', ignoreDuplicates: true })
+      .abortSignal(AbortSignal.timeout(6000));
+    const confirmed = await supabase.from('favorite_products').select('*').eq('user_id', owner)
+      .eq('id', id).limit(1).abortSignal(AbortSignal.timeout(6000));
+    if (confirmed.error) throw confirmed.error;
+    const row = confirmed.data?.[0];
+    if (row?.user_id === owner && row.id === id && row.canonical_food_id === canonical) return toFavoriteEntry(row);
+    throw write.error ?? new Error('favorite_save_unconfirmed');
+  },
 
-        const { error } = await saveFavoriteProductWithFallback(
-          {
-            upsert: async (favoritePayload, options) => {
-              const result = await supabaseClient.from('favorite_products').upsert(favoritePayload, options);
-              return { error: result.error };
-            },
-            selectIdByKey: async ({ userId, canonicalFoodId, productName }) => {
-              let query = supabaseClient.from('favorite_products').select('id').eq('user_id', userId);
-              if (canonicalFoodId) {
-                query = query.eq('canonical_food_id', canonicalFoodId);
-              } else {
-                query = query.eq('product_name', productName);
-              }
-              const result = await query.maybeSingle();
-              return { data: result.data as { id: string } | null, error: result.error };
-            },
-            insert: async (favoritePayload) => {
-              const result = await supabaseClient.from('favorite_products').insert(favoritePayload);
-              return { error: result.error };
-            },
-          },
-          {
-            userId: sessionUserId,
-            canonicalFoodId,
-            productName: favoriteKey,
-            payload,
-          }
-        );
-
-        if (error) {
-          console.error('[favoritesService] Supabase save error:', error);
-          return;
-        }
-        const all = loadAll();
-        const list = all[sessionUserId] || [];
-        const idx = list.findIndex((f) => f.productId === productId || f.productId === favoriteKey);
-        if (idx >= 0) return;
-        list.push({
-          productId: canonicalFoodId || productId,
-          productName: favoriteKey,
-          usage: 0,
-          addedAt: new Date().toISOString(),
-          canonicalFoodId,
-        });
-        all[sessionUserId] = list;
-        saveAll(all);
-      } catch (err) {
-        console.error('[favoritesService] Supabase save connection error:', err);
-      }
+  async removeFromFavorites(userId: string, entry: FavoriteEntry): Promise<void> {
+    const owner = await getSessionUserId(userId);
+    if (!supabase || !isValidUUID(entry.rowId)) throw new Error('favorite_row_not_found');
+    const rowId = entry.rowId as string;
+    const deleted = await supabase.from('favorite_products').delete().eq('user_id', owner)
+      .eq('id', rowId).select('id').abortSignal(AbortSignal.timeout(6000));
+    if (!deleted.error && deleted.data?.some(row => row.id === rowId)) return;
+    // A zero-row or lost response is not a confirmation; re-read this exact row.
+    await getSessionUserId(owner);
+    const remaining = await supabase.from('favorite_products').select('id').eq('user_id', owner)
+      .eq('id', rowId).limit(1).abortSignal(AbortSignal.timeout(6000));
+    if (remaining.error || !remaining.data || remaining.data.length !== 0) {
+      throw deleted.error ?? remaining.error ?? new Error('favorite_delete_unconfirmed');
     }
   },
 
-  async removeFromFavorites(userId: string, productId: string) {
-    const sessionUserId = await getSessionUserId(userId);
-    // Get food info for Supabase
-    const food = foodService.getFoodById(productId, sessionUserId);
-    const favoriteKey = resolveFavoriteKey(sessionUserId, productId);
-
-    // Try to delete from Supabase
-    if (supabase) {
-      try {
-        const canonicalFoodId = await resolveCanonicalFavoriteId(sessionUserId, productId, food);
-        let query = supabase
-          .from('favorite_products')
-          .delete()
-          .eq('user_id', sessionUserId);
-        if (canonicalFoodId) {
-          query = query.eq('canonical_food_id', canonicalFoodId);
-        } else {
-          query = query.eq('product_name', food?.name || favoriteKey);
-        }
-        let { error } = await query;
-        if (error && canonicalFoodId && isMissingCanonicalColumnError(error)) {
-          const retry = await supabase
-            .from('favorite_products')
-            .delete()
-            .eq('user_id', sessionUserId)
-            .eq('product_name', food?.name || favoriteKey);
-          error = retry.error;
-        }
-
-        if (error) {
-          console.error('[favoritesService] Supabase delete error:', error);
-          return;
-        }
-        const all = loadAll();
-        const list = (all[sessionUserId] || []).filter(
-          (f) => f.productId !== productId && f.productId !== favoriteKey
-        );
-        all[sessionUserId] = list;
-        saveAll(all);
-      } catch (err) {
-        console.error('[favoritesService] Supabase delete connection error:', err);
-      }
-    }
-  },
-
-  async incrementFavoriteUsage(userId: string, productId: string) {
-    const sessionUserId = await getSessionUserId(userId);
-    // Get food info
-    const food = foodService.getFoodById(productId, sessionUserId);
-    const favoriteKey = resolveFavoriteKey(sessionUserId, productId);
-
-    // Try to update in Supabase
-    if (supabase) {
-      try {
-        const canonicalFoodId = await resolveCanonicalFavoriteId(sessionUserId, productId, food);
-        // First get current usage_count
-        let selectQuery = supabase
-          .from('favorite_products')
-          .select('usage_count')
-          .eq('user_id', sessionUserId);
-        if (canonicalFoodId) {
-          selectQuery = selectQuery.eq('canonical_food_id', canonicalFoodId);
-        } else {
-          selectQuery = selectQuery.eq('product_name', food?.name || favoriteKey);
-        }
-        let { data: existing, error: selectError } = await selectQuery.single();
-        if (selectError && canonicalFoodId && isMissingCanonicalColumnError(selectError)) {
-          const retry = await supabase
-            .from('favorite_products')
-            .select('usage_count')
-            .eq('user_id', sessionUserId)
-            .eq('product_name', food?.name || favoriteKey)
-            .single();
-          existing = retry.data;
-          selectError = retry.error;
-        }
-        if (selectError) {
-          console.error('[favoritesService] Supabase select error:', selectError);
-          return;
-        }
-
-        const newUsage = (existing?.usage_count || 0) + 1;
-
-        let updateQuery = supabase
-          .from('favorite_products')
-          .update({ usage_count: newUsage })
-          .eq('user_id', sessionUserId);
-        if (canonicalFoodId) {
-          updateQuery = updateQuery.eq('canonical_food_id', canonicalFoodId);
-        } else {
-          updateQuery = updateQuery.eq('product_name', food?.name || favoriteKey);
-        }
-        let { error } = await updateQuery;
-        if (error && canonicalFoodId && isMissingCanonicalColumnError(error)) {
-          const retry = await supabase
-            .from('favorite_products')
-            .update({ usage_count: newUsage })
-            .eq('user_id', sessionUserId)
-            .eq('product_name', food?.name || favoriteKey);
-          error = retry.error;
-        }
-
-        if (error) {
-          console.error('[favoritesService] Supabase update error:', error);
-          return;
-        }
-        const all = loadAll();
-        const list = all[sessionUserId] || [];
-        const idx = list.findIndex((f) => f.productId === productId || f.productId === favoriteKey);
-        if (idx >= 0) {
-          list[idx].usage = newUsage;
-          all[sessionUserId] = list;
-          saveAll(all);
-        }
-      } catch (err) {
-        console.error('[favoritesService] Supabase update connection error:', err);
-      }
-    }
-  },
-
-  async isFavorite(userId: string, productId: string): Promise<boolean> {
-    const favoriteKey = resolveFavoriteKey(userId, productId);
-    const favorites = await this.getFavorites(userId);
-    return !!favorites.find((f) => f.productId === productId || f.productId === favoriteKey);
-  },
-
-  async resolveFavorites(userId: string): Promise<(Food & { usage: number })[]> {
-    const entries = await this.getFavorites(userId);
-    const resolved = entries
-      .map((entry) => {
-        const food = resolveFoodByFavoriteEntry(userId, entry);
-        if (!food) return null;
-        return { ...food, usage: entry.usage };
-      })
-      .filter((f): f is Food & { usage: number } => !!f);
-    return resolved.sort((a, b) => (b.usage ?? 0) - (a.usage ?? 0));
-  },
-
-  async getFavoriteFoods(userId: string): Promise<Food[]> {
-    return this.resolveFavorites(userId);
-  },
 };

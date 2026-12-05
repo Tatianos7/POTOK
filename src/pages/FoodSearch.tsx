@@ -1,6 +1,6 @@
 import { useMemo, useState, useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Trash2, Check, Plus } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Trash2, Check, Plus, Star } from 'lucide-react';
 import ProductSearch from '../components/ProductSearch';
 import BarcodeScanner from '../components/BarcodeScanner';
 import AddFoodToMealModal from '../components/AddFoodToMealModal';
@@ -58,7 +58,11 @@ const FoodSearch = ({ initialTab = 'search' }: { initialTab?: 'search' | 'favori
   const [selectedMealType] = useState<LocationState['mealType']>(state?.mealType || 'breakfast');
   const [activeTab, setActiveTab] = useState<'search' | 'favorites'>(initialTab);
   const [favoriteState, setFavoriteState] = useState<{ owner: string; entries: FavoriteEntry[] } | null>(null);
-  const [favoriteLoadError, setFavoriteLoadError] = useState(false);
+  const [favoriteLoadErrorOwner, setFavoriteLoadErrorOwner] = useState<string | null>(null);
+  const favoriteLoadError = Boolean(user?.id && favoriteLoadErrorOwner === user.id);
+  const [favoriteMutation, setFavoriteMutation] = useState<{ owner: string; busy: boolean; message?: string; error?: boolean } | null>(null);
+  const favoriteInFlight = useRef(new Set<string>());
+  const favoriteReadVersion = useRef(0);
   const [favoriteReload, setFavoriteReload] = useState(0);
   const [selectionError, setSelectionError] = useState<string | null>(null);
   const [pendingRows, setPendingRows] = useState<Set<string>>(new Set());
@@ -111,15 +115,16 @@ const FoodSearch = ({ initialTab = 'search' }: { initialTab?: 'search' | 'favori
   }, [user?.id]);
 
   useEffect(() => {
-    if (activeTab !== 'favorites' || !user?.id) return;
+    if (!user?.id) return;
     let cancelled = false;
     const owner = user.id;
-    setFavoriteLoadError(false);
+    const version = favoriteReadVersion.current;
+    setFavoriteLoadErrorOwner(null);
     favoritesService.getFavorites(owner).then((entries) => {
-      if (!cancelled) setFavoriteState({ owner, entries });
-    }).catch(() => { if (!cancelled) setFavoriteLoadError(true); });
+      if (!cancelled && version === favoriteReadVersion.current) setFavoriteState({ owner, entries });
+    }).catch(() => { if (!cancelled && version === favoriteReadVersion.current) setFavoriteLoadErrorOwner(owner); });
     return () => { cancelled = true; };
-  }, [activeTab, user?.id, favoriteReload]);
+  }, [user?.id, favoriteReload]);
 
   useEffect(() => {
     if (activeTab !== 'search' || !query.trim()) return;
@@ -550,6 +555,56 @@ const FoodSearch = ({ initialTab = 'search' }: { initialTab?: 'search' | 'favori
   };
 
   const favoriteEntries = favoriteState?.owner === user?.id ? favoriteState?.entries : undefined;
+  const favoriteBusy = favoriteMutation?.owner === user?.id && favoriteMutation?.busy === true;
+  const changeFavorite = async (target: { food: Food } | { entry: FavoriteEntry }, name: string) => {
+    const owner = user?.id;
+    if (!owner || favoriteInFlight.current.has(owner)) return;
+    favoriteInFlight.current.add(owner);
+    setFavoriteMutation({ owner, busy: true });
+    const removing = 'entry' in target;
+    try {
+      const confirmed = 'food' in target ? await favoritesService.addToFavorites(owner, target.food)
+        : (await favoritesService.removeFromFavorites(owner, target.entry), null);
+      if (currentUserId.current !== owner) return;
+      favoriteReadVersion.current += 1;
+      setFavoriteState(prev => {
+        if (prev?.owner !== owner) return prev;
+        return { owner, entries: confirmed
+          ? [confirmed, ...prev.entries.filter(entry => entry.rowId !== confirmed.rowId)]
+          : prev.entries.filter(entry => !('entry' in target) || entry.rowId !== target.entry.rowId) };
+      });
+      setFavoriteReload(n => n + 1);
+      setFavoriteMutation({ owner, busy: false, message: removing
+        ? `Убрано из избранного: ${name}` : `В избранном: ${name}` });
+    } catch {
+      if (currentUserId.current !== owner) return;
+      setFavoriteMutation({ owner, busy: false, error: true, message: removing ? 'Не удалось подтвердить удаление из избранного. Попробуй ещё раз.'
+          : 'Не удалось подтвердить добавление в избранное. Попробуй ещё раз.' });
+    } finally {
+      favoriteInFlight.current.delete(owner);
+    }
+  };
+
+  const renderFavoriteAction = (food: Food) => {
+    const canonical = food.canonical_food_id || food.id;
+    const saved = favoriteEntries?.find(entry => entry.canonicalFoodId === canonical);
+    const name = getFoodDisplayName(food);
+    return <button type="button"
+      aria-label={`${saved ? 'Убрать из избранного' : 'В избранное'}: ${name}`}
+      aria-pressed={Boolean(saved)} disabled={!favoriteEntries || favoriteBusy}
+      onClick={() => void changeFavorite(saved ? { entry: saved } : { food }, name)}
+      className="grid w-10 shrink-0 place-items-center rounded-lg text-amber-700 dark:text-amber-300 disabled:opacity-40">
+      <Star className={`w-5 h-5 ${saved ? 'fill-current' : ''}`} />
+    </button>;
+  };
+  const favoriteFeedback = favoriteMutation?.owner === user?.id && favoriteMutation?.message
+    ? <p role={favoriteMutation.error ? 'alert' : 'status'} className="text-sm text-gray-700 dark:text-gray-200">{favoriteMutation.message}</p>
+    : null;
+  const favoriteRetry = favoriteLoadError && (
+    <div role="alert" className="text-sm">Не удалось загрузить избранное.{' '}
+      <button type="button" className="underline min-h-10" onClick={() => setFavoriteReload(n => n + 1)}>Повторить</button>
+    </div>
+  );
   const filteredFavorites = useMemo(() => {
     const filter = normalizeFoodText(query);
     return makeDiaryFavoriteCandidates(favoriteEntries ?? [], recent, (id) => foodService.getFoodById(id, user?.id))
@@ -564,6 +619,7 @@ const FoodSearch = ({ initialTab = 'search' }: { initialTab?: 'search' | 'favori
         <header className="pt-4 pb-3 border-b border-gray-200 dark:border-gray-700">
         <div className="flex items-center justify-between mb-1">
           <button
+            aria-label={activeTab === 'favorites' && initialTab !== 'favorites' ? 'Вернуться к поиску' : 'Назад'}
             onClick={() => {
               if (activeTab === 'favorites' && initialTab === 'favorites') {
                 navigate(-1);
@@ -657,6 +713,8 @@ const FoodSearch = ({ initialTab = 'search' }: { initialTab?: 'search' | 'favori
               onSelect={handleSelect}
               onAddToBasket={(food) => handleBasketAddFromSearch(food)}
               isInBasket={isFoodInMultiAddBasket}
+              renderFavoriteAction={renderFavoriteAction}
+              actionFeedback={<>{favoriteFeedback}{favoriteRetry}</>}
               userId={user?.id || ''}
               value={query}
               onChangeQuery={(q) => handleQueryChange(q)}
@@ -666,6 +724,8 @@ const FoodSearch = ({ initialTab = 'search' }: { initialTab?: 'search' | 'favori
           )}
         </div>
 
+        {(activeTab === 'favorites' || !query.trim()) && favoriteFeedback}
+        {activeTab === 'search' && !query.trim() && favoriteRetry}
         {selectionError && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{selectionError}</p>}
         {activeTab === 'favorites' ? (
           <div className="divide-y divide-gray-200 dark:divide-gray-800 mt-3 rounded-xl overflow-hidden border border-gray-200 dark:border-gray-800">
@@ -674,7 +734,7 @@ const FoodSearch = ({ initialTab = 'search' }: { initialTab?: 'search' | 'favori
               const isAdded = selectedDraftKeys.has(resolvedKeys[key] ?? key);
               const pending = pendingRows.has(key);
               return (
-                <div key={key} className="flex items-center gap-2 px-3 py-2">
+                <div key={row.favorite?.rowId ?? key} className="flex items-center gap-2 px-3 py-2">
                   <button type="button" onClick={() => handleSavedFoodSelection(row, 'details')}
                     disabled={pending || isBatchSaving} className="flex-1 min-w-0 text-left py-2">
                     <div className="text-sm font-semibold text-gray-900 dark:text-white truncate">{row.foodName}</div>
@@ -686,13 +746,17 @@ const FoodSearch = ({ initialTab = 'search' }: { initialTab?: 'search' | 'favori
                     className={`w-10 h-10 shrink-0 rounded-lg grid place-items-center ${isAdded ? 'bg-green-50 text-green-700 dark:bg-green-900/20 dark:text-green-400' : 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-100'}`}>
                     {pending ? <span aria-hidden="true">…</span> : isAdded ? <Check className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
                   </button>
+                  {row.favorite?.rowId && <button type="button"
+                    aria-label={`Убрать из избранного: ${row.foodName}`} disabled={favoriteBusy}
+                    onClick={() => row.favorite && void changeFavorite({ entry: row.favorite }, row.foodName)}
+                    className="grid w-10 h-10 shrink-0 place-items-center rounded-lg text-amber-700 dark:text-amber-300 disabled:opacity-40">
+                    <Star className="w-5 h-5 fill-current" />
+                  </button>}
                 </div>
               );
             })}
             {favoriteLoadError ? (
-              <div role="alert" className="p-3 text-center text-sm">Не удалось загрузить избранное.{' '}
-                <button type="button" className="underline" onClick={() => setFavoriteReload((n) => n + 1)}>Повторить</button>
-              </div>
+              <div className="p-3 text-center">{favoriteRetry}</div>
             ) : !favoriteEntries ? (
               <p role="status" className="p-3 text-center text-sm">Загружаем избранное…</p>
             ) : filteredFavorites.length === 0 && (
