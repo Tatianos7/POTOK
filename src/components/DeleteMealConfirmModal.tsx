@@ -10,12 +10,15 @@ interface DeleteMealConfirmModalProps {
 
 const DeleteMealConfirmModal = ({ isOpen, onClose, onConfirm }: DeleteMealConfirmModalProps) => {
   const [isDeleting, setIsDeleting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const submitLock = useRef({ current: false });
 
   if (!isOpen) return null;
 
   const handleConfirm = async () => {
+    if (submitLock.current.current) return;
     setIsDeleting(true);
+    setErrorMessage(null);
     try {
       await submitModalAction(
         submitLock.current,
@@ -26,7 +29,9 @@ const DeleteMealConfirmModal = ({ isOpen, onClose, onConfirm }: DeleteMealConfir
       );
     } catch (error) {
       console.error('[DeleteMealConfirmModal] Failed to clear meal:', error);
-      alert('Не удалось удалить приём пищи. Проверьте соединение и попробуйте снова.');
+      setErrorMessage(error instanceof Error && error.message !== 'diary_scope_changed'
+        ? error.message
+        : 'Не удалось подтвердить удаление. Проверьте соединение и попробуйте снова.');
     } finally {
       setIsDeleting(false);
     }
@@ -63,6 +68,8 @@ const DeleteMealConfirmModal = ({ isOpen, onClose, onConfirm }: DeleteMealConfir
             </div>
           </div>
         </div>
+
+        {errorMessage && <p role="alert" className="px-4 pb-4 text-sm text-red-600 dark:text-red-400">{errorMessage}</p>}
 
         {/* Footer buttons */}
         <div className="p-4 border-t border-gray-200 dark:border-gray-700 flex gap-3">

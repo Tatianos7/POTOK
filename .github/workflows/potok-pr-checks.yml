@@ -117,6 +117,12 @@ jobs:
           for i in {1..25}; do curl -fsS http://127.0.0.1:4626/POTOK/ >/dev/null 2>&1 && break; sleep .3; done
           node scripts/contracts/recipe-analyzer-capture-v1.browser.mjs
 
+      - name: Diary write confirmation and safe retries (mobile browser)
+        shell: bash
+        run: |
+          export POTOK_CHROMIUM_MODULE="$RUNNER_TEMP/potok-native-pg/node_modules/@sparticuz/chromium/build/index.js"
+          node scripts/contracts/diary-mutation-confirmation.browser.mjs
+
       - name: P5-01 pending generation read-only regressions
         run: |
           npx --no-install tsx --test \

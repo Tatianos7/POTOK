@@ -33,6 +33,8 @@ const nullableNumber = (value: number | undefined | null): number | null => {
   return Number.isFinite(num) ? num : null;
 };
 
+type MealType = 'breakfast' | 'lunch' | 'dinner' | 'snack';
+
 class MealService {
   private readonly MEALS_STORAGE_KEY = 'potok_daily_meals';
   private readonly FOOD_DIARY_SYNC_CHANNEL = 'potok';
@@ -1208,15 +1210,20 @@ class MealService {
     };
 
     if (this.isCanonicalDiaryEntry(entryWithKey)) {
+      const generation = this.syncGeneration;
       const sessionUserId = await this.requireSessionUser(userId);
+      this.assertSyncGeneration(generation);
       const request = this.toDiaryCreateRequest(sessionUserId, date, mealType, entryWithKey);
       const result = await this.createDiaryEntryWithEnforcement(sessionUserId, request);
+      this.assertSyncGeneration(generation);
 
       this.reconcileLocalDiaryEntry(sessionUserId, date, mealType, request.idempotency_key ?? '', result.entry);
-      const persistedEntry = this.mapSupabaseEntryToMealEntry(result.entry);
-
-      await this.notifyCanonicalFoodAdded(userId, date, mealType, entry, result.entry);
-      return persistedEntry;
+      if (!result.idempotent_replay) {
+        void this.notifyCanonicalFoodAdded(userId, date, mealType, entry, result.entry).catch(error => {
+          console.warn('[mealService] Post-save notification failed:', error);
+        });
+      }
+      return this.mapSupabaseEntryToMealEntry(result.entry);
     }
 
     if (entryWithKey.recipeId) {
@@ -1266,110 +1273,48 @@ class MealService {
     return this.addMealEntry(userId, date, mealType, entry);
   }
 
-  // Remove meal entry
-  async removeMealEntry(userId: string, date: string, mealType: 'breakfast' | 'lunch' | 'dinner' | 'snack', entryId: string): Promise<void> {
-    let canSyncSupabase = false;
-    try {
-      await this.requireSessionUser(userId);
-      canSyncSupabase = true;
-    } catch (error) {
-      if (!this.isAuthGuardError(error)) {
-        console.warn('[mealService] removeMealEntry: sync guard failed');
-      }
-    }
-    // Получаем текущие данные из localStorage для мгновенного обновления
-    let meals: DailyMeals;
-    try {
-      const stored = localStorage.getItem(`${this.MEALS_STORAGE_KEY}_${userId}`);
-      if (stored) {
-        const allMeals: Record<string, DailyMeals> = JSON.parse(stored);
-        meals = allMeals[date] || this.createEmptyMeals(date);
-      } else {
-        meals = this.createEmptyMeals(date);
-      }
-    } catch (error) {
-      console.error('[mealService] Error loading from localStorage:', error);
-      meals = this.createEmptyMeals(date);
-    }
-
-    // Удаляем запись
-    meals[mealType] = meals[mealType].filter((entry) => entry.id !== entryId);
-    
-    const localSaved = this.saveMealsToLocalStorage(userId, meals);
-    this.setSyncStatus(userId, date, localSaved ? (canSyncSupabase ? 'synced' : 'local_only') : 'failed');
-    this.publishFoodDiaryChanged({ userId, date });
-    if (!canSyncSupabase) {
-      return;
-    }
-
-    if (supabase && this.isValidUUID(entryId)) {
-      try {
-        await supabase
-          .from('food_diary_entries')
-          .delete()
-          .eq('id', entryId)
-          .eq('user_id', userId);
-      } catch (err) {
-        console.error('[mealService] Error deleting from Supabase:', err);
-      }
-    }
+  async removeMealEntry(userId: string, date: string, mealType: MealType, entryId: string): Promise<void> {
+    await this.deleteDiaryEntries(userId, date, mealType, [entryId]);
   }
 
-  // Clear all entries from a specific meal type
-  async clearMealType(userId: string, date: string, mealType: 'breakfast' | 'lunch' | 'dinner' | 'snack'): Promise<void> {
-    let canSyncSupabase = false;
-    try {
-      await this.requireSessionUser(userId);
-      canSyncSupabase = true;
-    } catch (error) {
-      if (!this.isAuthGuardError(error)) {
-        console.warn('[mealService] clearMealType: sync guard failed');
-      }
-    }
-    // Получаем текущие данные из localStorage для мгновенного обновления
-    let meals: DailyMeals;
-    try {
-      const stored = localStorage.getItem(`${this.MEALS_STORAGE_KEY}_${userId}`);
-      if (stored) {
-        const allMeals: Record<string, DailyMeals> = JSON.parse(stored);
-        meals = allMeals[date] || this.createEmptyMeals(date);
-      } else {
-        meals = this.createEmptyMeals(date);
-      }
-    } catch (error) {
-      console.error('[mealService] Error loading from localStorage:', error);
-      meals = this.createEmptyMeals(date);
+  async clearMealType(userId: string, date: string, mealType: MealType, entryIds: readonly string[]): Promise<void> {
+    await this.deleteDiaryEntries(userId, date, mealType, entryIds);
+  }
+
+  private async deleteDiaryEntries(userId: string, date: string, mealType: MealType, entryIds: readonly string[]): Promise<void> {
+    const ids = [...new Set(entryIds)];
+    if (!ids.length || ids.some(id => !this.isValidUUID(id))) throw new Error('invalid_diary_delete_target');
+
+    const generation = this.syncGeneration;
+    const owner = await this.requireSessionUser(userId);
+    this.assertSyncGeneration(generation);
+    if (!supabase) throw new Error('auth_required');
+
+    // Keep retries tied to the original rows. A new entry in this meal must not be deleted on retry.
+    const { data: removed, error } = await supabase.from('food_diary_entries').delete()
+      .eq('user_id', owner).eq('date', date).eq('meal_type', mealType).in('id', ids).select('id');
+    if (error) throw error;
+    this.assertSyncGeneration(generation);
+
+    const removedIds = new Set(removed?.map(row => row.id) ?? []);
+    const unconfirmedIds = ids.filter(id => !removedIds.has(id));
+    if (unconfirmedIds.length) {
+      // No rows returned can mean a successful prior try or a rejected/filtered delete.
+      const { data: remaining, error: readError } = await supabase.from('food_diary_entries').select('id')
+        .eq('user_id', owner).eq('date', date).eq('meal_type', mealType).in('id', unconfirmedIds).limit(1);
+      if (readError) throw readError;
+      if (!Array.isArray(remaining) || remaining.length) throw new Error('diary_delete_not_confirmed');
+      await this.requireSessionUser(owner);
+      this.assertSyncGeneration(generation);
     }
 
-    // Очищаем все записи выбранного приёма пищи
-    meals[mealType] = [];
-    
-    const localSaved = this.saveMealsToLocalStorage(userId, meals);
-    this.setSyncStatus(userId, date, localSaved ? (canSyncSupabase ? 'synced' : 'local_only') : 'failed');
-    this.publishFoodDiaryChanged({ userId, date });
-    if (!canSyncSupabase) {
-      return;
+    const meals = this.getMealsFromLocalStorage(owner, date);
+    if (meals) {
+      const confirmedIds = new Set(ids);
+      meals[mealType] = meals[mealType].filter(entry => !confirmedIds.has(entry.id));
+      if (!this.saveMealsToLocalStorage(owner, meals)) this.setSyncStatus(owner, date, 'failed');
     }
-
-    if (supabase) {
-      try {
-        const mealTypeMap: Record<string, string> = {
-          breakfast: 'breakfast',
-          lunch: 'lunch',
-          dinner: 'dinner',
-          snack: 'snack',
-        };
-        
-        await supabase
-          .from('food_diary_entries')
-          .delete()
-          .eq('user_id', userId)
-          .eq('date', date)
-          .eq('meal_type', mealTypeMap[mealType]);
-      } catch (err) {
-        console.error('[mealService] Error deleting meal type from Supabase:', err);
-      }
-    }
+    this.publishFoodDiaryChanged({ userId: owner, date });
   }
 
   // Save note for a specific meal type

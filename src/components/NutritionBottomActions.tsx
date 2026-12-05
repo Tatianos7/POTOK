@@ -13,7 +13,7 @@ export function FoodDiaryBottomActions({ onBarcode, onAdd, onProgress }: {
     <div style={{ backgroundColor: colors.surface, borderTop: `1px solid ${colors.border}`, padding: spacing.sm }}>
       <div className="mx-auto" style={{ maxWidth: 560, minWidth: 320, padding: `0 ${spacing.lg}px` }}>
         <div className="flex items-center justify-between" style={{ gap: spacing.sm }}>
-          <Button variant="ghost" size="sm" onClick={onBarcode}>
+          <Button variant="ghost" size="sm" onClick={onBarcode} aria-label="Сканировать штрих-код">
             <ScanLine className="w-6 h-6" style={{ color: colors.text.secondary }} />
           </Button>
           <Button variant="primary" size="lg" onClick={onAdd} style={{ flex: 1 }}>

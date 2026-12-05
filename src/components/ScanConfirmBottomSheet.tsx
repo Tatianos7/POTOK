@@ -1,7 +1,8 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Food } from '../types';
 import { X } from 'lucide-react';
 import { getFoodDisplayName } from '../utils/foodDisplayName';
+import { submitModalAction } from '../utils/asyncModalSubmit';
 import { FoodDisplayUnit, foodDisplayUnits } from '../utils/foodUnits';
 
 interface ScanConfirmBottomSheetProps {
@@ -11,7 +12,7 @@ interface ScanConfirmBottomSheetProps {
     mealType: 'breakfast' | 'lunch' | 'dinner' | 'snack',
     amount: number,
     unit: FoodDisplayUnit
-  ) => void;
+  ) => Promise<void>;
   onReject: () => void;
 }
 
@@ -19,6 +20,9 @@ const ScanConfirmBottomSheet = ({ food, isOpen, onConfirm, onReject }: ScanConfi
   const [selectedMeal, setSelectedMeal] = useState<'breakfast' | 'lunch' | 'dinner' | 'snack' | null>(null);
   const [weight, setWeight] = useState('100');
   const [unit, setUnit] = useState<FoodDisplayUnit>('г');
+  const [isSaving, setIsSaving] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const submitLock = useRef({ current: false });
   const [isDragging, setIsDragging] = useState(false);
   const [startY, setStartY] = useState(0);
   const [currentY, setCurrentY] = useState(0);
@@ -28,6 +32,7 @@ const ScanConfirmBottomSheet = ({ food, isOpen, onConfirm, onReject }: ScanConfi
       setSelectedMeal(null);
       setWeight('100');
       setUnit('г');
+      setErrorMessage(null);
     }
   }, [isOpen, food]);
 
@@ -41,9 +46,21 @@ const ScanConfirmBottomSheet = ({ food, isOpen, onConfirm, onReject }: ScanConfi
     { id: 'snack' as const, name: 'Перекус' },
   ];
 
-  const handleConfirm = () => {
-    if (!selectedMeal || !weight || parseFloat(weight) < 1) return;
-    onConfirm(selectedMeal, parseFloat(weight), unit);
+  const handleConfirm = async () => {
+    if (!selectedMeal || !weight || parseFloat(weight) < 1 || submitLock.current.current) return;
+    setIsSaving(true);
+    setErrorMessage(null);
+    try {
+      await submitModalAction(submitLock.current, () => onConfirm(selectedMeal, parseFloat(weight), unit), () => {});
+    } catch {
+      setErrorMessage('Не удалось подтвердить сохранение. Проверьте соединение и попробуйте снова.');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleReject = () => {
+    if (!submitLock.current.current) onReject();
   };
 
   const handleWeightChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -55,6 +72,7 @@ const ScanConfirmBottomSheet = ({ food, isOpen, onConfirm, onReject }: ScanConfi
 
   // Swipe down to close
   const handleTouchStart = (e: React.TouchEvent) => {
+    if (submitLock.current.current) return;
     setIsDragging(true);
     setStartY(e.touches[0].clientY);
     setCurrentY(e.touches[0].clientY);
@@ -69,7 +87,7 @@ const ScanConfirmBottomSheet = ({ food, isOpen, onConfirm, onReject }: ScanConfi
     if (newY > startY) {
       const diff = newY - startY;
       if (diff > 100) {
-        onReject();
+        handleReject();
         setIsDragging(false);
       }
     }
@@ -91,7 +109,7 @@ const ScanConfirmBottomSheet = ({ food, isOpen, onConfirm, onReject }: ScanConfi
       {/* Backdrop */}
       <div
         className="fixed inset-0 bg-black bg-opacity-50 z-50 transition-opacity"
-        onClick={onReject}
+        onClick={handleReject}
       />
 
       {/* Bottom Sheet */}
@@ -117,7 +135,8 @@ const ScanConfirmBottomSheet = ({ food, isOpen, onConfirm, onReject }: ScanConfi
               Продукт найден
             </h2>
             <button
-              onClick={onReject}
+              onClick={handleReject}
+              disabled={isSaving}
               className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors"
             >
               <X className="w-5 h-5 text-gray-700 dark:text-gray-300" />
@@ -187,6 +206,7 @@ const ScanConfirmBottomSheet = ({ food, isOpen, onConfirm, onReject }: ScanConfi
               {meals.map((meal) => (
                 <button
                   key={meal.id}
+                  disabled={isSaving}
                   onClick={() => setSelectedMeal(meal.id)}
                   className={`py-3 px-4 rounded-lg border-2 font-semibold transition-colors ${
                     selectedMeal === meal.id
@@ -208,6 +228,7 @@ const ScanConfirmBottomSheet = ({ food, isOpen, onConfirm, onReject }: ScanConfi
             <div className="flex gap-2">
               <input
                 type="number"
+                disabled={isSaving}
                 value={weight}
                 onChange={handleWeightChange}
                 min="1"
@@ -218,6 +239,7 @@ const ScanConfirmBottomSheet = ({ food, isOpen, onConfirm, onReject }: ScanConfi
               />
               <select
                 value={unit}
+                disabled={isSaving}
                 onChange={(e) => setUnit(e.target.value as FoodDisplayUnit)}
                 className="px-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-green-500"
               >
@@ -230,20 +252,23 @@ const ScanConfirmBottomSheet = ({ food, isOpen, onConfirm, onReject }: ScanConfi
             </div>
           </div>
 
+          {errorMessage && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{errorMessage}</p>}
+
           {/* Buttons */}
           <div className="flex gap-3 pt-2">
             <button
-              onClick={onReject}
+              onClick={handleReject}
+              disabled={isSaving}
               className="flex-1 py-3 rounded-lg border-2 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white font-semibold hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
             >
               Отклонить
             </button>
             <button
               onClick={handleConfirm}
-              disabled={!canConfirm}
+              disabled={!canConfirm || isSaving}
               className="flex-1 py-3 rounded-lg bg-gray-900 dark:bg-white text-white dark:text-gray-900 font-semibold hover:bg-gray-800 dark:hover:bg-gray-100 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              Подтвердить
+              {isSaving ? 'Сохраняем…' : 'Подтвердить'}
             </button>
           </div>
         </div>
