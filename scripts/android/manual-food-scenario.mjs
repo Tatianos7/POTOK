@@ -95,6 +95,8 @@ export async function verifyManualFood({ evaluate, waitFor, go, reload }) {
     return true;
   })()`);
   await evaluate(`${state}.start()`);
+  const readRecents = () => evaluate(`JSON.parse(localStorage.getItem('recent_food_searches_0bdf0804-0bdf-4080-a0bf-08040bdf0804') ?? '[]').map(row => [row.foodId,row.weight])`);
+  const previousRecents = await readRecents();
   await go('/nutrition/create-custom-product', { mealType: 'snack', selectedDate: await evaluate(`${state}.day`) });
   await waitFor('manual editor uses per 100 g', async () => await text('КБЖУ на 100 г') ||
     await evaluate(`document.querySelector('[aria-label="Основа КБЖУ"]')?.value === "grams"`));
@@ -122,7 +124,8 @@ export async function verifyManualFood({ evaluate, waitFor, go, reload }) {
   assert.deepEqual(await evaluate(`${state}.foodPosts.map((id) => id === ${state}.foods()[0].id)`), [true, true]);
   assert.deepEqual(await evaluate(`${state}.diary().map(r => [r.meal_type,r.weight,r.display_unit,r.calories,r.protein,r.fat,r.carbs,r.fiber])`),
     [['snack',12.5,'г',50,1.25,2,3.25,null]]);
-  assert.deepEqual(await evaluate(`JSON.parse(localStorage.getItem('recent_food_searches_0bdf0804-0bdf-4080-a0bf-08040bdf0804')).map(row => [row.foodId,row.weight])`), [[await evaluate(`${state}.foods()[0].id`),12.5]]);
+  const newFoodId = await evaluate(`${state}.foods()[0].id`);
+  assert.deepEqual(await readRecents(), [[newFoodId,12.5], ...previousRecents.filter(([id]) => id !== newFoodId)]);
   assert.equal(await evaluate('Object.keys(sessionStorage).filter(k => k.startsWith("potok:manual-food:pending:v1:")).length'),0);
   assert.equal(await click('span', 'Тестовый батончик'), true);
   await waitFor('editor restores saved amount', () => evaluate('document.querySelector(\'input[aria-label="Количество порции"]\')?.value === "12.5"'));
