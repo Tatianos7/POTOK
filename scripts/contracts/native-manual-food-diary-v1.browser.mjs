@@ -78,6 +78,7 @@ try {
       p => [p.p_day,p.p_entry_id,p.p_expected_amount,p.p_amount]],
   };
   let loseSaveResponse = true;
+  const saveAttempts = [];
   let loseForwardResponse = true;
   let loseMixedResponse = true;
   await page.route(/https?:\/\/[^/]+\.supabase\.co\//, async (route) => {
@@ -102,7 +103,9 @@ try {
           .filter(row=>wanted(row.date));
         return route.fulfill({headers,json:grams});
       }
-      const result = await db.query(spec[0], spec[1](request.postDataJSON()));
+      const payload = request.postDataJSON();
+      if (key === 'save_native_manual_food_diary_v1') saveAttempts.push([payload.p_food_id, payload.p_entry_id]);
+      const result = await db.query(spec[0], spec[1](payload));
       if (key === 'copy_free_diary_forward_meal_v1' && loseForwardResponse) {
         loseForwardResponse = false;
         return route.abort();
@@ -155,8 +158,14 @@ try {
   };
   await fill({ name: 'Пробный напиток', basis: 'PER_100_ML', amount: '200', kcal: '75,5' });
   await expectText(page.getByRole('alert'), 'повторить без дубля');
+  await page.reload();
+  await expectText(page.getByRole('alert'), 'закончить без дубля');
+  assert.equal(await page.getByLabel('Объём для дневника (мл)').inputValue(),'200');
   await submit();
   await expectText(page.getByRole('button',{name:'Изменить: Пробный напиток'}),'200 мл');
+  assert.deepEqual(saveAttempts,[saveAttempts[0],saveAttempts[0]]);
+  assert.equal(await page.getByRole('button',{name:'Изменить: Пробный напиток'}).count(),1);
+  assert.equal(await page.evaluate(() => Object.keys(sessionStorage).filter(k => k.startsWith('potok:manual-food:pending:v1:')).length),0);
   await fill({ name: 'Пробная порция', basis: 'PER_PORTION', amount: '0,5', kcal: '80' });
   await expectText(page.getByRole('button',{name:'Изменить: Пробная порция'}),'0,5 порц.');
   await expectText(page.getByLabel('Итого за день'),'291');

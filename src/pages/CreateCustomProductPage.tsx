@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { X } from 'lucide-react';
 import { useNativeManualDiaryPilot } from '../hooks/useNativeManualDiaryPilot';
@@ -15,6 +15,7 @@ import { createNativeManualFoodSnapshotV1 } from '../utils/nativeManualFoodSnaps
 import { getLocalDayKey } from '../utils/dayKey';
 import { resolveDiarySelectedDateFromState } from '../utils/foodDiaryNavigation';
 import { parseManualPortionGrams, saveManualFoodDiaryPortion, type ManualFoodDiarySubmission, type ManualFoodCreateData } from '../utils/manualFoodFlow';
+import { clearManualFoodPending, getManualFoodStorage, readManualFoodPending, writeManualFoodPending } from '../utils/manualFoodPending';
 import { BottomDockActions } from '../components/AppBottomDock';
 import { ProductEditorBottomActions } from '../components/NutritionBottomActions';
 
@@ -32,48 +33,68 @@ const parseMacro = (raw: string): number => {
 };
 
 const CreateCustomProductPage = ({ variant = 'custom' }: { variant?: 'custom' | 'brand' }) => {
-  const navigate = useNavigate();
-  const location = useLocation();
   const { user } = useAuth();
-  const pilot = useNativeManualDiaryPilot(user?.id);
-  const nativeWriteEnabled = nativeManualFoodStagingEnabled || pilot;
-  const selectedDate = resolveDiarySelectedDateFromState(location.state, getLocalDayKey());
-  const requestedMeal = (location.state as { mealType?: DiaryMealType } | null)?.mealType;
-  const [name, setName] = useState('');
-  const [brandName, setBrandName] = useState('');
-  const [protein, setProtein] = useState('');
-  const [fat, setFat] = useState('');
-  const [carbs, setCarbs] = useState('');
-  const [calories, setCalories] = useState('');
-  const [weight, setWeight] = useState('100');
-  const [basis, setBasis] = useState<'grams' | 'PER_100_ML' | 'PER_PORTION'>('grams');
-  const [nativeAmount, setNativeAmount] = useState('');
-  const native = nativeWriteEnabled && basis !== 'grams';
-  const unit = basis === 'PER_100_ML' ? 'ml' : 'portion';
-  const portionLabel = native ? (unit === 'ml' ? 'Объём для дневника (мл)' : 'Количество порций для дневника') : 'Порция для дневника (г)';
-
-  const [category, setCategory] = useState<DiaryMealType>(
-    requestedMeal === 'breakfast' || requestedMeal === 'dinner' || requestedMeal === 'snack' ? requestedMeal : 'lunch',
-  );
-  const [addToFavorites, setAddToFavorites] = useState(false);
-  const [isSaving, setIsSaving] = useState(false);
-  const [locked, setLocked] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const inFlight = useRef(false);
-  const request = useRef<ManualFoodDiarySubmission | null>(null);
-  const nativeRequest = useRef<{ ownerId: string; input: SaveNativeManualDiaryV1 } | null>(null);
+  const location = useLocation();
   const currentUserId = useRef(user?.id);
   currentUserId.current = user?.id;
+  const selectedDate = resolveDiarySelectedDateFromState(location.state, getLocalDayKey());
+  const requestedMeal = (location.state as { mealType?: DiaryMealType } | null)?.mealType;
+  const initialMeal = requestedMeal === 'breakfast' || requestedMeal === 'dinner' || requestedMeal === 'snack' ? requestedMeal : 'lunch';
+  return <CreateCustomProductForm key={JSON.stringify([user?.id, variant, selectedDate, initialMeal])}
+    owner={user?.id} currentUserId={currentUserId} variant={variant} selectedDate={selectedDate} initialMeal={initialMeal} />;
+};
+
+const CreateCustomProductForm = ({ owner, currentUserId, variant, selectedDate, initialMeal }: {
+  owner?: string; currentUserId: MutableRefObject<string | undefined>; variant: 'custom' | 'brand'; selectedDate: string; initialMeal: DiaryMealType;
+}) => {
+  const navigate = useNavigate();
+  const pilot = useNativeManualDiaryPilot(owner);
+  const nativeWriteEnabled = nativeManualFoodStagingEnabled || pilot;
+  const storage = getManualFoodStorage();
+  const scope = owner ? { owner, variant, date: selectedDate, initialMeal } : undefined;
+  const [restored] = useState(() => scope && storage ? readManualFoodPending(storage, scope) : null);
+  const restoredGrams = restored?.kind === 'grams' ? restored : null;
+  const restoredNative = restored?.kind === 'native' ? restored : null;
+  const restoredMacros = restoredGrams?.input.foodData ?? restoredNative?.input.perBasis;
+  const [name, setName] = useState(restoredGrams?.input.foodData.name ?? restoredNative?.input.name ?? '');
+  const [brandName, setBrandName] = useState(restoredGrams?.input.foodData.brand ?? restoredNative?.input.brand ?? '');
+  const [protein, setProtein] = useState(String(restoredMacros?.protein ?? ''));
+  const [fat, setFat] = useState(String(restoredMacros?.fat ?? ''));
+  const [carbs, setCarbs] = useState(String(restoredMacros?.carbs ?? ''));
+  const [calories, setCalories] = useState(String(restoredMacros?.calories ?? ''));
+  const [weight, setWeight] = useState(String(restoredGrams?.input.grams ?? '100'));
+  const [basis, setBasis] = useState<'grams' | 'PER_100_ML' | 'PER_PORTION'>(restoredNative?.input.basis ?? 'grams');
+  const [nativeAmount, setNativeAmount] = useState(restoredNative?.input.quantity.amount ?? '');
+  const native = basis !== 'grams';
+  const unit = basis === 'PER_100_ML' ? 'ml' : 'portion';
+  const portionLabel = native ? (unit === 'ml' ? 'Объём для дневника (мл)' : 'Количество порций для дневника') : 'Порция для дневника (г)';
+  const [category, setCategory] = useState<DiaryMealType>(restored?.input.mealType ?? initialMeal);
+  const [addToFavorites, setAddToFavorites] = useState(restoredGrams?.favorite ?? false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [locked, setLocked] = useState(Boolean(restored));
+  const [error, setError] = useState<string | null>(restored ?
+    'Сохранение не было подтверждено. Нажмите «Сохранить», чтобы закончить без дубля.' : null);
+  const inFlight = useRef(false);
+  const request = useRef<ManualFoodDiarySubmission | null>(restoredGrams?.input ?? null);
+  const nativeRequest = useRef<{ ownerId: string; input: SaveNativeManualDiaryV1 } | null>(
+    restoredNative ? { ownerId: restoredNative.owner, input: restoredNative.input } : null,
+  );
+  const clearPending = (id: string) => { if (storage && scope) clearManualFoodPending(storage, scope, id); };
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
 
   const handleSave = async () => {
-    const userId = user?.id;
+    const userId = owner;
     if (!userId || inFlight.current) return;
     if (request.current && request.current.userId !== userId) {
       setError('Аккаунт изменился. Откройте форму заново.');
       return;
     }
-    if (!native && basis !== 'grams') {
-      setError('Ввод в мл и порциях сейчас недоступен. Откройте форму заново.');
+    if (native && !nativeWriteEnabled) {
+      setError('Не удалось подтвердить доступ к записи в мл и порциях. Проверьте соединение и попробуйте ещё раз.');
       return;
     }
     if (native) {
@@ -105,17 +126,20 @@ const CreateCustomProductPage = ({ variant = 'custom' }: { variant?: 'custom' | 
       }
       inFlight.current = true;
       nativeRequest.current = pending;
+      if (storage && scope) writeManualFoodPending(storage, scope, { kind: 'native', owner: userId, input: pending.input });
       setLocked(true);
       setIsSaving(true);
       setError(null);
       try {
         await nativeManualFoodStagingClient(userId, pilot).save(pending.input);
-        if (currentUserId.current === userId) {
+        clearPending(pending.input.entryId);
+        if (mounted.current && currentUserId.current === userId) {
           navigate('/nutrition', { replace: true, state: { selectedDate: pending.input.date, mealType: pending.input.mealType } });
         }
       } catch (failure) {
         const code = (failure as { code?: string } | null)?.code;
         if (code === '22023') {
+          clearPending(pending.input.entryId);
           nativeRequest.current = null;
           setLocked(false);
         }
@@ -131,7 +155,10 @@ const CreateCustomProductPage = ({ variant = 'custom' }: { variant?: 'custom' | 
     const raw = { calories, protein, fat, carbs };
     const macros = { calories: parseMacro(calories), protein: parseMacro(protein), fat: parseMacro(fat), carbs: parseMacro(carbs) };
     const invalidReason = getInvalidFoodMacroReason(macros, raw);
-    if (!name.trim()) { setError('Введите название продукта.'); return; }
+    if (!name.trim() || Array.from(name.trim()).length > 200 || Array.from(brandName.trim()).length > 120) {
+      setError('Укажите название до 200 символов и марку до 120 символов.');
+      return;
+    }
     if (invalidReason) {
       setError(getInvalidFoodMacroMessage(invalidReason).replace('100 г/мл', '100 г'));
       return;
@@ -149,6 +176,7 @@ const CreateCustomProductPage = ({ variant = 'custom' }: { variant?: 'custom' | 
       foodData: buildCustomProductCreateData({ name, brandName, ...macros }),
     };
     request.current = submission;
+    if (storage && scope) writeManualFoodPending(storage, scope, { kind: 'grams', input: submission, favorite: addToFavorites });
     setLocked(true);
     try {
       const food = await saveManualFoodDiaryPortion(submission, {
@@ -160,7 +188,8 @@ const CreateCustomProductPage = ({ variant = 'custom' }: { variant?: 'custom' | 
           return mealService.addMealEntry(owner, date, mealType, entry);
         },
       });
-      if (currentUserId.current !== submission.userId) return;
+      clearPending(submission.requestId);
+      if (!mounted.current || currentUserId.current !== submission.userId) return;
       let favoriteSaveFailed = false;
       if (addToFavorites) {
         try {
@@ -168,18 +197,18 @@ const CreateCustomProductPage = ({ variant = 'custom' }: { variant?: 'custom' | 
         } catch {
           favoriteSaveFailed = true;
         }
-        try {
-          // Keep the just-used weight in recent history, independently of favorites.
-          const key = `recent_food_searches_${userId}`;
-          const value: unknown = JSON.parse(localStorage.getItem(key) ?? '[]');
-          const history: unknown[] = Array.isArray(value) ? value : [];
-          localStorage.setItem(key, JSON.stringify([
-            { foodId: food.id, foodName: getFoodDisplayName(food), weight: submission.grams, lastUsedAt: new Date().toISOString() },
-            ...history.filter((row) => !(row && typeof row === 'object' && 'foodId' in row && row.foodId === food.id)),
-          ]));
-        } catch { /* Optional history must not change the result of either write. */ }
       }
-      if (currentUserId.current !== submission.userId) return;
+      try {
+        // Keep the just-used weight in recent history, independently of favorites.
+        const key = `recent_food_searches_${userId}`;
+        const value: unknown = JSON.parse(localStorage.getItem(key) ?? '[]');
+        const history: unknown[] = Array.isArray(value) ? value : [];
+        localStorage.setItem(key, JSON.stringify([
+          { foodId: food.id, foodName: getFoodDisplayName(food), weight: submission.grams, lastUsedAt: new Date().toISOString() },
+          ...history.filter((row) => !(row && typeof row === 'object' && 'foodId' in row && row.foodId === food.id)),
+        ]));
+      } catch { /* Optional history must not change the result of either write. */ }
+      if (!mounted.current || currentUserId.current !== submission.userId) return;
       navigate('/nutrition', { replace: true, state: {
         selectedDate: submission.date, mealType: submission.mealType,
         ...(favoriteSaveFailed ? { favoriteUnconfirmedFor: submission.userId } : {}),
@@ -187,6 +216,7 @@ const CreateCustomProductPage = ({ variant = 'custom' }: { variant?: 'custom' | 
     } catch (failure) {
       console.warn('[CreateCustomProductPage] Manual product save failed', failure);
       if (failure instanceof Error && failure.message === 'manual_food_name_conflict') {
+        clearPending(submission.requestId);
         request.current = null;
         setLocked(false);
         setError('Такой продукт уже есть. Найдите его через поиск или укажите другое название.');
@@ -255,7 +285,7 @@ const CreateCustomProductPage = ({ variant = 'custom' }: { variant?: 'custom' | 
             Пищевая ценность
           </label>
 
-          {nativeWriteEnabled ? (
+          {(nativeWriteEnabled || native) ? (
             <label className="mb-4 block text-sm font-medium">
               КБЖУ указаны
               <select aria-label="Основа КБЖУ" value={basis} onChange={(event) => {
@@ -280,13 +310,12 @@ const CreateCustomProductPage = ({ variant = 'custom' }: { variant?: 'custom' | 
             <div>
               <label className="block text-xs text-gray-600 dark:text-gray-400 mb-1" htmlFor="manual-protein">белки</label>
               <input
-                type={native ? "text" : "number"}
+                type="text"
                 inputMode="decimal"
                 id="manual-protein"
                 value={protein}
                 onChange={(e) => setProtein(e.target.value)}
                 placeholder="0"
-                step="0.01"
                 required
                 className="w-full px-4 py-3 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-900 dark:focus:ring-gray-100"
               />
@@ -294,13 +323,12 @@ const CreateCustomProductPage = ({ variant = 'custom' }: { variant?: 'custom' | 
             <div>
               <label className="block text-xs text-gray-600 dark:text-gray-400 mb-1" htmlFor="manual-fat">жиры</label>
               <input
-                type={native ? "text" : "number"}
+                type="text"
                 inputMode="decimal"
                 id="manual-fat"
                 value={fat}
                 onChange={(e) => setFat(e.target.value)}
                 placeholder="0"
-                step="0.01"
                 required
                 className="w-full px-4 py-3 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-900 dark:focus:ring-gray-100"
               />
@@ -308,13 +336,12 @@ const CreateCustomProductPage = ({ variant = 'custom' }: { variant?: 'custom' | 
             <div>
               <label className="block text-xs text-gray-600 dark:text-gray-400 mb-1" htmlFor="manual-carbs">углеводы</label>
               <input
-                type={native ? "text" : "number"}
+                type="text"
                 inputMode="decimal"
                 id="manual-carbs"
                 value={carbs}
                 onChange={(e) => setCarbs(e.target.value)}
                 placeholder="0"
-                step="0.01"
                 required
                 className="w-full px-4 py-3 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-900 dark:focus:ring-gray-100"
               />
@@ -322,13 +349,12 @@ const CreateCustomProductPage = ({ variant = 'custom' }: { variant?: 'custom' | 
             <div>
               <label className="block text-xs text-gray-600 dark:text-gray-400 mb-1" htmlFor="manual-calories">калории</label>
               <input
-                type={native ? "text" : "number"}
+                type="text"
                 inputMode="decimal"
                 id="manual-calories"
                 value={calories}
                 onChange={(e) => setCalories(e.target.value)}
                 placeholder="0"
-                step="0.01"
                 required
                 className="w-full px-4 py-3 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-900 dark:focus:ring-gray-100"
               />
@@ -345,14 +371,12 @@ const CreateCustomProductPage = ({ variant = 'custom' }: { variant?: 'custom' | 
             {portionLabel}
           </label>
           <input
-            type={native ? "text" : "number"}
+            type="text"
             aria-label={portionLabel}
             inputMode="decimal"
             value={native ? nativeAmount : weight}
             onChange={(e) => native ? setNativeAmount(e.target.value) : setWeight(e.target.value)}
             placeholder={native && unit === 'portion' ? 'Например, 0,5' : '100'}
-            step="0.01"
-            min="0.01"
             required
             className="w-full px-4 py-3 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-900 dark:focus:ring-gray-100"
           />

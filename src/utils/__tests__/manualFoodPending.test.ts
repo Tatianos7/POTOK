@@ -1,0 +1,58 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { clearManualFoodPending, readManualFoodPending, writeManualFoodPending, type PendingManualFood } from '../manualFoodPending';
+
+const owner = '61000000-6100-4000-8000-610000000001';
+const scope = { owner, variant: 'custom' as const, date: '2026-12-05', initialMeal: 'lunch' };
+const requestId = '61000000-6100-4000-8000-610000000002';
+const epoch = 1828000000000;
+const gram: PendingManualFood = { kind: 'grams', favorite: false, input: {
+  requestId, userId: owner, grams: 42.24, date: scope.date, mealType: 'snack',
+  foodData: { name: 'Пробный продукт', brand: '', unit: 'g', barcode: null, photo: null, fiber: null,
+    calories: 400, protein: 10, fat: 16, carbs: 26 },
+} };
+const native: PendingManualFood = { kind: 'native', owner, input: {
+  foodId: requestId, entryId: '61000000-6100-4000-8000-610000000003', date: scope.date, mealType: 'lunch',
+  name: 'Пробная порция', brand: null, basis: 'PER_PORTION',
+  quantity: { unit: 'portion', amount: '0,5' }, perBasis: { calories: '80', protein: '2', fat: '3', carbs: '4', fiber: null },
+} };
+const backend = () => {
+  const values = new Map<string,string>();
+  const storage = {
+    getItem: (key:string) => values.get(key) ?? null,
+    setItem: (key:string, value:string) => values.set(key, value),
+    removeItem: (key:string) => values.delete(key),
+  };
+  return { values, storage };
+};
+
+test('a submitted gram payload resumes its exact request, amount, and changed destination', () => {
+  const { storage } = backend();
+  assert.equal(readManualFoodPending(storage, scope, epoch), null);
+  writeManualFoodPending(storage, scope, gram, epoch);
+  assert.deepEqual(readManualFoodPending(storage, scope, epoch + 10), gram);
+  assert.equal(readManualFoodPending(storage, { ...scope, owner: requestId }, epoch + 10), null);
+  assert.equal(readManualFoodPending(storage, { ...scope, date: '2026-12-06' }, epoch + 10), null);
+  assert.equal(readManualFoodPending(storage, { ...scope, initialMeal: 'dinner' }, epoch + 10), null);
+  assert.equal(readManualFoodPending(storage, { ...scope, variant: 'brand' }, epoch + 10), null);
+  clearManualFoodPending(storage, scope, owner);
+  assert.deepEqual(readManualFoodPending(storage, scope, epoch + 10), gram);
+  clearManualFoodPending(storage, scope, requestId);
+  assert.equal(readManualFoodPending(storage, scope, epoch + 10), null);
+});
+
+test('native label and unit survive reload; corrupt intent and expired replay do not restore', () => {
+  const { storage, values } = backend();
+  writeManualFoodPending(storage, scope, native, epoch);
+  const aDay = 86400000;
+  assert.deepEqual(readManualFoodPending(storage, scope, epoch + 500), native);
+  writeManualFoodPending(storage, scope, native, epoch + aDay - 100);
+  assert.equal(readManualFoodPending(storage, scope, epoch + aDay + 1), null);
+  const key = [...values.keys()][0];
+  const bad = JSON.parse(values.get(key)!);
+  bad.pending.input.quantity.unit = 'ml';
+  values.set(key, JSON.stringify(bad));
+  assert.equal(readManualFoodPending(storage, scope, epoch + 500), null);
+  values.set(key, '{');
+  assert.equal(readManualFoodPending(storage, scope, epoch + 500), null);
+});

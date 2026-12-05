@@ -9,11 +9,14 @@ export function installManualFoodFixture(stagingHost) {
   const read = (key) => JSON.parse(sessionStorage.getItem(scope + key) ?? '[]');
   const write = (key, value) => sessionStorage.setItem(scope + key, JSON.stringify(value));
   const fixture = {
-    day, foods: () => read('foods'), diary: () => read('rows'), foodPosts: [], diaryPosts: 0, diaryEdits: 0,
+    day, foods: () => read('foods'), diary: () => read('rows'),
+    get foodPosts() { return read('foodPosts'); },
+    get diaryPosts() { return read('diaryPosts')[0] ?? 0; },
+    diaryEdits: 0,
     start: () => {
       Object.keys(localStorage).filter((key) => key.startsWith('potok_daily_meals_')).forEach((key) => localStorage.removeItem(key));
       sessionStorage.setItem(scope + 'active', '1');
-      write('foods', []); write('rows', []);
+      write('foods', []); write('rows', []); write('foodPosts', []); write('diaryPosts', []);
     },
   };
   window.__potokAndroidManualFoodFixture = fixture;
@@ -31,7 +34,7 @@ export function installManualFoodFixture(stagingHost) {
       const foods = fixture.foods();
       if (req.method === 'POST') {
         const row = await req.json();
-        fixture.foodPosts.push(row.id);
+        write('foodPosts', [...fixture.foodPosts, row.id]);
         if (!row.id || row.canonical_food_id !== row.id || row.source !== 'user' || row.created_by_user_id !== user || row.unit !== 'g') {
           return json({ message: 'Unexpected custom food payload' }, 422);
         }
@@ -51,7 +54,7 @@ export function installManualFoodFixture(stagingHost) {
         && (!eq('idempotency_key') || row.idempotency_key === eq('idempotency_key'))));
     }
     if (req.method === 'POST') {
-      fixture.diaryPosts++;
+      write('diaryPosts', [fixture.diaryPosts + 1]);
       const row = await req.json();
       if (row.user_id !== user || row.meal_type !== 'snack' || row.date !== day || row.canonical_food_id !== fixture.foods()[0]?.id) {
         return json({ message: 'Wrong diary destination or product ID' }, 422);
@@ -93,7 +96,8 @@ export async function verifyManualFood({ evaluate, waitFor, go, reload }) {
   })()`);
   await evaluate(`${state}.start()`);
   await go('/nutrition/create-custom-product', { mealType: 'snack', selectedDate: await evaluate(`${state}.day`) });
-  await waitFor('manual editor uses per 100 g', () => text('КБЖУ на 100 г'));
+  await waitFor('manual editor uses per 100 g', async () => await text('КБЖУ на 100 г') ||
+    await evaluate(`document.querySelector('[aria-label="Основа КБЖУ"]')?.value === "grams"`));
   assert.equal(await evaluate('document.querySelectorAll(\'input[name="nutritionUnit"]\').length'), 0);
   for (const [selector, value] of [
     ['input[placeholder="Введите название продукта"]', 'Тестовый батончик'],
@@ -103,20 +107,26 @@ export async function verifyManualFood({ evaluate, waitFor, go, reload }) {
   await waitFor('initial save action', () => click('button', 'СОХРАНИТЬ'));
   await waitFor('zero grams rejected without write', () => text('Введите вес порции в граммах'));
   assert.deepEqual(await evaluate(`${state}.foodPosts`), []);
-  assert.equal(await input('input[aria-label="Порция для дневника (г)"]', '12.5'), true);
+  assert.equal(await input('input[aria-label="Порция для дневника (г)"]', '12,5'), true);
   await waitFor('submit measured portion', () => click('button', 'СОХРАНИТЬ'));
   await waitFor('diary rejection keeps editor open for retry', () => text('Не удалось подтвердить сохранение'));
   assert.equal(await evaluate(`${state}.foods().length`), 1);
   assert.equal(await evaluate(`${state}.diary().length`), 0);
+  await reload();
+  await waitFor('pending form and portion are restored after reload', async () =>
+    await evaluate(`document.querySelector('input[aria-label="Порция для дневника (г)"]')?.value === "12.5"`) &&
+    await text('Сохранение не было подтверждено'));
   await waitFor('retry same product and portion', () => click('button', 'СОХРАНИТЬ'));
   await waitFor('product saved to diary and snack opened', async () =>
     await evaluate("location.pathname === '/nutrition'") && await text('Тестовый батончик') && await text('12.5 г'));
   assert.deepEqual(await evaluate(`${state}.foodPosts.map((id) => id === ${state}.foods()[0].id)`), [true, true]);
   assert.deepEqual(await evaluate(`${state}.diary().map(r => [r.meal_type,r.weight,r.display_unit,r.calories,r.protein,r.fat,r.carbs,r.fiber])`),
     [['snack',12.5,'г',50,1.25,2,3.25,null]]);
+  assert.deepEqual(await evaluate(`JSON.parse(localStorage.getItem('recent_food_searches_0bdf0804-0bdf-4080-a0bf-08040bdf0804')).map(row => [row.foodId,row.weight])`), [[await evaluate(`${state}.foods()[0].id`),12.5]]);
+  assert.equal(await evaluate('Object.keys(sessionStorage).filter(k => k.startsWith("potok:manual-food:pending:v1:")).length'),0);
   assert.equal(await click('span', 'Тестовый батончик'), true);
   await waitFor('editor restores saved amount', () => evaluate('document.querySelector(\'input[aria-label="Количество порции"]\')?.value === "12.5"'));
-  assert.equal(await input('input[aria-label="Количество порции"]', '42.24'), true);
+  assert.equal(await input('input[aria-label="Количество порции"]', '42,24'), true);
   assert.equal(await click('button', 'СОХРАНИТЬ'), true);
   await waitFor('edit reaches the database', () => evaluate(`${state}.diaryEdits === 1`));
   assert.deepEqual(await evaluate(`${state}.diary().map(r => [r.weight,r.display_amount,r.display_unit,r.calories,r.protein,r.fat,r.carbs])`),
@@ -124,5 +134,10 @@ export async function verifyManualFood({ evaluate, waitFor, go, reload }) {
   await evaluate('Object.keys(localStorage).filter(k => k.startsWith("potok_daily_meals_")).forEach(k => localStorage.removeItem(k))');
   await reload();
   await waitFor('reopen diary reads the exact saved decimal portion', async () => await text('42.24 г') && await text('169'));
+  await go('/nutrition/search', { mealType: 'dinner', selectedDate: await evaluate(`${state}.day`) });
+  await waitFor('saved product is available through recent history without the favorites checkbox',
+    () => click('span', 'Тестовый батончик'));
+  await waitFor('reuse form preselects the fractional recent portion', () =>
+    evaluate(`document.querySelector('input[aria-label="Количество для добавления"]')?.value === "12.5"`));
   console.log('PASS: Manual food uses per-100-g data, retries one private product, and persists the edited decimal portion and macros');
 }

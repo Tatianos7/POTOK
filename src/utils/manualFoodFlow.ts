@@ -13,6 +13,14 @@ export function parseManualPortionGrams(input: string): number | null {
   return amount > 0 && amount <= 999999.99 ? amount : null;
 }
 
+export function parseDiaryDisplayAmount(input: string, unit: string): number | null {
+  if (unit === 'г') return parseManualPortionGrams(input);
+  const clean = input.trim();
+  if (!/^\d+(?:[.,]\d+)?$/.test(clean)) return null;
+  const amount = Number(clean.replace(',', '.'));
+  return Number.isFinite(amount) && amount > 0 ? amount : null;
+}
+
 export type ManualFoodCreateData = Omit<Food, 'id' | 'source' | 'created_by_user_id' | 'createdAt' | 'updatedAt'>;
 
 export function makeManualFoodDiaryEntry(food: Food, grams: number): MealEntry {

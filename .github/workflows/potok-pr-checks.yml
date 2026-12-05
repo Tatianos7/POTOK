@@ -73,7 +73,7 @@ jobs:
           node --import tsx scripts/contracts/native-manual-food-diary-v1.acceptance.mts
           node scripts/contracts/recipe-analyzer-capture-v1.acceptance.mjs
           node scripts/contracts/personal-recipe-integrity-v1.acceptance.mjs
-          node --import tsx --test src/utils/__tests__/recipeAnalyzerDraft.test.ts src/services/__tests__/recipeDetailsSaveContract.test.ts src/utils/__tests__/recipeDiaryPortionPrecision.test.ts src/services/__tests__/recipeAnalyzerCaptureRelease.test.ts src/services/__tests__/recipeAnalyzerReal.food-core.test.ts src/components/__tests__/RecipeAnalyzerResult.test.tsx
+          node --import tsx --test src/utils/__tests__/manualFoodPending.test.ts src/utils/__tests__/recipeAnalyzerDraft.test.ts src/services/__tests__/recipeDetailsSaveContract.test.ts src/utils/__tests__/recipeDiaryPortionPrecision.test.ts src/services/__tests__/recipeAnalyzerCaptureRelease.test.ts src/services/__tests__/recipeAnalyzerReal.food-core.test.ts src/components/__tests__/RecipeAnalyzerResult.test.tsx
 
       - name: Native diary mobile browser (local PostgreSQL)
         if: ${{ hashFiles('scripts/contracts/native-manual-food-diary-v1.browser.mjs') != '' }}
@@ -96,6 +96,7 @@ jobs:
           trap 'kill "$PREVIEW_PID" 2>/dev/null || true' EXIT
           for i in {1..25}; do curl -fsS http://127.0.0.1:4625/ >/dev/null 2>&1 && break; sleep .3; done
           node scripts/contracts/native-manual-food-diary-v1.browser.mjs
+          node scripts/contracts/manual-food-pending.browser.mjs
           POTOK_TEST_ORIGIN=http://127.0.0.1:4625 node scripts/contracts/recipe-analyzer-capture-v1.browser.mjs
 
       - name: Recipe capture in the Pages build (disposable backend)
