@@ -383,6 +383,13 @@ export const finalizeFoodSearchResults = (foods: Food[], query: string, limit = 
   return results.slice(0, limit).map(stripSearchMatch);
 };
 
+interface FoodSearchOptions {
+  category?: string;
+  limit?: number;
+  userId?: string;
+  searchContext?: FoodSearchAnalyticsContext;
+}
+
 class FoodService {
   constructor() {
     this.initializeStorage();
@@ -616,15 +623,15 @@ class FoodService {
    * 
    * TODO: Re-enable Open Food Facts / USDA when stable
    */
-  async search(
-    query: string, 
-    options?: { 
-      category?: string; 
-      limit?: number;
-      userId?: string; // Для фильтрации пользовательских продуктов
-      searchContext?: FoodSearchAnalyticsContext;
-    }
-  ): Promise<Food[]> {
+  async search(query: string, options?: FoodSearchOptions): Promise<Food[]> {
+    return (await this.searchCatalog(query, options)).foods;
+  }
+
+  async searchWithAvailability(query: string, options?: FoodSearchOptions, cancel?: AbortSignal) {
+    return this.searchCatalog(query, options, true, cancel);
+  }
+
+  private async searchCatalog(query: string, options?: FoodSearchOptions, reportAvailability = false, cancel?: AbortSignal) {
     const limit = options?.limit ?? 30;
     const category = options?.category;
     const userId = options?.userId;
@@ -632,140 +639,170 @@ class FoodService {
 
     // Если запрос пустой, возвращаем пустой массив
     if (!q) {
-      return [];
+      return { foods: [], incomplete: false };
     }
 
     const allResults: Food[] = [];
-
-    // 1. Пользовательские продукты (localStorage + Supabase)
-    if (userId) {
-      // Из localStorage
-      const localUserFoods = this.loadUserFoods(userId).filter((f) => {
-        if (category && f.category !== category) return false;
-        if (!q) return true;
-        const nameMatch = f.name.toLowerCase().includes(q);
-        const aliasMatch = f.aliases?.some(alias => alias.toLowerCase().includes(q));
-        return nameMatch || aliasMatch;
-      });
-      allResults.push(...localUserFoods);
-
-      // Из Supabase (только если таблица существует)
-      const foodsTableExists = await this.checkFoodsTableExists();
-      if (foodsTableExists) {
-        try {
-          const supabaseUserFoods = await this.loadUserFoodsFromSupabase(userId);
-        const filtered = supabaseUserFoods.filter((f) => {
+    let incomplete = reportAvailability && !supabase;
+    const controller = reportAvailability ? new AbortController() : undefined;
+    const stop = () => controller?.abort();
+    if (cancel?.aborted) stop();
+    else cancel?.addEventListener('abort', stop, { once: true });
+    const budget = controller ? setTimeout(stop, 3500) : undefined;
+    const signal = controller?.signal;
+    const ready = reportAvailability ? Boolean(supabase) : await this.checkFoodsTableExists();
+    // Fetch public matches while the per-account products load.
+    const strictPublic = reportAvailability && ready
+      ? this.loadPublicFoodsFromSupabase(query, signal).then(foods => ({ foods, failed: false }),
+          () => ({ foods: [] as Food[], failed: true }))
+      : undefined;
+    try {
+      // 1. Пользовательские продукты (localStorage + Supabase)
+      if (userId) {
+        // Из localStorage
+        const localUserFoods = this.loadUserFoods(userId).filter((f) => {
           if (category && f.category !== category) return false;
           if (!q) return true;
           const nameMatch = f.name.toLowerCase().includes(q);
           const aliasMatch = f.aliases?.some(alias => alias.toLowerCase().includes(q));
           return nameMatch || aliasMatch;
         });
-        filtered.forEach((food) => {
-          if (!allResults.find((f) => f.id === food.id)) {
-            allResults.push(food);
+        allResults.push(...localUserFoods);
+
+        // Из Supabase (только если таблица существует)
+        if (ready) {
+          try {
+            const supabaseUserFoods = await this.loadUserFoodsFromSupabase(userId, signal);
+            const filtered = supabaseUserFoods.filter((f) => {
+              if (category && f.category !== category) return false;
+              if (!q) return true;
+              const nameMatch = f.name.toLowerCase().includes(q);
+              const aliasMatch = f.aliases?.some(alias => alias.toLowerCase().includes(q));
+              return nameMatch || aliasMatch;
+            });
+            filtered.forEach((food) => {
+              if (!allResults.find((f) => f.id === food.id)) {
+                allResults.push(food);
+              }
+            });
+          } catch (error) {
+            if (reportAvailability) incomplete = true;
           }
-        });
-        } catch (error) {
-          // Продолжаем работу без Supabase - это нормально, если таблица не создана
         }
       }
-    }
 
-    // 2. Supabase (открытые базы) - полнотекстовый поиск
-    // Пробуем загрузить, но не блокируем основной поиск при ошибках
-    const foodsTableExists = await this.checkFoodsTableExists();
-    let hasPublicSupabaseResults = false;
-    if (supabase && q && foodsTableExists) {
-      try {
-        const supabaseFoods = await Promise.race([
-          this.loadPublicFoodsFromSupabase(query),
-          new Promise<Food[]>((resolve) => setTimeout(() => resolve([]), 2000)) // Таймаут 2 секунды
-        ]);
-        const filtered = category 
-          ? supabaseFoods.filter((f) => f.category === category)
-          : supabaseFoods;
-        hasPublicSupabaseResults = filtered.length > 0;
-        filtered.forEach((food) => {
-          if (!allResults.find((f) => this.isDuplicate(f, food))) {
-            allResults.push(food);
-          }
-        });
-
-        const normalizedQuery = normalizeFoodText(query);
-        if (normalizedQuery) {
-          const { data: aliasRows } = await supabase
-            .from('food_aliases')
-            .select('canonical_food_id')
-            .eq('normalized_alias', normalizedQuery)
-            .limit(20);
-          const aliasIds = (aliasRows || []).map((row: any) => row.canonical_food_id).filter(Boolean);
-          if (aliasIds.length > 0) {
-            const { data: aliasFoods } = await supabase
-              .from('foods')
-              .select('*')
-              .in('id', aliasIds)
-              .limit(50);
-            (aliasFoods || []).forEach((row: any) => {
-              const food = this.mapSupabaseRowToFood(row);
-              allResults.push(withSearchMatch(food, 'alias_exact', normalizedQuery));
-            });
-          }
-
-          const disambiguationPhrases = getFoodSearchDisambiguationPhrases(normalizedQuery);
-          for (const phrase of disambiguationPhrases) {
-            const phraseFoods = await this.loadPublicFoodsFromSupabase(phrase);
-            const disambiguationCandidates = phraseFoods
-              .filter((food) => !category || food.category === category)
-              .filter((food) => isDisambiguationCandidate(food, phrase));
-            if (disambiguationCandidates.length > 0) {
-              hasPublicSupabaseResults = true;
+      // 2. Supabase (открытые базы) - полнотекстовый поиск
+      // Пробуем загрузить, но не блокируем основной поиск при ошибках
+      let hasPublicSupabaseResults = false;
+      if (supabase && q && ready) {
+        try {
+          let supabaseFoods: Food[] = [];
+          try {
+            if (strictPublic) {
+              const result = await strictPublic;
+              supabaseFoods = result.foods;
+              incomplete ||= result.failed;
+            } else {
+              supabaseFoods = await Promise.race([
+                this.loadPublicFoodsFromSupabase(query),
+                new Promise<Food[]>((resolve) => setTimeout(() => resolve([]), 2000)),
+              ]);
             }
-            disambiguationCandidates.forEach((food) => {
-              allResults.push(withSearchMatch(food, 'alias_prefix', normalizedQuery));
-            });
+          } catch { incomplete = true; }
+          const filtered = category
+            ? supabaseFoods.filter((f) => f.category === category)
+            : supabaseFoods;
+          hasPublicSupabaseResults = filtered.length > 0;
+          filtered.forEach((food) => {
+            if (!allResults.find((f) => this.isDuplicate(f, food))) {
+              allResults.push(food);
+            }
+          });
+
+          const normalizedQuery = normalizeFoodText(query);
+          if (normalizedQuery) {
+            const aliasQuery = supabase
+              .from('food_aliases')
+              .select('canonical_food_id')
+              .eq('normalized_alias', normalizedQuery)
+              .limit(20);
+            const { data: aliasRows, error: aliasError } = await (signal ? aliasQuery.abortSignal(signal) : aliasQuery);
+            if (reportAvailability && aliasError) incomplete = true;
+            const aliasIds = (aliasRows || []).map((row: any) => row.canonical_food_id).filter(Boolean);
+            if (aliasIds.length > 0) {
+              const aliasFoodQuery = supabase
+                .from('foods')
+                .select('*')
+                .in('id', aliasIds)
+                .limit(50);
+              const { data: aliasFoods, error: aliasFoodError } = await (signal ? aliasFoodQuery.abortSignal(signal) : aliasFoodQuery);
+              if (reportAvailability && aliasFoodError) incomplete = true;
+              (aliasFoods || []).forEach((row: any) => {
+                const food = this.mapSupabaseRowToFood(row);
+                if (category && food.category !== category) return;
+                if (food.source === 'core' || food.source === 'brand') hasPublicSupabaseResults = true;
+                allResults.push(withSearchMatch(food, 'alias_exact', normalizedQuery));
+              });
+            }
+
+            const disambiguationPhrases = getFoodSearchDisambiguationPhrases(normalizedQuery);
+            for (const phrase of disambiguationPhrases) {
+              const phraseFoods = await this.loadPublicFoodsFromSupabase(phrase, signal);
+              const disambiguationCandidates = phraseFoods
+                .filter((food) => !category || food.category === category)
+                .filter((food) => isDisambiguationCandidate(food, phrase));
+              if (disambiguationCandidates.length > 0) {
+                hasPublicSupabaseResults = true;
+              }
+              disambiguationCandidates.forEach((food) => {
+                allResults.push(withSearchMatch(food, 'alias_prefix', normalizedQuery));
+              });
+            }
           }
+        } catch (error) {
+          if (reportAvailability) incomplete = true;
         }
-      } catch (error) {
-        // Продолжаем работу без Supabase
       }
-    }
 
-    // 3. Локальный cache для публичных продуктов используем только как fallback,
-    // чтобы stale cache не подменял актуальные данные из Supabase.
-    if (!hasPublicSupabaseResults) {
-      try {
-        const localFoods = this.searchLocal(query, category).filter((f) => {
-          if (f.source === 'user') {
-            return userId && f.created_by_user_id === userId;
-          }
-          return f.source === 'core' || f.source === 'brand';
-        });
-        allResults.push(...localFoods);
-      } catch (error) {
-        // Продолжаем работу даже при ошибке
+      // 3. Локальный cache для публичных продуктов используем только как fallback,
+      // чтобы stale cache не подменял актуальные данные из Supabase.
+      if (!hasPublicSupabaseResults) {
+        try {
+          const localFoods = this.searchLocal(query, category).filter((f) => {
+            if (f.source === 'user') {
+              return userId && f.created_by_user_id === userId;
+            }
+            return f.source === 'core' || f.source === 'brand';
+          });
+          allResults.push(...localFoods);
+        } catch (error) {
+          // Продолжаем работу даже при ошибке
+        }
       }
+
+      // TODO: Re-enable Open Food Facts / USDA when stable
+      // 5. Open Food Facts API - ОТКЛЮЧЕНО
+      // 6. USDA API - ОТКЛЮЧЕНО
+
+      // Apply visibility after combining every source, including alias lookups,
+      // before deduplication/ranking can let a private row replace a public row.
+      const finalResults = finalizeFoodSearchResults(filterVisibleFoods(allResults, userId), q, limit);
+      const normalizedQuery = normalizeFoodText(query);
+      if (!incomplete && !cancel?.aborted) void searchAnalyticsService.logSearchResult({
+        query,
+        context: options?.searchContext ?? 'other',
+        userId,
+        resultCount: finalResults.length,
+        results: finalResults,
+        ambiguous: getFoodSearchDisambiguationPhrases(normalizedQuery).length > 0 && finalResults.length > 1,
+        metadata: { source_surface: options?.searchContext ? `${options.searchContext}_search` : 'food_search' },
+      });
+
+      return { foods: finalResults, incomplete };
+    } finally {
+      if (budget !== undefined) clearTimeout(budget);
+      cancel?.removeEventListener('abort', stop);
     }
-
-    // TODO: Re-enable Open Food Facts / USDA when stable
-    // 5. Open Food Facts API - ОТКЛЮЧЕНО
-    // 6. USDA API - ОТКЛЮЧЕНО
-
-    // Apply visibility after combining every source, including alias lookups,
-    // before deduplication/ranking can let a private row replace a public row.
-    const finalResults = finalizeFoodSearchResults(filterVisibleFoods(allResults, userId), q, limit);
-    const normalizedQuery = normalizeFoodText(query);
-    void searchAnalyticsService.logSearchResult({
-      query,
-      context: options?.searchContext ?? 'other',
-      userId,
-      resultCount: finalResults.length,
-      results: finalResults,
-      ambiguous: getFoodSearchDisambiguationPhrases(normalizedQuery).length > 0 && finalResults.length > 1,
-      metadata: { source_surface: options?.searchContext ? `${options.searchContext}_search` : 'food_search' },
-    });
-
-    return finalResults;
   }
 
   /**
@@ -907,19 +944,23 @@ class FoodService {
   /**
    * Загружает пользовательские продукты из Supabase
    */
-  private async loadUserFoodsFromSupabase(userId: string): Promise<Food[]> {
+  private async loadUserFoodsFromSupabase(userId: string, signal?: AbortSignal): Promise<Food[]> {
     if (!supabase) return [];
 
     try {
-      const sessionUserId = await this.getSessionUserId(userId);
-      const { data, error } = await supabase
+      // Strict search has an authenticated read policy and an explicit owner filter.
+      // Avoid an additional unabortable network call just to search.
+      const sessionUserId = signal ? userId : await this.getSessionUserId(userId);
+      const builder = supabase
         .from('foods')
         .select('*')
         .eq('source', 'user')
         .eq('created_by_user_id', sessionUserId)
         .order('created_at', { ascending: false });
+      const { data, error } = await (signal ? builder.abortSignal(signal) : builder);
 
       if (error) {
+        if (signal) throw error;
         // Если таблица не найдена (PGRST205), сбрасываем кэш и используем только localStorage
         if (error.code === 'PGRST205') {
           foodsTableExistsCache = false;
@@ -927,9 +968,14 @@ class FoodService {
         return [];
       }
 
-      if (!data) return [];
+      if (!data) {
+        if (signal) throw new Error('food_catalog_response_missing');
+        return [];
+      }
 
-      const mapped = data.map((row) => this.mapSupabaseRowToFood(row));
+      const mapped = data
+        .filter(row => row.source === 'user' && row.created_by_user_id === sessionUserId)
+        .map(row => this.mapSupabaseRowToFood(row));
       const userFoods = mapped.map((food) => ({
         ...food,
         userId: sessionUserId,
@@ -939,6 +985,7 @@ class FoodService {
       this.saveUserFoods(sessionUserId, userFoods as UserCustomFood[]);
       return userFoods;
     } catch (error) {
+      if (signal) throw error;
       // Продолжаем работу без Supabase
       return [];
     }
@@ -947,7 +994,7 @@ class FoodService {
   /**
    * Загружает открытые продукты из Supabase (core, brand)
    */
-  private async loadPublicFoodsFromSupabase(query?: string): Promise<Food[]> {
+  private async loadPublicFoodsFromSupabase(query?: string, signal?: AbortSignal): Promise<Food[]> {
     if (!supabase) return [];
 
     try {
@@ -961,9 +1008,11 @@ class FoodService {
         queryBuilder = queryBuilder.textSearch('search_vector', query.trim(), { config: 'russian', type: 'websearch' });
       }
 
-      const { data, error } = await queryBuilder.order('popularity', { ascending: false });
+      const builder = queryBuilder.order('popularity', { ascending: false });
+      const { data, error } = await (signal ? builder.abortSignal(signal) : builder);
 
       if (error) {
+        if (signal) throw error;
         // Если таблица не найдена (PGRST205), сбрасываем кэш
         if (error.code === 'PGRST205') {
           foodsTableExistsCache = false;
@@ -971,12 +1020,16 @@ class FoodService {
         return [];
       }
 
-      if (!data) return [];
+      if (!data) {
+        if (signal) throw new Error('food_catalog_response_missing');
+        return [];
+      }
 
       const mapped = data.map((row) => this.mapSupabaseRowToFood(row));
       this.mergeAndSavePublicFoods(mapped);
       return mapped;
     } catch (error) {
+      if (signal) throw error;
       // Продолжаем работу без Supabase
       return [];
     }

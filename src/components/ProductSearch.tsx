@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import { Food } from '../types';
 import { foodService } from '../services/foodService';
 import { searchAnalyticsService, type FoodSearchAnalyticsContext } from '../services/searchAnalyticsService';
@@ -9,6 +9,8 @@ interface ProductSearchProps {
   onSelect: (food: Food) => void;
   onAddToBasket?: (food: Food) => void;
   isInBasket?: (food: Food) => boolean;
+  actionFeedback?: React.ReactNode;
+  renderFavoriteAction?: (food: Food) => React.ReactNode;
   userId?: string;
   value?: string; // контролируемый запрос
   onChangeQuery?: (q: string) => void;
@@ -22,6 +24,8 @@ const ProductSearch = ({
   onSelect,
   onAddToBasket,
   isInBasket,
+  renderFavoriteAction,
+  actionFeedback,
   userId,
   value,
   onChangeQuery,
@@ -33,49 +37,36 @@ const ProductSearch = ({
   const isControlled = typeof value === 'string';
   const [internalQuery, setInternalQuery] = useState('');
   const query = isControlled ? value || '' : internalQuery;
-  const [results, setResults] = useState<Food[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
-  const lastSearched = useRef<string>('');
+  const [retry, setRetry] = useState(0);
+  const [response, setResponse] = useState<{
+    key: string; foods: Food[]; incomplete: boolean;
+  } | null>(null);
+  const key = JSON.stringify([query.trim(), userId, forceTrigger, searchContext, retry]);
+  const current = response?.key === key ? response : null;
+  const results = current?.foods ?? [];
+  const isLoading = Boolean(query.trim()) && !current;
 
   useEffect(() => {
-    if (!query.trim()) {
-      setResults([]);
-      setIsLoading(false);
+    const term = query.trim();
+    if (!term) {
+      setResponse(null);
       return;
     }
-
-    const t = query.trim();
-    let cancelled = false;
-    setIsLoading(true);
-
-    const timeoutId = setTimeout(() => {
-      (async () => {
-        try {
-          // Используем новый метод поиска с приоритетом пользовательских продуктов
-          const searchResults = await foodService.search(t, { userId, searchContext });
-          if (!cancelled) {
-            setResults(searchResults);
-          }
-        } catch (error) {
-          if (!cancelled) {
-            // Ошибки поиска обрабатываются внутри foodService
-            // Здесь просто показываем пустой результат
-            setResults([]);
-          }
-        } finally {
-          if (!cancelled) {
-            lastSearched.current = t;
-            setIsLoading(false);
-          }
-        }
-      })();
-    }, 80); // быстрее отклик
+    const abort = new AbortController();
+    const timeoutId = setTimeout(async () => {
+      try {
+        const result = await foodService.searchWithAvailability(term, { userId, searchContext }, abort.signal);
+        if (!abort.signal.aborted) setResponse({ key, ...result });
+      } catch {
+        if (!abort.signal.aborted) setResponse({ key, foods: [], incomplete: true });
+      }
+    }, 80);
 
     return () => {
-      cancelled = true;
+      abort.abort();
       clearTimeout(timeoutId);
     };
-  }, [query, userId, forceTrigger, searchContext]);
+  }, [key, query, userId, searchContext]);
 
   // Если инпут скрыт и запрос пустой - не рендерим ничего
   // (родительский компонент должен управлять показом/скрытием этого компонента)
@@ -138,6 +129,13 @@ const ProductSearch = ({
         <>
           {!isLoading && (
             <div className={`space-y-4 overflow-x-hidden w-full max-w-full ${variant === 'overlay' ? 'p-3' : 'max-h-[400px] overflow-y-auto'}`}>
+              {actionFeedback}
+              {current?.incomplete && (
+                <div role="alert" className="text-center py-2 text-sm text-gray-700 dark:text-gray-200">
+                  {results.length ? 'Показаны не все результаты.' : 'Не удалось загрузить результаты поиска.'}{' '}
+                  <button type="button" className="underline min-h-10" onClick={() => setRetry(n => n + 1)}>Повторить поиск</button>
+                </div>
+              )}
               {results.length > 0 ? (
                 <>
                   {/* Ваши продукты */}
@@ -156,6 +154,7 @@ const ProductSearch = ({
                                 onClick={() => handleSelect(food)}
                                 onAddClick={onAddToBasket ? () => handleAddToBasket(food) : undefined}
                                 isAdded={isInBasket?.(food) ?? false}
+                                favoriteAction={renderFavoriteAction?.(food)}
                               />
                             </div>
                           ))}
@@ -179,6 +178,7 @@ const ProductSearch = ({
                                 onClick={() => handleSelect(food)}
                                 onAddClick={onAddToBasket ? () => handleAddToBasket(food) : undefined}
                                 isAdded={isInBasket?.(food) ?? false}
+                                favoriteAction={renderFavoriteAction?.(food)}
                               />
                             </div>
                           ))}
@@ -189,7 +189,7 @@ const ProductSearch = ({
                     </div>
                   )}
                 </>
-              ) : (
+              ) : !current?.incomplete && (
                 <div className="text-center py-8 text-gray-500 dark:text-gray-400 w-full max-w-full">
                   <p>Продукты не найдены</p>
                 </div>

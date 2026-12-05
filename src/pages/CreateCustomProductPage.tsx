@@ -161,9 +161,14 @@ const CreateCustomProductPage = ({ variant = 'custom' }: { variant?: 'custom' | 
         },
       });
       if (currentUserId.current !== submission.userId) return;
+      let favoriteSaveFailed = false;
       if (addToFavorites) {
         try {
-          await favoritesService.addToFavorites(userId, food.id);
+          await favoritesService.addToFavorites(userId, food);
+        } catch {
+          favoriteSaveFailed = true;
+        }
+        try {
           // Keep the just-used weight in recent history, independently of favorites.
           const key = `recent_food_searches_${userId}`;
           const value: unknown = JSON.parse(localStorage.getItem(key) ?? '[]');
@@ -172,11 +177,13 @@ const CreateCustomProductPage = ({ variant = 'custom' }: { variant?: 'custom' | 
             { foodId: food.id, foodName: getFoodDisplayName(food), weight: submission.grams, lastUsedAt: new Date().toISOString() },
             ...history.filter((row) => !(row && typeof row === 'object' && 'foodId' in row && row.foodId === food.id)),
           ]));
-        } catch (failure) {
-          console.warn('[CreateCustomProductPage] Optional favorite not saved', failure);
-        }
+        } catch { /* Optional history must not change the result of either write. */ }
       }
-      navigate('/nutrition', { replace: true, state: { selectedDate: submission.date, mealType: submission.mealType } });
+      if (currentUserId.current !== submission.userId) return;
+      navigate('/nutrition', { replace: true, state: {
+        selectedDate: submission.date, mealType: submission.mealType,
+        ...(favoriteSaveFailed ? { favoriteUnconfirmedFor: submission.userId } : {}),
+      } });
     } catch (failure) {
       console.warn('[CreateCustomProductPage] Manual product save failed', failure);
       if (failure instanceof Error && failure.message === 'manual_food_name_conflict') {

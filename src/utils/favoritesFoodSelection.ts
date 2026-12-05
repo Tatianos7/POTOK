@@ -4,6 +4,7 @@ import { isValidCanonicalFoodId, resolveCanonicalFoodId } from './foodDiaryMulti
 import { normalizeFoodText } from './foodNormalizer';
 
 export interface FavoriteFoodCandidate {
+  favorite?: FavoriteEntry;
   foodId: string;
   foodName: string;
   weight: number;
@@ -39,11 +40,11 @@ export function makeDiaryFavoriteCandidates(
       || (isValidCanonicalFoodId(entry.productId) ? entry.productId : '');
     if (!foodId && !entry.productId?.trim()) return [];
     const foodName = entry.productName?.trim() || (foodId ? cachedFood(foodId)?.name : entry.productId) || 'Сохранённый продукт';
-    const key = foodId || normalizeFoodText(foodName);
+    const key = entry.rowId || foodId || normalizeFoodText(foodName);
     if (!key || seen.has(key)) return [];
     seen.add(key);
     return [{
-      foodId, foodName, lastUsedAt: entry.addedAt,
+      foodId, foodName, lastUsedAt: entry.addedAt, favorite: entry,
       weight: safeFavoriteWeight(weights.get(foodId)),
     }];
   });
