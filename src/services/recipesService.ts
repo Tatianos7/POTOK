@@ -10,6 +10,7 @@ import {
   setOptionalSupabaseResourceState,
 } from '../utils/optionalSupabaseResource';
 import { recipeNotesService } from './recipeNotesService';
+import { beginPersonalRecipeAttempt } from './personalRecipeAttempts';
 
 export class RecipeSaveValidationError extends Error {
   code: 'unresolved_ingredients';
@@ -188,52 +189,20 @@ class RecipesService {
   private applyGraphIngredients(recipes: Recipe[], graph: Map<string, Recipe['ingredients']>): Recipe[] {
     return recipes.map((recipe) => {
       const graphIngredients = graph.get(recipe.id);
-      if (graphIngredients && graphIngredients.length > 0) {
-        return {
-          ...recipe,
-          ingredients: graphIngredients,
-        };
+      if (graphIngredients?.length) {
+        const ingredientKey = (item: NonNullable<Recipe['ingredients']>[number]) =>
+          `${item.canonical_food_id}:${item.grams}`;
+        // Preserve the saved units and snapshots if the canonical graph is the same composition.
+        const stored = recipe.ingredients || [];
+        if (stored.length === graphIngredients.length &&
+          stored.map(ingredientKey).sort().join('|') === graphIngredients.map(ingredientKey).sort().join('|') &&
+          stored.every(item => item.name && item.unit && Number.isFinite(item.quantity))) {
+          return recipe;
+        }
+        return { ...recipe, ingredients: graphIngredients };
       }
       return recipe;
     });
-  }
-
-  private async logZeroTotalsDiagnostics(recipeId: string): Promise<void> {
-    if (!supabase) return;
-    const { data, error } = await supabase
-      .from('recipe_ingredients')
-      .select('food_id, amount_g, food:foods(id,name,calories,protein,fat,carbs)')
-      .eq('recipe_id', recipeId);
-    if (error || !data) return;
-
-    const invalidRows = data
-      .map((row: any) => ({
-        food_id: row.food_id,
-        food_name: row.food?.name || 'unknown',
-        amount_g: Number(row.amount_g) || 0,
-        calories: Number(row.food?.calories),
-        protein: Number(row.food?.protein),
-        fat: Number(row.food?.fat),
-        carbs: Number(row.food?.carbs),
-      }))
-      .filter((row) =>
-        !Number.isFinite(row.calories) ||
-        !Number.isFinite(row.protein) ||
-        !Number.isFinite(row.fat) ||
-        !Number.isFinite(row.carbs) ||
-        ((row.calories || 0) === 0 && (row.protein || 0) === 0 && (row.fat || 0) === 0 && (row.carbs || 0) === 0)
-      );
-
-    if (invalidRows.length > 0) {
-      console.warn('[recipesService] recompute_recipe_totals produced zero/invalid nutrients for foods:', {
-        recipeId,
-        invalidRows,
-      });
-    }
-  }
-
-  private isValidUUID(id: string): boolean {
-    return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
   }
 
   private async getSessionUserId(userId?: string): Promise<string> {
@@ -253,32 +222,12 @@ class RecipesService {
     return data.user.id;
   }
 
-  private async assertNoRecipeConflict(recipeId: string, expectedUpdatedAt?: string): Promise<void> {
-    if (!expectedUpdatedAt) {
-      return;
-    }
-    if (!supabase) {
-      throw new Error('Supabase не инициализирован');
-    }
-    const { data, error } = await supabase
-      .from('recipes')
-      .select('updated_at')
-      .eq('id', recipeId)
-      .single();
-    if (error) {
-      throw error;
-    }
-    const currentUpdatedAt = data?.updated_at;
-    if (currentUpdatedAt && currentUpdatedAt !== expectedUpdatedAt) {
-      throw new Error('[recipesService] Conflict detected: recipe was updated');
-    }
-  }
-
   private mapRowToRecipe(row: any): Recipe {
     return {
       id: row.id,
       name: row.name,
       image: row.image ?? null,
+      cookedYieldGrams: Number(row.yield_g) > 0 ? Number(row.yield_g) : null,
       totalCalories: Number(row.total_calories) || 0,
       totalProteins: Number(row.protein) || 0,
       totalFats: Number(row.fat) || 0,
@@ -307,22 +256,6 @@ class RecipesService {
       throw new Error('[recipesService] Recipe nutrition exceeds numeric range');
     }
     return totals ?? { calories: 0, proteins: 0, fats: 0, carbs: 0 };
-  }
-
-  private async cleanupCreatedRecipe(recipeId: string, userId: string): Promise<void> {
-    if (!supabase || !this.isValidUUID(recipeId)) {
-      return;
-    }
-
-    const { error } = await supabase
-      .from('recipes')
-      .delete()
-      .eq('id', recipeId)
-      .eq('user_id', userId);
-
-    if (error) {
-      console.error('[recipesService] Failed to clean up recipe after save failure:', error);
-    }
   }
 
   async getAllRecipes(userId: string): Promise<Recipe[]> {
@@ -460,122 +393,38 @@ class RecipesService {
     }
   }
 
-  async saveRecipe(recipe: Recipe): Promise<Recipe> {
-    if (!supabase) {
-      throw new Error('Supabase не инициализирован');
-    }
-    if (!recipe.userId) {
-      throw new Error('[recipesService] Missing userId');
-    }
-    if (!recipe.name || recipe.name.trim().length === 0) {
-      throw new Error('[recipesService] Missing recipe name');
-    }
-
+  private async saveNewRecipe(recipe: Recipe): Promise<Recipe> {
+    if (!supabase || !recipe.userId) throw new Error('recipe_auth_required');
     const sessionUserId = await this.getSessionUserId(recipe.userId);
-    const enrichedIngredients = await prepareRecipeIngredients(recipe.ingredients, sessionUserId);
-    const totals = this.calcTotals(enrichedIngredients);
+    const ingredients = await prepareRecipeIngredients(recipe.ingredients, sessionUserId);
+    const args = { p_name: recipe.name.trim(), p_ingredients: ingredients };
+    const attempt = await beginPersonalRecipeAttempt(sessionUserId, 'recipe', args);
+    await this.getSessionUserId(sessionUserId);
 
-    const payload: any = {
-      user_id: sessionUserId,
-      name: recipe.name,
-      ingredients: enrichedIngredients,
-      total_calories: totals.calories,
-      protein: totals.proteins,
-      fat: totals.fats,
-      carbs: totals.carbs,
-      updated_at: new Date().toISOString(),
-    };
+    const { data, error } = await supabase.rpc('save_personal_recipe_v1', { p_attempt_id: attempt.id, ...args });
+    if (error) throw error;
+    if (!data?.id || data.user_id !== sessionUserId) throw new Error('recipe_save_unconfirmed');
+    await this.getSessionUserId(sessionUserId);
+    attempt.complete();
+    const saved = this.mapRowToRecipe(data);
 
-    let saved: Recipe;
-    let createdNewRecipe = false;
-
-    if (recipe.id && this.isValidUUID(recipe.id)) {
-      await this.assertNoRecipeConflict(recipe.id, recipe.updatedAt);
-      const { data, error } = await supabase
-        .from('recipes')
-        .upsert({ id: recipe.id, ...payload }, { onConflict: 'id' })
-        .select('*')
-        .single();
-
-      if (error) {
-        throw error;
-      }
-      saved = this.mapRowToRecipe(data);
-    } else {
-      const { data, error } = await supabase
-        .from('recipes')
-        .insert(payload)
-        .select('*')
-        .single();
-
-      if (error) {
-        throw error;
-      }
-      saved = this.mapRowToRecipe(data);
-      createdNewRecipe = true;
-    }
-
-    const ingredientRows = enrichedIngredients.map((ingredient) => ({
-      recipe_id: saved.id,
-      food_id: ingredient.canonical_food_id as string,
-      amount_g: Number(ingredient.grams) || 0,
-    }));
-
-    try {
-      const { error: deleteIngredientsError } = await supabase
-        .from('recipe_ingredients')
-        .delete()
-        .eq('recipe_id', saved.id);
-      if (deleteIngredientsError) {
-        throw deleteIngredientsError;
-      }
-
-      if (ingredientRows.length > 0) {
-        const { error: insertIngredientsError } = await supabase
-          .from('recipe_ingredients')
-          .insert(ingredientRows);
-        if (insertIngredientsError) {
-          throw insertIngredientsError;
-        }
-      }
-
-    } catch (error) {
-      if (createdNewRecipe) {
-        await this.cleanupCreatedRecipe(saved.id, sessionUserId);
-      }
-      throw error;
-    }
-
-    const { data: refreshedRecipe, error: refreshError } = await supabase
-      .from('recipes')
-      .select('*')
-      .eq('id', saved.id)
-      .eq('user_id', sessionUserId)
-      .single();
-    if (!refreshError && refreshedRecipe) {
-      saved = this.mapRowToRecipe(refreshedRecipe);
-    }
-
-    if ((saved.totalCalories ?? 0) === 0 && ingredientRows.length > 0) {
-      await this.logZeroTotalsDiagnostics(saved.id);
-    }
-
-    void trackEvent({
-      name: 'save_recipe',
-      userId: sessionUserId,
-      metadata: {
-        recipe_id: saved.id,
-        source: saved.source || 'manual',
-      },
-    });
-
-    try {
-      await aiMealPlansService.markMealPlansOutdated(sessionUserId);
-    } catch (error) {
-      console.error('[recipesService] Error marking AI meal plans outdated:', error);
-    }
-
+    void trackEvent({ name: 'save_recipe', userId: sessionUserId,
+      metadata: { recipe_id: saved.id, source: recipe.source ?? 'manual' } });
+    void aiMealPlansService.markMealPlansOutdated(sessionUserId).catch(error =>
+      console.warn('[recipesService] Could not mark meal plans outdated after save:', error));
     return saved;
+  }
+
+  async saveCookedYield(recipe: Recipe, grams: number | null): Promise<Recipe> {
+    if (!supabase || !recipe.userId) throw new Error('recipe_auth_required');
+    const owner = await this.getSessionUserId(recipe.userId);
+    const { data, error } = await supabase.rpc('set_personal_recipe_yield_v1', {
+      p_recipe_id: recipe.id, p_expected_updated_at: recipe.updatedAt, p_yield_g: grams,
+    });
+    if (error) throw error;
+    if (data?.id !== recipe.id || data.user_id !== owner) throw new Error('recipe_save_unconfirmed');
+    await this.getSessionUserId(owner);
+    return this.mapRowToRecipe(data);
   }
 
   async createRecipeFromMeal(data: {
@@ -590,6 +439,8 @@ class RecipesService {
       };
       weight: number;
       calories: number;
+      displayAmount?: number;
+      displayUnit?: string;
       protein: number;
       fat: number;
       carbs: number;
@@ -599,8 +450,8 @@ class RecipesService {
     const ingredients = data.mealEntries.map((entry) => ({
       name: entry.food.name,
       canonical_food_id: entry.food.canonical_food_id ?? null,
-      quantity: entry.weight,
-      unit: 'г',
+      quantity: entry.displayAmount ?? entry.weight,
+      unit: entry.displayUnit ?? 'г',
       grams: entry.weight,
       calories: entry.calories,
       proteins: entry.protein,
@@ -626,7 +477,7 @@ class RecipesService {
       updatedAt: new Date().toISOString(),
     };
 
-    const savedRecipe = await this.saveRecipe(recipe);
+    const savedRecipe = await this.saveNewRecipe(recipe);
     if (data.note?.trim()) {
       try {
         await recipeNotesService.saveNote(data.userId, savedRecipe.id, data.note);
@@ -675,7 +526,7 @@ class RecipesService {
       updatedAt: new Date().toISOString(),
     };
 
-    return this.saveRecipe(recipe);
+    return this.saveNewRecipe(recipe);
   }
 
   async deleteRecipe(recipeId: string, userId: string): Promise<void> {
@@ -721,11 +572,10 @@ class RecipesService {
       .select('*')
       .eq('id', recipeId)
       .eq('user_id', sessionUserId)
-      .single();
+      .maybeSingle();
 
-    if (error) {
-      return null;
-    }
+    if (error) throw error;
+    if (!data) return null;
 
     const recipe = this.mapRowToRecipe(data);
     const graph = await this.loadIngredientsFromGraph([recipe.id]);

@@ -12,6 +12,7 @@ import { recipeDiaryService } from '../services/recipeDiaryService';
 import { getLocalDayKey } from '../utils/dayKey';
 import { runCombinedRecipeSave } from '../utils/recipeCombinedSave';
 import { RecipeImageError, recipeImagesService } from '../services/recipeImagesService';
+import { clearMatchingRecipeAnalyzerDraft, readRecipeAnalyzerDraft, writeRecipeAnalyzerDraft } from '../utils/recipeAnalyzerDraft';
 import { createAuthRequestGuard } from '../utils/authRequestGuard';
 import {
   analyzerCaptureErrorMessage, recipeAnalyzerCaptureEnabled, saveRecipeAnalyzerCapture,
@@ -22,6 +23,11 @@ const placeholderIngredients =
   'Пример: 250 г говядина постная, 1–2 морковки, 1 луковица, 2 дольки чеснока, полтора литра молока, 400 г картофеля';
 
 const RecipeAnalyzer = () => {
+  const { user } = useAuth();
+  return <RecipeAnalyzerScreen key={user?.id ?? 'guest'} />;
+};
+
+const RecipeAnalyzerScreen = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { user } = useAuth();
@@ -41,8 +47,9 @@ const RecipeAnalyzer = () => {
     const guard = analysisRequests.current;
     guard.invalidate();
     setAnalysisResult({ userId: user?.id, items: [] });
-    setName('');
-    setIngredientsText('');
+    const draft = user?.id ? readRecipeAnalyzerDraft(user.id) : { name: '', ingredients: '' };
+    setName(draft.name);
+    setIngredientsText(draft.ingredients);
     setRecipeImage(null);
     setIsSaveOpen(false);
     setIsSaveRecipeModalOpen(false);
@@ -51,6 +58,9 @@ const RecipeAnalyzer = () => {
     return () => guard.invalidate();
   }, [user?.id]);
 
+  const clearSavedDraft = () => {
+    if (user?.id) clearMatchingRecipeAnalyzerDraft(user.id, { name, ingredients: ingredientsText });
+  };
   const totals = calcTotals(items);
   const per100 = useMemo(
     () => ({
@@ -182,6 +192,7 @@ const RecipeAnalyzer = () => {
 
   const handleCapture = async (input: AnalyzerCapture) => {
     const saved = await saveRecipeAnalyzerCapture(input);
+    clearSavedDraft();
     if (!saved.recipeId || !recipeImage) return null;
     try {
       return (await recipeImagesService.saveImage(input.userId, saved.recipeId, recipeImage)).warning ?? null;
@@ -260,6 +271,7 @@ const RecipeAnalyzer = () => {
         }
       }
 
+      clearSavedDraft();
       setIsSaveRecipeModalOpen(false);
       setSaveMode(null);
       alert(photoWarning || 'Рецепт сохранен в "Мои рецепты"');
@@ -332,6 +344,7 @@ const RecipeAnalyzer = () => {
     setSaveMode(null);
 
     if (result.recipe.status === 'fulfilled' && result.diary.status === 'fulfilled') {
+      clearSavedDraft();
       alert(photoWarning || 'Рецепт сохранён в "Мои рецепты" и добавлен в дневник');
       return;
     }
@@ -357,6 +370,7 @@ const RecipeAnalyzer = () => {
   };
 
   const handleSaved = () => {
+    clearSavedDraft();
     // После сохранения уходим в дневник на выбранную дату
     navigate('/nutrition', { state: { selectedDate } });
   };
@@ -376,7 +390,11 @@ const RecipeAnalyzer = () => {
           <label className="text-xs text-gray-700">Название рецепта</label>
           <input
             value={name}
-            onChange={(e) => setName(e.target.value)}
+            maxLength={200}
+            onChange={(e) => {
+              setName(e.target.value);
+              if (user?.id) writeRecipeAnalyzerDraft(user.id, { name: e.target.value, ingredients: ingredientsText });
+            }}
             placeholder="Введите название рецепта"
             className="w-full h-12 rounded-[12px] border border-gray-400 px-3 text-sm"
           />
@@ -386,10 +404,12 @@ const RecipeAnalyzer = () => {
           <label className="text-xs text-gray-700">Ингредиенты рецепта</label>
           <textarea
             value={ingredientsText}
+            maxLength={30000}
             onChange={(e) => {
               analysisRequests.current.invalidate();
               setAnalysisResult({ userId: user?.id, items: [] });
               setIngredientsText(e.target.value);
+              if (user?.id) writeRecipeAnalyzerDraft(user.id, { name, ingredients: e.target.value });
             }}
             placeholder={placeholderIngredients}
             className="w-full min-h-[110px] rounded-[12px] border border-gray-400 px-3 py-2 text-sm"

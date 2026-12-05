@@ -1,11 +1,11 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { X } from 'lucide-react';
 import { getLocalDayKey } from '../utils/dayKey';
 
 interface MealTypeSelectorModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSelect: (mealType: 'breakfast' | 'lunch' | 'dinner' | 'snack', date: string) => void;
+  onSelect: (mealType: 'breakfast' | 'lunch' | 'dinner' | 'snack', date: string) => void | Promise<void>;
   defaultDate?: string;
 }
 
@@ -20,16 +20,27 @@ const MealTypeSelectorModal = ({ isOpen, onClose, onSelect, defaultDate }: MealT
   const [selectedMealType, setSelectedMealType] = useState<'breakfast' | 'lunch' | 'dinner' | 'snack'>('breakfast');
   const [selectedDate, setSelectedDate] = useState(defaultDate || getLocalDayKey());
 
+  const [saving, setSaving] = useState(false);
+  const lock = useRef(false);
+  const closeIfIdle = () => { if (!lock.current) onClose(); };
   if (!isOpen) return null;
 
-  const handleConfirm = () => {
-    onSelect(selectedMealType, selectedDate);
+  const handleConfirm = async () => {
+    if (lock.current || !selectedDate) return;
+    lock.current = true;
+    setSaving(true);
+    try {
+      await onSelect(selectedMealType, selectedDate);
+    } finally {
+      lock.current = false;
+      setSaving(false);
+    }
   };
 
   return (
     <div
       className="fixed inset-0 z-50 flex items-end justify-center bg-black bg-opacity-50 animate-fade-in"
-      onClick={onClose}
+      onClick={closeIfIdle}
     >
       <div
         className="w-full max-w-md bg-white dark:bg-gray-900 rounded-t-3xl shadow-2xl p-5 space-y-4 animate-slide-up"
@@ -39,7 +50,7 @@ const MealTypeSelectorModal = ({ isOpen, onClose, onSelect, defaultDate }: MealT
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-semibold text-gray-900 dark:text-white">Выберите прием пищи</h3>
           <button
-            onClick={onClose}
+            onClick={closeIfIdle}
             className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
             aria-label="Закрыть"
           >
@@ -52,6 +63,7 @@ const MealTypeSelectorModal = ({ isOpen, onClose, onSelect, defaultDate }: MealT
           <label className="text-xs text-gray-600 dark:text-gray-400">Дата</label>
           <input
             type="date"
+            disabled={saving}
             value={selectedDate}
             onChange={(e) => setSelectedDate(e.target.value)}
             className="w-full h-12 rounded-xl border border-gray-300 dark:border-gray-700 px-3 text-sm text-gray-900 dark:text-white bg-white dark:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-green-500"
@@ -63,6 +75,7 @@ const MealTypeSelectorModal = ({ isOpen, onClose, onSelect, defaultDate }: MealT
           {(['breakfast', 'lunch', 'dinner', 'snack'] as const).map((mealType) => (
             <button
               key={mealType}
+              disabled={saving}
               onClick={() => setSelectedMealType(mealType)}
               className={`py-3 rounded-xl border-2 text-center text-sm font-semibold transition-colors ${
                 selectedMealType === mealType
@@ -78,9 +91,10 @@ const MealTypeSelectorModal = ({ isOpen, onClose, onSelect, defaultDate }: MealT
         {/* Confirm Button */}
         <button
           onClick={handleConfirm}
+          disabled={saving || !selectedDate}
           className="w-full py-3 rounded-xl bg-black text-white text-sm font-semibold hover:bg-gray-800 transition-colors"
         >
-          ДОБАВИТЬ В МЕНЮ
+          {saving ? 'СОХРАНЯЕМ…' : 'ДОБАВИТЬ В МЕНЮ'}
         </button>
       </div>
     </div>

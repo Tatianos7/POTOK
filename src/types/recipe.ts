@@ -3,6 +3,7 @@ export interface Recipe {
   name: string;
   image?: string | null;
   // Для рецептов из анализатора - общие калории (не на 100г)
+  cookedYieldGrams?: number | null;
   totalCalories?: number;
   totalProteins?: number;
   totalFats?: number;

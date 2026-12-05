@@ -92,8 +92,8 @@ test('recipe cards render only resolved image URLs, never raw storage paths', ()
 
 test('RecipeDetails does not render raw recipe image storage path if signing fails', () => {
   const source = readFileSync(resolve(currentDir, '../../pages/RecipeDetails.tsx'), 'utf8');
-  const loadRecipeStart = source.indexOf('const loadRecipe = async () =>');
-  const macrosStart = source.indexOf('// Вычисляем КБЖУ', loadRecipeStart);
+  const loadRecipeStart = source.indexOf('void recipesService.getRecipeById(');
+  const macrosStart = source.indexOf('const weightGrams', loadRecipeStart);
   const loadRecipeSource = source.slice(loadRecipeStart, macrosStart);
 
   assert.notEqual(loadRecipeStart, -1);

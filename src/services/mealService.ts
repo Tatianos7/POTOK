@@ -775,6 +775,10 @@ class MealService {
     }
   }
 
+  acceptSavedRecipePortion(owner: string, date: string, mealType: MealType, record: DiaryEntryRecord): void {
+    this.reconcileLocalDiaryEntry(owner, date, mealType, record.idempotency_key ?? '', record);
+  }
+
   // Get meals for a specific date (with Supabase integration and localStorage fallback)
   async getMealsForDate(userId: string, date: string): Promise<DailyMeals> {
     // Приоритет: localStorage для мгновенного UI
