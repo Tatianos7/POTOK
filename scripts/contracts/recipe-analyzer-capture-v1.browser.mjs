@@ -27,6 +27,8 @@ const qaFoods = [
         {id:'00000000-9000-4000-8000-100000000037',name:'Майонез Домашний (готовый)',calories:568,protein:5.3,fat:58.7,carbs:4.5},
         {id:'00000000-9000-4000-8000-100000000038',name:'Говядина средней жирности',calories:275,protein:25,fat:20,carbs:0},
         {id:'00000000-9000-4000-8000-100000000039',name:'Масло растительное рафинированное',calories:899,protein:0,fat:99.9,carbs:0},
+        {id:'00000000-9000-4000-8000-100000000040',name:'Фасоль белая консервированная',calories:91,protein:6.7,fat:0,carbs:16},
+        {id:'00000000-9000-4000-8000-100000000041',name:'Лук репчатый',calories:41,protein:1.4,fat:0.2,carbs:8.2},
       ].map(f=>({...f,canonical_food_id:f.id,source:'core',normalized_name:f.name.toLowerCase().replace(/[^a-z0-9а-яё]+/giu,' ').trim(),is_searchable:true,needs_review:false}));
 const session=installGoalWeightFixture.toString().replace('0bdf0804-0bdf-4080-a0bf-08040bdf0804',owner);
 try {
@@ -181,6 +183,22 @@ try {
   assert.match(savedScreenshot.ingredients[0].name,/средней жирности/);
   const savedScreenshotDiary=(await db.query("select calories,fiber from public.food_diary_entries where product_name='Кулинарные меры QA'")).rows[0];
   assert.deepEqual(savedScreenshotDiary,{calories:'1066.69',fiber:null});
+  await go('/nutrition/recipe-analyzer',{selectedDate:day,mealType:'lunch'});
+  await page.getByPlaceholder('Введите название рецепта').fill('Фасоль и лук QA');
+  await analyze('250 г говядины, 2 шт куриных яиц, 1 столовая ложка майонеза, банка фасоли, 1 головка лука.');
+  await page.getByLabel('Итог рецепта').getByText(/1\s?187,82 ккал/u).waitFor();
+  assert.match(await page.getByTestId('recipe-ingredient-quantity-3').innerText(),/без заливки/);
+  assert.match(await page.getByTestId('recipe-ingredient-quantity-4').innerText(),/головка/);
+  await page.getByRole('button',{name:'СОХРАНИТЬ В МОИ РЕЦЕПТЫ И В ДНЕВНИК',exact:true}).click();
+  await page.getByRole('button',{name:'СОХРАНИТЬ',exact:true}).click();
+  await page.locator('input[type=number]').fill('724');
+  await page.getByRole('button',{name:'СОХРАНИТЬ',exact:true}).click();
+  await page.getByLabel('Итого за день').waitFor();
+  const savedPack=(await db.query("select ingredients from public.recipes where name='Фасоль и лук QA'")).rows[0];
+  assert.deepEqual(savedPack.ingredients.slice(-2).map(i=>[i.grams,i.display_unit]),[[240,'банка'],[110,'головка']]);
+  assert.match(savedPack.ingredients.at(-2).name,/консервированная/);
+  const savedPackDiary=(await db.query("select calories from public.food_diary_entries where product_name='Фасоль и лук QA'")).rows[0];
+  assert.equal(savedPackDiary.calories,'1187.82');
   assert.deepEqual(errors,[]);
   console.log('PASS mobile Chromium: combined save, lost reply replay, exact diary and progress, '+(pages?'standard Pages account recipe copy':'mixed copy'));
 } finally { await browser.close(); await db.close(); }

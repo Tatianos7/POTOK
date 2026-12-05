@@ -472,3 +472,15 @@ test('common culinary measures use the product rule and explicit package sizes o
   assert.match(parseRecipeText('1 пачка творога')[0].unitConversionWarning??'',/нет правила/);
   assert.match(parseRecipeText('100 г муки (200 г)')[0].unitConversionWarning??'',/не противоречить/);
 });
+
+test('interprets a generic can as canned beans and a head of onion as a bulb, without guessing other packs', () => {
+  const values = parseRecipeText('банка фасоли, 1 головка лука, 2 банки фасоли по 210 г, банка фасоли в томате, 2 головки неизвестного продукта');
+  assert.deepEqual(values.slice(0,3).map(v=>[v.name,v.quantity_g,v.displayUnit,v.weightIsEstimate]), [
+    ['фасоль белая консервированная',240,'банка',true],
+    ['лук репчатый',110,'головка',true],
+    ['фасоль белая консервированная',420,'банки',false],
+  ]);
+  assert.match(values[0].assumedMeasure ?? '', /без заливки/);
+  assert.equal(values[2].assumedMeasure,undefined);
+  assert.ok(values.slice(3).every(v=>v.quantity_g===0&&v.unitConversionWarning));
+});
