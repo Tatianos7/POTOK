@@ -422,11 +422,11 @@ test('screenshot input yields five separate rows with honest quantities and no i
   const input = '250 г. Говядины, 1 ложка майонеза, 2 шт куриных яйца, 1 морковь. 15 мл масла растительного';
   const parsed = parseRecipeText(input);
   assert.deepEqual(parsed.map(i => [i.name,i.amountText,i.quantity_g]), [
-    ['говядина','250 г',250], ['майонез','1 ложка',0], ['яйцо куриное','2 шт',110],
+    ['говядина','250 г',250], ['майонез','1 ложка',14], ['яйцо куриное','2 шт',110],
     ['морковь','1 шт',60], ['масло растительное','15 мл',13.5],
   ]);
-  assert.match(parsed[1].unitConversionWarning ?? '', /чайная или столовая/);
-  assert.deepEqual(parsed.filter(i => i.weightIsEstimate).map(i => i.name), ['яйцо куриное','морковь','масло растительное']);
+  assert.equal(parsed[1].assumedMeasure,'столовая ложка без горки');
+  assert.deepEqual(parsed.filter(i => i.weightIsEstimate).map(i => i.name), ['майонез','яйцо куриное','морковь','масло растительное']);
 });
 
 test('decimal commas, fractions, teaspoon punctuation, name-first after full stops and qualified names', () => {
@@ -435,7 +435,7 @@ test('decimal commas, fractions, teaspoon punctuation, name-first after full sto
     ['масло оливковое','1,5 ч. л.',6.75], ['творог 5%','200 г',200],
     ['вода','0,5 л',500], ['масло подсолнечное','½ ст.л.',6.75], ['Морковь','100 г',100],
   ]);
-  for (const bad of ['150 мл молока','1 ч. л. соли','2 шт лука порея','-10 г говядины','1/0 г соли','2 г яблоко 3 г банан']) {
+  for (const bad of ['150 мл домашнего соуса','1 ч. л. неизвестного соуса','2 шт лука порея','-10 г говядины','1/0 г соли','2 г яблоко 3 г банан']) {
     assert.ok(parseRecipeText(bad)[0].unitConversionWarning, bad);
     assert.equal(parseRecipeText(bad)[0].quantity_g,0,bad);
   }
@@ -460,4 +460,15 @@ test('zero-macro catalog placeholders are not accepted while legitimate zero wat
     assert.equal(rows[2].calories,187*0.4);
     assert.equal(calcTotals(rows).total.weight,140);
   } finally { foodService.search=old; }
+});
+
+test('common culinary measures use the product rule and explicit package sizes override defaults', () => {
+  const values = parseRecipeText('1 чашка муки; полстакана муки; щепотка соли; 3 веточки укропа; 1 пучок петрушки; 2 горсти миндаля; 2 ломтика хлеба пшеничного; 2 порции яйца; 2 банки томатов (по 400 г); 1 пачка творога (180 г); 2 бутылки молока (по 250 мл); 1 десертная ложка майонеза');
+  assert.deepEqual(values.map(x => x.quantity_g),[120,62.5,0.38,0.6,56.7,60,50,110,800,180,515,9.33]);
+  assert.equal(values[8].measuredMass,true);
+  assert.equal(values[8].weightIsEstimate,false);
+  assert.equal(values[10].weightIsEstimate,true);
+  assert.equal(values.every(x=>!x.unitConversionWarning),true);
+  assert.match(parseRecipeText('1 пачка творога')[0].unitConversionWarning??'',/нет правила/);
+  assert.match(parseRecipeText('100 г муки (200 г)')[0].unitConversionWarning??'',/не противоречить/);
 });

@@ -49,17 +49,17 @@ const TEST_CASES: TestCase[] = [
   },
   {
     input: '2 ст.л. муки',
-    expected: { name: 'муки', amount: 2, unit: 'tbsp', amountText: '2 ст.л.' },
+    expected: { name: 'мука', amount: 2, unit: 'tbsp', amountText: '2 ст.л.' },
     description: 'Столовая ложка',
   },
   {
     input: '1 л молока',
-    expected: { name: 'молока', amount: 1000, unit: 'l', amountText: '1 л' },
+    expected: { name: 'молоко', amount: 1000, unit: 'l', amountText: '1 л' },
     description: 'Литры перед названием',
   },
   {
     input: 'молока 1 л',
-    expected: { name: 'молока', amount: 1000, unit: 'l', amountText: '1 л' },
+    expected: { name: 'молоко', amount: 1000, unit: 'l', amountText: '1 л' },
     description: 'Литры после названия',
   },
   {

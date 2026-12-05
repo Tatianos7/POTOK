@@ -110,7 +110,7 @@ const RecipeAnalyzer = () => {
 
   const buildAnalyzerIngredients = () =>
     items.map((item) => ({
-      name: item.name,
+      name: item.usedCatalogDefault ? (item.resolved_food_name ?? item.name) : item.name,
       canonical_food_id: item.canonical_food_id ?? null,
       resolution_status: item.resolution_status,
       quantity: item.originalAmount ?? item.quantity ?? item.amount ?? 0,

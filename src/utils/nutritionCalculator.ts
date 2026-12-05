@@ -9,6 +9,7 @@ export interface CalculatedIngredient extends ParsedRecipeIngredient {
   resolution_status?: 'resolved' | 'ambiguous' | 'unresolved';
   resolution_reason?: 'catalog_match' | 'catalog_unmatched' | 'demo_match_only' | 'unit_conversion_missing' | 'catalog_ambiguous' | 'catalog_unavailable' | 'invalid_nutrition';
   resolved_food_name?: string | null;
+  usedCatalogDefault?: boolean;
   candidate_food_names?: string[];
   warning?: string | null;
 }
