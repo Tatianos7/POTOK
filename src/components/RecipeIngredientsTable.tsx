@@ -35,7 +35,7 @@ const RecipeIngredientsTable: React.FC<Props> = ({ items }) => {
               )}
               {i.resolution_status === 'resolved' && i.resolved_food_name && i.resolved_food_name !== i.name && (
                 <div className="mt-0.5 text-[10px] leading-snug text-gray-500">
-                  {i.resolved_food_name}
+                  {i.usedCatalogDefault ? 'Для расчёта: ' : ''}{i.resolved_food_name}
                 </div>
               )}
             </div>
@@ -47,9 +47,10 @@ const RecipeIngredientsTable: React.FC<Props> = ({ items }) => {
               data-grams-equivalent={i.quantity_g ?? i.gramsEquivalent ?? i.amountGrams}
             >
               {formatIngredientQuantity(i)}
-              {i.resolution_status === 'resolved' && i.weightIsEstimate && (
+              {i.resolution_status === 'resolved' && (i.weightIsEstimate || i.measuredMass || i.assumedMeasure) && (
                 <div className="mt-1 text-[10px] text-gray-500">
-                  вес оценён: ≈ {i.quantity_g.toLocaleString('ru-RU', { maximumFractionDigits: 2 })} г
+                  {i.assumedMeasure && <div>{i.assumedMeasure}</div>}
+                  {i.weightIsEstimate ? '≈ ' : ''}{i.quantity_g.toLocaleString('ru-RU', { maximumFractionDigits: 2 })} г для расчёта
                 </div>
               )}
             </div>

@@ -1,4 +1,5 @@
 import { pieceWeights, productSpecificUnitConversions } from '../data/unitConversions';
+import { culinaryReferenceFor } from '../data/culinaryMeasureRules';
 
 export type NormalizedUnit =
   | 'g'
@@ -13,6 +14,24 @@ export type NormalizedUnit =
   | 'clove'
   | 'slice'
   | 'cup'
+  | 'glass'
+  | 'dessertspoon'
+  | 'mg'
+  | 'dl'
+  | 'oz'
+  | 'fl_oz'
+  | 'lb'
+  | 'portion'
+  | 'handful'
+  | 'sprig'
+  | 'bunch'
+  | 'package'
+  | 'can'
+  | 'jar'
+  | 'bottle'
+  | 'drop'
+  | 'scoop'
+  | 'shot'
   | null;
 
 export interface ParsedRecipeIngredient {
@@ -31,6 +50,8 @@ export interface ParsedRecipeIngredient {
   displayUnit: string | null;
   unitConversionWarning?: string | null;
   weightIsEstimate?: boolean;
+  assumedMeasure?: string;
+  measuredMass?: boolean;
 }
 
 const DECIMAL = String.raw`\d+(?:[.,]\d+)?`;
@@ -65,45 +86,64 @@ interface UnknownUnitMatch {
 }
 
 const UNIT_DEFINITIONS: UnitDefinition[] = [
+  { norm:'mg', display:'мг', variants:['мг','миллиграмм','миллиграмма','миллиграммов'], calculation:'mass', baseFactor:0.001 },
+  { norm:'oz', display:'унция', variants:['унция','унции','унций','oz'], calculation:'mass', baseFactor:28.349523125 },
+  { norm:'lb', display:'фунт', variants:['фунт','фунта','фунтов','lb','lbs'], calculation:'mass', baseFactor:453.59237 },
+  { norm:'dl', display:'дл', variants:['дл','децилитр','децилитра','децилитров'], calculation:'volume', baseFactor:100 },
+  { norm:'fl_oz', display:'жидкая унция США', variants:['жидкая унция','жидкие унции','жидких унций','fl oz','fl. oz.'], calculation:'volume', baseFactor:29.5735295625 },
+  { norm:'dessertspoon', display:'десертная ложка', variants:['десертная ложка','десертные ложки','десертных ложек','дес. л.','дес.л.'], calculation:'product-rule', baseFactor:1 },
+  { norm:'glass', display:'стакан', variants:['стакан','стакана','стаканов'], calculation:'product-rule', baseFactor:1 },
+  { norm:'portion', display:'порция', variants:['порция','порции','порций','порц.','порц'], calculation:'product-rule', baseFactor:1 },
+  { norm:'handful', display:'горсть', variants:['горсть','горсти','горстей'], calculation:'product-rule', baseFactor:1 },
+  { norm:'sprig', display:'веточка', variants:['веточка','веточки','веточек','ветка','ветки','веток'], calculation:'product-rule', baseFactor:1 },
+  { norm:'bunch', display:'пучок', variants:['пучок','пучка','пучков','пучки'], calculation:'product-rule', baseFactor:1 },
+  { norm:'package', display:'упаковка', variants:['упаковка','упаковки','упаковок','пачка','пачки','пачек','пакет','пакета','пакетов','пакетик','пакетика','пакетиков','саше','брикет','брикета','брикетов'], calculation:'product-rule', baseFactor:1 },
+  { norm:'can', display:'банка', variants:['банка','банки','банок','баночка','баночки','баночек'], calculation:'product-rule', baseFactor:1 },
+  { norm:'jar', display:'бутыль', variants:['бутыль','бутыли','бутылей'], calculation:'product-rule', baseFactor:1 },
+  { norm:'bottle', display:'бутылка', variants:['бутылка','бутылки','бутылок'], calculation:'product-rule', baseFactor:1 },
+  { norm:'drop', display:'капля', variants:['капля','капли','капель'], calculation:'product-rule', baseFactor:1 },
+  { norm:'scoop', display:'мерная ложка', variants:['мерная ложка','мерные ложки','мерных ложек','скуп','скупа','скупов'], calculation:'product-rule', baseFactor:1 },
+  { norm:'shot', display:'рюмка', variants:['рюмка','рюмки','рюмок','стопка','стопки','стопок'], calculation:'product-rule', baseFactor:1 },
+
   {
     norm: 'tbsp',
     display: 'столовая ложка',
-    variants: ['ст.л.', 'ст.л', 'ст. л.', 'ст. л', 'ст л', 'столовая ложка', 'столовую ложку', 'столовые ложки', 'столовых ложек', 'ст ложка'],
+    variants: ['tbsp', 'ст.л.', 'ст.л', 'ст. л.', 'ст. л', 'ст л', 'столовая ложка', 'столовую ложку', 'столовые ложки', 'столовых ложек', 'ст ложка'],
     calculation: 'product-rule',
     baseFactor: 1,
   },
   {
     norm: 'tsp',
     display: 'чайная ложка',
-    variants: ['ч.л.', 'ч.л', 'ч. л.', 'ч. л', 'ч л', 'чайная ложка', 'чайную ложку', 'чайные ложки', 'чайных ложек', 'чайн. ложка'],
+    variants: ['tsp', 'ч.л.', 'ч.л', 'ч. л.', 'ч. л', 'ч л', 'чайная ложка', 'чайную ложку', 'чайные ложки', 'чайных ложек', 'чайн. ложка'],
     calculation: 'product-rule',
     baseFactor: 1,
   },
   {
     norm: 'kg',
     display: 'кг',
-    variants: ['кг', 'килограмм', 'килограмма', 'килограммов'],
+    variants: ['kg', 'кг', 'килограмм', 'килограмма', 'килограммов'],
     calculation: 'mass',
     baseFactor: 1000,
   },
   {
     norm: 'g',
     display: 'г',
-    variants: ['г', 'г.', 'гр', 'гр.', 'грамм', 'грамма', 'граммов'],
+    variants: ['g', 'г', 'г.', 'гр', 'гр.', 'грамм', 'грамма', 'граммов'],
     calculation: 'mass',
     baseFactor: 1,
   },
   {
     norm: 'ml',
     display: 'мл',
-    variants: ['мл', 'мл.', 'миллилитр', 'миллилитра', 'миллилитров'],
+    variants: ['ml', 'мл', 'мл.', 'миллилитр', 'миллилитра', 'миллилитров'],
     calculation: 'volume',
     baseFactor: 1,
   },
   {
     norm: 'l',
     display: 'л',
-    variants: ['л', 'л.', 'литр', 'литра', 'литров'],
+    variants: ['l', 'л', 'л.', 'литр', 'литра', 'литров'],
     calculation: 'volume',
     baseFactor: 1000,
   },
@@ -124,7 +164,7 @@ const UNIT_DEFINITIONS: UnitDefinition[] = [
   {
     norm: 'pinch',
     display: 'щепотка',
-    variants: ['щепотка', 'щепотки', 'щепоток'],
+    variants: ['щепотка', 'щепотки', 'щепоток', 'щепоть', 'щепоти'],
     calculation: 'product-rule',
     baseFactor: 1,
   },
@@ -144,8 +184,8 @@ const UNIT_DEFINITIONS: UnitDefinition[] = [
   },
   {
     norm: 'cup',
-    display: 'стакан',
-    variants: ['стакан', 'стакана', 'стаканов'],
+    display: 'чашка',
+    variants: ['чашка', 'чашки', 'чашек', 'cup', 'cups'],
     calculation: 'product-rule',
     baseFactor: 1,
   },
@@ -220,7 +260,7 @@ function findUnknownUnitAfterNumber(text: string, numberEnd: number): UnknownUni
 }
 
 function normalizeProductName(name: string): string {
-  let normalized = compact(name.replace(/^[\s.,;:–—-]+|[\s.,;:–—-]+$/gu, ''));
+  let normalized = compact(name.replace(/\s+без горки(?=\s|$)/giu, ' ').replace(/^[\s.,;:–—-]+|[\s.,;:–—-]+$/gu, ''));
 
   const replacements: Array<[RegExp, string]> = [
     [/чеснока$/iu, 'чеснок'],
@@ -229,6 +269,22 @@ function normalizeProductName(name: string): string {
     [/^майонеза(?=\s|$)/iu, 'майонез'],
     [/^воды$/iu, 'вода'],
     [/^творога(?=\s|$)/iu, 'творог'],
+    [/^муки пшеничной$/iu, 'мука пшеничная'],
+    [/^муки$/iu, 'мука'],
+    [/^сахара$/iu, 'сахар'],
+    [/^соли поваренной$/iu, 'соль поваренная'],
+    [/^соли$/iu, 'соль'],
+    [/^укропа$/iu, 'укроп'],
+    [/^петрушки$/iu, 'петрушка'],
+    [/^миндаля$/iu, 'миндаль'],
+    [/^хлеба(?=\s|$)/iu, 'хлеб'],
+    [/^хлеб пшеничного$/iu, 'хлеб пшеничный'],
+    [/^хлеб цельнозернового$/iu, 'хлеб цельнозерновой'],
+    [/^молока(?=\s|$)/iu, 'молоко'],
+    [/^фундука$/iu, 'фундук'],
+    [/^грецких орехов$/iu, 'грецкие орехи'],
+    [/^майонез лёгкого$/iu, 'майонез лёгкий'],
+    [/^майонез диетического$/iu, 'майонез диетический'],
     [/^(?:масла подсолнечного|подсолнечного масла)$/iu, 'масло подсолнечное'],
     [/^растительного масла(?=\s|$)/iu, 'масло растительное'],
     [/^(?:морковки|моркови)$/iu, 'морковь'],
@@ -289,71 +345,66 @@ function getPieceWeight(productName: string, unit: NormalizedUnit): number | nul
 }
 
 function getProductSpecificWeight(productName: string, unit: NormalizedUnit): number | null {
-  if (!unit) return null;
   const lowerName = productName.toLowerCase();
-
-  const directRule = productSpecificUnitConversions.find(
-    (rule) => rule.unit === unit && rule.productKeys.includes(lowerName)
-  );
-
-  if (directRule) return directRule.grams;
-  if (unit === 'tsp') {
-    const tablespoon = productSpecificUnitConversions.find(rule =>
-      rule.unit === 'tbsp' && rule.productKeys.includes(lowerName));
-    if (tablespoon) return tablespoon.grams / 3;
-  }
-
   if (unit === 'pcs' || unit === 'clove') {
-    return getPieceWeight(productName, unit);
+    const direct = productSpecificUnitConversions.find(rule =>
+      rule.unit === unit && rule.productKeys.includes(lowerName));
+    return direct?.grams ?? getPieceWeight(productName,unit);
   }
-
+  const ref = culinaryReferenceFor(productName);
+  if (unit === 'portion') return ref?.gramsPerServing ??
+    (lowerName === 'яйцо куриное' ? getPieceWeight(productName,'pcs') : null);
+  if (unit === 'pinch') return ref?.gramsPerPinch ?? null;
+  if (unit === 'sprig') return ref?.gramsPerSprig ?? null;
+  if (unit === 'slice') return ref?.gramsPerSlice ?? null;
+  if (unit === 'handful') return ref?.gramsPerHandful ?? null;
+  if (unit === 'bunch') return ref?.gramsPerBunch ?? null;
   return null;
 }
 
+const volumePerMeasure: Partial<Record<Exclude<NormalizedUnit,null>,number>> = {
+  spoon:15,tbsp:15,tsp:5,dessertspoon:10,cup:240,glass:250,shot:50,
+};
+const measureDefaultLabel: Partial<Record<Exclude<NormalizedUnit,null>,string>> = {
+  spoon:'столовая ложка без горки',cup:'чашка 240 мл',glass:'стакан 250 мл',shot:'рюмка 50 мл',
+};
+function gramsPerMl(productName: string): number | null {
+  const lowerName=productName.toLowerCase();
+  if (lowerName==='вода') return 1;
+  const ref=culinaryReferenceFor(productName);
+  if (ref?.gramsPerMl) return ref.gramsPerMl;
+  if (ref?.gramsPerTbsp) return ref.gramsPerTbsp/15;
+  if (ref?.gramsPerCup) return ref.gramsPerCup/240;
+  const rule=productSpecificUnitConversions.find(rule=>rule.unit==='tbsp' && rule.productKeys.includes(lowerName));
+  return rule ? rule.grams/15 : null;
+}
+
 function convertToGrams(
-  amount: number,
-  unit: UnitDefinition | null,
-  productName: string
-): { amountGrams: number; warning: string | null } {
+  amount: number, unit: UnitDefinition | null, productName: string, measureOverride?: number,
+): { amountGrams: number; warning: string | null; assumedMeasure?: string } {
   if (!Number.isFinite(amount) || amount <= 0) {
     return { amountGrams: 0, warning: 'Укажите положительное количество ингредиента.' };
   }
+  if (measureOverride !== undefined) {
+    return {amountGrams:measureOverride, warning:null};
+  }
   if (!unit) {
-    return {
-      amountGrams: 0,
-      warning: 'Не распознана единица измерения. Укажите г, мл, шт или известную меру.',
-    };
+    return {amountGrams:0,warning:'Не распознана единица измерения. Укажите г, мл, шт или известную меру.'};
   }
-
-  if (unit.calculation === 'mass') {
-    return { amountGrams: amount * unit.baseFactor, warning: null };
+  if (unit.calculation === 'mass') return {amountGrams:amount*unit.baseFactor,warning:null};
+  const fixedVolume = unit.calculation === 'volume' ? unit.baseFactor : volumePerMeasure[unit.norm];
+  if (fixedVolume !== undefined) {
+    const density=gramsPerMl(productName);
+    if (density !== null) {
+      return {amountGrams:amount*fixedVolume*density,warning:null,assumedMeasure:measureDefaultLabel[unit.norm]};
+    }
+  } else {
+    const grams=getProductSpecificWeight(productName,unit.norm);
+    if (grams !== null) return {amountGrams:amount*grams,warning:null};
   }
-
-  if (unit.norm === 'spoon') {
-    return { amountGrams: 0, warning: 'Уточните: чайная или столовая ложка. Для точного расчёта можно указать вес в граммах.' };
-  }
-
-  if (unit.calculation === 'volume') {
-    const milliliters = amount * unit.baseFactor;
-    if (productName.toLowerCase() === 'вода') return { amountGrams: milliliters, warning: null };
-    // A tablespoon is 15 ml in POTOK's recipe measures. Reuse an existing
-    // product rule rather than substituting 1 g/ml or guessing a new density.
-    const tablespoon = getProductSpecificWeight(productName, 'tbsp');
-    if (tablespoon !== null) return { amountGrams: milliliters * (tablespoon / 15), warning: null };
-    return {
-      amountGrams: 0,
-      warning: `Для «${productName}» нет правила пересчёта из ${unit.display}. Укажите вес в граммах.`,
-    };
-  }
-
-  const gramsPerUnit = getProductSpecificWeight(productName, unit.norm);
-  if (gramsPerUnit !== null) {
-    return { amountGrams: amount * gramsPerUnit, warning: null };
-  }
-
   return {
-    amountGrams: 0,
-    warning: `Для единицы "${unit.display}" нет правила пересчёта для «${productName}». Укажите вес в граммах.`,
+    amountGrams:0,
+    warning:`Для единицы "${unit.display}" нет правила пересчёта для «${productName}». Можно добавить вес, например «(по 150 г)».`,
   };
 }
 
@@ -383,15 +434,22 @@ function buildName(
 }
 
 function parseLine(rawLine: string): ParsedRecipeIngredient | null {
-  const original = rawLine.trim();
-  if (!original) return null;
+  const sourceLine=rawLine.trim();
+  if (!sourceLine) return null;
+  let original=sourceLine.replace(/^пол(?=стакана|чашки|ложки|пакета|банки|порции)/iu,'½ ');
+  const firstUnit = findUnitNearNumber(original,0,0);
+  if (!readQuantities(original).length && firstUnit && firstUnit.unit.calculation === 'product-rule') original='1 '+original;
 
-  const quantities = readQuantities(original);
+  const explicit = original.match(/\(\s*(?:(по)\s+)?(\d+(?:[.,]\d+)?)\s*(кг|г|гр|мл|л)\.?\s*\)\s*$/iu);
+  const namedWeight = /\s+(по)\s+(\d+(?:[.,]\d+)?)\s*(кг|г|гр|мл|л)\.?\s*$/iu.exec(original);
+  const measure = explicit ?? namedWeight;
+  const measuredText = measure?.index !== undefined ? original.slice(0,measure.index).trimEnd() : original;
+  const quantities = readQuantities(measuredText);
   const numberInfo = quantities[0];
   if (!numberInfo) {
     const name = normalizeProductName(stripKnownUnits(original));
     return {
-      original,
+      original: sourceLine,
       name: name || original,
       amount: null,
       unit: null,
@@ -410,25 +468,33 @@ function parseLine(rawLine: string): ParsedRecipeIngredient | null {
 
   const numberStart = numberInfo.index;
   const numberEnd = numberStart + numberInfo.originalText.length;
-  const unitInfo = findUnitNearNumber(original, numberStart, numberEnd) ?? findImplicitPieceAfterNumber(original, numberEnd);
-  const unknownUnitInfo = unitInfo ? null : findUnknownUnitAfterNumber(original, numberEnd);
-  const name = buildName(original, numberInfo, unitInfo, unknownUnitInfo);
+  const unitInfo = findUnitNearNumber(measuredText, numberStart, numberEnd) ?? findImplicitPieceAfterNumber(measuredText, numberEnd);
+  const unknownUnitInfo = unitInfo ? null : findUnknownUnitAfterNumber(measuredText, numberEnd);
+  const name = buildName(measuredText, numberInfo, unitInfo, unknownUnitInfo);
   const productName = name || original;
   const amount = numberInfo.value;
   const displayUnit = unitInfo
-    ? (['tsp', 'tbsp', 'spoon', 'pinch', 'clove', 'slice', 'cup'].includes(unitInfo.unit.norm)
-      ? compact(unitInfo.raw) : unitInfo.unit.display)
+    ? (unitInfo.unit.calculation === 'product-rule' && unitInfo.unit.norm !== 'pcs' ? compact(unitInfo.raw) : unitInfo.unit.display)
     : unknownUnitInfo?.raw ?? null;
   const sign = /(?:^|\s)([-−])$/u.exec(original.slice(0, numberStart))?.[1] ?? '';
   const displayAmount = sign + numberInfo.originalText;
-  const conversion = !name || quantities.length > 1
-    ? { amountGrams: 0, warning: !name ? 'Укажите название продукта.' : 'Укажите каждый ингредиент отдельно.' }
-    : convertToGrams(amount, unitInfo?.unit ?? null, productName);
+  const explicitUnit=measure?.[3]?.toLowerCase();
+  const explicitVolume=explicitUnit==='мл'||explicitUnit==='л';
+  const explicitFactor=explicitVolume ? (gramsPerMl(productName) ?? Number.NaN) : 1;
+  const explicitGrams=measure ? Number(measure[2].replace(',','.')) * (explicitUnit==='кг'||explicitUnit==='л'?1000:1)
+    * (measure[1]?amount:1)*explicitFactor : undefined;
+  const validExplicit = explicitGrams !== undefined && Number.isFinite(explicitGrams) && explicitGrams>0;
+  const conversion: ReturnType<typeof convertToGrams> = !name || quantities.length > 1 || (explicitGrams !== undefined && !validExplicit) ||
+    (validExplicit && unitInfo?.unit.calculation === 'mass' && Math.abs(amount * unitInfo.unit.baseFactor - explicitGrams!) > 0.005)
+    ? { amountGrams: 0, warning: !name ? 'Укажите название продукта.' : quantities.length > 1 ? 'Укажите каждый ингредиент отдельно.' : explicitVolume && !Number.isFinite(explicitFactor) ? 'На упаковке указан объём. Для этого продукта нужен вес в граммах.' : 'Проверьте вес в скобках: он должен быть положительным и не противоречить основному весу.' }
+    : convertToGrams(amount, unitInfo?.unit ?? null, productName, explicitGrams);
   const gramsEquivalent = Math.round(conversion.amountGrams * 100) / 100;
-  const amountText = displayUnit ? `${displayAmount} ${displayUnit}` : displayAmount;
+  const usableWeight = Number.isFinite(gramsEquivalent) && gramsEquivalent > 0 && gramsEquivalent <= 999999.99;
+  const warning = conversion.warning ?? (usableWeight ? null : 'Вес вне диапазона расчёта в граммах.');
+  const amountText = [displayAmount,displayUnit].filter(Boolean).join(' ');
 
   return {
-    original,
+    original: sourceLine,
     name: productName,
     amount: unitInfo ? amount * unitInfo.unit.baseFactor : null,
     unit: unitInfo?.unit.norm ?? null,
@@ -441,9 +507,11 @@ function parseLine(rawLine: string): ParsedRecipeIngredient | null {
     quantity_g: gramsEquivalent,
     displayAmount,
     displayUnit,
-    unitConversionWarning: conversion.warning,
-    weightIsEstimate: !conversion.warning && (numberInfo.range ||
-      (unitInfo?.unit.calculation !== 'mass' && productName.toLowerCase() !== 'вода')),
+    unitConversionWarning: warning,
+    measuredMass: validExplicit && !warning,
+    assumedMeasure: conversion.assumedMeasure,
+    weightIsEstimate: !warning && ((validExplicit && explicitVolume && explicitFactor!==1) || (!validExplicit && (numberInfo.range ||
+      (unitInfo?.unit.calculation !== 'mass' && (productName.toLowerCase() !== 'вода' || unitInfo?.unit.calculation === 'product-rule'))))),
   };
 }
 

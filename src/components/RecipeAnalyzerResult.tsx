@@ -21,7 +21,7 @@ const RecipeAnalyzerResult: React.FC<Props> = ({
 }) => {
   const hasItems = items.length > 0;
   const complete = hasItems && items.every(i => i.resolution_status === 'resolved' && i.canonical_food_id);
-  const estimated = complete && items.some(i => i.weightIsEstimate);
+  const estimated = complete && items.some(i => i.weightIsEstimate || i.usedCatalogDefault);
   const decimal = (n: number) => n.toLocaleString('ru-RU', { maximumFractionDigits: 2 });
 
   return (

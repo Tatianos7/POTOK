@@ -14,11 +14,26 @@ const expectedTotal=pages?'113':'264';
 const day=new Date().toISOString().slice(0,10);
 const { PGlite } = await import(pathToFileURL(process.env.POTOK_PGLITE_MODULE).href);
 const { default: runtime } = await import(pathToFileURL(process.env.POTOK_CHROMIUM_MODULE).href);
-const db=await makeRecipeCaptureFixture(PGlite);
+const db=await makeRecipeCaptureFixture(PGlite,{hostedRecompute:true});
 const browser=await chromium.launch({executablePath:await runtime.executablePath(),args:runtime.args});
+const qaFoods = [
+        {id:firstIngredient.canonical_food_id,name:'Яблоко',calories:75.5,protein:2,fat:3,carbs:4,fiber:0.5},
+        {id:'00000000-9000-4000-8000-100000000031',name:'Говядина',calories:0,protein:0,fat:0,carbs:0},
+        {id:'00000000-9000-4000-8000-100000000032',name:'Говядина постная',calories:158,protein:22.2,fat:7.1,carbs:0},
+        {id:'00000000-9000-4000-8000-100000000033',name:'Яйцо куриное',calories:143,protein:12.5,fat:9.5,carbs:0.7},
+        {id:'00000000-9000-4000-8000-100000000034',name:'Морковь',calories:35,protein:1.3,fat:0.1,carbs:6.9},
+        {id:'00000000-9000-4000-8000-100000000035',name:'Масло подсолнечное',calories:900,protein:0,fat:99.9,carbs:0},
+        {id:'00000000-9000-4000-8000-100000000036',name:'Майонез Лёгкий',calories:299,protein:0.3,fat:30,carbs:5.2},
+        {id:'00000000-9000-4000-8000-100000000037',name:'Майонез Домашний (готовый)',calories:568,protein:5.3,fat:58.7,carbs:4.5},
+        {id:'00000000-9000-4000-8000-100000000038',name:'Говядина средней жирности',calories:275,protein:25,fat:20,carbs:0},
+        {id:'00000000-9000-4000-8000-100000000039',name:'Масло растительное рафинированное',calories:899,protein:0,fat:99.9,carbs:0},
+      ].map(f=>({...f,canonical_food_id:f.id,source:'core',normalized_name:f.name.toLowerCase().replace(/[^a-z0-9а-яё]+/giu,' ').trim(),is_searchable:true,needs_review:false}));
 const session=installGoalWeightFixture.toString().replace('0bdf0804-0bdf-4080-a0bf-08040bdf0804',owner);
 try {
   if(pages) await installRecipePilotFixture(db);
+  for (const f of qaFoods.slice(1)) await db.query(
+    'insert into public.foods (id,canonical_food_id,source,name,calories,protein,fat,carbs,fiber) values ($1,$1,$2,$3,$4,$5,$6,$7,$8)',
+    [f.id,f.source,f.name,f.calories,f.protein,f.fat,f.carbs,f.fiber??null]);
   await prepareRecipeCaptureOwner(db);
   if(!pages) await db.query("select public.save_native_manual_food_diary_v1($1,$2,$3,'lunch','Тестовый лимонад','PER_100_ML','ml','200',$4::jsonb)",
     ['00000000-9000-4000-8000-100000000021','00000000-9000-4000-8000-100000000022',day,JSON.stringify({calories:'75.5',protein:'2',fat:'3',carbs:'4',fiber:null})]);
@@ -33,15 +48,6 @@ try {
     if (url.hostname!==host) return route.abort();
     if (req.method()==='OPTIONS') return route.fulfill({status:204,headers});
     if (table==='foods' && req.method()==='GET') {
-      const qaFoods = [
-        {id:firstIngredient.canonical_food_id,name:'Яблоко',calories:75.5,protein:2,fat:3,carbs:4,fiber:0.5},
-        {id:'00000000-9000-4000-8000-100000000031',name:'Говядина',calories:0,protein:0,fat:0,carbs:0},
-        {id:'00000000-9000-4000-8000-100000000032',name:'Говядина постная',calories:158,protein:22.2,fat:7.1,carbs:0},
-        {id:'00000000-9000-4000-8000-100000000033',name:'Яйцо куриное',calories:143,protein:12.5,fat:9.5,carbs:0.7},
-        {id:'00000000-9000-4000-8000-100000000034',name:'Морковь',calories:35,protein:1.3,fat:0.1,carbs:6.9},
-        {id:'00000000-9000-4000-8000-100000000035',name:'Масло подсолнечное',calories:900,protein:0,fat:99.9,carbs:0},
-        {id:'00000000-9000-4000-8000-100000000036',name:'Майонез Лёгкий',calories:299,protein:0.3,fat:30,carbs:5.2},
-      ].map(f=>({...f,canonical_food_id:f.id,source:'core',normalized_name:f.name.toLowerCase(),is_searchable:true,needs_review:false}));
       const exact = url.searchParams.get('normalized_name');
       const data = exact?.startsWith('eq.') ? qaFoods.filter(f=>f.normalized_name===exact.slice(3)) : qaFoods;
       return route.fulfill({headers:{...headers,'content-range':data.length ? `0-${data.length-1}/${data.length}` : '*/0'},json:data});
@@ -103,18 +109,21 @@ try {
     await page.locator('textarea').fill(ingredients);
     await page.getByRole('button',{name:'Анализировать',exact:true}).click();
   };
-  await analyze('250 г. Говядины, 1 ложка майонеза, 2 шт куриных яйца, 1 морковь. 15 мл масла растительного');
-  await page.getByText('Расчёт неполный.',{exact:false}).waitFor();
+  const screenshot='250 г. Говядины, 1 ложка майонеза, 2 шт куриных яйца, 1 морковь. 15 мл масла растительного';
+  await analyze(screenshot);
+  await page.getByLabel('Итог рецепта').getByText(/1\s?066,69 ккал/u).waitFor();
   assert.equal(await page.locator('[data-testid^="recipe-ingredient-quantity-"]').count(),5);
+  assert.match(await page.getByTestId('recipe-ingredient-quantity-1').innerText(),/ложка без горки/);
   assert.match(await page.getByTestId('recipe-ingredient-quantity-4').innerText(),/15 мл/);
+  assert.equal(await page.getByRole('button',{name:'СОХРАНИТЬ В ДНЕВНИК',exact:true}).isEnabled(),true);
+  await page.getByText('Для расчёта: Говядина средней жирности',{exact:true}).waitFor();
+  await analyze('1 мерная ложка майонеза');
+  await page.getByText('Расчёт неполный.',{exact:false}).waitFor();
   assert.equal(await page.getByRole('button',{name:'СОХРАНИТЬ В ДНЕВНИК',exact:true}).isEnabled(),false);
-  assert.equal(await page.getByLabel('Итог рецепта').count(),0);
-  await page.getByText(/нет подтверждённых КБЖУ/).waitFor();
-  await page.getByText(/чайная или столовая ложка/).waitFor();
   await analyze('250 г говядина постная; 15 г майонез лёгкий; 2 шт куриных яйца; 1 морковь; 15 мл масла подсолнечного');
   await page.getByLabel('Итог рецепта').getByText('739,65 ккал',{exact:true}).waitFor();
   assert.match(await page.getByTestId('recipe-ingredient-quantity-4').innerText(),/15 мл/);
-  assert.match(await page.getByTestId('recipe-ingredient-quantity-4').innerText(),/вес оценён/);
+  assert.match(await page.getByTestId('recipe-ingredient-quantity-4').innerText(),/г для расчёта/);
   assert.equal(await page.getByRole('button',{name:'СОХРАНИТЬ В ДНЕВНИК',exact:true}).isEnabled(),true);
   await page.locator('textarea').fill('200 г морковь');
   assert.equal(await page.getByRole('button',{name:'СОХРАНИТЬ В ДНЕВНИК',exact:true}).isEnabled(),false);
@@ -157,6 +166,21 @@ try {
   const nativeCopy=(await db.query('select public.read_native_manual_food_diary_day_v1($1) as data',[targetDay])).rows[0].data;
   assert.equal(nativeCopy.length,pages?0:1);
   if(!pages) assert.equal(nativeCopy[0].amount,'200.000');
+  await go('/nutrition/recipe-analyzer',{selectedDate:day,mealType:'lunch'});
+  await page.getByPlaceholder('Введите название рецепта').fill('Кулинарные меры QA');
+  await analyze(screenshot);
+  await page.getByLabel('Итог рецепта').getByText(/1\s?066,69 ккал/u).waitFor();
+  await page.getByRole('button',{name:'СОХРАНИТЬ В МОИ РЕЦЕПТЫ И В ДНЕВНИК',exact:true}).click();
+  await page.getByRole('button',{name:'СОХРАНИТЬ',exact:true}).click();
+  await page.locator('input[type=number]').fill('447.5');
+  await page.getByRole('button',{name:'СОХРАНИТЬ',exact:true}).click();
+  await page.getByLabel('Итого за день').waitFor();
+  const savedScreenshot=(await db.query("select ingredients from public.recipes where name='Кулинарные меры QA'")).rows[0];
+  assert.equal(savedScreenshot.ingredients.length,5);
+  assert.deepEqual(savedScreenshot.ingredients.map(i=>[i.grams,i.display_unit]),[[250,'г'],[14,'ложка'],[110,'шт'],[60,'шт'],[13.5,'мл']]);
+  assert.match(savedScreenshot.ingredients[0].name,/средней жирности/);
+  const savedScreenshotDiary=(await db.query("select calories,fiber from public.food_diary_entries where product_name='Кулинарные меры QA'")).rows[0];
+  assert.deepEqual(savedScreenshotDiary,{calories:'1066.69',fiber:null});
   assert.deepEqual(errors,[]);
   console.log('PASS mobile Chromium: combined save, lost reply replay, exact diary and progress, '+(pages?'standard Pages account recipe copy':'mixed copy'));
 } finally { await browser.close(); await db.close(); }

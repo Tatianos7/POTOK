@@ -28,7 +28,7 @@ insert into public.foods values
   ('${foreignFood}','${foreignFood}','user','${other}','Чужой продукт',75.5,2,3,4,0.5),
   ('${midpoint}','${midpoint}','core',null,'Граница округления',0.5,0,0,0,null);
 `;
-export async function makeRecipeCaptureFixture(PGlite) {
+export async function makeRecipeCaptureFixture(PGlite, { hostedRecompute = false } = {}) {
   const db = await PGlite.create();
   await db.exec(`create role anon; create role authenticated; create role service_role;
     create schema auth; create table auth.users(id uuid primary key);
@@ -48,6 +48,25 @@ export async function makeRecipeCaptureFixture(PGlite) {
     'migration_drafts/20261204_recipe_analyzer_capture_graph_compat_v1.sql',
     'migration_drafts/20261204_free_diary_forward_copy_v1.sql',
   ]) await db.exec(await readFile(new URL('../../supabase/' + migration,import.meta.url), 'utf8'));
+  if (hostedRecompute) {
+    // Deployment drift: the March bootstrap in this repository requires fiber.
+    // The deployed recompute contract consumes KБЖУ and not optional fiber.
+    // Model its observable result here; this is fixture-only SQL.
+    await db.exec(`alter table public.recipes alter column fiber set default 0,
+      alter column fiber set not null;
+      create or replace function public.recompute_recipe_totals(recipe_id uuid)
+      returns void language plpgsql security invoker as $$
+      begin
+        update public.recipes r set (total_calories,protein,fat,carbs) = (
+          select coalesce(sum(f.calories * i.amount_g / 100),0),
+            coalesce(sum(f.protein * i.amount_g / 100),0),
+            coalesce(sum(f.fat * i.amount_g / 100),0),
+            coalesce(sum(f.carbs * i.amount_g / 100),0)
+          from public.recipe_ingredients i join public.foods f on f.id=i.food_id
+          where i.recipe_id=r.id
+        ) where r.id=recompute_recipe_totals.recipe_id and r.user_id=auth.uid();
+      end $$;`);
+  }
   return db;
 }
 export async function installRecipePilotFixture(db) {

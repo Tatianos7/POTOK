@@ -85,7 +85,7 @@ export async function saveRecipeAnalyzerCapture(input: AnalyzerCapture) {
     p_mode: input.mode,
     p_name: input.name.trim(),
     p_ingredients: input.ingredients.map(item => ({
-      name: item.name, canonical_food_id: item.canonical_food_id,
+      name: item.usedCatalogDefault ? (item.resolved_food_name ?? item.name) : item.name, canonical_food_id: item.canonical_food_id,
       grams: item.quantity_g ?? item.gramsEquivalent ?? item.amountGrams,
       quantity: item.originalAmount ?? item.quantity ?? item.amount,
       unit: item.unit || 'g',

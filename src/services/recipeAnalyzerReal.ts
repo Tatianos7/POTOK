@@ -1,3 +1,4 @@
+import { culinaryCatalogDefaultFor } from '../data/culinaryMeasureRules';
 import { parseRecipeText } from '../utils/recipeParser';
 import { foodService, isSuspiciousAllZeroCatalogFood } from './foodService';
 import { CalculatedIngredient } from '../utils/nutritionCalculator';
@@ -74,7 +75,19 @@ export async function analyzeRecipeTextReal(text: string, options: AnalyzerOptio
       continue;
     }
 
-    const resolution = await resolveIngredientFood(p.name, options);
+    let resolution = await resolveIngredientFood(p.name, options);
+    let usedCatalogDefault = false;
+    const fallbackName = culinaryCatalogDefaultFor(p.name);
+    if (fallbackName && ((resolution.status === 'unresolved' && resolution.reason === 'no_match') ||
+        (resolution.status === 'resolved' && isSuspiciousAllZeroCatalogFood(resolution.food)))) {
+      const fallback = await (options.resolve ?? canonicalFoodResolver.resolve)(fallbackName, options.userId);
+      if (fallback.status === 'resolved' && fallback.food.source === 'core' &&
+          normalizeFoodText(fallback.food.name) === normalizeFoodText(fallbackName) &&
+          !isSuspiciousAllZeroCatalogFood(fallback.food)) {
+        resolution = fallback;
+        usedCatalogDefault = true;
+      }
+    }
     if (resolution.status !== 'resolved') {
       // Ranked search may suggest names, but can never assign identity.
       const suggestions = resolution.candidates.length ? resolution.candidates :
@@ -86,7 +99,7 @@ export async function analyzeRecipeTextReal(text: string, options: AnalyzerOptio
           resolution.reason === 'unavailable' ? 'catalog_unavailable' : 'catalog_unmatched',
         candidate_food_names: unique(suggestions.map((food) => food.name)).slice(0, 3),
         warning: resolution.status === 'ambiguous' ? 'Найдено несколько продуктов. Уточните название ингредиента.' :
-          resolution.reason === 'unavailable' ? 'Каталог недоступен. Повторите анализ позже.' : 'Ингредиент не найден в каталоге.',
+          resolution.reason === 'unavailable' ? 'Каталог недоступен. Повторите анализ позже.' : 'В каталоге нет точной карточки для этого ингредиента.',
       });
       continue;
     }
@@ -115,6 +128,7 @@ export async function analyzeRecipeTextReal(text: string, options: AnalyzerOptio
       resolution_status: 'resolved',
       resolution_reason: 'catalog_match',
       resolved_food_name: prod.name,
+      usedCatalogDefault,
     });
   }
 
