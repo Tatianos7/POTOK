@@ -15,7 +15,7 @@ const moduleAt = (name) => {
 const { PGlite } = await import(moduleAt('POTOK_PGLITE_MODULE'));
 const { default: runtime } = await import(moduleAt('POTOK_CHROMIUM_MODULE'));
 const db = await PGlite.create();
-const browser = await chromium.launch({ executablePath: await runtime.executablePath(), args: runtime.args });
+const browser = await chromium.launch({ executablePath: await runtime.executablePath(), args: runtime.args.filter(arg => arg !== '--single-process') });
 const pilot = process.env.POTOK_TEST_WEB_PILOT === 'true';
 const forward = process.env.POTOK_TEST_FORWARD_COPY === 'true';
 const rollout = process.env.POTOK_TEST_FREE_ROLLOUT === 'true';
@@ -73,7 +73,7 @@ try {
   await db.query("insert into public.foods values ($1,$1,'core',null)",[legacy.canonical_food_id]);
   await writeGram(legacy);
   await db.exec(`set role authenticated; set request.jwt.claim.sub = '${owner}'`);
-  const page = await browser.newPage({ viewport: { width: 360, height: 800 }, timezoneId: 'Europe/Moscow' });
+  let page;
   const sql = {
     read_free_diary_forward_day_v1: ['select public.read_free_diary_forward_day_v1($1::date) as data',p=>[p.p_day]],
     copy_free_diary_forward_meal_v1: ['select public.copy_free_diary_forward_meal_v1($1::date,$2::text,$3::date[],$4::text,$5::text[],$6::text) as data',
@@ -96,56 +96,58 @@ try {
   const saveAttempts = [];
   let loseForwardResponse = true;
   let loseMixedResponse = true;
-  await page.route(/https?:\/\/[^/]+\.supabase\.co\//, async (route) => {
-    const request = route.request();
-    const url = new URL(request.url());
-    const key = url.pathname.split('/').pop();
-    const spec = url.hostname === host && sql[key];
-    const gramRead = url.hostname === host && url.pathname === '/rest/v1/food_diary_entries' &&
-      (request.method() === 'GET' || request.method() === 'OPTIONS');
-    if (!gramRead && (!spec || !url.pathname.startsWith('/rest/v1/rpc/'))) return route.abort();
-    const headers = {
-      'access-control-allow-origin': origin.origin, 'access-control-allow-headers': '*', 'access-control-allow-methods': 'POST,OPTIONS',
-    };
-    if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
-    try {
-      if (gramRead) {
-        const filters = url.searchParams.getAll('date');
-        const wanted = d => filters.includes('eq.' + d) ||
-          filters.some(x=>x.startsWith('gte.') && d >= x.slice(4)) && filters.some(x=>x.startsWith('lte.') && d <= x.slice(4));
-        const grams=(await db.query('select * from public.food_diary_entries')).rows
-          .map(row=>({...row, date:typeof row.date==='string'?row.date:row.date.toISOString().slice(0,10)}))
-          .filter(row=>wanted(row.date));
-        return route.fulfill({headers,json:grams});
+  const preparePage = async (account) => {
+    const testPage = await browser.newPage({ viewport: { width: 360, height: 800 }, timezoneId: 'Europe/Moscow' });
+    await testPage.route(/https?:\/\/[^/]+\.supabase\.co\//, async (route) => {
+      const request = route.request();
+      const url = new URL(request.url());
+      const key = url.pathname.split('/').pop();
+      const spec = url.hostname === host && sql[key];
+      const gramRead = url.hostname === host && url.pathname === '/rest/v1/food_diary_entries' &&
+        (request.method() === 'GET' || request.method() === 'OPTIONS');
+      if (!gramRead && (!spec || !url.pathname.startsWith('/rest/v1/rpc/'))) return route.abort();
+      const headers = {
+        'access-control-allow-origin': origin.origin, 'access-control-allow-headers': '*', 'access-control-allow-methods': 'POST,OPTIONS',
+      };
+      if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+      try {
+        if (gramRead) {
+          const filters = url.searchParams.getAll('date');
+          const wanted = d => filters.includes('eq.' + d) ||
+            filters.some(x=>x.startsWith('gte.') && d >= x.slice(4)) && filters.some(x=>x.startsWith('lte.') && d <= x.slice(4));
+          const grams=(await db.query('select * from public.food_diary_entries')).rows
+            .map(row=>({...row, date:typeof row.date==='string'?row.date:row.date.toISOString().slice(0,10)}))
+            .filter(row=>wanted(row.date));
+          return route.fulfill({headers,json:grams});
+        }
+        if (key === 'native_manual_diary_web_pilot_access_v1' && failGateOnForm && testPage.url().includes('/create-custom-product')) {
+          failGateOnForm = false;
+          return route.fulfill({ headers, status: 503, json: { message: 'Fixture: access check unavailable' } });
+        }
+        const payload = request.postDataJSON();
+        if (key === 'save_native_manual_food_diary_v1') saveAttempts.push([payload.p_food_id, payload.p_entry_id]);
+        const result = await db.query(spec[0], spec[1](payload));
+        if (key === 'copy_free_diary_forward_meal_v1' && loseForwardResponse) {
+          loseForwardResponse = false;
+          return route.abort();
+        }
+        if (key === 'save_native_manual_food_diary_v1' && loseSaveResponse) {
+          loseSaveResponse = false;
+          return route.abort(); // Write committed; browser may safely try the exact same request.
+        }
+        if (key === 'copy_mixed_food_diary_v1' && loseMixedResponse) {
+          loseMixedResponse = false;
+          return route.abort();
+        }
+        return route.fulfill({ headers, json: result.rows[0].data });
+      } catch (issue) {
+        return route.fulfill({ headers, status: 400, json: { code: issue.code, message: issue.message } });
       }
-      if (key === 'native_manual_diary_web_pilot_access_v1' && failGateOnForm && page.url().includes('/create-custom-product')) {
-        failGateOnForm = false;
-        return route.fulfill({ headers, status: 503, json: { message: 'Fixture: access check unavailable' } });
-      }
-      const payload = request.postDataJSON();
-      if (key === 'save_native_manual_food_diary_v1') saveAttempts.push([payload.p_food_id, payload.p_entry_id]);
-      const result = await db.query(spec[0], spec[1](payload));
-      if (key === 'copy_free_diary_forward_meal_v1' && loseForwardResponse) {
-        loseForwardResponse = false;
-        return route.abort();
-      }
-      if (key === 'save_native_manual_food_diary_v1' && loseSaveResponse) {
-        loseSaveResponse = false;
-        return route.abort(); // Write committed; browser may safely try the exact same request.
-      }
-      if (key === 'copy_mixed_food_diary_v1' && loseMixedResponse) {
-        loseMixedResponse = false;
-        return route.abort();
-      }
-      return route.fulfill({ headers, json: result.rows[0].data });
-    } catch (issue) {
-      return route.fulfill({ headers, status: 400, json: { code: issue.code, message: issue.message } });
-    }
-  });
-  await page.addInitScript({ content: `
+    });
+    await testPage.addInitScript({ content: `
     if (${androidAssets}) window.androidBridge = {};
     const network = window.fetch.bind(window);
-    (${installGoalWeightFixture})(${JSON.stringify(host)});
+    (${installGoalWeightFixture})(${JSON.stringify(host)}, ${JSON.stringify(account)});
     const regular = window.fetch.bind(window);
     window.fetch = (input, init) => {
       const request = new Request(input, init);
@@ -156,6 +158,9 @@ try {
       return regular(input, init);
     };
   ` });
+    return testPage;
+  };
+  page = await preparePage(owner);
   const go = (path, usr) => page.evaluate(({path,usr}) => {
     const state = {...history.state, usr, key: Math.random().toString(36), idx: (history.state?.idx??0)+1};
     history.pushState(state,'',path);
@@ -369,6 +374,32 @@ try {
     await page.getByPlaceholder('Введите название продукта').waitFor();
     assert.equal(await page.getByRole('radio', { name: 'На 100 мл', exact: true }).count(),0);
     console.log('PASS: release gate, separate accounts, denied writes after pause, retained totals and no new controls after pause');
+  }
+  if (rollout) {
+    await page.close();
+    await db.exec(`reset role; update potok_native_manual_v1.free_rollout set enabled=true;
+      set role authenticated; set request.jwt.claim.sub = '${other}';`);
+    page = await preparePage(other);
+    await page.goto(origin.origin + base + '/goals');
+    await page.getByText('80 кг', { exact: true }).waitFor({ timeout: 15_000 });
+    await fill({ name: 'Напиток второго аккаунта', basis: 'PER_100_ML', amount: '200', kcal: '75,5' });
+    await expectText(page.getByRole('button', { name: 'Изменить: Напиток второго аккаунта' }), '151 ккал');
+    await fill({ name: 'Порция второго аккаунта', basis: 'PER_PORTION', amount: '0,5', kcal: '80' });
+    await expectText(page.getByRole('button', { name: 'Изменить: Порция второго аккаунта' }), '40 ккал');
+    await page.getByRole('button',{name:'Изменить: Напиток второго аккаунта'}).click();
+    await page.getByLabel('Новое количество').fill('150');
+    await expectText(page.getByLabel('КБЖУ записи'), '113,25 ккал');
+    await page.getByRole('dialog').getByRole('button',{name:'Сохранить',exact:true}).click();
+    await expectText(page.getByLabel('Итого за день'),'153');
+    await page.getByRole('button',{name:'Изменить: Порция второго аккаунта'}).click();
+    await page.getByLabel('Новое количество').fill('0,75');
+    await expectText(page.getByLabel('КБЖУ записи'), '60 ккал');
+    await page.getByRole('dialog').getByRole('button',{name:'Сохранить',exact:true}).click();
+    await expectText(page.getByLabel('Итого за день'),'173');
+    assert.equal(await page.getByText('Пробный напиток',{exact:true}).count(),0);
+    await go('/progress/nutrition', null);
+    await page.getByText('173 ккал/день',{exact:true}).first().waitFor({timeout:15000});
+    console.log('PASS: a second non-pilot account can save and edit both units, sees its own totals only');
   }
   console.log('PASS: mobile UI → disposable database → retry, reload, edit, delete, and atomic copy and replay, mixed day totals and Progress');
 } finally { await browser.close(); await db.close(); }

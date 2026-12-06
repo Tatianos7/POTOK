@@ -8,11 +8,12 @@ import { verifyDiaryBasket } from './diary-basket-scenario.mjs';
 import { installDiaryCopyFixture } from './diary-copy-fixture.mjs';
 import { verifyDiaryCopy } from './diary-copy-scenario.mjs';
 import { installDiaryFavoritesFixture, verifyDiaryFavorites } from './diary-favorites-scenario.mjs';
-import { installNativeDiaryReadFixture, verifyNativeDiaryReader } from './native-diary-read-scenario.mjs';
+import { installNativeDiaryReadFixture, verifyNativeDiaryReader, verifyNativeDiaryWriter } from './native-diary-read-scenario.mjs';
 import { installManualFoodFixture, verifyManualFood } from './manual-food-scenario.mjs';
 
 const pkg = 'com.potok.fitness.staging';
-const stagingHost = 'ozidryfvhkcbtpnulakq.supabase.co';
+const writer = process.env.POTOK_ANDROID_WRITER_SMOKE === '1';
+const stagingHost = writer ? 'dtsdnhbcwpbfrhcazqkb.supabase.co' : 'ozidryfvhkcbtpnulakq.supabase.co';
 const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8', timeout: 60_000 }).trim();
 
 async function waitFor(label, check, ms = 40_000) {
@@ -97,8 +98,8 @@ try {
   await command('Page.addScriptToEvaluateOnNewDocument', {
     source: `if (location.origin === 'https://localhost') {
       (${installGoalWeightFixture})(${JSON.stringify(stagingHost)});
-      if (${reader}) {
-        (${installNativeDiaryReadFixture})(${JSON.stringify(stagingHost)});
+      if (${reader || writer}) {
+        (${installNativeDiaryReadFixture})(${JSON.stringify(stagingHost)}, ${writer});
       } else {
       (${installDiaryBasketFixture})(${JSON.stringify(stagingHost)});
       (${installDiaryCopyFixture})(${JSON.stringify(stagingHost)});
@@ -115,7 +116,9 @@ try {
     if (await evaluate("location.pathname !== '/goals'")) await go('/goals');
     return false;
   });
-  if (reader) {
+  if (writer) {
+    await verifyNativeDiaryWriter({ evaluate, waitFor, go });
+  } else if (reader) {
     await verifyNativeDiaryReader({ evaluate, waitFor, go });
   } else {
   const remaining = () => evaluate(`
