@@ -99,7 +99,7 @@ export async function verifyManualFood({ evaluate, waitFor, go, reload, clickRec
   const previousRecents = await readRecents();
   await go('/nutrition/create-custom-product', { mealType: 'snack', selectedDate: await evaluate(`${state}.day`) });
   await waitFor('manual editor uses per 100 g', async () => await text('КБЖУ на 100 г') ||
-    await evaluate(`document.querySelector('[aria-label="Основа КБЖУ"]')?.value === "grams"`));
+    await evaluate(`Boolean(document.querySelector('input[name="manual-food-basis"][value="grams"]:checked'))`));
   assert.equal(await evaluate('document.querySelectorAll(\'input[name="nutritionUnit"]\').length'), 0);
   for (const [selector, value] of [
     ['input[placeholder="Введите название продукта"]', 'Тестовый батончик'],
