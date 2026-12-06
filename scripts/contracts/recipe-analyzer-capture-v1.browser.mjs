@@ -43,6 +43,8 @@ try {
     ['00000000-9000-4000-8000-100000000021','00000000-9000-4000-8000-100000000022',day,JSON.stringify({calories:'75.5',protein:'2',fat:'3',carbs:'4',fiber:null})]);
   const page=await browser.newPage({viewport:{width:360,height:800},timezoneId:'UTC'});
   const attemptIds=[], portionAttempts=[], alerts=[], errors=[];
+  let stallNextForwardRead = false;
+  let releaseForwardRead;
   page.on('pageerror', issue=>errors.push(String(issue)));
   page.on('dialog',async d=>{ alerts.push(d.message()); await d.accept(); });
   await page.route('**/*', route => new URL(route.request().url()).origin === origin.origin ? route.continue() : route.abort());
@@ -85,7 +87,13 @@ try {
         return route.fulfill({headers,json:data});
       }
       if (table==='native_manual_diary_web_pilot_access_v1') return route.fulfill({headers,json:false});
-      if (table==='read_free_diary_forward_day_v1') return route.fulfill({headers,json:[]});
+      if (table==='read_free_diary_forward_day_v1') {
+        if (stallNextForwardRead) {
+          stallNextForwardRead = false;
+          await new Promise(resolve => { releaseForwardRead = resolve; });
+        }
+        return route.fulfill({headers,json:[]});
+      }
       if (table==='save_recipe_analyzer_capture_v1') {
         attemptIds.push(p.p_attempt_id);
         const data=await runRecipeCapture(db,p);
@@ -257,6 +265,19 @@ try {
   await go('/nutrition/recipe-analyzer',{selectedDate:day,mealType:'lunch'});
   await page.getByPlaceholder('Введите название рецепта').waitFor();
   assert.equal(await page.locator('textarea').inputValue(),'');
+  if (pages) {
+    stallNextForwardRead = true;
+    await go('/nutrition',{selectedDate:day,mealType:'lunch'});
+    const unavailable = page.getByRole('status').filter({ hasText: 'Полные итоги временно недоступны.' });
+    await unavailable.waitFor({ timeout: 20_000 });
+    assert.equal(typeof releaseForwardRead, 'function');
+    assert.equal(await page.getByLabel('Итого за день').count(),0);
+    assert.equal(await page.getByText('День пока пустой.',{exact:false}).count(),0);
+    await unavailable.getByRole('button',{name:'Повторить',exact:true}).click();
+    await page.getByLabel('Итого за день').waitFor({ timeout: 15_000 });
+    releaseForwardRead();
+    await unavailable.waitFor({state:'hidden',timeout:15_000});
+  }
   assert.deepEqual(errors,[]);
   console.log('PASS mobile Chromium: combined save, lost reply replay, exact diary and progress, '+(pages?'standard Pages account recipe copy':'mixed copy'));
 } finally { await browser.close(); await db.close(); }

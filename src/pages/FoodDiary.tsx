@@ -51,6 +51,25 @@ import { summarizeDiaryWithNativeRowsV1, type NativeManualDiaryRowV1 } from '../
 import { getLocalDayKey } from '../utils/dayKey';
 import { resolveDiarySelectedDateFromState } from '../utils/foodDiaryNavigation';
 
+const DIARY_SUPPLEMENT_TIMEOUT_MS = 12_000;
+
+// Failed or incomplete reads must never be treated as an empty diary source.
+async function readDiarySupplement<T>(read: () => Promise<T>): Promise<T | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      Promise.resolve().then(read),
+      new Promise<null>((resolve) => {
+        timer = setTimeout(() => resolve(null), DIARY_SUPPLEMENT_TIMEOUT_MS);
+      }),
+    ]);
+  } catch {
+    return null;
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
+}
+
 const FoodDiary = () => {
   const navigate = useNavigate();
   const location = useLocation();
@@ -271,9 +290,9 @@ const FoodDiary = () => {
       const [state, nativeRows, futureRows] = await Promise.all([
         uiRuntimeAdapter.getFoodDiaryState(owner, selectedDate, { fresh: mixedCopyEnabled || nativeManualDiaryCompatReaderEnabled }),
         nativeManualDiaryReadEnabled
-          ? Promise.resolve().then(() => readNativeManualDiaryDay(owner, selectedDate)).catch(() => null)
+          ? readDiarySupplement(() => readNativeManualDiaryDay(owner, selectedDate))
           : Promise.resolve([]),
-        freeDiaryForwardEnabled ? readForwardDay(owner,selectedDate).catch(()=>null) : Promise.resolve([]),
+        freeDiaryForwardEnabled ? readDiarySupplement(() => readForwardDay(owner, selectedDate)) : Promise.resolve([]),
       ]);
       if (requestId !== requestIdRef.current || activeNativeScope.current.owner !== owner ||
           activeNativeScope.current.day !== selectedDate) return;
