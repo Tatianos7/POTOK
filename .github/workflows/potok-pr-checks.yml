@@ -134,11 +134,13 @@ jobs:
           export POTOK_PGLITE_MODULE="$RUNNER_TEMP/potok-native-pg/node_modules/@electric-sql/pglite/dist/index.js"
           export POTOK_CHROMIUM_MODULE="$RUNNER_TEMP/potok-native-pg/node_modules/@sparticuz/chromium/build/index.js"
           npx --no-install vite build --mode mobile --outDir dist-android-units
-          npx --no-install vite preview --mode mobile --outDir dist-android-units --host 127.0.0.1 --port 4625 --strictPort &
+          npx --no-install vite preview --mode mobile --outDir dist-android-units --host 127.0.0.1 --port 4639 --strictPort &
           PREVIEW_PID=$!
           trap 'kill "$PREVIEW_PID" 2>/dev/null || true' EXIT
-          for i in {1..25}; do curl -fsS http://127.0.0.1:4625/ >/dev/null 2>&1 && break; sleep .3; done
-          POTOK_TEST_WEB_PILOT=true POTOK_TEST_FORWARD_COPY=true POTOK_TEST_FREE_ROLLOUT=true POTOK_TEST_ANDROID_ASSETS=true \
+          for i in {1..25}; do curl -fsS http://127.0.0.1:4639/ >/dev/null 2>&1 && break; sleep .3; done
+          kill -0 "$PREVIEW_PID"
+          curl -fsS http://127.0.0.1:4639/ >/dev/null
+          POTOK_TEST_ORIGIN=http://127.0.0.1:4639 POTOK_TEST_WEB_PILOT=true POTOK_TEST_FORWARD_COPY=true POTOK_TEST_FREE_ROLLOUT=true POTOK_TEST_ANDROID_ASSETS=true \
             node scripts/contracts/native-manual-food-diary-v1.browser.mjs
 
       - name: Diary write confirmation and safe retries (mobile browser)
