@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { X } from 'lucide-react';
-import { useNativeManualDiaryPilot } from '../hooks/useNativeManualDiaryPilot';
+import { useNativeManualDiaryAccess } from '../hooks/useNativeManualDiaryPilot';
 import { useAuth } from '../context/AuthContext';
 import { foodService } from '../services/foodService';
 import { mealService } from '../services/mealService';
@@ -48,7 +48,8 @@ const CreateCustomProductForm = ({ owner, currentUserId, variant, selectedDate, 
   owner?: string; currentUserId: MutableRefObject<string | undefined>; variant: 'custom' | 'brand'; selectedDate: string; initialMeal: DiaryMealType;
 }) => {
   const navigate = useNavigate();
-  const pilot = useNativeManualDiaryPilot(owner);
+  const access = useNativeManualDiaryAccess(owner);
+  const pilot = access.status === 'allowed';
   const nativeWriteEnabled = nativeManualFoodStagingEnabled || pilot;
   const storage = getManualFoodStorage();
   const scope = owner ? { owner, variant, date: selectedDate, initialMeal } : undefined;
@@ -250,6 +251,13 @@ const CreateCustomProductForm = ({ owner, currentUserId, variant, selectedDate, 
 
       {/* Form */}
       <main className="px-2 sm:px-4 md:px-6 lg:px-8 py-6">
+          {access.status === 'checking' && <p role="status" className="mb-3 text-xs text-gray-500">
+            Проверяем доступ к мл и порциям…
+          </p>}
+          {access.status === 'unavailable' && <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
+            <span>Не удалось проверить доступ к мл и порциям.</span>
+            <button type="button" onClick={access.retry} className="min-h-11 font-medium underline">Повторить проверку</button>
+          </div>}
        <fieldset disabled={locked || isSaving} className="min-w-0 space-y-6">
         {/* Название продукта */}
         <div>
@@ -286,19 +294,23 @@ const CreateCustomProductForm = ({ owner, currentUserId, variant, selectedDate, 
           </label>
 
           {(nativeWriteEnabled || native) ? (
-            <label className="mb-4 block text-sm font-medium">
-              КБЖУ указаны
-              <select aria-label="Основа КБЖУ" value={basis} onChange={(event) => {
-                const value = event.target.value;
-                if (value !== 'grams' && value !== 'PER_100_ML' && value !== 'PER_PORTION') return;
-                setBasis(value); setNativeAmount(''); setError(null);
-                setCalories(''); setProtein(''); setFat(''); setCarbs('');
-              }} className="mt-1 w-full rounded-xl border border-gray-300 bg-white p-3 dark:border-gray-700 dark:bg-gray-800">
-                <option value="grams">на 100 г</option>
-                <option value="PER_100_ML">на 100 мл</option>
-                <option value="PER_PORTION">на одну порцию</option>
-              </select>
-            </label>
+            <fieldset className="mb-4 min-w-0">
+              <legend className="mb-2 text-sm font-medium">На что указаны КБЖУ на этикетке?</legend>
+              <div className="grid grid-cols-3 gap-2">
+                {([['grams', 'На 100 г'], ['PER_100_ML', 'На 100 мл'], ['PER_PORTION', 'На 1 порцию']] as const).map(([value, label]) => (
+                  <label key={value} className="cursor-pointer">
+                    <input type="radio" name="manual-food-basis" value={value}
+                      className="peer sr-only" checked={basis === value} onChange={() => {
+                        setBasis(value); setNativeAmount(''); setError(null);
+                        setCalories(''); setProtein(''); setFat(''); setCarbs('');
+                      }} />
+                    <span className="flex min-h-11 items-center justify-center rounded-xl border border-gray-300 p-2 text-center text-sm peer-checked:border-green-700 peer-checked:bg-green-50 peer-checked:font-semibold peer-focus-visible:ring-2 peer-focus-visible:ring-green-700 dark:border-gray-700 dark:peer-checked:border-green-500 dark:peer-checked:bg-green-950">
+                      {label}
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
           ) : <>
             <p className="mb-1 text-sm font-medium">КБЖУ на 100 г</p>
             <p className="mb-4 text-xs text-gray-500 dark:text-gray-400">
@@ -381,7 +393,7 @@ const CreateCustomProductForm = ({ owner, currentUserId, variant, selectedDate, 
             className="w-full px-4 py-3 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-900 dark:focus:ring-gray-100"
           />
           <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-            {native ? 'Количество из этикетки пересчитывается в КБЖУ. Вес в граммах не подставляется.'
+            {native ? 'Укажи, сколько добавить в дневник. КБЖУ пересчитаются автоматически, без перевода в граммы.'
               : 'Сколько вы хотите записать в выбранный приём пищи.'}
           </p>
         </div>
