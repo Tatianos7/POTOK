@@ -77,7 +77,7 @@ export function installManualFoodFixture(stagingHost) {
   };
 }
 
-export async function verifyManualFood({ evaluate, waitFor, go, reload }) {
+export async function verifyManualFood({ evaluate, waitFor, go, reload, clickRecentProduct }) {
   const state = 'window.__potokAndroidManualFoodFixture';
   const text = (value) => evaluate('document.body?.innerText.includes(' + JSON.stringify(value) + ')');
   const click = (selector, label = '') => evaluate(`(() => {
@@ -138,8 +138,12 @@ export async function verifyManualFood({ evaluate, waitFor, go, reload }) {
   await reload();
   await waitFor('reopen diary reads the exact saved decimal portion', async () => await text('42.24 г') && await text('169'));
   await go('/nutrition/search', { mealType: 'dinner', selectedDate: await evaluate(`${state}.day`) });
-  await waitFor('saved product is available through recent history without the favorites checkbox',
-    () => click('span', 'Тестовый батончик'));
+  if (clickRecentProduct) {
+    await clickRecentProduct('Тестовый батончик');
+  } else {
+    await waitFor('saved product is available through recent history without the favorites checkbox',
+      () => click('span', 'Тестовый батончик'));
+  }
   await waitFor('reuse form preselects the fractional recent portion', () =>
     evaluate(`document.querySelector('input[aria-label="Количество для добавления"]')?.value === "12.5"`));
   console.log('PASS: Manual food uses per-100-g data, retries one private product, and persists the edited decimal portion and macros');

@@ -484,3 +484,23 @@ test('interprets a generic can as canned beans and a head of onion as a bulb, wi
   assert.equal(values[2].assumedMeasure,undefined);
   assert.ok(values.slice(3).every(v=>v.quantity_g===0&&v.unitConversionWarning));
 });
+
+test('recognizes drained canned bean wording without guessing sauce or unrelated foods', () => {
+  const values = parseRecipeText('1 банка белой фасоли без жидкости, 1 головка репчатого лука');
+  assert.deepEqual(values.map(v => [v.name, v.quantity_g, v.displayUnit, v.weightIsEstimate]), [
+    ['фасоль белая консервированная', 240, 'банка', true],
+    ['лук репчатый', 110, 'головка', true],
+  ]);
+  assert.ok(values.every(v => !v.unitConversionWarning));
+  assert.match(values[0].assumedMeasure ?? '', /без заливки/);
+  const [explicit, plain, sauce, unrelated] = parseRecipeText(
+    '2 банки белой фасоли без заливки (по 210 г), 1 банка фасоли без рассола, 1 банка фасоли в томате без жидкости, 1 банка нута без жидкости',
+  );
+  assert.equal(explicit.quantity_g, 420);
+  assert.equal(explicit.weightIsEstimate, false);
+  assert.equal(plain.quantity_g, 240);
+  for (const value of [sauce, unrelated]) {
+    assert.equal(value.quantity_g, 0);
+    assert.ok(value.unitConversionWarning);
+  }
+});

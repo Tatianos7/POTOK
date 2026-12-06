@@ -43,7 +43,13 @@ try {
   await page.goto(origin.origin + '/goals');
   await page.getByText('80 кг', { exact: true }).waitFor({ timeout: 15_000 });
   try {
-    await verifyManualFood({ evaluate, waitFor, go, reload: () => page.reload() });
+    await verifyManualFood({
+      evaluate, waitFor, go, reload: () => page.reload(),
+      clickRecentProduct: async name => {
+        const product = page.getByText(name, { exact: true });
+        await page.getByRole('button').filter({ has: product }).click({ timeout: 12_000 });
+      },
+    });
   } catch (issue) {
     console.error(await evaluate(`JSON.stringify({path:location.pathname,body: document.body.innerText, foods:window.__potokAndroidManualFoodFixture.foods(),diary:window.__potokAndroidManualFoodFixture.diary()})`));
     throw issue;

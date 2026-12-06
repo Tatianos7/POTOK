@@ -481,7 +481,7 @@ function parseLine(rawLine: string): ParsedRecipeIngredient | null {
     productName = 'лук репчатый';
   }
   if (unitInfo?.unit.norm === 'can' &&
-      /^(?:фасол[ьи]|(?:белой\s+)?консервированной фасоли|белой фасоли(?: консервированной)?|фасоль белая консервированная|белая консервированная фасоль)$/iu.test(name)) {
+      /^(?:фасол[ьи]|(?:белой\s+)?консервированной фасоли|белой фасоли(?: консервированной)?|фасоль белая консервированная|белая консервированная фасоль)(?:\s+без\s+(?:жидкости|заливки|рассола))?$/iu.test(name)) {
     // A generic can must use a canned food card, never the default for dry beans.
     productName = 'фасоль белая консервированная';
   }
