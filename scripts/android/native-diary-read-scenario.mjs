@@ -70,7 +70,7 @@ export async function verifyNativeDiaryReader({ evaluate, waitFor, go }) {
   await waitFor('complete progress for diary day',()=>text('289 ккал/день'));
   await go('/nutrition/create-custom-product',{selectedDate:await evaluate(state+'.day'),mealType:'lunch'});
   await waitFor('custom food form rendered',()=>evaluate('Boolean(document.querySelector("input"))'));
-  assert.equal(await text('Основа КБЖУ'),false);
+  assert.equal(await text('На что указаны КБЖУ на этикетке?'),false);
   await evaluate(state+'.failRead=true');
   await go('/nutrition',{selectedDate:await evaluate(state+'.day'),mealType:'lunch'});
   await waitFor('incomplete diary is marked unavailable',()=>text('Полные итоги временно недоступны.'));

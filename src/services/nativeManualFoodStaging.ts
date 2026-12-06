@@ -24,15 +24,26 @@ export const nativeManualFoodStagingEnabled = !nativeManualDiaryCompatReaderEnab
 // Set only in the GitHub Pages build. Android stays on its existing release path.
 export const nativeManualDiaryWebPilot = env?.VITE_NATIVE_MANUAL_DIARY_WEB_PILOT === 'true' &&
   env?.VITE_SUPABASE_URL === 'https://dtsdnhbcwpbfrhcazqkb.supabase.co' && !Capacitor.isNativePlatform();
+// Released Android may opt in only with the exact production reader and the
+// server's account authorization. A reader-only build can never write.
+export function isNativeManualDiaryCompatWriter(flag: unknown, mode: unknown, backend: unknown, native: boolean): boolean {
+  return native && flag === 'true' && mode === 'production' && isNativeManualDiaryCompatReader(mode, backend);
+}
+
+export const nativeManualDiaryAccountGateEnabled = nativeManualDiaryWebPilot || isNativeManualDiaryCompatWriter(
+  env?.VITE_NATIVE_MANUAL_DIARY_COMPAT_WRITE, env?.VITE_NATIVE_MANUAL_DIARY_COMPAT_READ,
+  env?.VITE_SUPABASE_URL, Capacitor.isNativePlatform(),
+);
 export const nativeManualDiaryReadEnabled =
   nativeManualFoodStagingEnabled || nativeManualDiaryCompatReaderEnabled || nativeManualDiaryWebPilot;
 
-export async function fetchNativeManualDiaryPilotAccess(ownerId: string): Promise<boolean> {
-  if (!nativeManualDiaryWebPilot || !supabase) return false;
+export async function fetchNativeManualDiaryPilotAccess(ownerId: string, signal: AbortSignal): Promise<boolean> {
+  if (!nativeManualDiaryAccountGateEnabled || !supabase) return false;
   const session = await supabase.auth.getSession();
-  if (session.error || session.data.session?.user.id !== ownerId) return false;
-  const {data, error} = await supabase.rpc('native_manual_diary_web_pilot_access_v1');
-  return !error && data === true;
+  if (session.error || session.data.session?.user.id !== ownerId) throw new Error('native_diary_session_unavailable');
+  const {data, error} = await supabase.rpc('native_manual_diary_web_pilot_access_v1').abortSignal(signal);
+  if (error || typeof data !== 'boolean') throw new Error('native_diary_access_unavailable');
+  return data;
 }
 
 const diaryReadNames = new Set([
@@ -52,7 +63,7 @@ export const nativeManualFoodCopyStagingEnabled = isNativeManualFoodCopyStaging(
 
 function nativeManualDiaryTransport(ownerId: string, readOnly: boolean, pilot = false): NativeManualDiaryTransportV1 {
   const available = readOnly ? nativeManualDiaryReadEnabled :
-    nativeManualFoodStagingEnabled || (nativeManualDiaryWebPilot && pilot);
+    nativeManualFoodStagingEnabled || (nativeManualDiaryAccountGateEnabled && pilot);
   if (!available || !supabase) throw new Error('native_diary_unavailable');
   const sb = supabase;
   return {

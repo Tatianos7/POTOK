@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isNativeManualDiaryCompatReader, isNativeManualDiaryReadRpc, isNativeManualFoodStaging } from '../nativeManualFoodStaging';
+import { isNativeManualDiaryCompatWriter, isNativeManualDiaryCompatReader, isNativeManualDiaryReadRpc, isNativeManualFoodStaging } from '../nativeManualFoodStaging';
 
 test('release reader requires an explicit selected environment and exact backend', () => {
   const stage = 'https://ozidryfvhkcbtpnulakq.supabase.co';
@@ -21,4 +21,15 @@ test('release reader allows only day and progress RPCs, never save, edit or copy
     'copy_native_manual_food_diary_v1','copy_mixed_food_diary_v1','other']) {
     assert.equal(isNativeManualDiaryReadRpc(method), false);
   }
+});
+
+
+test('Android writes require the exact production reader, writer opt-in and native runtime', () => {
+  const stage = 'https://ozidryfvhkcbtpnulakq.supabase.co';
+  const production = 'https://dtsdnhbcwpbfrhcazqkb.supabase.co';
+  assert.equal(isNativeManualDiaryCompatWriter('true', 'production', production, true), true);
+  assert.equal(isNativeManualDiaryCompatWriter(undefined, 'production', production, true), false);
+  assert.equal(isNativeManualDiaryCompatWriter('true', 'staging', stage, true), false);
+  assert.equal(isNativeManualDiaryCompatWriter('true', 'production', stage, true), false);
+  assert.equal(isNativeManualDiaryCompatWriter('true', 'production', production, false), false);
 });

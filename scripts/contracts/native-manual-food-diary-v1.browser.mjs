@@ -18,6 +18,10 @@ const db = await PGlite.create();
 const browser = await chromium.launch({ executablePath: await runtime.executablePath(), args: runtime.args });
 const pilot = process.env.POTOK_TEST_WEB_PILOT === 'true';
 const forward = process.env.POTOK_TEST_FORWARD_COPY === 'true';
+const rollout = process.env.POTOK_TEST_FREE_ROLLOUT === 'true';
+const androidAssets = process.env.POTOK_TEST_ANDROID_ASSETS === 'true';
+if (rollout && !pilot) throw Error('Free rollout requires the production contract');
+const base = process.env.POTOK_TEST_PAGES === 'true' ? '/POTOK' : '';
 const later=(d,n)=>new Date(Date.parse(d+'T00:00:00Z')+n*86400000).toISOString().slice(0,10);
 const host = pilot ? 'dtsdnhbcwpbfrhcazqkb.supabase.co' : 'ozidryfvhkcbtpnulakq.supabase.co';
 const owner = '0bdf0804-0bdf-4080-a0bf-08040bdf0804';
@@ -45,6 +49,16 @@ try {
     }
     await db.exec(`insert into potok_native_manual_v1.web_pilot(user_id) values ('${owner}');`);
     await assert.rejects(db.exec(`insert into potok_native_manual_v1.web_pilot(user_id) values ('${other}');`), {code:'23505'});
+    if (rollout) {
+      await db.exec(await readFile(new URL('../../supabase/migration_drafts/20261206_native_diary_free_rollout_v1.sql', import.meta.url), 'utf8'));
+      await db.exec(`set role authenticated; set request.jwt.claim.sub = '${other}';`);
+      assert.equal((await db.query('select public.native_manual_diary_web_pilot_access_v1() as a')).rows[0].a,false);
+      await assert.rejects(db.exec('update potok_native_manual_v1.free_rollout set enabled=true'),{code:'42501'});
+      await db.exec(`set request.jwt.claim.sub = '${owner}';`);
+      assert.equal((await db.query('select public.native_manual_diary_web_pilot_access_v1() as a')).rows[0].a,true);
+      // Exercise the non-enrolled account through the real mobile UI.
+      await db.exec('reset role; delete from potok_native_manual_v1.web_pilot; update potok_native_manual_v1.free_rollout set enabled=true;');
+    }
   } else {
     await db.exec(await readFile(new URL('../../supabase/migration_drafts/20261203_native_manual_food_diary_v1.sql', import.meta.url), 'utf8'));
     await db.exec(await readFile(new URL('../../supabase/migration_drafts/20261204_native_manual_diary_progress_v1.sql', import.meta.url), 'utf8'));
@@ -77,6 +91,7 @@ try {
     mutate_native_manual_food_diary_v1: ['select public.mutate_native_manual_food_diary_v1($1::date,$2::uuid,$3::text,$4::text) as data',
       p => [p.p_day,p.p_entry_id,p.p_expected_amount,p.p_amount]],
   };
+  let failGateOnForm = rollout;
   let loseSaveResponse = true;
   const saveAttempts = [];
   let loseForwardResponse = true;
@@ -103,6 +118,10 @@ try {
           .filter(row=>wanted(row.date));
         return route.fulfill({headers,json:grams});
       }
+      if (key === 'native_manual_diary_web_pilot_access_v1' && failGateOnForm && page.url().includes('/create-custom-product')) {
+        failGateOnForm = false;
+        return route.fulfill({ headers, status: 503, json: { message: 'Fixture: access check unavailable' } });
+      }
       const payload = request.postDataJSON();
       if (key === 'save_native_manual_food_diary_v1') saveAttempts.push([payload.p_food_id, payload.p_entry_id]);
       const result = await db.query(spec[0], spec[1](payload));
@@ -124,6 +143,7 @@ try {
     }
   });
   await page.addInitScript({ content: `
+    if (${androidAssets}) window.androidBridge = {};
     const network = window.fetch.bind(window);
     (${installGoalWeightFixture})(${JSON.stringify(host)});
     const regular = window.fetch.bind(window);
@@ -140,14 +160,22 @@ try {
     const state = {...history.state, usr, key: Math.random().toString(36), idx: (history.state?.idx??0)+1};
     history.pushState(state,'',path);
     dispatchEvent(new PopStateEvent('popstate',{state}));
-  }, {path,usr});
+  }, {path: base + path,usr});
   const expectText = (locator, string) => locator.filter({ hasText: string }).waitFor({ state: 'visible', timeout: 15_000 });
-  await page.goto(origin.origin + '/goals');
+  await page.goto(origin.origin + base + '/goals');
   await page.getByText('80 кг', { exact: true }).waitFor({ timeout: 15_000 });
+  if (androidAssets) assert.equal(await page.evaluate(() => window.Capacitor.getPlatform()), 'android');
   const submit = () => page.getByRole('button', { name: /^сохранить$/i }).click();
+  let assertGateRetry = rollout;
   const fill = async ({ name, basis, amount, kcal }) => {
-    await go('/nutrition/create-custom-product', { selectedDate: day, mealType: 'lunch' });
-    await page.getByLabel('Основа КБЖУ').selectOption(basis);
+    await go('/nutrition', { selectedDate: day, mealType: 'lunch' });
+    await page.getByRole('button', { name: 'ДОБАВИТЬ ПРОДУКТ', exact: true }).click();
+    await page.getByRole('button', { name: 'Ввод продукта', exact: true }).click();
+    if (assertGateRetry) {
+      assertGateRetry = false;
+      await page.getByRole('button', { name: 'Повторить проверку' }).click();
+    }
+    await page.getByText(basis === 'PER_100_ML' ? 'На 100 мл' : 'На 1 порцию', { exact: true }).click();
     await page.getByPlaceholder('Введите название продукта').fill(name);
     await page.getByLabel('калории', { exact: true }).fill(kcal);
     await page.getByLabel('белки', { exact: true }).fill('2');
@@ -312,6 +340,11 @@ try {
   }
   if (pilot) {
     await db.exec(`reset role; set role authenticated; set request.jwt.claim.sub = '${other}';`);
+    if (rollout) {
+      assert.equal((await db.query('select public.native_manual_diary_web_pilot_access_v1() as a')).rows[0].a,true);
+      assert.deepEqual((await db.query('select public.read_native_manual_food_diary_day_v1($1::date) as data',[day])).rows[0].data,[]);
+      await db.exec('reset role; update potok_native_manual_v1.free_rollout set enabled=false; set role authenticated;');
+    }
     assert.equal((await db.query('select public.native_manual_diary_web_pilot_access_v1() as a')).rows[0].a,false);
     assert.deepEqual((await db.query('select public.read_native_manual_food_diary_day_v1($1::date) as data',[day])).rows[0].data,[]);
     const actions = [
@@ -334,8 +367,8 @@ try {
     await go('/nutrition/create-custom-product', { selectedDate: day, mealType: 'lunch' });
     assert.equal(await (await statusSeen).json(),false);
     await page.getByPlaceholder('Введите название продукта').waitFor();
-    assert.equal(await page.getByLabel('Основа КБЖУ').count(),0);
-    console.log('PASS: one approved account, denied writes for other accounts and after pause, retained totals and no new controls after pause');
+    assert.equal(await page.getByRole('radio', { name: 'На 100 мл', exact: true }).count(),0);
+    console.log('PASS: release gate, separate accounts, denied writes after pause, retained totals and no new controls after pause');
   }
   console.log('PASS: mobile UI → disposable database → retry, reload, edit, delete, and atomic copy and replay, mixed day totals and Progress');
 } finally { await browser.close(); await db.close(); }
