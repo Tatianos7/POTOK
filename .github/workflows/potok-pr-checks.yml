@@ -102,6 +102,7 @@ jobs:
           POTOK_TEST_ORIGIN=http://127.0.0.1:4625 node scripts/contracts/recipe-analyzer-capture-v1.browser.mjs
           POTOK_TEST_ORIGIN=http://127.0.0.1:4625 node scripts/contracts/mixed-meal-recipe-v1.browser.mjs
           POTOK_TEST_ORIGIN=http://127.0.0.1:4625 node scripts/contracts/private-favorite-recipes-v1.browser.mjs
+          POTOK_TEST_ORIGIN=http://127.0.0.1:4625 node scripts/contracts/diary-optional-reads.browser.mjs
 
       - name: Recipe capture in the Pages build (disposable backend)
         shell: bash

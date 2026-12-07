@@ -125,6 +125,7 @@ const FoodDiaryForAccount = () => {
   const [retryScope, setRetryScope] = useState<DiaryDayScope | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [missingGoalScope, setMissingGoalScope] = useState<DiaryDayScope | null>(null);
   const [goalTargets, setGoalTargets] = useState<{
     calories: number;
     proteins: number;
@@ -359,6 +360,7 @@ const FoodDiaryForAccount = () => {
       } else {
         setDailyMeals(confirmedBaseDayRef.current?.scope === diaryScope ? confirmedBaseDayRef.current.meals : null);
       }
+      setMissingGoalScope(state.goalUnavailable ? diaryScope : null);
       if (state.goal) {
         setGoalTargets({
           calories: Number(state.goal.calories) || 0,
@@ -1529,6 +1531,13 @@ const FoodDiaryForAccount = () => {
               <button type="button" disabled={isRetrying} className="ml-2 underline" onClick={() => void retryDiary()}>Повторить</button>
             </p>
           )}
+          {!isLoading && (dailyMeals?.entryNotesUnavailable || missingGoalScope === diaryScope) && (
+            <p className="mb-4 text-sm" role="status">
+              {dailyMeals?.entryNotesUnavailable && 'Не удалось обновить заметки к продуктам. '}
+              {missingGoalScope === diaryScope && 'Не удалось обновить дневную норму. '}
+              <button type="button" disabled={isRetrying} className="ml-1 underline" onClick={() => void retryDiary()}>Повторить</button>
+            </p>
+          )}
           {!isLoading && summaryReady && <>
             {(!freeDiaryForwardEnabled || !isFutureDay || hasActualRows) &&
               <DiaryNutrientSummary title="Употреблено" label="Итого за день" totals={dayTotals} />}
@@ -1577,7 +1586,7 @@ const FoodDiaryForAccount = () => {
           )}
 
           {/* Remaining Nutrients Summary */}
-          {!isLoading && summaryReady && (
+          {!isLoading && summaryReady && missingGoalScope !== diaryScope && (
           <div className="mb-6 rounded-lg bg-white dark:bg-gray-900 w-full">
             <div className="flex flex-col min-[381px]:flex-row min-[381px]:items-center min-[381px]:justify-between">
               <h2 className="text-sm font-medium uppercase text-gray-900 dark:text-white mb-2 min-[381px]:mb-0">

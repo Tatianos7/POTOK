@@ -1,3 +1,4 @@
+import { DIARY_OPTIONAL_WAIT_MS, readDiaryOptional } from '../utils/diaryOptionalRead';
 import type { DailyMeals } from '../types';
 import type { WorkoutEntry } from '../types/workout';
 import type { ProgramTodayDTO, ProgramMyPlanDTO } from '../types/programDelivery';
@@ -141,6 +142,7 @@ export interface FoodDiaryState {
   message?: string;
   meals?: DailyMeals | null;
   goal?: UserGoal | null;
+  goalUnavailable?: boolean;
   syncStatus?: MealSyncStatus;
   explainability?: BaseExplainabilityDTO;
   trust?: TrustDecision;
@@ -379,8 +381,8 @@ class UiRuntimeAdapter {
         ['food_diary_entries', 'user_goals', 'local_cache'],
         () =>
           Promise.all([
-            options?.fresh ? mealService.getFoodDiaryByDate(userId, date, { strict: true }) : mealService.getMealsForDate(userId, date),
-            goalService.getUserGoal(userId).catch(() => null),
+            options?.fresh ? mealService.getFoodDiaryByDate(userId, date, { strict: true, optionalEntryNotes: true }) : mealService.getMealsForDate(userId, date),
+            readDiaryOptional(() => goalService.getUserGoal(userId), DIARY_OPTIONAL_WAIT_MS),
           ])
       );
 
@@ -403,7 +405,8 @@ class UiRuntimeAdapter {
       return {
         status: isEmpty ? 'empty' : 'active',
         meals,
-        goal,
+        goal: goal.available ? goal.value : null,
+        goalUnavailable: !goal.available,
         syncStatus: mealService.getSyncStatus(userId, date),
         explainability,
         trust,
