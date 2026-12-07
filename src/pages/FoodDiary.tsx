@@ -21,6 +21,7 @@ import EditMealEntryModal from '../components/EditMealEntryModal';
 import FoodSourceBadge from '../components/FoodSourceBadge';
 import InlineCalendar from '../components/InlineCalendar';
 import CopyMealModal from '../components/CopyMealModal';
+import ForwardDiaryQuantityEditor from '../components/ForwardDiaryQuantityEditor';
 import DeleteMealConfirmModal from '../components/DeleteMealConfirmModal';
 import MealNoteModal from '../components/MealNoteModal';
 import SaveMealAsRecipeModal from '../components/SaveMealAsRecipeModal';
@@ -40,8 +41,8 @@ import {
   nativeManualFoodCopyStagingEnabled, nativeManualFoodStagingTransport,
 } from '../services/nativeManualFoodStaging';
 import {
-  addForwardTotals, copyForward, freeDiaryForwardEnabled,
-  readForwardDay, removeForwardEntry, type FreeDiaryForwardRow,
+  addForwardTotals, copyForward, editFreeDiaryForwardQuantity, freeDiaryForwardEnabled, freeDiaryForwardQuantityEnabled,
+  readForwardDay, removeForwardEntry, type DiaryAmounts, type FreeDiaryForwardRow,
 } from '../services/freeDiaryForwardCopyV1';
 import { useNativeManualDiaryPilot } from '../hooks/useNativeManualDiaryPilot';
 import { capturedRecipeCopyTransport, recipeAnalyzerCaptureEnabled } from '../services/recipeAnalyzerCaptureV1';
@@ -68,6 +69,26 @@ async function readDiarySupplement<T>(read: () => Promise<T>): Promise<T | null>
   } finally {
     if (timer !== undefined) clearTimeout(timer);
   }
+}
+
+const emptyTotals: DiaryAmounts = { calories: 0, protein: 0, fat: 0, carbs: 0 };
+
+function DiaryNutrientSummary({ title, label, totals }: { title: string; label: string; totals: DiaryAmounts }) {
+  const amounts = [
+    ['Белки', `${Math.round(totals.protein)} г`], ['Жиры', `${Math.round(totals.fat)} г`],
+    ['Углеводы', `${Math.round(totals.carbs)} г`], ['Ккал', String(Math.round(totals.calories))],
+  ];
+  return <div className="mb-6 w-full" aria-label={label}>
+    <div className="flex flex-col min-[381px]:flex-row min-[381px]:items-center min-[381px]:justify-between">
+      <h2 className="mb-2 text-sm font-medium uppercase text-gray-900 min-[381px]:mb-0 dark:text-white">{title}</h2>
+      <div className="flex w-full justify-between gap-1 min-[381px]:w-auto min-[381px]:justify-end">
+        {amounts.map(([name, value]) => <div key={name} className="flex-1 text-center min-[381px]:flex-none">
+          <p className="mb-1 text-xs leading-tight text-gray-600 dark:text-gray-400">{name}</p>
+          <p className="text-sm font-semibold leading-tight text-gray-900 dark:text-white">{value}</p>
+        </div>)}
+      </div>
+    </div>
+  </div>;
 }
 
 type DiaryDayScope = { owner: string | undefined; day: string };
@@ -116,13 +137,14 @@ const FoodDiaryForAccount = () => {
   const confirmedBaseDayRef = useRef(confirmedBaseDay);
   confirmedBaseDayRef.current = confirmedBaseDay;
   const removingForward=useRef(false);
+  const [editingForward, setEditingForward] = useState<{ scope: DiaryDayScope; row: FreeDiaryForwardRow } | null>(null);
   const waterWriteInFlight = useRef(false);
   const [nativeEditing, setNativeEditing] = useState<NativeManualDiaryRowV1 | null>(null);
   const diaryScope = useMemo(() => ({ owner: user?.id, day: selectedDate }), [user?.id, selectedDate]);
   const isRetrying = retryScope === diaryScope;
   const activeNativeScope = useRef(diaryScope);
   activeNativeScope.current = diaryScope;
-  useEffect(() => { setNativeEditing(null); }, [user?.id, selectedDate]);
+  useEffect(() => { setNativeEditing(null); setEditingForward(null); }, [user?.id, selectedDate]);
 
   
   // Modal states
@@ -460,8 +482,28 @@ const FoodDiaryForAccount = () => {
   const allowWholeMealActions = summaryReady && !isLoading && !isRetrying;
   const wholeMealScope = useRef<DiaryDayScope | null>(null);
   wholeMealScope.current = allowWholeMealActions ? diaryScope : null;
-  const dayTotals=addForwardTotals(mixedTotals?.total ?? (dailyMeals ? mealService.calculateDayTotals(dailyMeals) :
-    {calories:0,protein:0,fat:0,carbs:0}),forwardRows);
+  const dayTotals = mixedTotals?.total ?? (dailyMeals?.date === selectedDate ? mealService.calculateDayTotals(dailyMeals) : emptyTotals);
+  const planTotals = addForwardTotals(emptyTotals, forwardRows);
+  const isFutureDay = selectedDate > getTodayDate();
+  const hasActualRows = nativeRows.length > 0 || Boolean(dailyMeals?.date === selectedDate &&
+    meals.some(meal => dailyMeals[meal.id as 'breakfast' | 'lunch' | 'dinner' | 'snack'].length));
+  const closeForwardEditor = () => {
+    setEditingForward(null);
+    void reloadMeals({ silent: true });
+  };
+  const submitForwardEdit = async ({ amount, operationId }: { amount: string; operationId: string }) => {
+    const owner = user?.id;
+    const selected = editingForward;
+    if (!owner || !isFutureDay || !selected || selected.scope !== wholeMealScope.current) {
+      throw Object.assign(new Error('diary_scope_changed'), { code: 'P0002' });
+    }
+    await editFreeDiaryForwardQuantity(owner, {
+      id: selected.row.id, day: selected.scope.day, meal: selected.row.meal,
+      expectedRevision: selected.row.revision, amount, operationId,
+    });
+    if (activeNativeScope.current !== selected.scope) return;
+    closeForwardEditor();
+  };
   const removeCopy=async(row:FreeDiaryForwardRow)=>{
     const owner=user?.id;
     const day=selectedDate;
@@ -536,7 +578,7 @@ const FoodDiaryForAccount = () => {
 
   useEffect(() => {
     if (!user?.id) return;
-    if (!hasOverConsumption || !summaryReady || selectedDate>getTodayDate() || forwardRows.length>0) return;
+    if (!hasOverConsumption || !summaryReady || isFutureDay) return;
     const emitOverTarget = (type: string, value: number) => {
       if (value <= 0) return;
       const key = `${selectedDate}:${type}:${value}`;
@@ -563,7 +605,7 @@ const FoodDiaryForAccount = () => {
     emitOverTarget('ProteinOverTarget', overProtein);
     emitOverTarget('FatOverTarget', overFat);
     emitOverTarget('CarbOverTarget', overCarbs);
-  }, [hasOverConsumption, overCalories, overCarbs, overFat, overProtein, selectedDate, user?.id, summaryReady, forwardRows.length]);
+  }, [hasOverConsumption, overCalories, overCarbs, overFat, overProtein, selectedDate, user?.id, summaryReady, isFutureDay]);
 
   const reportError = (message: string, error?: unknown) => {
     console.error('[FoodDiary]', message, error);
@@ -1074,6 +1116,8 @@ const FoodDiaryForAccount = () => {
 
     const hasEntries = mealEntries.length > 0 || nativeEntries.length > 0 || forwardEntries.length > 0;
     const hasNative = nativeEntries.length > 0;
+    const hasActual = mealEntries.length > 0 || hasNative;
+    const plannedTotals = addForwardTotals(emptyTotals, forwardEntries);
     const mixed = hasNative && mealEntries.length > 0;
     const canCopyMeal = allowWholeMealActions && hasEntries && (mixed ? mixedCopyEnabled : !hasNative || nativeCopyEnabled);
     return (
@@ -1088,14 +1132,14 @@ const FoodDiaryForAccount = () => {
               <h3 className="text-sm font-semibold text-gray-900 dark:text-white uppercase">
                 {meal.name}
               </h3>
-              {hasEntries && mealTotals && (
+              {hasActual && mealTotals && (
                 <span className="text-xs text-gray-600 dark:text-gray-400 ml-2">
                   {Math.round(mealTotals.calories)}
                 </span>
               )}
             </div>
 
-            {hasEntries && mealTotals && (
+            {hasActual && mealTotals && (
               <div className="flex items-center gap-3 text-xs text-gray-600 dark:text-gray-400">
                 <span>{mealTotals.protein.toFixed(2).replace('.', ',')}</span>
                 <span>{mealTotals.fat.toFixed(2).replace('.', ',')}</span>
@@ -1103,6 +1147,7 @@ const FoodDiaryForAccount = () => {
               </div>
             )}
             
+            {summaryReady && forwardEntries.length > 0 && <p className="mt-1 text-xs text-gray-600 dark:text-gray-400">План: {formatNativeDiaryNumber(String(plannedTotals.calories))} ккал</p>}
             {summaryReady && hasNative && <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
               {mixed
                 ? (canCopyMeal ? 'Смешанный приём пока нельзя сохранить как рецепт.' : 'Смешанный приём в граммах, мл или порциях пока нельзя копировать или сохранить как рецепт.')
@@ -1246,10 +1291,14 @@ const FoodDiaryForAccount = () => {
             <div className="space-y-2">
               {forwardEntries.map(row=><div key={row.id} className="flex items-center justify-between gap-2 border-b border-gray-100 p-3 dark:border-gray-700">
                 <div className="min-w-0">
-                  <p className="text-sm font-medium">{row.name}</p>
+                  <p className="text-sm font-medium">{row.name} <span className="text-xs font-normal text-gray-500 dark:text-gray-400">· План</span></p>
                   <p className="text-xs text-gray-600 dark:text-gray-400">{formatNativeDiaryNumber(String(row.amount))} {row.unit} · {formatNativeDiaryNumber(String(row.calories))} ккал</p>
                   <p className="text-xs text-gray-600 dark:text-gray-400">Б: {formatNativeDiaryNumber(String(row.protein))} · Ж: {formatNativeDiaryNumber(String(row.fat))} · У: {formatNativeDiaryNumber(String(row.carbs))}</p>
                 </div>
+                {allowWholeMealActions && freeDiaryForwardQuantityEnabled && isFutureDay &&
+                  <button type="button" className="min-h-11 shrink-0 rounded px-2 text-xs underline"
+                    aria-label={`Изменить в плане: ${row.name}`}
+                    onClick={() => setEditingForward({ scope: diaryScope, row })}>Изменить</button>}
                 {summaryReady && <button type="button" className="shrink-0 rounded p-2" onClick={()=>void removeCopy(row)} aria-label={`Удалить: ${row.name}`}>
                   <Trash2 className="h-4 w-4" aria-hidden="true" />
                 </button>}
@@ -1500,42 +1549,12 @@ const FoodDiaryForAccount = () => {
               <button type="button" disabled={isRetrying} className="ml-2 underline" onClick={() => void retryDiary()}>Повторить</button>
             </p>
           )}
-          {/* Eaten Nutrients Summary */}
-          {!isLoading && summaryReady && (
-          <div className="mb-6 w-full" aria-label="Итого за день">
-            <div className="flex flex-col min-[381px]:flex-row min-[381px]:items-center min-[381px]:justify-between">
-              <h2 className="text-sm font-medium text-gray-900 dark:text-white uppercase mb-2 min-[381px]:mb-0">
-                {selectedDate>getTodayDate() || forwardRows.length>0 ? 'НА ЭТОТ ДЕНЬ' : 'УПОТРЕБЛЕНО'}
-              </h2>
-              <div className="flex justify-between w-full min-[381px]:w-auto min-[381px]:justify-end" style={{ gap: '5px' }}>
-                <div className="text-center flex-1 min-[381px]:flex-none" style={{ padding: '0 5px' }}>
-                  <p className="text-xs text-gray-600 dark:text-gray-400 mb-1 leading-tight">Белки</p>
-                  <p className="text-sm font-semibold text-gray-900 dark:text-white leading-tight">
-                    {Math.round(dayTotals.protein)}г
-                  </p>
-                </div>
-                <div className="text-center flex-1 min-[381px]:flex-none" style={{ padding: '0 5px' }}>
-                  <p className="text-xs text-gray-600 dark:text-gray-400 mb-1 leading-tight">Жиры</p>
-                  <p className="text-sm font-semibold text-gray-900 dark:text-white leading-tight">
-                    {Math.round(dayTotals.fat)}г
-                  </p>
-                </div>
-                <div className="text-center flex-1 min-[381px]:flex-none" style={{ padding: '0 5px' }}>
-                  <p className="text-xs text-gray-600 dark:text-gray-400 mb-1 leading-tight">Углеводы</p>
-                  <p className="text-sm font-semibold text-gray-900 dark:text-white leading-tight">
-                    {Math.round(dayTotals.carbs)}г
-                  </p>
-                </div>
-                <div className="text-center flex-1 min-[381px]:flex-none" style={{ padding: '0 5px' }}>
-                  <p className="text-xs text-gray-600 dark:text-gray-400 mb-1 leading-tight">Ккал</p>
-                  <p className="text-sm font-semibold text-gray-900 dark:text-white leading-tight">
-                    {Math.round(dayTotals.calories)}
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-          )}
+          {!isLoading && summaryReady && <>
+            {(!freeDiaryForwardEnabled || !isFutureDay || hasActualRows) &&
+              <DiaryNutrientSummary title="Употреблено" label="Итого за день" totals={dayTotals} />}
+            {((freeDiaryForwardEnabled && isFutureDay) || forwardRows.length > 0) &&
+              <DiaryNutrientSummary title="Запланировано" label="Итого по плану" totals={planTotals} />}
+          </>}
 
           {/* Meal Entry Sections */}
           {!isLoading && (summaryReady || partialMealData) && (
@@ -1546,7 +1565,7 @@ const FoodDiaryForAccount = () => {
               const mealEntries = visibleBase?.[mealType] || [];
               const nativeEntries = nativeRows.filter((row) => row.mealType === mealType);
               const forwardEntries=forwardRows.filter(row=>row.meal===mealType);
-              const mealTotals=summaryReady ? addForwardTotals(mixedTotals?.meals[mealType] ?? mealService.calculateMealTotals(mealEntries),forwardEntries) : null;
+              const mealTotals = summaryReady ? mixedTotals?.meals[mealType] ?? mealService.calculateMealTotals(mealEntries) : null;
               if (!summaryReady && !mealEntries.length && !nativeEntries.length && !forwardEntries.length) return null;
               const isExpanded = !summaryReady || expandedMeals[mealType];
 
@@ -1885,6 +1904,9 @@ const FoodDiaryForAccount = () => {
         />
       )}
 
+      {freeDiaryForwardQuantityEnabled && isFutureDay && editingForward?.scope === diaryScope &&
+        <ForwardDiaryQuantityEditor key={editingForward.row.id} row={editingForward.row}
+          onSave={submitForwardEdit} onClose={closeForwardEditor} />}
       {nativeWriteEnabled && nativeEditing && nativeEditing.snapshot.ownerId === user.id && nativeEditing.date === selectedDate && (
         <NativeManualDiaryEditor key={nativeEditing.id} row={nativeEditing}
           onChange={(amount) => submitNative(nativeEditing, amount)}

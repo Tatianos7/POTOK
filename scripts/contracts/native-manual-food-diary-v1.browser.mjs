@@ -18,6 +18,8 @@ const db = await PGlite.create();
 const browser = await chromium.launch({ executablePath: await runtime.executablePath(), args: runtime.args.filter(arg => arg !== '--single-process') });
 const pilot = process.env.POTOK_TEST_WEB_PILOT === 'true';
 const forward = process.env.POTOK_TEST_FORWARD_COPY === 'true';
+const editPlan = process.env.POTOK_TEST_FORWARD_QUANTITY === 'true';
+if (editPlan && !forward) throw Error('Plan quantity requires forward copy');
 const rollout = process.env.POTOK_TEST_FREE_ROLLOUT === 'true';
 const androidAssets = process.env.POTOK_TEST_ANDROID_ASSETS === 'true';
 if (rollout && !pilot) throw Error('Free rollout requires the production contract');
@@ -66,6 +68,12 @@ try {
     await db.exec(await readFile(new URL('../../supabase/migration_drafts/20261204_mixed_food_diary_copy_v1.sql', import.meta.url), 'utf8'));
   }
   if (forward) await db.exec(await readFile(new URL('../../supabase/migration_drafts/20261204_free_diary_forward_copy_v1.sql', import.meta.url), 'utf8'));
+  if (editPlan) {
+    for (const migration of ['20261207_free_diary_forward_quantity_v1.sql','20261207_free_diary_forward_quantity_v1.acceptance.sql']) {
+      await db.exec(await readFile(new URL('../../supabase/migration_drafts/' + migration, import.meta.url), 'utf8'));
+    }
+    console.log('PASS: isolated SQL revision, access, precision and plan invariants');
+  }
   const writeGram = (row) => db.query(
     'insert into public.food_diary_entries(id,user_id,date,meal_type,canonical_food_id,product_name,weight,calories,protein,fat,carbs,fiber,display_unit,display_amount,base_unit) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)',
     [row.id,row.user_id,row.date,row.meal_type,row.canonical_food_id,row.product_name,row.weight,row.calories,row.protein,row.fat,row.carbs,row.fiber,row.display_unit,row.display_amount,row.base_unit],
@@ -78,6 +86,8 @@ try {
     read_free_diary_forward_day_v1: ['select public.read_free_diary_forward_day_v1($1::date) as data',p=>[p.p_day]],
     copy_free_diary_forward_meal_v1: ['select public.copy_free_diary_forward_meal_v1($1::date,$2::text,$3::date[],$4::text,$5::text[],$6::text) as data',
       p=>[p.p_day,p.p_meal,p.p_days,p.p_target,p.p_keys,p.p_zone]],
+    edit_free_diary_forward_quantity_v1: ['select public.edit_free_diary_forward_quantity_v1($1::uuid,$2::date,$3::text,$4::integer,$5::text,$6::uuid) as data',
+      p=>[p.p_id,p.p_day,p.p_meal,p.p_expected_revision,p.p_amount,p.p_operation_id]],
     remove_free_diary_forward_entry_v1: ['select public.remove_free_diary_forward_entry_v1($1::uuid) as data',p=>[p.p_id]],
     native_manual_diary_web_pilot_access_v1: ['select public.native_manual_diary_web_pilot_access_v1() as data', () => []],
     copy_mixed_food_diary_v1: ['select public.copy_mixed_food_diary_v1($1::date,$2::text,$3::date,$4::text,$5::uuid[],$6::text[],$7::uuid[],$8::text[],$9::text) as data',
@@ -95,6 +105,8 @@ try {
   let loseSaveResponse = true;
   const saveAttempts = [];
   let loseForwardResponse = true;
+  let losePlanEditResponse = true;
+  const planEdits = [];
   let unavailableForwardDay;
   let loseMixedResponse = true;
   const preparePage = async (account) => {
@@ -131,6 +143,13 @@ try {
         }
         if (key === 'save_native_manual_food_diary_v1') saveAttempts.push([payload.p_food_id, payload.p_entry_id]);
         const result = await db.query(spec[0], spec[1](payload));
+        if (key === 'edit_free_diary_forward_quantity_v1') {
+          planEdits.push(payload);
+          if (losePlanEditResponse) {
+            losePlanEditResponse = false;
+            return route.abort();
+          }
+        }
         if (key === 'copy_free_diary_forward_meal_v1' && loseForwardResponse) {
           loseForwardResponse = false;
           return route.abort();
@@ -219,7 +238,7 @@ try {
     assert.equal(await page.getByRole('button',{name:'Меню приёма пищи: обед',exact:true}).isDisabled(),true);
     assert.equal(await page.getByRole('button',{name:'Изменить: Пробный напиток',exact:true}).count(),0);
     await go('/nutrition',{selectedDate:later(day,4),mealType:'lunch'});
-    await expectText(page.getByLabel('Итого за день'),'0');
+    await expectText(page.getByLabel('Итого по плану'),'0');
     assert.equal(await page.getByText('Старая запись',{exact:true}).count(),0);
     assert.equal(await page.getByText('Пробный напиток',{exact:true}).count(),0);
     await go('/nutrition',{selectedDate:day,mealType:'lunch'});
@@ -332,7 +351,7 @@ try {
     const submit=()=>modal.getByRole('button',{name:'Копировать',exact:true}).click();
     // A single future date needs neither a checkbox nor the add-date button.
     await submit(); await modal.getByRole('alert').waitFor(); await submit();
-    await expectText(page.getByLabel('Итого за день'),'253');
+    await expectText(page.getByLabel('Итого по плану'),'253');
     const one=(await db.query('select public.read_free_diary_forward_day_v1($1::date) as data',[dateSingle])).rows[0].data;
     assert.equal(one.length,3);
     await go('/nutrition',{selectedDate:day,mealType:'lunch'});
@@ -343,7 +362,7 @@ try {
     await calendar.fill(date2);
     await expectText(modal.getByText('Дат для копирования:',{exact:false}),'2');
     await submit();
-    await expectText(page.getByLabel('Итого за день'),'253');
+    await expectText(page.getByLabel('Итого по плану'),'253');
     for (const label of ['150 мл · 113,25 ккал','0,5 порц. · 40 ккал','150 г · 100 ккал']) {
       await page.getByText(label,{exact:true}).waitFor();
     }
@@ -353,6 +372,37 @@ try {
     const sig=rows=>rows.map(r=>[r.amount,r.unit,r.calories]).sort();
     assert.deepEqual(sig(first),[[0.5,'порц.',40],[150,'г',100],[150,'мл',113.25]]);
     assert.deepEqual(sig(first),sig(second));
+    assert.equal(await page.getByLabel('Итого за день').count(),0);
+    if (editPlan) {
+      const edit = page.getByRole('button',{name:'Изменить в плане: Пробный напиток',exact:true});
+      await edit.click();
+      const planDialog = page.getByRole('dialog',{name:'Пробный напиток · План'});
+      const quantity = planDialog.getByLabel('Количество в плане',{exact:true});
+      assert.equal(await quantity.inputValue(),'150');
+      await quantity.fill('200,5');
+      await planDialog.getByRole('button',{name:'Сохранить',exact:true}).click();
+      await expectText(planDialog.getByRole('alert'),'Повторите');
+      assert.equal(await quantity.isDisabled(),true);
+      assert.equal((await readDay(date1)).find(r=>r.unit==='мл').amount,200.5);
+      await planDialog.getByRole('button',{name:'Повторить сохранение',exact:true}).click();
+      await planDialog.waitFor({state:'detached'});
+      assert.deepEqual(planEdits,[planEdits[0],planEdits[0]]);
+      await expectText(page.getByLabel('Итого по плану'),'291');
+      await page.reload();
+      await go('/nutrition',{selectedDate:date1,mealType:'lunch'});
+      await page.getByText('200,5 мл · 151,378 ккал',{exact:true}).waitFor();
+      const revised=(await readDay(date1)).find(r=>r.unit==='мл');
+      assert.deepEqual([revised.amount,revised.calories,revised.revision],[200.5,151.3775,1]);
+      assert.deepEqual(sig(await readDay(date2)),sig(second));
+      await go('/nutrition',{selectedDate:day,mealType:'lunch'});
+      await expectText(page.getByLabel('Итого за день'),'607');
+      assert.equal(await page.getByLabel('Итого по плану').count(),0);
+      assert.deepEqual((await db.query('select public.read_native_manual_food_diary_day_v1($1::date) as data',[day])).rows[0].data,snapshot);
+      console.log('PASS: edit a copied amount, retry same operation, reload, unchanged source and unrelated dates');
+    } else {
+      assert.equal(await page.getByRole('button',{name:'Изменить в плане: Пробный напиток',exact:true}).count(),0);
+    }
+
     assert.equal((await db.query('select count(*)::int as n from public.food_diary_entries where date in ($1,$2)',[date1,date2])).rows[0].n,0);
     assert.deepEqual((await db.query('select public.read_native_manual_diary_progress_v1($1::date,$2::date) as data',[date1,date2])).rows[0].data,[]);
     await db.exec(`reset role; set role authenticated; set request.jwt.claim.sub = '${other}';`);
@@ -361,13 +411,34 @@ try {
     await assert.rejects(db.query(sql.copy_free_diary_forward_meal_v1[0],[day,'lunch',[date1],'lunch',['g:00000000-1000-4000-8000-100000000009'],'Europe/Moscow']),{code:'P0002'});
     await db.exec(`reset role; set role authenticated; set request.jwt.claim.sub = '${owner}';`);
     await go('/nutrition',{selectedDate:date2,mealType:'lunch'});
-    await expectText(page.getByLabel('Итого за день'),'253');
+    await expectText(page.getByLabel('Итого по плану'),'253');
     page.once('dialog',d=>d.accept());
     await page.getByRole('button',{name:'Удалить: Пробный напиток',exact:true}).click();
-    await expectText(page.getByLabel('Итого за день'),'140');
+    await expectText(page.getByLabel('Итого по плану'),'140');
     assert.equal((await readDay(date2)).length,2);
     assert.equal((await readDay(date1)).length,3);
     assert.deepEqual((await db.query('select public.read_native_manual_food_diary_day_v1($1::date) as data',[day])).rows[0].data,snapshot);
+    if (editPlan) {
+      // Simulate a plan created yesterday: after midnight it is shown beside today's facts.
+      await db.exec('reset role');
+      await db.query(`insert into potok_free_diary_v1.forward_entries(owner_id,source_key,day,meal,snapshot)
+        values($1,'g:00000000-1000-4000-8000-100000000091',$2,'lunch',$3::jsonb)`,
+        [owner,day,JSON.stringify({name:'Запланированный перекус QA',unit:'г',amount:150,calories:100,protein:4,fat:4,carbs:10})]);
+      await db.exec('set role authenticated');
+      await go('/nutrition',{selectedDate:day,mealType:'lunch'});
+      await expectText(page.getByLabel('Итого за день'),'607');
+      await expectText(page.getByLabel('Итого по плану'),'100');
+      await openCopyMenu();
+      await calendar.fill(targetDay);
+      await expectText(modal,'Граммовая запись для копии');
+      assert.equal(await modal.getByText('Запланированный перекус QA',{exact:true}).count(),0);
+      await modal.getByRole('button',{name:'Закрыть',exact:true}).click();
+      await db.exec('reset role');
+      await db.query('delete from potok_free_diary_v1.forward_entries where owner_id=$1 and day=$2 and source_key=$3',
+        [owner,day,'g:00000000-1000-4000-8000-100000000091']);
+      await db.exec('set role authenticated');
+      console.log('PASS: plan and fact stay separate in a mixed day and do not block factual copy');
+    }
     const date3=later(day,2);
     await assert.rejects(db.query(sql.copy_free_diary_forward_meal_v1[0],[day,'lunch',[date3,date2],'lunch',
       [`n:${snapshot.find(row=>row.meal_type==='lunch'&&row.unit==='ml').id}`],'Europe/Moscow']),{code:'23505'});
