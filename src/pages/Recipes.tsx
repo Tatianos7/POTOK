@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { X, List, Grid, Filter } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { recipesService } from '../services/recipesService';
@@ -21,8 +21,22 @@ const Recipes = () => {
   const navigate = useNavigate();
   const { user, authStatus } = useAuth();
 
-  const [activeTab, setActiveTab] = useState<Exclude<RecipeTab, 'collection'>>('my');
-  const [recipes, setRecipes] = useState<Recipe[]>([]);
+  const [params, setParams] = useSearchParams();
+  const activeTab: Exclude<RecipeTab, 'collection'> = params.get('tab') === 'favorites' ? 'favorites' : 'my';
+  const setActiveTab = (next: Exclude<RecipeTab, 'collection'>) => {
+    const nextParams = new URLSearchParams(params);
+    if (next === 'favorites') nextParams.set('tab', 'favorites');
+    else nextParams.delete('tab');
+    setParams(nextParams, { replace: true });
+  };
+  const [revision, retryLoad] = useState(0);
+  const scope = useMemo(() => ({ activeTab, owner: user?.id, authStatus, revision } as const),
+    [activeTab, user?.id, authStatus, revision]);
+  const [state, setState] = useState<{ scope: typeof scope; recipes?: Recipe[]; error?: true } | null>(null);
+  const ready = state?.scope === scope;
+  const recipes = ready ? state.recipes ?? [] : [];
+  const failed = ready && state.error;
+  const loading = authStatus === 'authenticated' && !!user?.id && !ready;
   const [typeFilter, setTypeFilter] = useState<RecipeTypeFilter>('all');
   const [goalFilter, setGoalFilter] = useState<RecipeGoalFilter>('all');
   const [isFilterDropdownOpen, setIsFilterDropdownOpen] = useState(false);
@@ -44,36 +58,21 @@ const Recipes = () => {
   };
 
   useEffect(() => {
-    let isActive = true;
+    let active = true;
+    if (scope.authStatus === 'authenticated' && scope.owner) {
+      void recipesService.getRecipesByTab(scope.activeTab, scope.owner).then(rows => {
+        if (active) setState({ scope, recipes: rows });
+      }).catch(() => {
+        if (active) setState({ scope, error: true });
+      });
+    }
+    return () => { active = false; };
+  }, [scope]);
 
-    const loadRecipes = async () => {
-      if (authStatus !== 'authenticated' || !user?.id) {
-        if (isActive) {
-          setRecipes([]);
-        }
-        return;
-      }
-      try {
-        const loaded = await recipesService.getRecipesByTab(activeTab, user.id);
-        if (!isActive) return;
-        setRecipes(Array.isArray(loaded) ? loaded : []);
-      } catch (error) {
-        console.error('[Recipes] Failed to load recipes:', error);
-        if (isActive) {
-          setRecipes([]);
-        }
-      }
-    };
-
-    loadRecipes();
-    // Сбрасываем фильтры при смене вкладки
+  useEffect(() => {
     setTypeFilter('all');
     setGoalFilter('all');
-
-    return () => {
-      isActive = false;
-    };
-  }, [activeTab, authStatus, user?.id]);
+  }, [activeTab]);
 
   const handleRecipeClick = (recipe: Recipe) => {
     navigate(`/nutrition/recipes/${recipe.id}`);
@@ -229,6 +228,7 @@ const Recipes = () => {
         <div className="flex justify-center gap-6 text-[11px] uppercase text-gray-600 dark:text-gray-300 mb-3">
           <button
             onClick={() => setActiveTab('my')}
+            aria-pressed={activeTab === 'my'}
             className={`pb-2 border-b-2 transition-colors ${
               activeTab === 'my'
                 ? 'border-gray-900 dark:border-gray-100 text-gray-900 dark:text-white font-semibold'
@@ -239,6 +239,7 @@ const Recipes = () => {
           </button>
           <button
             onClick={() => setActiveTab('favorites')}
+            aria-pressed={activeTab === 'favorites'}
             className={`pb-2 border-b-2 transition-colors ${
               activeTab === 'favorites'
                 ? 'border-gray-900 dark:border-gray-100 text-gray-900 dark:text-white font-semibold'
@@ -284,10 +285,17 @@ const Recipes = () => {
 
       {/* Recipe Display */}
       <main className="px-2 sm:px-4 md:px-6 lg:px-8 py-4">
-        {filteredRecipes.length === 0 ? (
+        {loading ? (
+          <p role="status" className="py-8 text-center text-sm">Загружаем рецепты…</p>
+        ) : failed ? (
+          <div className="py-8 text-center text-sm">
+            <p role="alert">{activeTab === 'favorites' ? 'Не удалось загрузить избранные рецепты.' : 'Не удалось загрузить рецепты.'}</p>
+            <button type="button" className="min-h-11 underline" onClick={() => retryLoad(n => n + 1)}>Повторить</button>
+          </div>
+        ) : filteredRecipes.length === 0 ? (
           <div className="text-center text-sm text-gray-500 dark:text-gray-400 py-8">
             {recipes.length === 0
-              ? 'Нет рецептов в этой категории'
+              ? activeTab === 'favorites' ? 'Пока нет избранных рецептов. Открой рецепт и нажми сердечко.' : 'Нет рецептов в этой категории'
               : 'Нет рецептов по выбранным фильтрам'}
           </div>
         ) : viewMode === 'grid' ? (

@@ -10,6 +10,8 @@ import {
   setOptionalSupabaseResourceState,
 } from '../utils/optionalSupabaseResource';
 import { recipeNotesService } from './recipeNotesService';
+import type { MealEntry } from '../types';
+import type { NativeManualDiaryRowV1 } from './nativeManualFoodDiaryV1';
 import { beginPersonalRecipeAttempt } from './personalRecipeAttempts';
 
 export class RecipeSaveValidationError extends Error {
@@ -49,7 +51,7 @@ export function validateRecipeIngredients(ingredients: Recipe['ingredients']): v
 
   const invalid = ingredients.some((ing) =>
     !ing.name?.trim() ||
-    !Number.isFinite(ing.grams) ||
+    typeof ing.grams !== 'number' || !Number.isFinite(ing.grams) ||
     ing.grams <= 0 ||
     !Number.isFinite(ing.calories) ||
     ing.calories < 0 ||
@@ -65,7 +67,7 @@ export function validateRecipeIngredients(ingredients: Recipe['ingredients']): v
     throw new Error('[recipesService] Invalid ingredient values');
   }
   for (const field of ['grams', 'calories', 'proteins', 'fats', 'carbs'] as const) {
-    if (!Number.isFinite(ingredients.reduce((sum, ingredient) => sum + ingredient[field], 0))) {
+    if (!Number.isFinite(ingredients.reduce((sum, ingredient) => sum + (ingredient[field] ?? NaN), 0))) {
       throw new Error('[recipesService] Recipe quantity or nutrition exceeds numeric range');
     }
   }
@@ -77,7 +79,7 @@ export async function prepareRecipeIngredients(
   resolve = canonicalFoodResolver.resolve
 ): Promise<NonNullable<Recipe['ingredients']>> {
   if (!ingredients?.length || ingredients.some((ingredient) =>
-    !ingredient.name?.trim() || !Number.isFinite(ingredient.grams) || ingredient.grams <= 0)) {
+    !ingredient.name?.trim() || typeof ingredient.grams !== 'number' || !Number.isFinite(ingredient.grams) || ingredient.grams <= 0)) {
     throw new Error('[recipesService] Invalid ingredient quantity or name');
   }
   // Keep the name, amount and selected snapshot from the same invocation while
@@ -91,7 +93,7 @@ export async function prepareRecipeIngredients(
       try {
         const result = await resolve(ingredient.name, userId);
         if (result.status !== 'resolved') return { ...ingredient, canonical_food_id: null, resolution_status: result.status };
-        const k = ingredient.grams / 100;
+        const k = (ingredient.grams ?? NaN) / 100;
         return { ...ingredient, canonical_food_id: result.food.canonical_food_id, resolution_status: 'resolved' as const,
           calories: result.food.calories * k, proteins: result.food.protein * k,
           fats: result.food.fat * k, carbs: result.food.carbs * k };
@@ -133,7 +135,7 @@ export function mapRecipeGraphIngredient(row: {
 
 class RecipesService {
   private async listOptionalRelationRecipeIds(
-    table: 'favorite_recipes' | 'recipe_collections',
+    table: 'recipe_collections',
     userId: string
   ): Promise<string[]> {
     if (!supabase) {
@@ -188,6 +190,8 @@ class RecipesService {
 
   private applyGraphIngredients(recipes: Recipe[], graph: Map<string, Recipe['ingredients']>): Recipe[] {
     return recipes.map((recipe) => {
+      // A copy from the diary is a personal snapshot, never a partial gram graph.
+      if (recipe.ingredients?.some(item => item.source_unit === 'ml' || item.source_unit === 'portion')) return recipe;
       const graphIngredients = graph.get(recipe.id);
       if (graphIngredients?.length) {
         const ingredientKey = (item: NonNullable<Recipe['ingredients']>[number]) =>
@@ -295,13 +299,18 @@ class RecipesService {
     }
 
     if (tab === 'favorites') {
-      const ids = await this.listOptionalRelationRecipeIds('favorite_recipes', sessionUserId);
+      const { data: links, error: favoritesError } = await supabase.from('favorite_recipes')
+        .select('recipe_id').eq('user_id', sessionUserId);
+      if (favoritesError) throw favoritesError;
+      const ids = (links ?? []).map(row => row.recipe_id);
+      await this.getSessionUserId(sessionUserId);
       if (ids.length === 0) {
         return [];
       }
       const { data, error: recipesError } = await supabase
         .from('recipes')
         .select('*')
+        .eq('user_id', sessionUserId)
         .in('id', ids)
         .order('created_at', { ascending: false });
 
@@ -337,32 +346,33 @@ class RecipesService {
     return [];
   }
 
+  async isRecipeFavorite(recipeId: string, userId: string): Promise<boolean> {
+    if (!supabase) throw new Error('recipe_auth_required');
+    const owner = await this.getSessionUserId(userId);
+    const { data, error } = await supabase.from('favorite_recipes').select('recipe_id')
+      .eq('user_id', owner).eq('recipe_id', recipeId).maybeSingle();
+    if (error) throw error;
+    if (data !== null && data?.recipe_id !== recipeId) throw new Error('recipe_favorite_unconfirmed');
+    await this.getSessionUserId(owner);
+    return data !== null;
+  }
+
   async addToFavorites(recipeId: string, userId: string): Promise<void> {
-    if (!supabase) {
-      throw new Error('Supabase не инициализирован');
-    }
-    const sessionUserId = await this.getSessionUserId(userId);
-    const { error } = await supabase
-      .from('favorite_recipes')
-      .upsert({ user_id: sessionUserId, recipe_id: recipeId }, { onConflict: 'user_id,recipe_id' });
-    if (error) {
-      throw error;
-    }
+    if (!supabase) throw new Error('recipe_auth_required');
+    const owner = await this.getSessionUserId(userId);
+    const { error } = await supabase.from('favorite_recipes')
+      .upsert({ user_id: owner, recipe_id: recipeId }, { onConflict: 'user_id,recipe_id', ignoreDuplicates: true });
+    if (error) throw error;
+    if (!(await this.isRecipeFavorite(recipeId, owner))) throw new Error('recipe_favorite_unconfirmed');
   }
 
   async removeFromFavorites(recipeId: string, userId: string): Promise<void> {
-    if (!supabase) {
-      throw new Error('Supabase не инициализирован');
-    }
-    const sessionUserId = await this.getSessionUserId(userId);
-    const { error } = await supabase
-      .from('favorite_recipes')
-      .delete()
-      .eq('user_id', sessionUserId)
-      .eq('recipe_id', recipeId);
-    if (error) {
-      throw error;
-    }
+    if (!supabase) throw new Error('recipe_auth_required');
+    const owner = await this.getSessionUserId(userId);
+    const { error } = await supabase.from('favorite_recipes').delete()
+      .eq('user_id', owner).eq('recipe_id', recipeId);
+    if (error) throw error;
+    if (await this.isRecipeFavorite(recipeId, owner)) throw new Error('recipe_favorite_unconfirmed');
   }
 
   async addToCollection(recipeId: string, userId: string): Promise<void> {
@@ -424,6 +434,39 @@ class RecipesService {
     if (error) throw error;
     if (data?.id !== recipe.id || data.user_id !== owner) throw new Error('recipe_save_unconfirmed');
     await this.getSessionUserId(owner);
+    return this.mapRowToRecipe(data);
+  }
+
+  async createMixedRecipeFromMeal(input: {
+    name: string;
+    note?: string;
+    userId: string;
+    day: string;
+    mealType: NativeManualDiaryRowV1['mealType'];
+    gramRows: readonly MealEntry[];
+    nativeRows: readonly NativeManualDiaryRowV1[];
+  }): Promise<Recipe> {
+    if (!supabase || !input.nativeRows.length) throw new Error('recipe_invalid_content');
+    const owner = await this.getSessionUserId(input.userId);
+    if (input.nativeRows.some(row => row.date !== input.day || row.mealType !== input.mealType ||
+        row.snapshot.ownerId !== owner)) throw new Error('recipe_meal_changed');
+    // Sort into a stable order so even a refresh doesn't turn a retry into a second save.
+    const gramRows = [...input.gramRows].sort((a,b) => a.id.localeCompare(b.id));
+    const nativeRows = [...input.nativeRows].sort((a,b) => a.id.localeCompare(b.id));
+    const args = { p_name: input.name.trim(), p_day: input.day, p_meal_type: input.mealType,
+      p_gram_ids: gramRows.map(row => row.id), p_gram_amounts: gramRows.map(row => row.weight),
+      p_native_ids: nativeRows.map(row => row.id), p_native_amounts: nativeRows.map(row => row.snapshot.amount) };
+    const attempt = await beginPersonalRecipeAttempt(owner, 'mixed_meal_snapshot_v1', args);
+    await this.getSessionUserId(owner);
+    const { data, error } = await supabase.rpc('save_mixed_meal_recipe_v1', { p_attempt_id: attempt.id, ...args });
+    if (error) throw error;
+    if (!data?.id || data.user_id !== owner || data.ingredients?.length !== gramRows.length + nativeRows.length) {
+      throw new Error('recipe_save_unconfirmed');
+    }
+    await this.getSessionUserId(owner);
+    if (input.note?.trim()) await recipeNotesService.saveNote(owner, data.id, input.note);
+    await this.getSessionUserId(owner);
+    attempt.complete();
     return this.mapRowToRecipe(data);
   }
 

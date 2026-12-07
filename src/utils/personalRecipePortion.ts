@@ -7,8 +7,13 @@ export function parseRecipeGrams(value: string): number | null {
   return Number.isFinite(number) && number >= 0.01 && number <= 999999.99 ? number : null;
 }
 
+export function isMixedMealRecipe(recipe: Recipe): boolean {
+  return recipe.ingredients?.some(item => item.source_unit === 'ml' || item.source_unit === 'portion') ?? false;
+}
+
 export function previewSavedRecipePortion(recipe: Recipe, weight: number | null) {
-  const grams = recipe.cookedYieldGrams ?? recipe.ingredients?.reduce((sum, item) => sum + item.grams, 0);
+  const grams = recipe.cookedYieldGrams ?? (isMixedMealRecipe(recipe)
+    ? null : recipe.ingredients?.reduce((sum, item) => sum + (item.grams ?? NaN), 0));
   const values = [recipe.totalCalories, recipe.totalProteins, recipe.totalFats, recipe.totalCarbs] as const;
   if (!weight || !grams || !Number.isFinite(grams) || grams < 0.01 ||
       !values.every(value => typeof value === 'number' && Number.isFinite(value) && value >= 0) ||

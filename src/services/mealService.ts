@@ -1,3 +1,4 @@
+import { DIARY_OPTIONAL_WAIT_MS, readDiaryOptional } from '../utils/diaryOptionalRead';
 import { DailyMeals, MealEntry, Food } from '../types';
 import type { Recipe } from '../types/recipe';
 import { trackEvent } from './analyticsService';
@@ -665,7 +666,7 @@ class MealService {
   }
 
   // Get meals for a specific date from Supabase (primary source)
-  async getFoodDiaryByDate(userId: string, date: string, options: { strict?: boolean } = {}): Promise<DailyMeals> {
+  async getFoodDiaryByDate(userId: string, date: string, options: { strict?: boolean; optionalEntryNotes?: boolean } = {}): Promise<DailyMeals> {
     // Если в localStorage нет, загружаем из Supabase
     const meals = this.createEmptyMeals(date);
     const generation = this.syncGeneration;
@@ -730,13 +731,20 @@ class MealService {
 
         if (allEntryIds.length > 0) {
           try {
-            const notesMap = await mealEntryNotesService.getNotesByEntryIds(sessionUserId, allEntryIds, { strict: options.strict });
-            
-            // Присваиваем заметки к записям
+            const readNotes = () => mealEntryNotesService.getNotesByEntryIds(sessionUserId, allEntryIds, { strict: options.strict });
+            const notes = options.optionalEntryNotes
+              ? await readDiaryOptional(readNotes, DIARY_OPTIONAL_WAIT_MS)
+              : { available: true as const, value: await readNotes() };
+            // Only reuse optional note text for the same owner, date and entry ID.
+            const cached = !notes.available ? this.getMealsFromLocalStorage(sessionUserId, date) : null;
+            const cachedNotes = new Map((cached
+              ? [...cached.breakfast, ...cached.lunch, ...cached.dinner, ...cached.snack] : [])
+              .map(entry => [entry.id, entry.note]));
+            if (!notes.available) meals.entryNotesUnavailable = true;
             const assignNote = (entry: MealEntry) => {
-              entry.note = notesMap[entry.id] || null;
+              entry.note = (notes.available ? notes.value[entry.id] : cachedNotes.get(entry.id)) ?? null;
             };
-            
+
             meals.breakfast.forEach(assignNote);
             meals.lunch.forEach(assignNote);
             meals.dinner.forEach(assignNote);
@@ -1241,6 +1249,10 @@ class MealService {
     mealType: 'breakfast' | 'lunch' | 'dinner' | 'snack',
     recipe: Recipe
   ): Promise<MealEntry> {
+    if (recipe.ingredients?.some(ing => ing.source_unit === 'ml' || ing.source_unit === 'portion')) {
+      // Unit-aware recipes use the saved-portion RPC and explicit cooked yield, never this legacy writer.
+      throw new Error('recipe_requires_measured_portion');
+    }
     const totalWeight =
       recipe.ingredients?.reduce((sum, ing) => sum + (Number(ing.grams) || 0), 0) || 0;
     const weight = totalWeight > 0 ? totalWeight : 100;

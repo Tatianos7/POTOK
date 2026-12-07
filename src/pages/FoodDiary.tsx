@@ -25,6 +25,7 @@ import ForwardDiaryQuantityEditor from '../components/ForwardDiaryQuantityEditor
 import DeleteMealConfirmModal from '../components/DeleteMealConfirmModal';
 import MealNoteModal from '../components/MealNoteModal';
 import SaveMealAsRecipeModal from '../components/SaveMealAsRecipeModal';
+import { personalRecipeErrorMessage } from '../services/personalRecipeAttempts';
 import { recipesService } from '../services/recipesService';
 import { localAIFoodAnalyzer, LocalIngredient } from '../services/localAIFoodAnalyzer';
 import { convertDisplayToGrams, FoodDisplayUnit, formatDisplayAmount } from '../utils/foodUnits';
@@ -124,6 +125,7 @@ const FoodDiaryForAccount = () => {
   const [retryScope, setRetryScope] = useState<DiaryDayScope | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [missingGoalScope, setMissingGoalScope] = useState<DiaryDayScope | null>(null);
   const [goalTargets, setGoalTargets] = useState<{
     calories: number;
     proteins: number;
@@ -358,6 +360,7 @@ const FoodDiaryForAccount = () => {
       } else {
         setDailyMeals(confirmedBaseDayRef.current?.scope === diaryScope ? confirmedBaseDayRef.current.meals : null);
       }
+      setMissingGoalScope(state.goalUnavailable ? diaryScope : null);
       if (state.goal) {
         setGoalTargets({
           calories: Number(state.goal.calories) || 0,
@@ -967,54 +970,33 @@ const FoodDiaryForAccount = () => {
     }
   };
 
+  const mixedMealRecipeEnabled = import.meta.env.VITE_MIXED_MEAL_RECIPE === 'true' && nativeWriteEnabled && !isFutureDay;
+
   const handleSaveAsRecipeClick = (mealType: 'breakfast' | 'lunch' | 'dinner' | 'snack') => {
     if (wholeMealScope.current !== diaryScope) return;
-    // Проверяем, что в приёме пищи есть продукты
-    const mealEntries = dailyMeals?.[mealType] || [];
-    if (mealEntries.length === 0) {
-      alert('Добавьте продукты в приём пищи перед сохранением рецепта');
-      return;
-    }
-    
-    // Открываем модальное окно
     setSavingMealType(mealType);
     setIsSaveRecipeModalOpen(true);
   };
 
   const handleSaveRecipe = async (name: string, note?: string) => {
     if (!user?.id || !savingMealType || dailyMeals?.date !== diaryScope.day || wholeMealScope.current !== diaryScope) {
-      throw new Error('diary_scope_changed');
+      throw new Error('recipe_meal_changed');
     }
-
     const mealEntries = dailyMeals[savingMealType];
-    if (mealEntries.length === 0) {
-      alert('Нет продуктов для сохранения');
-      return;
+    const nativeEntries = nativeRows.filter(row => row.mealType === savingMealType);
+    const planned = forwardRows.some(row => row.meal === savingMealType);
+    if (nativeEntries.length) {
+      if (!mixedMealRecipeEnabled) throw new Error('recipe_meal_changed');
+      await recipesService.createMixedRecipeFromMeal({ name, note, userId: user.id,
+        day: diaryScope.day, mealType: savingMealType, gramRows: mealEntries, nativeRows: nativeEntries });
+    } else {
+      if (!mealEntries.length || planned) throw new Error('recipe_meal_changed');
+      await recipesService.createRecipeFromMeal({ name, note, mealEntries, userId: user.id });
     }
-
-    console.log('[FoodDiary] Saving meal as recipe:', savingMealType, name);
-
-    try {
-      // Создаём рецепт из приёма пищи
-      const recipe = await recipesService.createRecipeFromMeal({
-        name,
-        note,
-        mealEntries,
-        userId: user.id,
-      });
-
-      console.log('[FoodDiary] Recipe saved:', recipe.id);
-      
-      // Закрываем модальное окно
-      setIsSaveRecipeModalOpen(false);
-      setSavingMealType(null);
-      
-      // Показываем уведомление
-      alert(`Рецепт "${name}" сохранён в "Мои рецепты"`);
-    } catch (error) {
-      reportError('Не удалось сохранить рецепт. Проверьте соединение и попробуйте снова.', error);
-      alert('Ошибка при сохранении рецепта');
-    }
+    if (activeNativeScope.current !== diaryScope) return;
+    setIsSaveRecipeModalOpen(false);
+    setSavingMealType(null);
+    alert(`Рецепт "${name}" сохранён в "Мои рецепты"`);
   };
 
   const formatSelectedDate = () => {
@@ -1121,6 +1103,7 @@ const FoodDiaryForAccount = () => {
     const plannedTotals = addForwardTotals(emptyTotals, forwardEntries);
     const mixed = hasNative && mealEntries.length > 0;
     const canCopyMeal = allowWholeMealActions && hasEntries && (mixed ? mixedCopyEnabled : !hasNative || nativeCopyEnabled);
+    const canSaveAsRecipe = hasActual && (hasNative ? mixedMealRecipeEnabled : !forwardEntries.length);
     return (
       <div className="border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 overflow-visible">
         <div className="relative flex items-center py-3 border-b border-gray-200 dark:border-gray-700">
@@ -1149,8 +1132,8 @@ const FoodDiaryForAccount = () => {
             )}
             
             {summaryReady && forwardEntries.length > 0 && <p className="mt-1 text-xs text-gray-600 dark:text-gray-400">План: {formatNativeDiaryNumber(String(plannedTotals.calories))} ккал</p>}
-            {summaryReady && hasNative && <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-              {mixed
+            {summaryReady && hasNative && (!canSaveAsRecipe || !canCopyMeal) && <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+              {canSaveAsRecipe ? 'Копирование такого приёма пока недоступно.' : mixed
                 ? (canCopyMeal ? 'Смешанный приём пока нельзя сохранить как рецепт.' : 'Смешанный приём в граммах, мл или порциях пока нельзя копировать или сохранить как рецепт.')
                 : canCopyMeal
                   ? 'Приём в мл или порциях пока нельзя сохранить как рецепт.'
@@ -1253,24 +1236,22 @@ const FoodDiaryForAccount = () => {
                   Копировать
                 </button>
               )}
-              {!hasNative && !forwardEntries.length && <>
-                <button
+              {canSaveAsRecipe && <button
                   type="button"
                   onClick={() => { setMenuOpen(false); onSaveAsRecipe(mealType); }}
                   className="flex min-h-11 items-center gap-2 rounded-lg px-3 text-left text-sm text-gray-800 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-gray-700"
                 >
                   <Heart className="h-4 w-4 shrink-0" aria-hidden="true" />
                   Сохранить как рецепт
-                </button>
-                <button
+                </button>}
+              {!hasNative && !forwardEntries.length && <button
                   type="button"
                   onClick={() => { setMenuOpen(false); onDeleteMeal(mealType); }}
                   className="flex min-h-11 items-center gap-2 rounded-lg px-3 text-left text-sm text-gray-800 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-gray-700"
                 >
                   <Trash2 className="h-4 w-4 shrink-0" aria-hidden="true" />
                   Удалить
-                </button>
-              </>}
+                </button>}
               <button
                 type="button"
                 onClick={() => { setMenuOpen(false); onNoteClick(mealType); }}
@@ -1550,6 +1531,13 @@ const FoodDiaryForAccount = () => {
               <button type="button" disabled={isRetrying} className="ml-2 underline" onClick={() => void retryDiary()}>Повторить</button>
             </p>
           )}
+          {!isLoading && (dailyMeals?.entryNotesUnavailable || missingGoalScope === diaryScope) && (
+            <p className="mb-4 text-sm" role="status">
+              {dailyMeals?.entryNotesUnavailable && 'Не удалось обновить заметки к продуктам. '}
+              {missingGoalScope === diaryScope && 'Не удалось обновить дневную норму. '}
+              <button type="button" disabled={isRetrying} className="ml-1 underline" onClick={() => void retryDiary()}>Повторить</button>
+            </p>
+          )}
           {!isLoading && summaryReady && <>
             {(!freeDiaryForwardEnabled || !isFutureDay || hasActualRows) &&
               <DiaryNutrientSummary title="Употреблено" label="Итого за день" totals={dayTotals} />}
@@ -1598,7 +1586,7 @@ const FoodDiaryForAccount = () => {
           )}
 
           {/* Remaining Nutrients Summary */}
-          {!isLoading && summaryReady && (
+          {!isLoading && summaryReady && missingGoalScope !== diaryScope && (
           <div className="mb-6 rounded-lg bg-white dark:bg-gray-900 w-full">
             <div className="flex flex-col min-[381px]:flex-row min-[381px]:items-center min-[381px]:justify-between">
               <h2 className="text-sm font-medium uppercase text-gray-900 dark:text-white mb-2 min-[381px]:mb-0">
@@ -2035,6 +2023,7 @@ const FoodDiaryForAccount = () => {
             setSavingMealType(null);
           }}
           onSave={handleSaveRecipe}
+          errorMessage={personalRecipeErrorMessage}
         />
       )}
 

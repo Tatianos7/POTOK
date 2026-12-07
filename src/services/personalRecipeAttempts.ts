@@ -20,6 +20,8 @@ export async function beginPersonalRecipeAttempt(owner: string, operation: strin
 
 export function personalRecipeErrorMessage(error: unknown) {
   const message = (error as { message?: unknown } | null)?.message;
+  if (message === 'recipe_meal_changed') return 'Приём пищи изменился. Обновите дневник и откройте сохранение рецепта заново.';
+  if (message === 'recipe_invalid_content') return 'Не удалось сохранить состав этого приёма.';
   if (message === 'recipe_stale') return 'Рецепт изменился в другом окне. Откройте его заново и проверьте порцию.';
   if (message === 'recipe_future_day') return 'Эту порцию можно добавить на сегодня или в прошедший день. Для плана используйте копирование в дневнике.';
   if (message === 'recipe_nutrition_unavailable') return 'В рецепте не хватает данных, чтобы надёжно рассчитать порцию.';

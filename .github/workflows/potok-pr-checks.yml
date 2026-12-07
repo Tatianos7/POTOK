@@ -73,6 +73,7 @@ jobs:
           node --import tsx scripts/contracts/native-manual-food-diary-v1.acceptance.mts
           node scripts/contracts/recipe-analyzer-capture-v1.acceptance.mjs
           node scripts/contracts/personal-recipe-integrity-v1.acceptance.mjs
+          node scripts/contracts/mixed-meal-recipe-v1.acceptance.mjs
           node --import tsx --test src/utils/__tests__/manualFoodPending.test.ts src/utils/__tests__/recipeAnalyzerDraft.test.ts src/services/__tests__/recipeDetailsSaveContract.test.ts src/utils/__tests__/recipeDiaryPortionPrecision.test.ts src/services/__tests__/recipeAnalyzerCaptureRelease.test.ts src/services/__tests__/recipeAnalyzerReal.food-core.test.ts src/components/__tests__/RecipeAnalyzerResult.test.tsx
 
       - name: Native diary mobile browser (local PostgreSQL)
@@ -84,6 +85,7 @@ jobs:
           VITE_NATIVE_MANUAL_COPY_STAGING: 'true'
           VITE_NATIVE_MANUAL_MIXED_COPY_STAGING: 'true'
           VITE_RECIPE_ANALYZER_CAPTURE_STAGING: 'true'
+          VITE_MIXED_MEAL_RECIPE: 'true'
           VITE_SUPABASE_URL: https://ozidryfvhkcbtpnulakq.supabase.co
           VITE_SUPABASE_ANON_KEY: android-ci-fixture-only
         run: |
@@ -98,6 +100,9 @@ jobs:
           node scripts/contracts/native-manual-food-diary-v1.browser.mjs
           node scripts/contracts/manual-food-pending.browser.mjs
           POTOK_TEST_ORIGIN=http://127.0.0.1:4625 node scripts/contracts/recipe-analyzer-capture-v1.browser.mjs
+          POTOK_TEST_ORIGIN=http://127.0.0.1:4625 node scripts/contracts/mixed-meal-recipe-v1.browser.mjs
+          POTOK_TEST_ORIGIN=http://127.0.0.1:4625 node scripts/contracts/private-favorite-recipes-v1.browser.mjs
+          POTOK_TEST_ORIGIN=http://127.0.0.1:4625 node scripts/contracts/diary-optional-reads.browser.mjs
 
       - name: Recipe capture in the Pages build (disposable backend)
         shell: bash
@@ -109,6 +114,7 @@ jobs:
           VITE_FREE_DIARY_FORWARD_COPY: 'true'
           VITE_FREE_DIARY_FORWARD_QUANTITY: 'true'
           VITE_NATIVE_MANUAL_LABEL_REUSE: 'true'
+          VITE_MIXED_MEAL_RECIPE: 'true'
           VITE_SUPABASE_URL: https://dtsdnhbcwpbfrhcazqkb.supabase.co
           VITE_SUPABASE_ANON_KEY: local-contract-test-only
         run: |
@@ -120,6 +126,8 @@ jobs:
           trap 'kill "$PREVIEW_PID" 2>/dev/null || true' EXIT
           for i in {1..25}; do curl -fsS http://127.0.0.1:4626/POTOK/ >/dev/null 2>&1 && break; sleep .3; done
           node scripts/contracts/recipe-analyzer-capture-v1.browser.mjs
+          node scripts/contracts/mixed-meal-recipe-v1.browser.mjs
+          node scripts/contracts/private-favorite-recipes-v1.browser.mjs
           POTOK_TEST_WEB_PILOT=true POTOK_TEST_FORWARD_COPY=true POTOK_TEST_FORWARD_QUANTITY=true POTOK_TEST_LABEL_REUSE=true POTOK_TEST_FREE_ROLLOUT=true \
             node scripts/contracts/native-manual-food-diary-v1.browser.mjs
           node --import tsx scripts/contracts/native-manual-food-label-reuse-v1.acceptance.mts

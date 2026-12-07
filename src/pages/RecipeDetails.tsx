@@ -8,8 +8,12 @@ import MealTypeSelectorModal from '../components/MealTypeSelectorModal';
 import { recipeDiaryService } from '../services/recipeDiaryService';
 import { recipeNotesService } from '../services/recipeNotesService';
 import RecipeNoteModal from '../components/RecipeNoteModal';
+import RecipeFavoriteButton from '../components/RecipeFavoriteButton';
 import { getLocalDayKey } from '../utils/dayKey';
-import { parseRecipeGrams, previewSavedRecipePortion } from '../utils/personalRecipePortion';
+import { isMixedMealRecipe, parseRecipeGrams, previewSavedRecipePortion } from '../utils/personalRecipePortion';
+
+const formatRecipeAmount = (value: number | null | undefined) => value == null
+  ? '—' : value.toLocaleString('ru-RU', { maximumFractionDigits: 3 });
 import { personalRecipeErrorMessage } from '../services/personalRecipeAttempts';
 import { RecipeImageError, recipeImagesService } from '../services/recipeImagesService';
 
@@ -64,6 +68,8 @@ const RecipeDetails = () => {
     ...recipe, cookedYieldGrams: validYield ? desiredYield : recipe.cookedYieldGrams,
   } : null, [recipe, validYield, desiredYield]);
   const calculatedMacros = recipeForPreview ? previewSavedRecipePortion(recipeForPreview, weightGrams) : null;
+  const mixedMealRecipe = !!recipe && isMixedMealRecipe(recipe);
+  const macrosPer100 = recipe?.cookedYieldGrams && mixedMealRecipe ? previewSavedRecipePortion(recipe, 100) : null;
 
   const handleAddPhotoClick = () => {
     fileInputRef.current?.click();
@@ -92,7 +98,7 @@ const RecipeDetails = () => {
   };
 
   const handleMealTypeSelected = async (mealType: 'breakfast' | 'lunch' | 'dinner' | 'snack', date: string) => {
-    if (!user?.id || !recipe || recipe.userId !== user.id || !weightGrams || hasYieldChange || !validYield) return;
+    if (!user?.id || !recipe || recipe.userId !== user.id || !weightGrams || !calculatedMacros || hasYieldChange || !validYield) return;
     try {
       await recipeDiaryService.addSavedPortion({
         userId: user.id, date, mealType, recipeId: recipe.id, expectedUpdatedAt: recipe.updatedAt, weight: weightGrams,
@@ -156,6 +162,8 @@ const RecipeDetails = () => {
       </header>
 
       <main className="px-2 sm:px-4 md:px-6 lg:px-8 py-4 space-y-4 w-full max-w-full overflow-hidden">
+        {user?.id && <RecipeFavoriteButton key={user.id + ':' + recipe.id} ownerId={user.id} recipeId={recipe.id} />}
+
         {/* Recipe Name and Weight Input */}
         <div className="flex items-center justify-between gap-2 w-full max-w-full overflow-hidden">
           <h2 className="text-base min-[376px]:text-lg font-semibold text-gray-900 dark:text-white break-words overflow-wrap-anywhere flex-1 min-w-0"
@@ -173,6 +181,7 @@ const RecipeDetails = () => {
               inputMode="decimal"
               aria-label="Вес порции, г"
               value={weight}
+              disabled={mixedMealRecipe && !desiredYield}
               onChange={(e) => setWeight(e.target.value)}
               className="w-16 min-[376px]:w-20 h-8 min-[376px]:h-10 border border-gray-300 dark:border-gray-700 rounded-lg px-2 text-xs min-[376px]:text-sm text-gray-900 dark:text-white bg-white dark:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-green-500"
               style={{ boxSizing: 'border-box' }}
@@ -187,7 +196,8 @@ const RecipeDetails = () => {
             className="block h-10 w-full rounded-lg border px-3 dark:bg-gray-800 dark:text-white" />
           <p className="text-xs text-gray-600 dark:text-gray-400">
             {validYield ? desiredYield ? 'КБЖУ порции рассчитаны по весу готового блюда.'
-              : 'Пока КБЖУ порции рассчитаны по весу исходных ингредиентов.'
+              : mixedMealRecipe ? 'Чтобы рассчитать КБЖУ на 100 г или добавить порцию в граммах, укажи вес готового блюда.'
+                : 'Пока КБЖУ порции рассчитаны по весу исходных ингредиентов.'
               : 'Укажите вес с точностью до двух знаков после запятой.'}
             {hasYieldChange && ' Сохраните вес перед добавлением порции в дневник.'}
           </p>
@@ -209,7 +219,14 @@ const RecipeDetails = () => {
           </div>
         )}
 
-        {/* КБЖУ Cards */}
+        {mixedMealRecipe && <div className="space-y-1 text-sm text-gray-700 dark:text-gray-300">
+          <p>На весь рецепт: {formatRecipeAmount(recipe.totalCalories)} ккал · Б {formatRecipeAmount(recipe.totalProteins)} · Ж {formatRecipeAmount(recipe.totalFats)} · У {formatRecipeAmount(recipe.totalCarbs)}</p>
+          {macrosPer100 && <p>На 100 г: {formatRecipeAmount(macrosPer100.calories)} ккал · Б {formatRecipeAmount(macrosPer100.proteins)} · Ж {formatRecipeAmount(macrosPer100.fats)} · У {formatRecipeAmount(macrosPer100.carbs)}</p>}
+          {calculatedMacros && <p className="font-medium">На выбранную порцию:</p>}
+        </div>}
+
+        {/* КБЖУ порции */}
+        {(!mixedMealRecipe || calculatedMacros) &&
         <div className="grid grid-cols-2 gap-2 min-[376px]:flex min-[376px]:gap-3 min-[376px]:justify-center w-full max-w-full overflow-hidden">
           <div className="flex-shrink-0 flex flex-col items-center min-w-0 flex-1 min-[376px]:flex-none min-[376px]:min-w-[80px]">
             <div className="text-[10px] min-[376px]:text-xs text-gray-600 dark:text-gray-400 mb-1 min-[376px]:mb-2 text-center">Ккал</div>
@@ -237,6 +254,8 @@ const RecipeDetails = () => {
           </div>
         </div>
 
+        }
+
         {/* Ingredients List */}
         {recipe.ingredients && recipe.ingredients.length > 0 && (
           <div className="space-y-2 w-full max-w-full overflow-hidden">
@@ -251,10 +270,10 @@ const RecipeDetails = () => {
                       hyphens: 'auto'
                     }}
                   >
-                    {ingredient.name} -{' '}
+                    {[ingredient.name, ingredient.brand].filter(Boolean).join(' · ')} -{' '}
                     {ingredient.display_amount && ingredient.display_unit
                       ? `${ingredient.display_amount} ${ingredient.display_unit}`
-                      : `${ingredient.quantity} ${ingredient.unit}`}
+                      : `${mixedMealRecipe ? formatRecipeAmount(ingredient.quantity) : ingredient.quantity} ${ingredient.unit}`}
                   </span>
                 </div>
               ))}

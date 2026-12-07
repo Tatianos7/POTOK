@@ -19,7 +19,10 @@ export interface Recipe {
     resolution_status?: 'resolved' | 'ambiguous' | 'unresolved';
     quantity: number;
     unit: string;
-    grams: number;
+    // A native volume or portion has no inferred mass.
+    grams: number | null;
+    source_unit?: 'ml' | 'portion';
+    brand?: string | null;
     calories: number;
     proteins: number;
     fats: number;
