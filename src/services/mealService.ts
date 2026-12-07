@@ -1241,6 +1241,10 @@ class MealService {
     mealType: 'breakfast' | 'lunch' | 'dinner' | 'snack',
     recipe: Recipe
   ): Promise<MealEntry> {
+    if (recipe.ingredients?.some(ing => ing.source_unit === 'ml' || ing.source_unit === 'portion')) {
+      // Unit-aware recipes use the saved-portion RPC and explicit cooked yield, never this legacy writer.
+      throw new Error('recipe_requires_measured_portion');
+    }
     const totalWeight =
       recipe.ingredients?.reduce((sum, ing) => sum + (Number(ing.grams) || 0), 0) || 0;
     const weight = totalWeight > 0 ? totalWeight : 100;
