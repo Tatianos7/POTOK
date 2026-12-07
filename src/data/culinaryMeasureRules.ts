@@ -7,6 +7,8 @@ export type CulinaryReference = {
   gramsPerServing?: number;
   gramsPerSlice?: number;
   gramsPerSprig?: number;
+  gramsPerLeaf?: number;
+  gramsPerMediumPiece?: number;
   gramsPerHandful?: number;
   gramsPerBunch?: number;
   gramsPerPinch?: number;
@@ -28,6 +30,19 @@ const mayonnaise: CulinaryReference = {
 const baking = 'https://www.kingarthurbaking.com/learn/ingredient-weight-chart';
 const flour: CulinaryReference = {source:baking,gramsPerCup:120};
 const sugar: CulinaryReference = {source:baking,gramsPerCup:198};
+const honey: CulinaryReference = {source:baking,gramsPerTbsp:21};
+const soySauce: CulinaryReference = {
+  source:'https://www.foodstandards.gov.au/business/labelling/nutrition-panel-calculator/specific-gravities',
+  gramsPerMl:1.05,
+};
+const mediumCarrot: CulinaryReference = {
+  source:'https://www.ars.usda.gov/ARSUserFiles/80400530/pdf/portion.pdf#page=231',
+  gramsPerMediumPiece:61,
+};
+const freshBasil: CulinaryReference = {
+  source:'https://aliments-nutrition.canada.ca/cnf-fce/serving-portion?id=212',
+  gramsPerLeaf:2.5/5,
+};
 
 const nuts: CulinaryReference = {
   source:'https://www.cuh.nhs.uk/patient-information/high-protein-diet/',
@@ -49,6 +64,10 @@ const references = new Map<string,CulinaryReference>([
     .map(n=>[n,mayonnaise] as const),
   ...['мука','мука пшеничная'].map(n=>[n,flour] as const),
   ...['сахар','сахар песок','сахар-песок'].map(n=>[n,sugar] as const),
+  ['мёд',honey],
+  ['соус соевый',soySauce],
+  ['морковь',mediumCarrot],
+  ['базилик свежий',freshBasil],
   ...['миндаль','грецкий орех','грецкие орехи','кешью','фундук'].map(n=>[n,nuts] as const),
   ['петрушка',parsley],
   ['фасоль белая консервированная',plainCannedBeans],

@@ -504,3 +504,79 @@ test('recognizes drained canned bean wording without guessing sauce or unrelated
     assert.ok(value.unitConversionWarning);
   }
 });
+
+test('common inflections retain the entered measure and use the exact product reference', async () => {
+  const fixtures = [
+    ['Масло оливковое', 898, 0, 99.8, 0],
+    ['Мука пшеничная', 342, 9.2, 1.2, 74.9],
+    ['Мёд цветочный', 322, 0.3, 0, 79],
+    ['Морковь', 35, 1.3, 0.1, 6.9],
+    ['Соус соевый', 53, 7, 0, 8],
+    ['Базилик свежий', 27, 2.5, 0.6, 4.3],
+  ].map(([name, calories, protein, fat, carbs], i) => {
+    const id = '00000000-9000-4000-8000-10000000010' + i;
+    return { id, canonical_food_id: id, name, calories, protein, fat, carbs, source:'core' };
+  });
+  const result = await analyzeReal([
+    '20 мл оливкового масла', '20 мл масла оливкового', 'полстакана пшеничной муки',
+    '1 ст. л. цветочного мёда', '2 средних моркови', '2 ст. л. соевого соуса', '5–7 листьев базилика',
+  ].join('; '), { resolve: async (name) => resolveExactFoodCandidates(name, fixtures as any) });
+  assert.deepEqual(result.map(x => [x.name, x.quantity_g, x.displayUnit]), [
+    ['масло оливковое',18,'мл'], ['масло оливковое',18,'мл'], ['мука пшеничная',62.5,'стакана'],
+    ['мёд цветочный',21,'ст. л.'], ['морковь',122,'шт'], ['соус соевый',31.5,'ст. л.'], ['базилик свежий',3,'листьев'],
+  ]);
+  assert.ok(result.every(x => x.resolution_status === 'resolved' && x.weightIsEstimate));
+  assert.equal(result[0].calories, 898*0.18);
+  assert.equal(result[3].calories, 322*0.21);
+  assert.match(result[4].assumedMeasure ?? '', /61 г/);
+  const [spoon, weighedOil] = await analyzeReal(
+    '1 ст. л. оливкового масла; 1 ст. л. оливкового масла (15 г)',
+    { resolve: async (name) => resolveExactFoodCandidates(name, fixtures as any) },
+  );
+  assert.equal(spoon.resolution_status, 'resolved');
+  assert.equal(spoon.quantity_g, 13.5);
+  assert.equal(spoon.weightIsEstimate, true);
+  assert.equal(spoon.calories.toFixed(2), '121.23');
+  assert.equal(weighedOil.resolution_status, 'resolved');
+  assert.equal(weighedOil.quantity_g, 15);
+  assert.equal(weighedOil.weightIsEstimate, false);
+  assert.equal(weighedOil.calories.toFixed(2), '134.70');
+});
+
+test('heaped, unknown and to-taste measures do not masquerade as an exact or zero calculation', async () => {
+  const [unweighed, weighed, volumeOnly, dryLeaf, unfamiliar, salt] = parseRecipeText([
+    '1 ст. л. с горкой пшеничной муки', '1 ст. л. с горкой пшеничной муки (18 г)',
+    '1 ст. л. с горкой пшеничной муки (20 мл)', '3 листика сушёного базилика',
+    '2 листа мяты', 'соль по вкусу',
+  ].join('; '));
+  assert.equal(unweighed.name, 'мука пшеничная');
+  assert.match(unweighed.unitConversionWarning ?? '', /с горкой нет стандартного веса/);
+  assert.equal(weighed.quantity_g,18);
+  assert.equal(weighed.displayUnit,'ст. л. с горкой');
+  assert.equal(weighed.weightIsEstimate,false);
+  assert.equal(weighed.measuredMass,true);
+  assert.equal(salt.name,'соль');
+  assert.match(salt.unitConversionWarning ?? '',/По вкусу/);
+  assert.ok([unweighed,volumeOnly,dryLeaf,unfamiliar,salt].every(x=>x.quantity_g===0 && x.unitConversionWarning));
+  const result = await analyzeReal('1 ст. л. мёда; 1 ст. л. меда', { resolve: async () => ({
+    status: 'unresolved', food:null, candidates:[], reason:'no_match',
+  }) });
+  assert.ok(result.every(x=>x.name==='мёд' && x.quantity_g===21 && x.weightIsEstimate &&
+    x.resolution_reason==='catalog_unmatched' && x.canonical_food_id===null));
+});
+
+test('generic honey uses only an exact catalogue card and does not override an explicit variety', async () => {
+  // Synthetic IDs for the test only; generic composition mirrors FDC 169640.
+  const cards = [
+    {id:'00000000-9000-4000-8000-100000000112',name:'Мёд',calories:304,protein:0.3,fat:0,carbs:82.4,fiber:0.2},
+    {id:'00000000-9000-4000-8000-100000000113',name:'Мёд цветочный',calories:322,protein:0.3,fat:0,carbs:79},
+  ].map(c=>({...c,canonical_food_id:c.id,source:'core'}));
+  const result = await analyzeReal('1 ст. л. мёда, 1 ст. л. меда, 1 ст. л. цветочного мёда', {
+    resolve:async name=>resolveExactFoodCandidates(name,cards as any),
+  });
+  assert.deepEqual(result.map(x=>[x.resolution_status,x.canonical_food_id,x.quantity_g,x.calories]), [
+    ['resolved',cards[0].id,21,304*0.21],
+    ['resolved',cards[0].id,21,304*0.21],
+    ['resolved',cards[1].id,21,322*0.21],
+  ]);
+});
