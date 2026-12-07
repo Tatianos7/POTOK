@@ -44,6 +44,7 @@ import {
   addForwardTotals, copyForward, editFreeDiaryForwardQuantity, freeDiaryForwardEnabled, freeDiaryForwardQuantityEnabled,
   readForwardDay, removeForwardEntry, type DiaryAmounts, type FreeDiaryForwardRow,
 } from '../services/freeDiaryForwardCopyV1';
+import { nativeManualLabelReuseEnabled } from '../services/nativeManualFoodLabelsV1';
 import { useNativeManualDiaryPilot } from '../hooks/useNativeManualDiaryPilot';
 import { capturedRecipeCopyTransport, recipeAnalyzerCaptureEnabled } from '../services/recipeAnalyzerCaptureV1';
 import { copyMixedFoodDiaryV1, isCapturedRecipeCopyEntry, mixedGramKey, mixedFoodDiaryCopyStagingEnabled } from '../services/mixedFoodDiaryCopyV1';
@@ -1780,6 +1781,14 @@ const FoodDiaryForAccount = () => {
           myProducts={myProducts}
           myProductsStatus={myProductsStatus}
           myProductsError={myProductsError}
+          nativeLabels={nativeManualLabelReuseEnabled && nativeWriteEnabled && !isFutureDay ? {
+            owner: user.id, day: selectedDate, pilot, onSaved: (mealType) => {
+              if (activeNativeScope.current !== diaryScope) return;
+              setShowAddProductModal(false);
+              setExpandedMeals(previous => ({ ...previous, [mealType]: true }));
+              void reloadMeals({ silent: true });
+            },
+          } : undefined}
           onSelectMyProduct={handleMyProductSelect}
           onProductInput={() => {
             setShowAddProductModal(false);

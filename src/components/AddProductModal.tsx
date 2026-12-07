@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { X } from 'lucide-react';
 import type { Food } from '../types';
 import { getFoodDisplayName } from '../utils/foodDisplayName';
+import NativeLabelReusePicker from './NativeLabelReusePicker';
 
 type MealType = 'breakfast' | 'lunch' | 'dinner' | 'snack';
 type MyProductsStatus = 'idle' | 'loading' | 'ready' | 'error';
@@ -20,6 +21,7 @@ interface AddProductModalProps {
   myProducts?: Food[];
   myProductsStatus?: MyProductsStatus;
   myProductsError?: string | null;
+  nativeLabels?: { owner: string; day: string; pilot: boolean; onSaved: (meal: MealType) => void };
   onSelectMyProduct?: (food: Food, mealType: MealType) => void;
   onProductInput?: () => void;
   onRecipeAnalyzer?: () => void;
@@ -50,6 +52,7 @@ const AddProductModal = ({
   myProducts = [],
   myProductsStatus = 'idle',
   myProductsError,
+  nativeLabels,
   onSelectMyProduct,
   onProductInput,
   onRecipeAnalyzer,
@@ -122,6 +125,9 @@ const AddProductModal = ({
             onAddCustomFood={onProductInput || onClose}
             onBack={() => setView('actions')}
             onRetry={onMyProducts}
+            nativeLabels={nativeLabels && <NativeLabelReusePicker
+              key={nativeLabels.owner + ':' + nativeLabels.day} {...nativeLabels} meal={myProductsMealType}
+              requireMeal={() => setMealTypeError('Выберите приём пищи')} />}
           />
         )}
       </div>
@@ -140,6 +146,7 @@ export const MyProductsView = ({
   onAddCustomFood,
   onBack,
   onRetry,
+  nativeLabels,
 }: {
   foods: Food[];
   status: MyProductsStatus;
@@ -151,8 +158,9 @@ export const MyProductsView = ({
   onAddCustomFood: () => void;
   onBack: () => void;
   onRetry?: () => void;
+  nativeLabels?: React.ReactNode;
 }) => (
-  <div className="px-4 pb-5 space-y-3">
+  <div className="max-h-[78vh] overflow-y-auto px-4 pb-5 space-y-3">
     <div className="flex items-center justify-between gap-3">
       <h4 className="text-sm font-semibold text-gray-900">Мои продукты</h4>
       <button
@@ -214,10 +222,12 @@ export const MyProductsView = ({
       </div>
     )}
 
+    {nativeLabels}
+
     {status !== 'loading' && status !== 'error' && foods.length === 0 && (
       <div className="space-y-3 rounded-xl border border-gray-200 bg-gray-50 px-4 py-5 text-center">
         <div>
-          <p className="text-sm font-semibold text-gray-900">Вы ещё не добавляли свои продукты</p>
+          <p className="text-sm font-semibold text-gray-900">{nativeLabels ? 'Нет своих продуктов в граммах' : 'Вы ещё не добавляли свои продукты'}</p>
           <p className="mt-2 text-xs leading-5 text-gray-600">
             Создайте продукт один раз — потом он будет здесь
           </p>

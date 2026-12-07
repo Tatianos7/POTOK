@@ -21,6 +21,7 @@ const forward = process.env.POTOK_TEST_FORWARD_COPY === 'true';
 const editPlan = process.env.POTOK_TEST_FORWARD_QUANTITY === 'true';
 if (editPlan && !forward) throw Error('Plan quantity requires forward copy');
 const rollout = process.env.POTOK_TEST_FREE_ROLLOUT === 'true';
+const reuseLabels = process.env.POTOK_TEST_LABEL_REUSE === 'true';
 const androidAssets = process.env.POTOK_TEST_ANDROID_ASSETS === 'true';
 if (rollout && !pilot) throw Error('Free rollout requires the production contract');
 const base = process.env.POTOK_TEST_PAGES === 'true' ? '/POTOK' : '';
@@ -67,6 +68,7 @@ try {
     await db.exec(await readFile(new URL('../../supabase/migration_drafts/20261204_native_manual_food_diary_copy_v1.sql', import.meta.url), 'utf8'));
     await db.exec(await readFile(new URL('../../supabase/migration_drafts/20261204_mixed_food_diary_copy_v1.sql', import.meta.url), 'utf8'));
   }
+  if (reuseLabels) await db.exec(await readFile(new URL('../../supabase/migration_drafts/20261207_native_manual_food_label_reuse_v1.sql', import.meta.url), 'utf8'));
   if (forward) await db.exec(await readFile(new URL('../../supabase/migration_drafts/20261204_free_diary_forward_copy_v1.sql', import.meta.url), 'utf8'));
   if (editPlan) {
     for (const migration of ['20261207_free_diary_forward_quantity_v1.sql','20261207_free_diary_forward_quantity_v1.acceptance.sql']) {
@@ -83,6 +85,11 @@ try {
   await db.exec(`set role authenticated; set request.jwt.claim.sub = '${owner}'`);
   let page;
   const sql = {
+    list_native_manual_food_labels_v1: ['select public.list_native_manual_food_labels_v1($1::uuid,$2::integer) as data',
+      p=>[p.p_after_id,p.p_limit]],
+    reuse_native_manual_food_label_v1: ['select public.reuse_native_manual_food_label_v1($1::uuid,$2::uuid,$3::date,$4::text,$5::text,$6::text) as data',
+      p=>[p.p_food_id,p.p_entry_id,p.p_day,p.p_meal_type,p.p_amount,p.p_time_zone]],
+
     read_free_diary_forward_day_v1: ['select public.read_free_diary_forward_day_v1($1::date) as data',p=>[p.p_day]],
     copy_free_diary_forward_meal_v1: ['select public.copy_free_diary_forward_meal_v1($1::date,$2::text,$3::date[],$4::text,$5::text[],$6::text) as data',
       p=>[p.p_day,p.p_meal,p.p_days,p.p_target,p.p_keys,p.p_zone]],
@@ -102,6 +109,8 @@ try {
       p => [p.p_day,p.p_entry_id,p.p_expected_amount,p.p_amount]],
   };
   let failGateOnForm = rollout;
+  const reuseAttempts = [];
+  let loseReuseResponse = true;
   let loseSaveResponse = true;
   const saveAttempts = [];
   let loseForwardResponse = true;
@@ -154,6 +163,10 @@ try {
           loseForwardResponse = false;
           return route.abort();
         }
+        if (key === 'reuse_native_manual_food_label_v1') {
+          reuseAttempts.push(payload);
+          if (loseReuseResponse) { loseReuseResponse = false; return route.abort(); }
+        }
         if (key === 'save_native_manual_food_diary_v1' && loseSaveResponse) {
           loseSaveResponse = false;
           return route.abort(); // Write committed; browser may safely try the exact same request.
@@ -176,7 +189,7 @@ try {
       const request = new Request(input, init);
       const url = new URL(request.url);
       if (url.hostname === ${JSON.stringify(host)} &&
-          ((url.pathname.startsWith('/rest/v1/rpc/') && /_native_manual_(food_diary|diary_progress)|copy_mixed_food_diary|native_manual_diary_web_pilot_access|free_diary_forward/.test(url.pathname)) ||
+          ((url.pathname.startsWith('/rest/v1/rpc/') && /_native_manual_(food_diary|food_label|diary_progress)|copy_mixed_food_diary|native_manual_diary_web_pilot_access|free_diary_forward/.test(url.pathname)) ||
            (url.pathname === '/rest/v1/food_diary_entries' && request.method === 'GET'))) return network(input, init);
       return regular(input, init);
     };
@@ -463,6 +476,10 @@ try {
     for (const [fn,args] of actions) {
       await assert.rejects(db.query(`select public.${fn}(${args})`), {code:'42501',message:'native_diary_pilot_unavailable'});
     }
+    if (reuseLabels) {
+      await assert.rejects(db.query('select public.list_native_manual_food_labels_v1()'),{code:'42501'});
+      await assert.rejects(db.query('select public.reuse_native_manual_food_label_v1(null,null,null,null,null,null)'),{code:'42501'});
+    }
     await db.exec('reset role; set role anon;');
     await assert.rejects(db.query('select public.native_manual_diary_web_pilot_access_v1()'),{code:'42501'});
     await db.exec(`reset role; delete from potok_native_manual_v1.web_pilot; set role authenticated; set request.jwt.claim.sub = '${owner}';`);
@@ -502,6 +519,45 @@ try {
     await go('/progress/nutrition', null);
     await page.getByText('173 ккал/день',{exact:true}).first().waitFor({timeout:15000});
     console.log('PASS: a second non-pilot account can save and edit both units, sees its own totals only');
+  }
+  if (reuseLabels) {
+    const currentLabel = rollout ? 'Напиток второго аккаунта' : 'Пробный напиток';
+    const currentServing = rollout ? 'Порция второго аккаунта' : 'Пробная порция';
+    const openMyProducts = async () => {
+      await page.getByRole('button',{name:'ДОБАВИТЬ ПРОДУКТ',exact:true}).click();
+      await page.getByRole('button',{name:'Мои продукты',exact:true}).click();
+      return page.getByRole('region',{name:'Свои продукты в мл и порциях'});
+    };
+    await go('/nutrition',{selectedDate:day,mealType:'lunch'});
+    let products = await openMyProducts();
+    if (rollout) assert.equal(await products.getByText('Пробный напиток',{exact:true}).count(),0);
+    await page.getByRole('group',{name:'Выберите приём пищи'}).getByRole('button',{name:'Обед',exact:true}).click();
+    await products.getByRole('button',{name:new RegExp(currentLabel)}).click();
+    const form = page.getByRole('region',{name:'Добавить сохранённый продукт'});
+    await form.getByLabel('Количество сохранённого продукта').fill('200');
+    await expectText(form.getByLabel('КБЖУ сохранённого продукта'),'151 ккал');
+    await form.getByRole('button',{name:'Добавить в дневник',exact:true}).click();
+    await expectText(form.getByRole('alert'),'дубля не будет');
+    await page.reload();
+    await go('/nutrition',{selectedDate:day,mealType:'lunch'});
+    await openMyProducts();
+    await expectText(form,'Незавершённое добавление');
+    await form.getByRole('button',{name:'Повторить сохранение',exact:true}).click();
+    await form.waitFor({state:'detached'});
+    assert.deepEqual(reuseAttempts,[reuseAttempts[0],reuseAttempts[0]]);
+    await page.getByRole('button',{name:'Изменить: '+currentLabel,exact:true}).filter({hasText:'200 мл'}).waitFor();
+    products = await openMyProducts();
+    await page.getByRole('group',{name:'Выберите приём пищи'}).getByRole('button',{name:'Обед',exact:true}).click();
+    await products.getByRole('button',{name:new RegExp(currentServing)}).click();
+    await form.getByLabel('Количество сохранённого продукта').fill('0,5');
+    await expectText(form.getByLabel('КБЖУ сохранённого продукта'),'40 ккал');
+    await form.getByRole('button',{name:'Добавить в дневник',exact:true}).click();
+    await form.waitFor({state:'detached'});
+    assert.notEqual(reuseAttempts[0].p_entry_id,reuseAttempts[2].p_entry_id);
+    const fresh = (await db.query('select public.read_native_manual_food_diary_day_v1($1::date) as data',[day])).rows[0].data;
+    assert.deepEqual([reuseAttempts[0],reuseAttempts[2]].map(a=>fresh.filter(row=>row.id===a.p_entry_id).map(row=>[row.amount,row.totals.calories,row.normalized_grams])),
+      [[['200.000','151.000',null]],[['0.500','40.000',null]]]);
+    console.log('PASS: My products reuse ml and portions, refresh and retry with no duplicate');
   }
   console.log('PASS: mobile UI → disposable database → retry, reload, edit, delete, and atomic copy and replay, mixed day totals and Progress');
 } finally { await browser.close(); await db.close(); }
