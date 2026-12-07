@@ -319,3 +319,43 @@ test('readback preserves the portion unit and does not invent fiber for unknown 
   const withFiber = svc.mapSupabaseEntryToMealEntry({ ...row, fiber: 6 });
   assert.equal(withFiber.food.fiber, 4);
 });
+
+test('water and meal notes keep confirmed food status and propagate browser write failure', async () => {
+  const svc = mealService as any;
+  const user = 'local-metadata-test';
+  const date = '2026-03-18';
+  const meals = createEmptyMeals(date);
+  meals.breakfast.push(createCanonicalEntry());
+  const original = {
+    getMealsFromLocalStorage: svc.getMealsFromLocalStorage,
+    saveMealsToLocalStorage: svc.saveMealsToLocalStorage,
+    publishFoodDiaryChanged: svc.publishFoodDiaryChanged,
+  };
+  let fail = false;
+  let stored = meals;
+  const notifications: Array<{ userId: string; date: string }> = [];
+  svc.getMealsFromLocalStorage = () => stored;
+  svc.saveMealsToLocalStorage = (_: string, next: DailyMeals) => {
+    if (fail) return false;
+    stored = next;
+    return true;
+  };
+  svc.publishFoodDiaryChanged = (change: { userId: string; date: string }) => notifications.push(change);
+  try {
+    await mealService.updateWater(user, date, 3);
+    await mealService.saveMealNote(user, date, 'lunch', ' Note ');
+    assert.equal(stored.water, 3);
+    assert.equal(stored.notes?.lunch, 'Note');
+    assert.equal(stored.breakfast[0].id, meals.breakfast[0].id);
+    assert.equal(mealService.getSyncStatus(user, date), 'synced');
+    fail = true;
+    await assert.rejects(() => mealService.updateWater(user, date, 4), /diary_local_metadata_save_failed/);
+    await assert.rejects(() => mealService.saveMealNote(user, date, 'lunch', ''), /diary_local_metadata_save_failed/);
+    assert.deepEqual(notifications, Array.from({ length: 2 }, () => ({ userId: user, date })));
+    assert.equal(stored.water, 3);
+    assert.equal(stored.notes?.lunch, 'Note');
+    assert.equal(mealService.getSyncStatus(user, date), 'synced');
+  } finally {
+    Object.assign(svc, original);
+  }
+});

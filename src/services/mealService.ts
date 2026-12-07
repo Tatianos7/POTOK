@@ -1072,15 +1072,7 @@ class MealService {
       const stored = localStorage.getItem(`${this.MEALS_STORAGE_KEY}_${userId}`);
       const allMeals: Record<string, DailyMeals> = stored ? JSON.parse(stored) : {};
       allMeals[meals.date] = meals;
-      console.log('[mealService] Saving to localStorage:', { date: meals.date, water: meals.water });
       localStorage.setItem(`${this.MEALS_STORAGE_KEY}_${userId}`, JSON.stringify(allMeals));
-      console.log('[mealService] Saved successfully, verifying...');
-      // Проверяем, что сохранилось
-      const verify = localStorage.getItem(`${this.MEALS_STORAGE_KEY}_${userId}`);
-      if (verify) {
-        const verifyData = JSON.parse(verify);
-        console.log('[mealService] Verified water in storage:', verifyData[meals.date]?.water);
-      }
       return true;
     } catch (error) {
       console.error('[mealService] Error saving meals to localStorage:', error);
@@ -1323,37 +1315,9 @@ class MealService {
 
   // Save note for a specific meal type
   async saveMealNote(userId: string, date: string, mealType: 'breakfast' | 'lunch' | 'dinner' | 'snack', note: string): Promise<void> {
-    // Получаем текущие данные из localStorage
-    let meals: DailyMeals;
-    try {
-      const stored = localStorage.getItem(`${this.MEALS_STORAGE_KEY}_${userId}`);
-      if (stored) {
-        const allMeals: Record<string, DailyMeals> = JSON.parse(stored);
-        meals = allMeals[date] || this.createEmptyMeals(date);
-      } else {
-        meals = this.createEmptyMeals(date);
-      }
-    } catch (error) {
-      console.error('[mealService] Error loading from localStorage:', error);
-      meals = this.createEmptyMeals(date);
-    }
-
-    // Инициализируем notes, если их нет
-    if (!meals.notes) {
-      meals.notes = {
-        breakfast: null,
-        lunch: null,
-        dinner: null,
-        snack: null,
-      };
-    }
-
-    // Сохраняем заметку
-    meals.notes[mealType] = note.trim() || null;
-
-    const localSaved = this.saveMealsToLocalStorage(userId, meals);
-    this.setSyncStatus(userId, date, localSaved ? 'local_only' : 'failed');
-    this.publishFoodDiaryChanged({ userId, date });
+    const meals = this.getMealsFromLocalStorage(userId, date) ?? this.createEmptyMeals(date);
+    const previousNotes = meals.notes ?? { breakfast: null, lunch: null, dinner: null, snack: null };
+    this.saveLocalMealMetadata(userId, { ...meals, notes: { ...previousNotes, [mealType]: note.trim() || null } });
   }
 
   // Update meal entry (используем локальные данные, чтобы избежать устаревших значений)
@@ -1443,16 +1407,15 @@ class MealService {
 
   // Update water intake
   async updateWater(userId: string, date: string, glasses: number): Promise<void> {
-    console.log('[mealService] updateWater called:', { userId, date, glasses });
-    const meals = await this.getMealsForDate(userId, date);
-    console.log('[mealService] Current meals water before update:', meals.water);
-    meals.water = glasses;
-    console.log('[mealService] Setting water to:', meals.water);
-    const localSaved = this.saveMealsToLocalStorage(userId, meals);
-    this.setSyncStatus(userId, date, localSaved ? 'local_only' : 'failed');
-    this.publishFoodDiaryChanged({ userId, date });
-    console.log('[mealService] Water saved successfully');
-    // Note: water is stored in localStorage only, not in Supabase schema
+    const meals = this.getMealsFromLocalStorage(userId, date) ?? this.createEmptyMeals(date);
+    this.saveLocalMealMetadata(userId, { ...meals, water: glasses });
+  }
+
+  private saveLocalMealMetadata(userId: string, meals: DailyMeals): void {
+    if (!this.saveMealsToLocalStorage(userId, meals)) throw new Error('diary_local_metadata_save_failed');
+    // Water and meal notes are device-only. They must not change the status
+    // of confirmed server food entries or invalidate the day's food totals.
+    this.publishFoodDiaryChanged({ userId, date: meals.date });
   }
 
   // Copy the saved snapshot for selected rows from the owner's diary, never from a UI preview.

@@ -30,6 +30,11 @@ const qaFoods = [
         {id:'00000000-9000-4000-8000-100000000039',name:'Масло растительное рафинированное',calories:899,protein:0,fat:99.9,carbs:0},
         {id:'00000000-9000-4000-8000-100000000040',name:'Фасоль белая консервированная',calories:91,protein:6.7,fat:0,carbs:16},
         {id:'00000000-9000-4000-8000-100000000041',name:'Лук репчатый',calories:41,protein:1.4,fat:0.2,carbs:8.2},
+        {id:'00000000-9000-4000-8000-100000000042',name:'Масло оливковое',calories:898,protein:0,fat:99.8,carbs:0},
+        {id:'00000000-9000-4000-8000-100000000043',name:'Мука пшеничная',calories:342,protein:9.2,fat:1.2,carbs:74.9},
+        {id:'00000000-9000-4000-8000-100000000044',name:'Мёд цветочный',calories:322,protein:0.3,fat:0,carbs:79},
+        {id:'00000000-9000-4000-8000-100000000045',name:'Соус соевый',calories:53,protein:7,fat:0,carbs:8},
+        {id:'00000000-9000-4000-8000-100000000046',name:'Базилик свежий',calories:27,protein:2.5,fat:0.6,carbs:4.3},
       ].map(f=>({...f,canonical_food_id:f.id,source:'core',normalized_name:f.name.toLowerCase().replace(/[^a-z0-9а-яё]+/giu,' ').trim(),is_searchable:true,needs_review:false}));
 const session=installGoalWeightFixture.toString().replace('0bdf0804-0bdf-4080-a0bf-08040bdf0804',owner);
 try {
@@ -144,6 +149,25 @@ try {
     await page.locator('textarea').fill(ingredients);
     await page.getByRole('button',{name:'Анализировать',exact:true}).click();
   };
+  await analyze('1 ст. л. оливкового масла');
+  await page.getByLabel('Итог рецепта').getByText('121,23 ккал',{exact:true}).waitFor();
+  const spoon=page.getByTestId('recipe-ingredient-quantity-0');
+  assert.match(await spoon.innerText(),/13,5 г/);
+  assert.match(await spoon.innerText(),/ст\. л\./);
+  assert.equal(await page.getByRole('button',{name:'СОХРАНИТЬ В ДНЕВНИК',exact:true}).isEnabled(),true);
+  await analyze('1 ст. л. оливкового масла (15 г)');
+  await page.getByLabel('Итог рецепта').getByText('134,7 ккал',{exact:true}).waitFor();
+  assert.match(await spoon.innerText(),/15 г/);
+  console.log('PASS olive oil tablespoon estimate and explicit weight precedence in mobile browser');
+  await analyze('1 ст. л. с горкой пшеничной муки; соль по вкусу');
+  await page.getByText('Расчёт неполный.',{exact:false}).waitFor();
+  assert.equal(await page.getByRole('button',{name:'СОХРАНИТЬ В ДНЕВНИК',exact:true}).isEnabled(),false);
+  await analyze('20 мл оливкового масла; полстакана пшеничной муки; 1 ст. л. цветочного мёда; 2 средних моркови; 2 ст. л. соевого соуса; 5–7 листьев базилика');
+  await page.getByLabel('Итог рецепта').getByText(/503,22 ккал/u).waitFor();
+  for (const [i,re] of [/20 мл/,/62,5 г/,/21 г/,/122 г/,/31,5 г/,/5–7 листьев/].entries())
+    assert.match(await page.getByTestId('recipe-ingredient-quantity-'+i).innerText(),re);
+  assert.equal(await page.getByRole('button',{name:'СОХРАНИТЬ В ДНЕВНИК',exact:true}).isEnabled(),true);
+  console.log('PASS natural Russian cookbook wording and unresolved estimates/measure warnings in mobile browser');
   const screenshot='250 г. Говядины, 1 ложка майонеза, 2 шт куриных яйца, 1 морковь. 15 мл масла растительного';
   await analyze(screenshot);
   await page.getByLabel('Итог рецепта').getByText(/1\s?066,69 ккал/u).waitFor();

@@ -36,7 +36,7 @@ import { colors, spacing, typography } from '../ui/theme/tokens';
 import NativeManualDiaryEditor, { formatNativeDiaryNumber } from '../components/NativeManualDiaryEditor';
 import {
   nativeManualFoodStagingEnabled, nativeManualFoodStagingClient,
-  nativeManualDiaryReadEnabled, nativeManualDiaryCompatReaderEnabled, readNativeManualDiaryDay,
+  nativeManualDiaryReadEnabled, readNativeManualDiaryDay,
   nativeManualFoodCopyStagingEnabled, nativeManualFoodStagingTransport,
 } from '../services/nativeManualFoodStaging';
 import {
@@ -70,7 +70,21 @@ async function readDiarySupplement<T>(read: () => Promise<T>): Promise<T | null>
   }
 }
 
+type DiaryDayScope = { owner: string | undefined; day: string };
+type DiarySupplement<T> = { scope: DiaryDayScope; rows: readonly T[]; ready: boolean };
+
+function resolveSupplement<T>(previous: DiarySupplement<T> | null, scope: DiaryDayScope, rows: readonly T[] | null): DiarySupplement<T> {
+  return { scope, rows: rows ?? (previous?.scope === scope ? previous.rows : []), ready: rows !== null };
+}
+
+// Unmount the previous account's draft, snapshot and pending dialogs before
+// letting any of them render for a different account.
 const FoodDiary = () => {
+  const { user } = useAuth();
+  return <FoodDiaryForAccount key={user?.id ?? 'signed-out'} />;
+};
+
+const FoodDiaryForAccount = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { user } = useAuth();
@@ -85,6 +99,7 @@ const FoodDiary = () => {
   );
   const [dailyMeals, setDailyMeals] = useState<DailyMeals | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [retryScope, setRetryScope] = useState<DiaryDayScope | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [goalTargets, setGoalTargets] = useState<{
@@ -95,11 +110,16 @@ const FoodDiary = () => {
   } | null>(null);
   const [runtimeStatus, setRuntimeStatus] = useState<RuntimeStatus>('loading');
   const [syncStatus, setSyncStatus] = useState<MealSyncStatus>('synced');
-  const [nativeDay, setNativeDay] = useState<{ owner: string; date: string; rows: readonly NativeManualDiaryRowV1[] | null } | null>(null);
-  const [forwardDay, setForwardDay] = useState<{owner:string; date:string; rows:FreeDiaryForwardRow[] | null} | null>(null);
+  const [nativeDay, setNativeDay] = useState<DiarySupplement<NativeManualDiaryRowV1> | null>(null);
+  const [forwardDay, setForwardDay] = useState<DiarySupplement<FreeDiaryForwardRow> | null>(null);
+  const [confirmedBaseDay, setConfirmedBaseDay] = useState<{ scope: DiaryDayScope; meals: DailyMeals } | null>(null);
+  const confirmedBaseDayRef = useRef(confirmedBaseDay);
+  confirmedBaseDayRef.current = confirmedBaseDay;
   const removingForward=useRef(false);
+  const waterWriteInFlight = useRef(false);
   const [nativeEditing, setNativeEditing] = useState<NativeManualDiaryRowV1 | null>(null);
   const diaryScope = useMemo(() => ({ owner: user?.id, day: selectedDate }), [user?.id, selectedDate]);
+  const isRetrying = retryScope === diaryScope;
   const activeNativeScope = useRef(diaryScope);
   activeNativeScope.current = diaryScope;
   useEffect(() => { setNativeEditing(null); }, [user?.id, selectedDate]);
@@ -172,6 +192,13 @@ const FoodDiary = () => {
   // State для сохранения рецепта из приёма пищи
   const [isSaveRecipeModalOpen, setIsSaveRecipeModalOpen] = useState(false);
   const [savingMealType, setSavingMealType] = useState<'breakfast' | 'lunch' | 'dinner' | 'snack' | null>(null);
+  useEffect(() => {
+    setCopyingMeal(null);
+    setNoteMealType(null);
+    setIsNoteModalOpen(false);
+    setSavingMealType(null);
+    setIsSaveRecipeModalOpen(false);
+  }, [diaryScope]);
   
   // State для встроенного календаря
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
@@ -280,37 +307,34 @@ const FoodDiary = () => {
     const silent = options?.silent === true;
 
     if (!silent) {
-      setDailyMeals(null);
       setIsLoading(true);
       setErrorMessage(null);
     }
 
     try {
       const owner = user.id;
+      const hasSupplement = nativeManualDiaryReadEnabled || freeDiaryForwardEnabled;
       const [state, nativeRows, futureRows] = await Promise.all([
-        uiRuntimeAdapter.getFoodDiaryState(owner, selectedDate, { fresh: mixedCopyEnabled || nativeManualDiaryCompatReaderEnabled }),
+        uiRuntimeAdapter.getFoodDiaryState(owner, selectedDate, { fresh: hasSupplement }),
         nativeManualDiaryReadEnabled
           ? readDiarySupplement(() => readNativeManualDiaryDay(owner, selectedDate))
           : Promise.resolve([]),
         freeDiaryForwardEnabled ? readDiarySupplement(() => readForwardDay(owner, selectedDate)) : Promise.resolve([]),
       ]);
-      if (requestId !== requestIdRef.current || activeNativeScope.current.owner !== owner ||
-          activeNativeScope.current.day !== selectedDate) return;
-      if (silent && state.status === 'error') return;
-      if (nativeManualDiaryReadEnabled) setNativeDay({ owner, date: selectedDate, rows: nativeRows });
-      if (freeDiaryForwardEnabled) setForwardDay({owner,date:selectedDate,rows:futureRows});
+      if (requestId !== requestIdRef.current || activeNativeScope.current !== diaryScope) return;
+      if (nativeManualDiaryReadEnabled) setNativeDay(previous => resolveSupplement(previous, diaryScope, nativeRows));
+      if (freeDiaryForwardEnabled) setForwardDay(previous => resolveSupplement(previous, diaryScope, futureRows));
       setRuntimeStatus(state.status);
       setSyncStatus(state.syncStatus ?? 'synced');
-      setDailyMeals(
-        state.meals || {
-          date: selectedDate,
-          breakfast: [],
-          lunch: [],
-          dinner: [],
-          snack: [],
-          water: 0,
-        }
-      );
+      const baseConfirmed = state.status !== 'error' && state.status !== 'offline' && state.meals?.date === selectedDate;
+      if (baseConfirmed && state.meals) setConfirmedBaseDay({ scope: diaryScope, meals: state.meals });
+      // A failed base read must not replace good rows for the same scope or
+      // let local/cached rows masquerade as confirmed in a partial response.
+      if (baseConfirmed || !hasSupplement) {
+        setDailyMeals(state.meals ?? { date: selectedDate, breakfast: [], lunch: [], dinner: [], snack: [], water: 0 });
+      } else {
+        setDailyMeals(confirmedBaseDayRef.current?.scope === diaryScope ? confirmedBaseDayRef.current.meals : null);
+      }
       if (state.goal) {
         setGoalTargets({
           calories: Number(state.goal.calories) || 0,
@@ -321,31 +345,35 @@ const FoodDiary = () => {
       } else {
         setGoalTargets(null);
       }
-      if (state.status === 'error') {
+      if (state.status === 'error' && !(nativeManualDiaryReadEnabled || freeDiaryForwardEnabled)) {
         setErrorMessage(state.message || 'Не удалось загрузить дневник. Проверьте соединение и попробуйте снова.');
       }
     } catch (error) {
-      if (silent || requestId !== requestIdRef.current || activeNativeScope.current.owner !== user.id ||
-          activeNativeScope.current.day !== selectedDate) return;
+      if (requestId !== requestIdRef.current || activeNativeScope.current !== diaryScope) return;
       console.error('[FoodDiary] Error loading meals:', error);
       setRuntimeStatus('error');
       setSyncStatus('failed');
-      if (nativeManualDiaryReadEnabled) setNativeDay({ owner: user.id, date: selectedDate, rows: null });
-      if (freeDiaryForwardEnabled) setForwardDay({owner:user.id,date:selectedDate,rows:null});
-      setErrorMessage('Не удалось загрузить дневник. Проверьте соединение и попробуйте снова.');
-      setDailyMeals({
-        date: selectedDate,
-        breakfast: [],
-        lunch: [],
-        dinner: [],
-        snack: [],
-        water: 0,
-      });
+      if (nativeManualDiaryReadEnabled) setNativeDay(previous => resolveSupplement(previous, diaryScope, null));
+      if (freeDiaryForwardEnabled) setForwardDay(previous => resolveSupplement(previous, diaryScope, null));
+      if (!(nativeManualDiaryReadEnabled || freeDiaryForwardEnabled)) {
+        setErrorMessage('Не удалось загрузить дневник. Проверьте соединение и попробуйте снова.');
+        setDailyMeals(null);
+      }
     } finally {
-      if (requestId !== requestIdRef.current) return;
-      setIsLoading(false);
+      if (requestId === requestIdRef.current && activeNativeScope.current === diaryScope) setIsLoading(false);
     }
-  }, [selectedDate, user?.id, mixedCopyEnabled]);
+  }, [selectedDate, user?.id, diaryScope]);
+
+  const retryDiary = async () => {
+    if (isRetrying) return;
+    setRetryScope(diaryScope);
+    setErrorMessage(null);
+    try {
+      await reloadMeals({ silent: true });
+    } finally {
+      setRetryScope(previous => previous === diaryScope ? null : previous);
+    }
+  };
 
   // Load meals for selected date (приоритет localStorage для мгновенного отображения)
   useEffect(() => {
@@ -359,10 +387,10 @@ const FoodDiary = () => {
     if (!user?.id) return;
 
     const handleMealsSynced = (event: CustomEvent) => {
-      const { date, meals } = event.detail;
-      // Обновляем только если это текущая выбранная дата
-      if (date === selectedDate) {
-        setDailyMeals(meals);
+      const { userId, date, meals } = event.detail;
+      if (userId === user.id && date === selectedDate && meals?.date === selectedDate &&
+          activeNativeScope.current === diaryScope) {
+        void reloadMeals({ silent: true });
       }
     };
 
@@ -371,7 +399,7 @@ const FoodDiary = () => {
     return () => {
       window.removeEventListener('meals-synced', handleMealsSynced as EventListener);
     };
-  }, [selectedDate, user?.id]);
+  }, [selectedDate, user?.id, diaryScope, reloadMeals]);
 
   useEffect(() => {
     if (!user?.id) return;
@@ -411,20 +439,27 @@ const FoodDiary = () => {
   }, [selectedDate, user?.id, reloadMeals]);
 
   // Calculate totals
-  const scopedNativeDay = nativeDay?.owner === user?.id && nativeDay?.date === selectedDate ? nativeDay : null;
+  const scopedNativeDay = nativeDay?.scope === diaryScope ? nativeDay : null;
   const nativeRows = scopedNativeDay?.rows ?? [];
-  const nativeUnavailable = nativeManualDiaryReadEnabled && scopedNativeDay?.rows === null;
-  const loadedForward=forwardDay?.owner===user?.id && forwardDay?.date===selectedDate ? forwardDay.rows : null;
-  const forwardRows=loadedForward ?? [];
-  const baseDayReady=dailyMeals?.date===selectedDate && runtimeStatus!=='error' && runtimeStatus!=='offline' && syncStatus==='synced';
-  const sourcesReady=(!freeDiaryForwardEnabled || (loadedForward!==null && baseDayReady)) &&
-    (!nativeManualDiaryReadEnabled || (scopedNativeDay!==null && !nativeUnavailable && baseDayReady));
+  const scopedForwardDay = forwardDay?.scope === diaryScope ? forwardDay : null;
+  const forwardRows = scopedForwardDay?.rows ?? [];
+  // Partial view never uses the working copy that can contain optimistic edits.
+  const confirmedBaseMeals = confirmedBaseDay?.scope === diaryScope ? confirmedBaseDay.meals : null;
+  const partialMealData = Boolean(confirmedBaseMeals &&
+    meals.some(meal => confirmedBaseMeals[meal.id as 'breakfast' | 'lunch' | 'dinner' | 'snack'].length)) ||
+    nativeRows.length > 0 || forwardRows.length > 0;
+  const baseDayReady = Boolean(confirmedBaseMeals) && runtimeStatus !== 'error' && runtimeStatus !== 'offline';
+  const sourcesReady = (!freeDiaryForwardEnabled || (scopedForwardDay?.ready === true && baseDayReady)) &&
+    (!nativeManualDiaryReadEnabled || (scopedNativeDay?.ready === true && baseDayReady));
   let mixedTotals: ReturnType<typeof summarizeDiaryWithNativeRowsV1> | null = null;
   let summaryReady = sourcesReady;
   if (sourcesReady && nativeRows.length && dailyMeals) {
     try { mixedTotals = summarizeDiaryWithNativeRowsV1(dailyMeals, nativeRows); }
     catch { summaryReady = false; }
   }
+  const allowWholeMealActions = summaryReady && !isLoading && !isRetrying;
+  const wholeMealScope = useRef<DiaryDayScope | null>(null);
+  wholeMealScope.current = allowWholeMealActions ? diaryScope : null;
   const dayTotals=addForwardTotals(mixedTotals?.total ?? (dailyMeals ? mealService.calculateDayTotals(dailyMeals) :
     {calories:0,protein:0,fat:0,carbs:0}),forwardRows);
   const removeCopy=async(row:FreeDiaryForwardRow)=>{
@@ -711,33 +746,21 @@ const FoodDiary = () => {
     if (activeNativeScope.current === diaryScope) setSelectedMealType(null);
   };
 
-  const handleWaterClick = (index: number) => {
-    if (!user?.id || !dailyMeals) return;
-
-    const newWater = index + 1;
-    
-    console.log('[FoodDiary] Water click:', { index, newWater, currentWater: dailyMeals.water });
-    
-    // Оптимистичное обновление - сразу обновляем UI
-    setDailyMeals((prev) => {
-      if (!prev) return prev;
-      const updated = { ...prev, water: newWater };
-      console.log('[FoodDiary] Updated dailyMeals water:', updated.water);
-      return updated;
-    });
-    
-    // Сохраняем в фоне
-    mealService.updateWater(user.id, selectedDate, newWater)
-      .then(() => {
-        console.log('[FoodDiary] Water saved successfully:', newWater);
-      })
-      .catch((error) => {
-        reportError('Не удалось сохранить воду. Проверьте соединение и попробуйте снова.', error);
-        // В случае ошибки откатываем изменение
-        mealService.getFoodDiaryByDate(user.id, selectedDate).then((meals) => {
-          setDailyMeals(meals);
-        });
-      });
+  const handleWaterClick = async (index: number) => {
+    if (!user?.id || dailyMeals?.date !== diaryScope.day || waterWriteInFlight.current) return;
+    const scope = diaryScope;
+    const water = index + 1;
+    waterWriteInFlight.current = true;
+    try {
+      await mealService.updateWater(user.id, scope.day, water);
+      if (activeNativeScope.current !== scope) return;
+      setDailyMeals(previous => previous?.date === scope.day ? { ...previous, water } : previous);
+      setErrorMessage(null);
+    } catch {
+      if (activeNativeScope.current === scope) setErrorMessage('Не удалось сохранить воду на этом устройстве. Попробуйте ещё раз.');
+    } finally {
+      waterWriteInFlight.current = false;
+    }
   };
 
   const handleCreateCustomFood = (food: UserCustomFood) => {
@@ -839,7 +862,7 @@ const FoodDiary = () => {
   };
 
   const handleClearMeal = async () => {
-    if (!user?.id || !mealToClear || mealToClear.scope !== diaryScope) {
+    if (!user?.id || !mealToClear || mealToClear.scope !== diaryScope || wholeMealScope.current !== diaryScope) {
       throw new Error('diary_scope_changed');
     }
 
@@ -852,7 +875,7 @@ const FoodDiary = () => {
     ]).catch(() => {
       throw new Error('Не удалось проверить состав приёма. Ничего не удалено.');
     });
-    if (activeNativeScope.current !== diaryScope) return;
+    if (activeNativeScope.current !== diaryScope || wholeMealScope.current !== diaryScope) throw new Error('diary_scope_changed');
     if (nativeRows.some(row => row.mealType === mealType) || plannedRows.some(row => row.meal === mealType)) {
       throw new Error('В приёме есть записи в мл, порциях или из плана. Удалите нужные записи по отдельности.');
     }
@@ -872,83 +895,37 @@ const FoodDiary = () => {
     setIsNoteModalOpen(true);
   };
 
+  const writeMealNote = async (mealType: 'breakfast' | 'lunch' | 'dinner' | 'snack', note: string) => {
+    const scope = diaryScope;
+    if (!user?.id || dailyMeals?.date !== scope.day) throw new Error('diary_scope_changed');
+    await mealService.saveMealNote(user.id, scope.day, mealType, note);
+    if (activeNativeScope.current !== scope) return;
+    setErrorMessage(null);
+    setDailyMeals(previous => previous?.date === scope.day ? {
+      ...previous,
+      notes: {
+        ...(previous.notes ?? { breakfast: null, lunch: null, dinner: null, snack: null }),
+        [mealType]: note.trim() || null,
+      },
+    } : previous);
+  };
+
   const handleSaveNote = async (note: string) => {
-    if (!user?.id || !noteMealType) {
-      console.warn('[FoodDiary] handleSaveNote: missing required data', { user: !!user?.id, noteMealType });
-      return;
-    }
-
-    console.log('[FoodDiary] Saving note for meal type:', noteMealType, note);
-
-    // Оптимистичное обновление - сразу обновляем UI
-    setDailyMeals((prev) => {
-      if (!prev) {
-        console.warn('[FoodDiary] No previous dailyMeals');
-        return prev;
-      }
-      const updated = { ...prev };
-      if (!updated.notes) {
-        updated.notes = {
-          breakfast: null,
-          lunch: null,
-          dinner: null,
-          snack: null,
-        };
-      }
-      updated.notes[noteMealType] = note.trim() || null;
-      console.log('[FoodDiary] Note saved:', noteMealType, updated.notes[noteMealType]);
-      return updated;
-    });
-
-    // Сохраняем в фоне
-    mealService.saveMealNote(user.id, selectedDate, noteMealType, note).catch((error) => {
-      reportError('Не удалось сохранить заметку. Проверьте соединение и попробуйте снова.', error);
-      // В случае ошибки откатываем изменение
-      mealService.getFoodDiaryByDate(user.id, selectedDate).then((meals) => {
-        setDailyMeals(meals);
-      });
-    });
+    if (!noteMealType) throw new Error('diary_scope_changed');
+    await writeMealNote(noteMealType, note);
   };
 
   const handleDeleteNote = async (mealType: 'breakfast' | 'lunch' | 'dinner' | 'snack') => {
-    if (!user?.id || !dailyMeals) {
-      console.warn('[FoodDiary] handleDeleteNote: missing required data', { user: !!user?.id, dailyMeals: !!dailyMeals });
-      return;
+    const scope = diaryScope;
+    try {
+      await writeMealNote(mealType, '');
+    } catch {
+      if (activeNativeScope.current === scope) setErrorMessage('Не удалось удалить заметку с этого устройства. Попробуйте ещё раз.');
     }
-
-    console.log('[FoodDiary] Deleting note for meal type:', mealType);
-
-    // Оптимистичное обновление - сразу удаляем заметку из UI
-    setDailyMeals((prev) => {
-      if (!prev) {
-        console.warn('[FoodDiary] No previous dailyMeals');
-        return prev;
-      }
-      const updated = { ...prev };
-      if (!updated.notes) {
-        updated.notes = {
-          breakfast: null,
-          lunch: null,
-          dinner: null,
-          snack: null,
-        };
-      }
-      updated.notes[mealType] = null;
-      console.log('[FoodDiary] Note deleted:', mealType);
-      return updated;
-    });
-
-    // Сохраняем в фоне
-    mealService.saveMealNote(user.id, selectedDate, mealType, '').catch((error) => {
-      reportError('Не удалось удалить заметку. Проверьте соединение и попробуйте снова.', error);
-      // В случае ошибки откатываем изменение
-      mealService.getFoodDiaryByDate(user.id, selectedDate).then((meals) => {
-        setDailyMeals(meals);
-      });
-    });
   };
 
   const handleSaveAsRecipeClick = (mealType: 'breakfast' | 'lunch' | 'dinner' | 'snack') => {
+    if (wholeMealScope.current !== diaryScope) return;
     // Проверяем, что в приёме пищи есть продукты
     const mealEntries = dailyMeals?.[mealType] || [];
     if (mealEntries.length === 0) {
@@ -962,9 +939,8 @@ const FoodDiary = () => {
   };
 
   const handleSaveRecipe = async (name: string, note?: string) => {
-    if (!user?.id || !savingMealType || !dailyMeals) {
-      console.warn('[FoodDiary] handleSaveRecipe: missing required data', { user: !!user?.id, savingMealType, dailyMeals: !!dailyMeals });
-      return;
+    if (!user?.id || !savingMealType || dailyMeals?.date !== diaryScope.day || wholeMealScope.current !== diaryScope) {
+      throw new Error('diary_scope_changed');
     }
 
     const mealEntries = dailyMeals[savingMealType];
@@ -1099,7 +1075,7 @@ const FoodDiary = () => {
     const hasEntries = mealEntries.length > 0 || nativeEntries.length > 0 || forwardEntries.length > 0;
     const hasNative = nativeEntries.length > 0;
     const mixed = hasNative && mealEntries.length > 0;
-    const canCopyMeal = hasEntries && (mixed ? mixedCopyEnabled : !hasNative || nativeCopyEnabled);
+    const canCopyMeal = allowWholeMealActions && hasEntries && (mixed ? mixedCopyEnabled : !hasNative || nativeCopyEnabled);
     return (
       <div className="border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 overflow-visible">
         <div className="relative flex items-center py-3 border-b border-gray-200 dark:border-gray-700">
@@ -1127,7 +1103,7 @@ const FoodDiary = () => {
               </div>
             )}
             
-            {hasNative && <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+            {summaryReady && hasNative && <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
               {mixed
                 ? (canCopyMeal ? 'Смешанный приём пока нельзя сохранить как рецепт.' : 'Смешанный приём в граммах, мл или порциях пока нельзя копировать или сохранить как рецепт.')
                 : canCopyMeal
@@ -1142,9 +1118,10 @@ const FoodDiary = () => {
                   className="flex items-start gap-2 cursor-pointer hover:opacity-70 transition-opacity"
                 >
                   <StickyNote className="w-4 h-4 text-gray-500 dark:text-gray-400 mt-0.5 flex-shrink-0" />
-                  <p className="text-xs text-gray-600 dark:text-gray-400 line-clamp-2">
-                    {mealNote}
-                  </p>
+                  <div className="min-w-0">
+                    <p className="text-xs text-gray-600 dark:text-gray-400 line-clamp-2">{mealNote}</p>
+                    <p className="text-xs text-gray-500 dark:text-gray-400">Только на этом устройстве</p>
+                  </div>
                 </div>
                 
                 {/* Меню заметки */}
@@ -1186,11 +1163,13 @@ const FoodDiary = () => {
               onClick={() => setMenuOpen((v) => !v)}
               className="p-1.5 hover:bg-gray-100 dark:hover:bg-gray-700 rounded transition-colors"
               aria-expanded={menuOpen}
+              disabled={!allowWholeMealActions}
+              title={!allowWholeMealActions ? 'Доступно после полной загрузки приёма' : undefined}
               aria-label={`Меню приёма пищи: ${meal.name.toLowerCase()}`}
             >
               <MoreVertical className="w-5 h-5 text-gray-600 dark:text-gray-400" />
             </button>
-            {hasEntries && (
+            {summaryReady && hasEntries && (
               <button
                 onClick={() => toggleMealExpanded(mealType)}
                 className="p-1.5 hover:bg-gray-100 dark:hover:bg-gray-700 rounded transition-colors"
@@ -1212,7 +1191,7 @@ const FoodDiary = () => {
             </button>
           </div>
 
-          {menuOpen && (
+          {menuOpen && allowWholeMealActions && (
             <div
               ref={menuRef}
               className="absolute right-0 top-full z-40 mt-1 flex w-52 max-w-full flex-col rounded-xl border border-gray-200 bg-white p-1 shadow-lg dark:border-gray-700 dark:bg-gray-800"
@@ -1261,7 +1240,7 @@ const FoodDiary = () => {
         {hasEntries && (
           <div
             className={`overflow-hidden transition-all duration-300 ease-in-out ${
-              isExpanded ? 'max-h-[1000px] opacity-100' : 'max-h-0 opacity-0'
+              !summaryReady ? 'opacity-100' : isExpanded ? 'max-h-[1000px] opacity-100' : 'max-h-0 opacity-0'
             }`}
           >
             <div className="space-y-2">
@@ -1271,14 +1250,15 @@ const FoodDiary = () => {
                   <p className="text-xs text-gray-600 dark:text-gray-400">{formatNativeDiaryNumber(String(row.amount))} {row.unit} · {formatNativeDiaryNumber(String(row.calories))} ккал</p>
                   <p className="text-xs text-gray-600 dark:text-gray-400">Б: {formatNativeDiaryNumber(String(row.protein))} · Ж: {formatNativeDiaryNumber(String(row.fat))} · У: {formatNativeDiaryNumber(String(row.carbs))}</p>
                 </div>
-                <button type="button" className="shrink-0 rounded p-2" onClick={()=>void removeCopy(row)} aria-label={`Удалить: ${row.name}`}>
+                {summaryReady && <button type="button" className="shrink-0 rounded p-2" onClick={()=>void removeCopy(row)} aria-label={`Удалить: ${row.name}`}>
                   <Trash2 className="h-4 w-4" aria-hidden="true" />
-                </button>
+                </button>}
               </div>)}
               {nativeEntries.map((row) => {
-                const NativeRow = nativeWriteEnabled ? 'button' : 'div';
+                const canEdit = summaryReady && nativeWriteEnabled;
+                const NativeRow = canEdit ? 'button' : 'div';
                 return <NativeRow key={'native-' + row.id}
-                  {...(nativeWriteEnabled
+                  {...(canEdit
                     ? { type: 'button' as const, onClick: () => setNativeEditing(row), 'aria-label': `Изменить: ${row.name}` }
                     : {})}
                   className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm dark:text-white">
@@ -1301,7 +1281,7 @@ const FoodDiary = () => {
                   >
                     <div 
                       className="flex-1 min-w-0 max-w-full cursor-pointer overflow-hidden"
-                      onClick={() => handleEntryClick(entry, mealType)}
+                      onClick={summaryReady ? () => handleEntryClick(entry, mealType) : undefined}
                     >
                       <p className="text-sm font-medium text-gray-900 dark:text-white mb-0.5 inline-flex items-center gap-1.5 max-w-full">
                         <span className="min-w-0 truncate">
@@ -1326,6 +1306,7 @@ const FoodDiary = () => {
                     </div>
 
                     <button
+                      disabled={!summaryReady}
                       onClick={(e) => {
                         e.stopPropagation();
                         toggleEntryEaten(entry.id);
@@ -1515,7 +1496,8 @@ const FoodDiary = () => {
           {(nativeManualDiaryReadEnabled || freeDiaryForwardEnabled) && !isLoading && !summaryReady && (
             <p className="mb-4 text-sm" role="status">
               Полные итоги временно недоступны.
-              <button type="button" className="ml-2 underline" onClick={() => void reloadMeals()}>Повторить</button>
+              {partialMealData && ' Показываем доступные записи.'}
+              <button type="button" disabled={isRetrying} className="ml-2 underline" onClick={() => void retryDiary()}>Повторить</button>
             </p>
           )}
           {/* Eaten Nutrients Summary */}
@@ -1556,15 +1538,17 @@ const FoodDiary = () => {
           )}
 
           {/* Meal Entry Sections */}
-          {!isLoading && summaryReady && (
+          {!isLoading && (summaryReady || partialMealData) && (
           <div className="space-y-3 mb-6">
             {meals.map((meal) => {
               const mealType = meal.id as 'breakfast' | 'lunch' | 'dinner' | 'snack';
-              const mealEntries = dailyMeals?.[mealType] || [];
+              const visibleBase = summaryReady && dailyMeals?.date === selectedDate ? dailyMeals : confirmedBaseMeals;
+              const mealEntries = visibleBase?.[mealType] || [];
               const nativeEntries = nativeRows.filter((row) => row.mealType === mealType);
               const forwardEntries=forwardRows.filter(row=>row.meal===mealType);
               const mealTotals=summaryReady ? addForwardTotals(mixedTotals?.meals[mealType] ?? mealService.calculateMealTotals(mealEntries),forwardEntries) : null;
-              const isExpanded = expandedMeals[mealType];
+              if (!summaryReady && !mealEntries.length && !nativeEntries.length && !forwardEntries.length) return null;
+              const isExpanded = !summaryReady || expandedMeals[mealType];
 
               return (
                 <MealBlock
@@ -1578,7 +1562,7 @@ const FoodDiary = () => {
                   isExpanded={isExpanded}
                   toggleMealExpanded={toggleMealExpanded}
                   onCopyMeal={(type) => {
-                    if (user?.id) setCopyingMeal({
+                    if (user?.id && wholeMealScope.current === diaryScope) setCopyingMeal({
                       date: selectedDate, type, entries: mealEntries, nativeEntries, forwardEntries, owner: user.id,
                     });
                   }}
@@ -1586,7 +1570,7 @@ const FoodDiary = () => {
                   onNoteClick={handleNoteClick}
                   onDeleteNote={handleDeleteNote}
                   onSaveAsRecipe={handleSaveAsRecipeClick}
-                  mealNote={dailyMeals?.notes?.[mealType]}
+                  mealNote={summaryReady ? visibleBase?.notes?.[mealType] : null}
                 />
               );
             })}
@@ -1659,8 +1643,9 @@ const FoodDiary = () => {
                   ВОДА
                 </h2>
                 <p className="text-xs text-gray-500 dark:text-gray-400">
-                  {dailyMeals?.water || 0} ст. · {(((dailyMeals?.water || 0) * 0.3)).toFixed(1)} л
+                  {dailyMeals?.date === selectedDate ? dailyMeals.water || 0 : 0} ст. · {(((dailyMeals?.date === selectedDate ? dailyMeals.water || 0 : 0) * 0.3)).toFixed(1)} л
                 </p>
+                <p className="text-xs text-gray-500">Только на этом устройстве</p>
               </div>
               <div className="flex max-[400px]:justify-between min-[401px]:justify-end min-[401px]:gap-1 w-full max-[400px]:w-full min-[401px]:w-full">
                 {Array.from({ length: 10 }).map((_, index) => (
@@ -1668,7 +1653,7 @@ const FoodDiary = () => {
                     key={index}
                     onClick={() => handleWaterClick(index)}
                     className={`w-6 h-8 border-2 rounded-b-full transition-colors flex-shrink-0 ${
-                      index < (dailyMeals?.water || 0)
+                      index < (dailyMeals?.date === selectedDate ? dailyMeals.water || 0 : 0)
                         ? 'border-blue-500 bg-blue-500'
                         : 'border-gray-300 dark:border-gray-600'
                     }`}
@@ -1921,7 +1906,7 @@ const FoodDiary = () => {
         onDelete={handleDeleteEntry}
       />
 
-      {copyingMeal && copyingMeal.owner === user.id && copyingMeal.date === selectedDate && (
+      {allowWholeMealActions && copyingMeal && copyingMeal.owner === user.id && copyingMeal.date === selectedDate && (
         <CopyMealModal
           onClose={() => setCopyingMeal(null)}
           sourceDate={copyingMeal.date}
@@ -1931,6 +1916,7 @@ const FoodDiary = () => {
           allowMixed={mixedCopyEnabled}
           forwardEntries={copyingMeal.forwardEntries}
           onForwardCopy={freeDiaryForwardEnabled ? async (targets,meal,keys)=>{
+            if (wholeMealScope.current !== diaryScope) throw new Error('diary_scope_changed');
             const owner=user.id;
             await copyForward(owner,copyingMeal.date,copyingMeal.type,targets,meal,keys);
             if (activeNativeScope.current.owner!==owner || activeNativeScope.current.day!==copyingMeal.date) return;
@@ -1938,6 +1924,7 @@ const FoodDiary = () => {
             navigate('/nutrition',{replace:true,state:{selectedDate:targets[0],mealType:meal}});
           } : undefined}
           onCopy={async (targetDate, targetMealType, selectedEntryIds) => {
+            if (wholeMealScope.current !== diaryScope) throw new Error('diary_scope_changed');
             const owner = user.id;
             const hasMixedRows = copyingMeal.nativeEntries.length > 0 && copyingMeal.entries.length > 0;
             const hasCapturedRecipe = recipeAnalyzerCaptureEnabled && !copyingMeal.nativeEntries.length &&
@@ -1985,7 +1972,7 @@ const FoodDiary = () => {
       )}
 
       {/* Модальное окно подтверждения удаления приёма пищи */}
-      {mealToClear?.scope === diaryScope && (
+      {allowWholeMealActions && mealToClear?.scope === diaryScope && (
         <DeleteMealConfirmModal
           isOpen
           onClose={() => {
@@ -2009,7 +1996,7 @@ const FoodDiary = () => {
       )}
 
       {/* Модальное окно сохранения рецепта из приёма пищи */}
-      {savingMealType && (
+      {allowWholeMealActions && savingMealType && (
         <SaveMealAsRecipeModal
           isOpen={isSaveRecipeModalOpen}
           onClose={() => {

@@ -25,6 +25,7 @@ export type NormalizedUnit =
   | 'portion'
   | 'handful'
   | 'sprig'
+  | 'leaf'
   | 'bunch'
   | 'package'
   | 'can'
@@ -96,6 +97,7 @@ const UNIT_DEFINITIONS: UnitDefinition[] = [
   { norm:'glass', display:'стакан', variants:['стакан','стакана','стаканов'], calculation:'product-rule', baseFactor:1 },
   { norm:'portion', display:'порция', variants:['порция','порции','порций','порц.','порц'], calculation:'product-rule', baseFactor:1 },
   { norm:'handful', display:'горсть', variants:['горсть','горсти','горстей'], calculation:'product-rule', baseFactor:1 },
+  { norm:'leaf', display:'лист', variants:['лист','листа','листьев','листья','листик','листика','листиков','листочка','листочек','листочков'], calculation:'product-rule', baseFactor:1 },
   { norm:'sprig', display:'веточка', variants:['веточка','веточки','веточек','ветка','ветки','веток'], calculation:'product-rule', baseFactor:1 },
   { norm:'bunch', display:'пучок', variants:['пучок','пучка','пучков','пучки'], calculation:'product-rule', baseFactor:1 },
   { norm:'package', display:'упаковка', variants:['упаковка','упаковки','упаковок','пачка','пачки','пачек','пакет','пакета','пакетов','пакетик','пакетика','пакетиков','саше','брикет','брикета','брикетов'], calculation:'product-rule', baseFactor:1 },
@@ -271,7 +273,13 @@ function normalizeProductName(name: string): string {
     [/^майонеза(?=\s|$)/iu, 'майонез'],
     [/^воды$/iu, 'вода'],
     [/^творога(?=\s|$)/iu, 'творог'],
-    [/^муки пшеничной$/iu, 'мука пшеничная'],
+    [/^(?:пшеничн(?:ой|ая|ую) мук(?:а|и|у)|мук(?:а|и|у) пшеничн(?:ой|ая|ую))$/iu, 'мука пшеничная'],
+    [/^м[её]д(?:а|у)?$/iu, 'мёд'],
+    [/^(?:м[её]да\s+(акациев|вересков|гречишн|дягилев|искусственн|липов|майск|падев|подсолнечн|рапсов|цветочн)ого|(акациев|вересков|гречишн|дягилев|искусственн|липов|майск|падев|подсолнечн|рапсов|цветочн)ого\s+м[её]да)$/iu, 'мёд $1$2ый'],
+    [/^(?:соев(?:ого|ый) соус(?:а)?|соус(?:а)? соев(?:ого|ый))$/iu, 'соус соевый'],
+    [/^(?:свежего базилика|базилика свежего|свежий базилик|базилик свежий)$/iu, 'базилик свежий'],
+    [/^(?:суш[её]ного базилика|базилика суш[её]ного|суш[её]ный базилик|базилик суш[её]ный)$/iu, 'базилик сушеный'],
+    [/^(?:средн(?:их|яя|юю|ей|ие) (?:морковки|моркови|морковь)|(?:морковки|моркови|морковь) средн(?:их|яя|юю|ей|ие))$/iu, 'морковь'],
     [/^муки$/iu, 'мука'],
     [/^сахара$/iu, 'сахар'],
     [/^соли поваренной$/iu, 'соль поваренная'],
@@ -292,7 +300,7 @@ function normalizeProductName(name: string): string {
     [/^(?:морковки|моркови)$/iu, 'морковь'],
     [/чечевицы$/iu, 'чечевица'],
     [/^луковиц[аыу]$/iu, 'лук'],
-    [/масла\s+оливкового/giu, 'масло оливковое'],
+    [/^(?:оливков(?:ого|ое) масл(?:а|о)|масл(?:а|о) оливков(?:ого|ое))$/iu, 'масло оливковое'],
     [/масла\s+растительного/giu, 'масло растительное'],
     [/^(масло растительное) нерафинированного$/iu, '$1 нерафинированное'],
     [/^(масло растительное) рафинированного$/iu, '$1 рафинированное'],
@@ -359,6 +367,7 @@ function getProductSpecificWeight(productName: string, unit: NormalizedUnit): nu
   if (unit === 'portion') return ref?.gramsPerServing ??
     (lowerName === 'яйцо куриное' ? getPieceWeight(productName,'pcs') : null);
   if (unit === 'pinch') return ref?.gramsPerPinch ?? null;
+  if (unit === 'leaf') return ref?.gramsPerLeaf ?? null;
   if (unit === 'sprig') return ref?.gramsPerSprig ?? null;
   if (unit === 'slice') return ref?.gramsPerSlice ?? null;
   if (unit === 'handful') return ref?.gramsPerHandful ?? null;
@@ -375,7 +384,9 @@ const measureDefaultLabel: Partial<Record<Exclude<NormalizedUnit,null>,string>> 
 function gramsPerMl(productName: string): number | null {
   const lowerName=productName.toLowerCase();
   if (lowerName==='вода') return 1;
-  const ref=culinaryReferenceFor(productName);
+  const ref=culinaryReferenceFor(productName) ??
+    (/^мёд (?:акациевый|вересковый|гречишный|дягилевый|липовый|майский|падевый|подсолнечный|рапсовый|цветочный)$/iu.test(productName)
+      ? culinaryReferenceFor('мёд') : undefined);
   if (ref?.gramsPerMl) return ref.gramsPerMl;
   if (ref?.gramsPerTbsp) return ref.gramsPerTbsp/15;
   if (ref?.gramsPerCup) return ref.gramsPerCup/240;
@@ -441,7 +452,13 @@ function buildName(
 function parseLine(rawLine: string): ParsedRecipeIngredient | null {
   const sourceLine=rawLine.trim();
   if (!sourceLine) return null;
-  let original=sourceLine.replace(/^пол(?=стакана|чашки|ложки|пакета|банки|порции)/iu,'½ ');
+  // A heaped spoon has no standard volume. Keep it visible to the user
+  // and only allow it when a positive measured mass is provided.
+  const spoonQualifiers = /(?:^|\s)с горкой(?=\s|$|[),.;])/iu;
+  const toTaste = /(?:^|\s)по вкусу(?=\s|$|[),.;])/iu;
+  const heaped = spoonQualifiers.test(sourceLine);
+  const optionalQuantity = toTaste.test(sourceLine);
+  let original=sourceLine.replace(spoonQualifiers,' ').replace(toTaste,' ').replace(/^пол(?=стакана|чашки|ложки|пакета|банки|порции)/iu,'½ ');
   const firstUnit = findUnitNearNumber(original,0,0);
   if (!readQuantities(original).length && firstUnit && firstUnit.unit.calculation === 'product-rule') original='1 '+original;
 
@@ -467,7 +484,7 @@ function parseLine(rawLine: string): ParsedRecipeIngredient | null {
       quantity_g: 0,
       displayAmount: null,
       displayUnit: null,
-      unitConversionWarning: 'Не указано количество ингредиента.',
+      unitConversionWarning: optionalQuantity ? '«По вкусу» не задаёт количество. Для расчёта укажите вес или меру (например, щепотку соли).' : 'Не указано количество ингредиента.',
     };
   }
 
@@ -480,15 +497,20 @@ function parseLine(rawLine: string): ParsedRecipeIngredient | null {
   if (unitInfo?.unit.norm === 'head' && /^(?:лука|лук|репчатого лука|лука репчатого|лук репчатый)$/iu.test(name)) {
     productName = 'лук репчатый';
   }
+  if (unitInfo?.unit.norm === 'leaf' && /^базилик(?:а)?$/iu.test(name)) productName = 'базилик свежий';
+  const mediumCarrot = productName === 'морковь' && /(?:^|\s)средн(?:их|яя|юю|ей|ие)(?=\s|$)/iu.test(measuredText)
+    ? culinaryReferenceFor(productName)?.gramsPerMediumPiece : undefined;
   if (unitInfo?.unit.norm === 'can' &&
       /^(?:фасол[ьи]|(?:белой\s+)?консервированной фасоли|белой фасоли(?: консервированной)?|фасоль белая консервированная|белая консервированная фасоль)(?:\s+без\s+(?:жидкости|заливки|рассола))?$/iu.test(name)) {
     // A generic can must use a canned food card, never the default for dry beans.
     productName = 'фасоль белая консервированная';
   }
   const amount = numberInfo.value;
-  const displayUnit = unitInfo
+  const baseDisplayUnit = unitInfo
     ? (unitInfo.unit.calculation === 'product-rule' && unitInfo.unit.norm !== 'pcs' ? compact(unitInfo.raw) : unitInfo.unit.display)
     : unknownUnitInfo?.raw ?? null;
+  const spoonMeasure = Boolean(unitInfo && ['tsp','tbsp','spoon','dessertspoon','scoop'].includes(unitInfo.unit.norm));
+  const displayUnit = heaped && spoonMeasure ? `${baseDisplayUnit} с горкой` : baseDisplayUnit;
   const sign = /(?:^|\s)([-−])$/u.exec(original.slice(0, numberStart))?.[1] ?? '';
   const displayAmount = sign + numberInfo.originalText;
   const explicitUnit=measure?.[3]?.toLowerCase();
@@ -500,7 +522,11 @@ function parseLine(rawLine: string): ParsedRecipeIngredient | null {
   const conversion: ReturnType<typeof convertToGrams> = !name || quantities.length > 1 || (explicitGrams !== undefined && !validExplicit) ||
     (validExplicit && unitInfo?.unit.calculation === 'mass' && Math.abs(amount * unitInfo.unit.baseFactor - explicitGrams!) > 0.005)
     ? { amountGrams: 0, warning: !name ? 'Укажите название продукта.' : quantities.length > 1 ? 'Укажите каждый ингредиент отдельно.' : explicitVolume && !Number.isFinite(explicitFactor) ? 'На упаковке указан объём. Для этого продукта нужен вес в граммах.' : 'Проверьте вес в скобках: он должен быть положительным и не противоречить основному весу.' }
-    : convertToGrams(amount, unitInfo?.unit ?? null, productName, explicitGrams);
+    : heaped && spoonMeasure && (!validExplicit || explicitVolume)
+      ? { amountGrams: 0, warning:'У ложки с горкой нет стандартного веса. Укажите вес в граммах, если он известен.' }
+      : !validExplicit && unitInfo?.unit.norm === 'pcs' && mediumCarrot !== undefined && Number.isFinite(amount) && amount > 0
+        ? { amountGrams: amount * mediumCarrot, warning: null, assumedMeasure: 'средняя морковь: 61 г за штуку по справочнику' }
+        : convertToGrams(amount, unitInfo?.unit ?? null, productName, explicitGrams);
   const gramsEquivalent = Math.round(conversion.amountGrams * 100) / 100;
   const usableWeight = Number.isFinite(gramsEquivalent) && gramsEquivalent > 0 && gramsEquivalent <= 999999.99;
   const warning = conversion.warning ?? (usableWeight ? null : 'Вес вне диапазона расчёта в граммах.');

@@ -95,6 +95,7 @@ try {
   let loseSaveResponse = true;
   const saveAttempts = [];
   let loseForwardResponse = true;
+  let unavailableForwardDay;
   let loseMixedResponse = true;
   const preparePage = async (account) => {
     const testPage = await browser.newPage({ viewport: { width: 360, height: 800 }, timezoneId: 'Europe/Moscow' });
@@ -125,6 +126,9 @@ try {
           return route.fulfill({ headers, status: 503, json: { message: 'Fixture: access check unavailable' } });
         }
         const payload = request.postDataJSON();
+        if (key === 'read_free_diary_forward_day_v1' && payload?.p_day === unavailableForwardDay) {
+          return route.fulfill({ headers, status: 503, json: { message: 'Fixture: plan unavailable' } });
+        }
         if (key === 'save_native_manual_food_diary_v1') saveAttempts.push([payload.p_food_id, payload.p_entry_id]);
         const result = await db.query(spec[0], spec[1](payload));
         if (key === 'copy_free_diary_forward_meal_v1' && loseForwardResponse) {
@@ -202,6 +206,33 @@ try {
   await fill({ name: 'Пробная порция', basis: 'PER_PORTION', amount: '0,5', kcal: '80' });
   await expectText(page.getByRole('button',{name:'Изменить: Пробная порция'}),'0,5 порц.');
   await expectText(page.getByLabel('Итого за день'),'291');
+  if (forward) {
+    unavailableForwardDay = day;
+    await page.reload();
+    await go('/nutrition',{selectedDate:day,mealType:'lunch'});
+    const warning = page.getByRole('status').filter({ hasText:'Полные итоги временно недоступны.' });
+    await warning.getByRole('button',{name:'Повторить',exact:true}).waitFor();
+    await page.getByText('Старая запись',{exact:true}).waitFor({state:'visible'});
+    await page.getByText('Пробный напиток',{exact:true}).waitFor({state:'visible'});
+    assert.equal(await page.getByLabel('Итого за день').count(),0);
+    assert.equal(await page.getByText('День пока пустой.',{exact:false}).count(),0);
+    assert.equal(await page.getByRole('button',{name:'Меню приёма пищи: обед',exact:true}).isDisabled(),true);
+    assert.equal(await page.getByRole('button',{name:'Изменить: Пробный напиток',exact:true}).count(),0);
+    await go('/nutrition',{selectedDate:later(day,4),mealType:'lunch'});
+    await expectText(page.getByLabel('Итого за день'),'0');
+    assert.equal(await page.getByText('Старая запись',{exact:true}).count(),0);
+    assert.equal(await page.getByText('Пробный напиток',{exact:true}).count(),0);
+    await go('/nutrition',{selectedDate:day,mealType:'lunch'});
+    await warning.waitFor();
+    await page.getByText('Пробный напиток',{exact:true}).waitFor({state:'visible'});
+    unavailableForwardDay = undefined;
+    await warning.getByRole('button',{name:'Повторить',exact:true}).click();
+    await expectText(page.getByLabel('Итого за день'),'291');
+    await warning.waitFor({state:'hidden'});
+    assert.equal(await page.getByRole('button',{name:'Меню приёма пищи: обед',exact:true}).isEnabled(),true);
+    assert.equal(await page.getByRole('button',{name:'Изменить: Пробный напиток',exact:true}).count(),1);
+    console.log('PASS: confirmed rows survive unavailable plan reads; totals and mutations wait; selected-date isolation and retry');
+  }
   const openCopyMenu = async () => {
     const trigger = page.getByRole('button',{name:'Меню приёма пищи: обед',exact:true});
     const action = page.getByRole('button',{name:'Копировать: обед',exact:true});
