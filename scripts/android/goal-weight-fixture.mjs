@@ -1,6 +1,5 @@
 // Runs only in the debug WebView controlled by CI. No app code or real session is changed.
-export function installGoalWeightFixture(stagingHost) {
-  const id = '0bdf0804-0bdf-4080-a0bf-08040bdf0804';
+export function installGoalWeightFixture(stagingHost, id = '0bdf0804-0bdf-4080-a0bf-08040bdf0804') {
   const user = { id, aud: 'authenticated', role: 'authenticated', email: 'android-ci@example.invalid',
     app_metadata: {}, user_metadata: {}, created_at: '2020-01-01T00:00:00Z' };
   const enc = (obj) => btoa(JSON.stringify(obj)).replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
