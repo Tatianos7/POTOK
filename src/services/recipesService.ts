@@ -135,7 +135,7 @@ export function mapRecipeGraphIngredient(row: {
 
 class RecipesService {
   private async listOptionalRelationRecipeIds(
-    table: 'favorite_recipes' | 'recipe_collections',
+    table: 'recipe_collections',
     userId: string
   ): Promise<string[]> {
     if (!supabase) {
@@ -299,13 +299,18 @@ class RecipesService {
     }
 
     if (tab === 'favorites') {
-      const ids = await this.listOptionalRelationRecipeIds('favorite_recipes', sessionUserId);
+      const { data: links, error: favoritesError } = await supabase.from('favorite_recipes')
+        .select('recipe_id').eq('user_id', sessionUserId);
+      if (favoritesError) throw favoritesError;
+      const ids = (links ?? []).map(row => row.recipe_id);
+      await this.getSessionUserId(sessionUserId);
       if (ids.length === 0) {
         return [];
       }
       const { data, error: recipesError } = await supabase
         .from('recipes')
         .select('*')
+        .eq('user_id', sessionUserId)
         .in('id', ids)
         .order('created_at', { ascending: false });
 
@@ -341,32 +346,33 @@ class RecipesService {
     return [];
   }
 
+  async isRecipeFavorite(recipeId: string, userId: string): Promise<boolean> {
+    if (!supabase) throw new Error('recipe_auth_required');
+    const owner = await this.getSessionUserId(userId);
+    const { data, error } = await supabase.from('favorite_recipes').select('recipe_id')
+      .eq('user_id', owner).eq('recipe_id', recipeId).maybeSingle();
+    if (error) throw error;
+    if (data !== null && data?.recipe_id !== recipeId) throw new Error('recipe_favorite_unconfirmed');
+    await this.getSessionUserId(owner);
+    return data !== null;
+  }
+
   async addToFavorites(recipeId: string, userId: string): Promise<void> {
-    if (!supabase) {
-      throw new Error('Supabase не инициализирован');
-    }
-    const sessionUserId = await this.getSessionUserId(userId);
-    const { error } = await supabase
-      .from('favorite_recipes')
-      .upsert({ user_id: sessionUserId, recipe_id: recipeId }, { onConflict: 'user_id,recipe_id' });
-    if (error) {
-      throw error;
-    }
+    if (!supabase) throw new Error('recipe_auth_required');
+    const owner = await this.getSessionUserId(userId);
+    const { error } = await supabase.from('favorite_recipes')
+      .upsert({ user_id: owner, recipe_id: recipeId }, { onConflict: 'user_id,recipe_id', ignoreDuplicates: true });
+    if (error) throw error;
+    if (!(await this.isRecipeFavorite(recipeId, owner))) throw new Error('recipe_favorite_unconfirmed');
   }
 
   async removeFromFavorites(recipeId: string, userId: string): Promise<void> {
-    if (!supabase) {
-      throw new Error('Supabase не инициализирован');
-    }
-    const sessionUserId = await this.getSessionUserId(userId);
-    const { error } = await supabase
-      .from('favorite_recipes')
-      .delete()
-      .eq('user_id', sessionUserId)
-      .eq('recipe_id', recipeId);
-    if (error) {
-      throw error;
-    }
+    if (!supabase) throw new Error('recipe_auth_required');
+    const owner = await this.getSessionUserId(userId);
+    const { error } = await supabase.from('favorite_recipes').delete()
+      .eq('user_id', owner).eq('recipe_id', recipeId);
+    if (error) throw error;
+    if (await this.isRecipeFavorite(recipeId, owner)) throw new Error('recipe_favorite_unconfirmed');
   }
 
   async addToCollection(recipeId: string, userId: string): Promise<void> {

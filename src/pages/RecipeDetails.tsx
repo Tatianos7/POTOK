@@ -8,6 +8,7 @@ import MealTypeSelectorModal from '../components/MealTypeSelectorModal';
 import { recipeDiaryService } from '../services/recipeDiaryService';
 import { recipeNotesService } from '../services/recipeNotesService';
 import RecipeNoteModal from '../components/RecipeNoteModal';
+import RecipeFavoriteButton from '../components/RecipeFavoriteButton';
 import { getLocalDayKey } from '../utils/dayKey';
 import { isMixedMealRecipe, parseRecipeGrams, previewSavedRecipePortion } from '../utils/personalRecipePortion';
 
@@ -161,6 +162,8 @@ const RecipeDetails = () => {
       </header>
 
       <main className="px-2 sm:px-4 md:px-6 lg:px-8 py-4 space-y-4 w-full max-w-full overflow-hidden">
+        {user?.id && <RecipeFavoriteButton key={user.id + ':' + recipe.id} ownerId={user.id} recipeId={recipe.id} />}
+
         {/* Recipe Name and Weight Input */}
         <div className="flex items-center justify-between gap-2 w-full max-w-full overflow-hidden">
           <h2 className="text-base min-[376px]:text-lg font-semibold text-gray-900 dark:text-white break-words overflow-wrap-anywhere flex-1 min-w-0"
