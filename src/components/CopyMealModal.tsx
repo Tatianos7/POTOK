@@ -106,7 +106,7 @@ const CopyMealModal = ({ onClose, onCopy, sourceDate, sourceMealType, entries, n
   const futureRows=forwardEntries.map(row=>({id:`f:${row.id}`,forwardKey:`f:${row.id}`,name:row.name,
     amount:`${formatNativeDiaryNumber(String(row.amount))} ${row.unit}`,calories:String(row.calories),
     protein:String(row.protein),fat:String(row.fat),carbs:String(row.carbs),note:null}));
-  const futureOnly = futureRows.length > 0;
+  const futureOnly = futureRows.length > 0 && gramRows.length === 0 && nativeRows.length === 0;
   const minDate = futureOnly ? minForward : minDateStr;
   const maxDate = onForwardCopy ? '9999-12-31' : todayStr;
   const [days, setDays] = useState<string[]>([]);
