@@ -382,7 +382,7 @@ class UiRuntimeAdapter {
         () =>
           Promise.all([
             options?.fresh ? mealService.getFoodDiaryByDate(userId, date, { strict: true, optionalEntryNotes: true }) : mealService.getMealsForDate(userId, date),
-            readDiaryOptional(() => goalService.getUserGoal(userId), DIARY_OPTIONAL_WAIT_MS),
+            readDiaryOptional(() => goalService.getUserGoal(userId, { confirmedOnly: true }), DIARY_OPTIONAL_WAIT_MS),
           ])
       );
 

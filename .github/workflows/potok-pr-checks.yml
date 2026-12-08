@@ -39,7 +39,9 @@ jobs:
           VITE_SUPABASE_ANON_KEY: ''
 
       - name: Diary contract tests
-        run: npm run test:diary
+        run: |
+          npm run test:diary
+          node --import tsx --test src/utils/__tests__/diaryNutrientDisplay.test.ts
 
       # Isolated label and evidence contracts do not use a hosted database.
       - name: Nutrition Integrity V1 contract tests when present
@@ -103,6 +105,7 @@ jobs:
           POTOK_TEST_ORIGIN=http://127.0.0.1:4625 node scripts/contracts/mixed-meal-recipe-v1.browser.mjs
           POTOK_TEST_ORIGIN=http://127.0.0.1:4625 node scripts/contracts/private-favorite-recipes-v1.browser.mjs
           POTOK_TEST_ORIGIN=http://127.0.0.1:4625 node scripts/contracts/diary-optional-reads.browser.mjs
+          POTOK_TEST_ORIGIN=http://127.0.0.1:4625 node scripts/contracts/diary-auth-recovery.browser.mjs
 
       - name: Recipe capture in the Pages build (disposable backend)
         shell: bash

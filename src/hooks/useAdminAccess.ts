@@ -1,9 +1,9 @@
+import type { AuthStatus } from '../context/AuthContext';
 import { useEffect, useState } from 'react';
 import type { User } from '../types';
 import type { UserProfile } from '../services/profileService';
 import { adminAccessService } from '../services/adminAccessService';
 
-type AuthStatus = 'booting' | 'authenticated' | 'unauthenticated';
 
 export type AdminAccessStatus = 'checking' | 'allowed' | 'denied';
 
@@ -20,7 +20,7 @@ export const useAdminAccess = ({
   useEffect(() => {
     let isActive = true;
 
-    if (authStatus === 'booting') {
+    if (authStatus === 'booting' || authStatus === 'unavailable') {
       setStatus('checking');
       return () => {
         isActive = false;

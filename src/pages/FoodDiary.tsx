@@ -53,6 +53,7 @@ import { copyNativeManualFoodDiaryV1, NativeManualCopyError } from '../services/
 import { summarizeDiaryWithNativeRowsV1, type NativeManualDiaryRowV1 } from '../services/nativeManualFoodDiaryV1';
 import { getLocalDayKey } from '../utils/dayKey';
 import { resolveDiarySelectedDateFromState } from '../utils/foodDiaryNavigation';
+import { diaryNutrients, diaryTargetBalance, formatDiaryNutrient } from '../utils/diaryNutrientDisplay';
 
 const DIARY_SUPPLEMENT_TIMEOUT_MS = 12_000;
 
@@ -74,19 +75,16 @@ async function readDiarySupplement<T>(read: () => Promise<T>): Promise<T | null>
 }
 
 const emptyTotals: DiaryAmounts = { calories: 0, protein: 0, fat: 0, carbs: 0 };
+const defaultTargets: DiaryAmounts = { calories: 2000, protein: 100, fat: 70, carbs: 250 };
 
 function DiaryNutrientSummary({ title, label, totals }: { title: string; label: string; totals: DiaryAmounts }) {
-  const amounts = [
-    ['Белки', `${Math.round(totals.protein)} г`], ['Жиры', `${Math.round(totals.fat)} г`],
-    ['Углеводы', `${Math.round(totals.carbs)} г`], ['Ккал', String(Math.round(totals.calories))],
-  ];
   return <div className="mb-6 w-full" aria-label={label}>
     <div className="flex flex-col min-[381px]:flex-row min-[381px]:items-center min-[381px]:justify-between">
       <h2 className="mb-2 text-sm font-medium uppercase text-gray-900 min-[381px]:mb-0 dark:text-white">{title}</h2>
       <div className="flex w-full justify-between gap-1 min-[381px]:w-auto min-[381px]:justify-end">
-        {amounts.map(([name, value]) => <div key={name} className="flex-1 text-center min-[381px]:flex-none">
+        {diaryNutrients.map(({ key, label: name, unit, digits }) => <div key={key} className="flex-1 text-center min-[381px]:flex-none">
           <p className="mb-1 text-xs leading-tight text-gray-600 dark:text-gray-400">{name}</p>
-          <p className="text-sm font-semibold leading-tight text-gray-900 dark:text-white">{value}</p>
+          <p className="text-sm font-semibold leading-tight text-gray-900 dark:text-white">{formatDiaryNutrient(totals[key], digits)}{unit}</p>
         </div>)}
       </div>
     </div>
@@ -125,12 +123,8 @@ const FoodDiaryForAccount = () => {
   const [retryScope, setRetryScope] = useState<DiaryDayScope | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
-  const [missingGoalScope, setMissingGoalScope] = useState<DiaryDayScope | null>(null);
-  const [goalTargets, setGoalTargets] = useState<{
-    calories: number;
-    proteins: number;
-    fats: number;
-    carbs: number;
+  const [goalRead, setGoalRead] = useState<{
+    scope: DiaryDayScope; unavailable: boolean; targets: DiaryAmounts | null;
   } | null>(null);
   const [runtimeStatus, setRuntimeStatus] = useState<RuntimeStatus>('loading');
   const [syncStatus, setSyncStatus] = useState<MealSyncStatus>('synced');
@@ -360,17 +354,12 @@ const FoodDiaryForAccount = () => {
       } else {
         setDailyMeals(confirmedBaseDayRef.current?.scope === diaryScope ? confirmedBaseDayRef.current.meals : null);
       }
-      setMissingGoalScope(state.goalUnavailable ? diaryScope : null);
-      if (state.goal) {
-        setGoalTargets({
-          calories: Number(state.goal.calories) || 0,
-          proteins: Number(state.goal.protein) || 0,
-          fats: Number(state.goal.fat) || 0,
-          carbs: Number(state.goal.carbs) || 0,
-        });
-      } else {
-        setGoalTargets(null);
-      }
+      const goal = state.goal;
+      setGoalRead(baseConfirmed ? {
+        scope: diaryScope,
+        unavailable: state.goalUnavailable === true,
+        targets: goal ? { calories: goal.calories, protein: goal.protein, fat: goal.fat, carbs: goal.carbs } : null,
+      } : null);
       if (state.status === 'error' && !(nativeManualDiaryReadEnabled || freeDiaryForwardEnabled)) {
         setErrorMessage(state.message || 'Не удалось загрузить дневник. Проверьте соединение и попробуйте снова.');
       }
@@ -488,6 +477,7 @@ const FoodDiaryForAccount = () => {
   wholeMealScope.current = allowWholeMealActions ? diaryScope : null;
   const dayTotals = mixedTotals?.total ?? (dailyMeals?.date === selectedDate ? mealService.calculateDayTotals(dailyMeals) : emptyTotals);
   const planTotals = addForwardTotals(emptyTotals, forwardRows);
+  const waterGlasses = dailyMeals?.date === selectedDate ? dailyMeals.water || 0 : 0;
   const isFutureDay = selectedDate > getTodayDate();
   const hasActualRows = nativeRows.length > 0 || Boolean(dailyMeals?.date === selectedDate &&
     meals.some(meal => dailyMeals[meal.id as 'breakfast' | 'lunch' | 'dinner' | 'snack'].length));
@@ -532,57 +522,35 @@ const FoodDiaryForAccount = () => {
     }
   };
   
-  // Get goal data (if exists) - используем правильный ключ
-  const goalData = useMemo(() => {
-    if (goalTargets) {
-      return goalTargets;
-    }
-    if (!user?.id) return null;
+  const scopedGoal = goalRead?.scope === diaryScope ? goalRead : null;
+  const goalUnavailable = scopedGoal?.unavailable === true;
+  const goalReady = scopedGoal !== null && !goalUnavailable;
+  // Preserve a locally saved goal when the server explicitly confirms there
+  // is no server goal. A failed read is not confirmation of absence.
+  const localGoal = useMemo((): DiaryAmounts | null => {
+    if (!goalReady || scopedGoal?.targets || !user?.id) return null;
     try {
       const stored = localStorage.getItem(`goal_${user.id}`);
       if (!stored) return null;
       const parsed = JSON.parse(stored);
-      return {
-        calories: parseFloat(parsed.calories) || 0,
-        proteins: parseFloat(parsed.proteins) || 0,
-        fats: parseFloat(parsed.fats) || 0,
-        carbs: parseFloat(parsed.carbs) || 0,
-      };
-    } catch {
-      return null;
-    }
-  }, [goalTargets, user?.id]);
-
-  // Дневные нормы из целей (значения по умолчанию, если цели нет)
-  const dailyCalories = goalData?.calories || 2000;
-  const dailyProtein = goalData?.proteins || 100;
-  const dailyFat = goalData?.fats || 70;
-  const dailyCarbs = goalData?.carbs || 250;
-
-  // Съедено за день
-  const consumedCalories = Math.round(dayTotals.calories);
-  const consumedProtein = Math.round(dayTotals.protein * 10) / 10;
-  const consumedFat = Math.round(dayTotals.fat * 10) / 10;
-  const consumedCarbs = Math.round(dayTotals.carbs * 10) / 10;
-
-  // Осталось съесть (в цифрах, не в процентах)
-  const remainingCalories = Math.max(0, Math.round(dailyCalories - consumedCalories));
-  const remainingProtein = Math.max(0, Math.round((dailyProtein - consumedProtein) * 10) / 10);
-  const remainingFat = Math.max(0, Math.round((dailyFat - consumedFat) * 10) / 10);
-  const remainingCarbs = Math.max(0, Math.round((dailyCarbs - consumedCarbs) * 10) / 10);
-
-  // Вычисляем перебор (когда съели больше нормы)
-  const overCalories = consumedCalories > dailyCalories ? Math.round(consumedCalories - dailyCalories) : 0;
-  const overProtein = consumedProtein > dailyProtein ? Math.round((consumedProtein - dailyProtein) * 10) / 10 : 0;
-  const overFat = consumedFat > dailyFat ? Math.round((consumedFat - dailyFat) * 10) / 10 : 0;
-  const overCarbs = consumedCarbs > dailyCarbs ? Math.round(consumedCarbs - dailyCarbs) : 0;
-
-  // Проверяем, есть ли перебор по любому из показателей
-  const hasOverConsumption = overCalories > 0 || overProtein > 0 || overFat > 0 || overCarbs > 0;
-
+      const values = [parsed.calories, parsed.proteins ?? parsed.protein, parsed.fats ?? parsed.fat, parsed.carbs];
+      if (!values.every(value => (typeof value === 'number' || (typeof value === 'string' && value.trim() !== '')) &&
+          Number.isFinite(Number(value)) && Number(value) >= 0)) return null;
+      const [calories, protein, fat, carbs] = values.map(Number);
+      return { calories, protein, fat, carbs };
+    } catch { return null; }
+  }, [goalReady, scopedGoal, user?.id]);
+  const targetAmounts = scopedGoal?.targets ?? localGoal ?? defaultTargets;
+  const balance = diaryTargetBalance(dayTotals, targetAmounts);
+  // Keep the existing coach event thresholds; the more precise UI remainder
+  // is not a change to when coaching events fire.
+  const legacyMacroAmount = (value: number) => Math.round(value * 10) / 10;
+  const overCalories = Math.max(0, Math.round(Math.round(dayTotals.calories) - targetAmounts.calories));
+  const overProtein = Math.max(0, legacyMacroAmount(legacyMacroAmount(dayTotals.protein) - targetAmounts.protein));
+  const overFat = Math.max(0, legacyMacroAmount(legacyMacroAmount(dayTotals.fat) - targetAmounts.fat));
+  const overCarbs = Math.max(0, Math.round(legacyMacroAmount(dayTotals.carbs) - targetAmounts.carbs));
   useEffect(() => {
-    if (!user?.id) return;
-    if (!hasOverConsumption || !summaryReady || isFutureDay) return;
+    if (!user?.id || !goalReady || !summaryReady || isFutureDay) return;
     const emitOverTarget = (type: string, value: number) => {
       if (value <= 0) return;
       const key = `${selectedDate}:${type}:${value}`;
@@ -609,7 +577,7 @@ const FoodDiaryForAccount = () => {
     emitOverTarget('ProteinOverTarget', overProtein);
     emitOverTarget('FatOverTarget', overFat);
     emitOverTarget('CarbOverTarget', overCarbs);
-  }, [hasOverConsumption, overCalories, overCarbs, overFat, overProtein, selectedDate, user?.id, summaryReady, isFutureDay]);
+  }, [goalReady, overCalories, overCarbs, overFat, overProtein, selectedDate, user?.id, summaryReady, isFutureDay]);
 
   const reportError = (message: string, error?: unknown) => {
     console.error('[FoodDiary]', message, error);
@@ -792,10 +760,9 @@ const FoodDiaryForAccount = () => {
     if (activeNativeScope.current === diaryScope) setSelectedMealType(null);
   };
 
-  const handleWaterClick = async (index: number) => {
+  const handleWaterChange = async (water: number) => {
     if (!user?.id || dailyMeals?.date !== diaryScope.day || waterWriteInFlight.current) return;
     const scope = diaryScope;
-    const water = index + 1;
     waterWriteInFlight.current = true;
     try {
       await mealService.updateWater(user.id, scope.day, water);
@@ -1531,10 +1498,10 @@ const FoodDiaryForAccount = () => {
               <button type="button" disabled={isRetrying} className="ml-2 underline" onClick={() => void retryDiary()}>Повторить</button>
             </p>
           )}
-          {!isLoading && (dailyMeals?.entryNotesUnavailable || missingGoalScope === diaryScope) && (
+          {!isLoading && (dailyMeals?.entryNotesUnavailable || goalUnavailable) && (
             <p className="mb-4 text-sm" role="status">
               {dailyMeals?.entryNotesUnavailable && 'Не удалось обновить заметки к продуктам. '}
-              {missingGoalScope === diaryScope && 'Не удалось обновить дневную норму. '}
+              {goalUnavailable && 'Не удалось обновить дневную норму. '}
               <button type="button" disabled={isRetrying} className="ml-1 underline" onClick={() => void retryDiary()}>Повторить</button>
             </p>
           )}
@@ -1586,60 +1553,31 @@ const FoodDiaryForAccount = () => {
           )}
 
           {/* Remaining Nutrients Summary */}
-          {!isLoading && summaryReady && missingGoalScope !== diaryScope && (
-          <div className="mb-6 rounded-lg bg-white dark:bg-gray-900 w-full">
-            <div className="flex flex-col min-[381px]:flex-row min-[381px]:items-center min-[381px]:justify-between">
-              <h2 className="text-sm font-medium uppercase text-gray-900 dark:text-white mb-2 min-[381px]:mb-0">
-                ОСТАЛОСЬ
-              </h2>
-              <div className="flex justify-between w-full min-[381px]:w-auto min-[381px]:justify-end" style={{ gap: '5px' }}>
-                <div className="text-center flex-1 min-[381px]:flex-none" style={{ paddingLeft: '5px', paddingRight: '5px' }}>
-                  <p className={`text-xs mb-1 ${hasOverConsumption && overProtein > 0 ? 'text-red-600 dark:text-red-400' : 'text-gray-600 dark:text-gray-400'}`}>Белки</p>
-                  <p className={`text-sm font-semibold ${hasOverConsumption && overProtein > 0 ? 'text-red-600 dark:text-red-400' : 'text-gray-900 dark:text-white'}`}>
-                    {overProtein > 0 ? Math.round(consumedProtein) : remainingProtein} г
-                  </p>
-                  {overProtein > 0 && (
-                    <p className="text-xs text-red-500 dark:text-red-400 mt-0.5">
-                      +{overProtein} г
-                    </p>
-                  )}
+          {!isLoading && summaryReady && goalReady && (
+            <div className="mb-6 rounded-lg bg-white dark:bg-gray-900 w-full" aria-label="Осталось по дневной норме">
+              <div className="flex flex-col min-[381px]:flex-row min-[381px]:items-center min-[381px]:justify-between">
+                <div className="mb-2 min-[381px]:mb-0">
+                  <h2 className="text-sm font-medium uppercase text-gray-900 dark:text-white">ОСТАЛОСЬ</h2>
+                  {!scopedGoal?.targets && <p className="text-xs text-gray-600 dark:text-gray-400">
+                    {localGoal ? 'Цель на этом устройстве' : 'Общий ориентир, личная цель не задана'}
+                  </p>}
                 </div>
-                <div className="text-center flex-1 min-[381px]:flex-none" style={{ paddingLeft: '5px', paddingRight: '5px' }}>
-                  <p className={`text-xs mb-1 ${hasOverConsumption && overFat > 0 ? 'text-red-600 dark:text-red-400' : 'text-gray-600 dark:text-gray-400'}`}>Жиры</p>
-                  <p className={`text-sm font-semibold ${hasOverConsumption && overFat > 0 ? 'text-red-600 dark:text-red-400' : 'text-gray-900 dark:text-white'}`}>
-                    {overFat > 0 ? Math.round(consumedFat) : remainingFat} г
-                  </p>
-                  {overFat > 0 && (
-                    <p className="text-xs text-red-500 dark:text-red-400 mt-0.5">
-                      +{overFat} г
-                    </p>
-                  )}
-                </div>
-                <div className="text-center flex-1 min-[381px]:flex-none" style={{ paddingLeft: '5px', paddingRight: '5px' }}>
-                  <p className={`text-xs mb-1 ${hasOverConsumption && overCarbs > 0 ? 'text-red-600 dark:text-red-400' : 'text-gray-600 dark:text-gray-400'}`}>Углеводы</p>
-                  <p className={`text-sm font-semibold ${hasOverConsumption && overCarbs > 0 ? 'text-red-600 dark:text-red-400' : 'text-gray-900 dark:text-white'}`}>
-                    {overCarbs > 0 ? Math.round(consumedCarbs) : remainingCarbs} г
-                  </p>
-                  {overCarbs > 0 && (
-                    <p className="text-xs text-red-500 dark:text-red-400 mt-0.5">
-                      +{overCarbs} г
-                    </p>
-                  )}
-                </div>
-                <div className="text-center flex-1 min-[381px]:flex-none" style={{ paddingLeft: '5px', paddingRight: '5px' }}>
-                  <p className={`text-xs mb-1 ${hasOverConsumption && overCalories > 0 ? 'text-red-600 dark:text-red-400' : 'text-gray-600 dark:text-gray-400'}`}>Ккал</p>
-                  <p className={`text-sm font-semibold ${hasOverConsumption && overCalories > 0 ? 'text-red-600 dark:text-red-400' : 'text-gray-900 dark:text-white'}`}>
-                    {overCalories > 0 ? Math.round(consumedCalories) : remainingCalories}
-                  </p>
-                  {overCalories > 0 && (
-                    <p className="text-xs text-red-500 dark:text-red-400 mt-0.5">
-                      +{overCalories}
-                    </p>
-                  )}
+                <div className="flex justify-between gap-1">
+                  {diaryNutrients.map(({ key, label, unit, digits }) => {
+                    const { remaining, over } = balance[key];
+                    return <div className="flex-1 px-1 text-center min-[381px]:flex-none" key={key}>
+                      <p className="mb-1 text-xs text-gray-600 dark:text-gray-400">{label}</p>
+                      <p className="text-sm font-semibold text-gray-900 dark:text-white">
+                        {formatDiaryNutrient(remaining, digits)}{unit}
+                      </p>
+                      {over > 0 && <p className="mt-0.5 text-xs text-red-600 dark:text-red-400">
+                        <span className="sr-only">Сверх нормы: </span>+{formatDiaryNutrient(over, digits)}{unit}
+                      </p>}
+                    </div>;
+                  })}
                 </div>
               </div>
             </div>
-          </div>
           )}
 
           {/* Water Intake Tracker */}
@@ -1651,17 +1589,23 @@ const FoodDiaryForAccount = () => {
                   ВОДА
                 </h2>
                 <p className="text-xs text-gray-500 dark:text-gray-400">
-                  {dailyMeals?.date === selectedDate ? dailyMeals.water || 0 : 0} ст. · {(((dailyMeals?.date === selectedDate ? dailyMeals.water || 0 : 0) * 0.3)).toFixed(1)} л
+                  {waterGlasses} ст. · {(waterGlasses * 0.3).toFixed(1)} л
                 </p>
                 <p className="text-xs text-gray-500">Только на этом устройстве</p>
+                {waterGlasses > 0 && <button type="button" className="min-h-9 text-xs underline text-gray-700 dark:text-gray-300"
+                  onClick={() => void handleWaterChange(0)} aria-label="Сбросить воду до нуля">Сбросить</button>}
               </div>
-              <div className="flex max-[400px]:justify-between min-[401px]:justify-end min-[401px]:gap-1 w-full max-[400px]:w-full min-[401px]:w-full">
+              <div role="group" aria-label="Количество стаканов воды" className="flex max-[400px]:justify-between min-[401px]:justify-end min-[401px]:gap-1 w-full max-[400px]:w-full min-[401px]:w-full">
                 {Array.from({ length: 10 }).map((_, index) => (
                   <button
                     key={index}
-                    onClick={() => handleWaterClick(index)}
+                    type="button"
+                    aria-label={`Стаканов: ${index + 1}`}
+                    aria-pressed={waterGlasses === index + 1}
+                    disabled={dailyMeals?.date !== selectedDate}
+                    onClick={() => void handleWaterChange(index + 1)}
                     className={`w-6 h-8 border-2 rounded-b-full transition-colors flex-shrink-0 ${
-                      index < (dailyMeals?.date === selectedDate ? dailyMeals.water || 0 : 0)
+                      index < waterGlasses
                         ? 'border-blue-500 bg-blue-500'
                         : 'border-gray-300 dark:border-gray-600'
                     }`}
