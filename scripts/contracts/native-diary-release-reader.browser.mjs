@@ -5,6 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
 import { installGoalWeightFixture } from '../android/goal-weight-fixture.mjs';
+import { installNativeDiaryReadFixture } from '../android/native-diary-read-scenario.mjs';
 
 const origin = new URL(process.env.POTOK_TEST_ORIGIN ?? 'http://127.0.0.1:4625');
 if (origin.hostname !== '127.0.0.1') throw Error('This fixture must use localhost');
@@ -16,7 +17,8 @@ const { PGlite } = await import(moduleAt('POTOK_PGLITE_MODULE'));
 const { default: runtime } = await import(moduleAt('POTOK_CHROMIUM_MODULE'));
 const db = await PGlite.create();
 const browser = await chromium.launch({ executablePath: await runtime.executablePath(), args: runtime.args });
-const host = 'ozidryfvhkcbtpnulakq.supabase.co';
+const defaultAndroid = process.env.POTOK_TEST_ANDROID_DEFAULT_READER === 'true';
+const host = defaultAndroid ? 'dtsdnhbcwpbfrhcazqkb.supabase.co' : 'ozidryfvhkcbtpnulakq.supabase.co';
 const owner = '0bdf0804-0bdf-4080-a0bf-08040bdf0804';
 const todayParts = Object.fromEntries(new Intl.DateTimeFormat('en-CA',
   {timeZone:'Europe/Moscow',year:'numeric', month:'2-digit', day:'2-digit'}).formatToParts(new Date()).map(x=>[x.type,x.value]));
@@ -95,6 +97,7 @@ try {
     }
   });
   await page.addInitScript({ content: `
+    if (${defaultAndroid}) window.androidBridge = {};
     const network = window.fetch.bind(window);
     (${installGoalWeightFixture})(${JSON.stringify(host)});
     const regular = window.fetch.bind(window);
@@ -115,6 +118,7 @@ try {
   const expectText = (locator, string) => locator.filter({ hasText: string }).waitFor({ state: 'visible', timeout: 15_000 });
   await page.goto(origin.origin + '/goals');
   await page.getByText('80 кг', { exact: true }).waitFor({ timeout: 15_000 });
+  if (defaultAndroid) assert.equal(await page.evaluate(() => window.Capacitor.getPlatform()), 'android');
 
   await go('/nutrition', { selectedDate: day, mealType: 'lunch' });
   await expectText(page.getByLabel('Итого за день'),'289');
@@ -138,6 +142,29 @@ try {
   assert.equal(await page.getByLabel('Итого за день').count(),0);
   assert.equal(mutationCalls,0);
   console.log('PASS: web-contract records in Android-mode Diary and Progress; no edits/writes; incomplete total hidden');
+  if (defaultAndroid) {
+    // Serve those exact assets to a normal mobile browser with no native
+    // bridge; the new default must not turn on the reader there.
+    const web = await browser.newPage({ viewport: { width: 360, height: 800 }, timezoneId: 'Europe/Moscow' });
+    await web.route(/https?:\/\/[^/]+\.supabase\.co\//, route => route.abort());
+    await web.addInitScript({ content: `
+      (${installGoalWeightFixture})(${JSON.stringify(host)});
+      (${installNativeDiaryReadFixture})(${JSON.stringify(host)});
+    ` });
+    await web.goto(origin.origin + '/goals');
+    await web.getByText('80 кг', { exact: true }).waitFor({ timeout: 15_000 });
+    assert.equal(await web.evaluate(() => window.Capacitor.getPlatform()), 'web');
+    await web.goto(origin.origin + '/nutrition');
+    await expectText(web.getByLabel('Итого за день'), '100');
+    assert.equal(await web.getByText('Веб-напиток', { exact: true }).count(),0);
+    assert.deepEqual(
+      await web.evaluate(() => [window.__potokAndroidNativeDiaryReadFixture.dayReads,
+        window.__potokAndroidNativeDiaryReadFixture.progressReads,window.__potokAndroidNativeDiaryReadFixture.mutations]),
+      [0,0,0],
+    );
+    await web.close();
+    console.log('PASS: same Android-mode assets in mobile browser without native bridge retain the existing default');
+  }
 } finally {
   await browser.close(); await db.close();
 }

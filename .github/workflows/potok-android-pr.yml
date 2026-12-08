@@ -20,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [legacy, reader, writer, staging-writer]
+        mode: [legacy, reader, default-reader, writer, staging-writer]
 
     steps:
       - name: Checkout proposed code
@@ -57,11 +57,16 @@ jobs:
             echo "staging-configured=false" >> "$GITHUB_OUTPUT"
             export VITE_SUPABASE_ANON_KEY=android-ci-fixture-only
           fi
+          if [[ "$POTOK_DEFAULT_ANDROID_READER" == '1' ]]; then
+            # Verify the same absence of opt-in flags as an ordinary Android build.
+            unset VITE_NATIVE_MANUAL_DIARY_COMPAT_READ VITE_NATIVE_MANUAL_DIARY_COMPAT_WRITE
+          fi
           npm run build -- --mode mobile
           node --input-type=module -e "import { readFileSync } from 'node:fs'; const html = readFileSync('dist/index.html', 'utf8'); if (!/src=\"\\/assets\\//.test(html) || html.includes('/POTOK/assets/')) process.exit(1)"
         env:
-          # Writer mode uses isolated fixtures and a dummy key; it is never uploaded.
-          VITE_SUPABASE_URL: ${{ matrix.mode == 'writer' && 'https://dtsdnhbcwpbfrhcazqkb.supabase.co' || 'https://ozidryfvhkcbtpnulakq.supabase.co' }}
+          # Both Production-shaped lanes use only isolated fixtures and a dummy key.
+          POTOK_DEFAULT_ANDROID_READER: ${{ matrix.mode == 'default-reader' && '1' || '0' }}
+          VITE_SUPABASE_URL: ${{ (matrix.mode == 'writer' || matrix.mode == 'default-reader') && 'https://dtsdnhbcwpbfrhcazqkb.supabase.co' || 'https://ozidryfvhkcbtpnulakq.supabase.co' }}
           VITE_NATIVE_MANUAL_DIARY_COMPAT_READ: ${{ matrix.mode == 'writer' && 'production' || matrix.mode == 'reader' && 'staging' || '' }}
           VITE_NATIVE_MANUAL_DIARY_STAGING: ${{ matrix.mode == 'staging-writer' && 'true' || '' }}
           VITE_NATIVE_MANUAL_PROGRESS_STAGING: ${{ matrix.mode == 'staging-writer' && 'true' || '' }}
@@ -69,7 +74,7 @@ jobs:
           VITE_NATIVE_MANUAL_MIXED_COPY_STAGING: ${{ matrix.mode == 'staging-writer' && 'true' || '' }}
           VITE_FREE_DIARY_FORWARD_COPY: ${{ matrix.mode == 'writer' && 'true' || '' }}
           VITE_NATIVE_MANUAL_DIARY_COMPAT_WRITE: ${{ matrix.mode == 'writer' && 'true' || '' }}
-          POTOK_STAGING_KEY: ${{ matrix.mode != 'writer' && secrets.POTOK_STAGING_PUBLISHABLE_KEY || '' }}
+          POTOK_STAGING_KEY: ${{ matrix.mode != 'writer' && matrix.mode != 'default-reader' && secrets.POTOK_STAGING_PUBLISHABLE_KEY || '' }}
 
       - name: Sync assets to Android
         run: npx --no-install cap sync android
@@ -80,7 +85,7 @@ jobs:
 
       # Only a connected Staging build is useful for device testing.
       - name: Upload Staging APK for device testing
-        if: steps.build-web.outputs.staging-configured == 'true' && matrix.mode != 'staging-writer'
+        if: steps.build-web.outputs.staging-configured == 'true' && (matrix.mode == 'legacy' || matrix.mode == 'reader')
         uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.mode == 'reader' && 'potok-staging-android-reader-debug' || 'potok-staging-android-debug' }}
@@ -128,7 +133,8 @@ jobs:
         env:
           POTOK_ANDROID_WRITER_SMOKE: ${{ (matrix.mode == 'writer' || matrix.mode == 'staging-writer') && '1' || '0' }}
           POTOK_ANDROID_ML_PREVIEW: ${{ matrix.mode == 'staging-writer' && '1' || '0' }}
-          POTOK_ANDROID_READER_SMOKE: ${{ matrix.mode == 'reader' && '1' || '0' }}
+          POTOK_ANDROID_READER_SMOKE: ${{ (matrix.mode == 'reader' || matrix.mode == 'default-reader') && '1' || '0' }}
+          POTOK_ANDROID_DEFAULT_READER_SMOKE: ${{ matrix.mode == 'default-reader' && '1' || '0' }}
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 35

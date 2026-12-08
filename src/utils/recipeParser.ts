@@ -210,9 +210,19 @@ const makeUnitRegex = (variant: string, atStart: boolean, atEnd: boolean) => {
 
 const compact = (value: string) => value.replace(/\s+/g, ' ').trim();
 
+const WORD_AMOUNTS: Readonly<Record<string, number>> = {
+  один:1, одна:1, одно:1, одну:1, два:2, две:2, три:3, четыре:4, пять:5,
+  шесть:6, семь:7, восемь:8, девять:9, десять:10,
+  полтора:1.5, полторы:1.5, пол:0.5, половина:0.5, половину:0.5, четверть:0.25,
+};
+const WORD_AMOUNT_KEYS = Object.keys(WORD_AMOUNTS).sort((a,b) => b.length-a.length).join('|');
+const WORD_AMOUNT_RE = new RegExp(
+  WORD_BOUNDARY_LEFT + '((' + WORD_AMOUNT_KEYS + ')(\\s+с\\s+половиной)?)' + WORD_BOUNDARY_RIGHT, 'giu',
+);
+
 function readQuantities(text: string): Quantity[] {
   const decimal = (n: string) => Number(n.replace(',', '.'));
-  return Array.from(text.matchAll(QUANTITY_RE)).flatMap(match => {
+  const digits: Quantity[] = Array.from(text.matchAll(QUANTITY_RE)).flatMap(match => {
     const originalText = match[0];
     const index = match.index ?? 0;
     // Fat percentage or another label qualifier is not an ingredient amount.
@@ -226,6 +236,22 @@ function readQuantities(text: string): Quantity[] {
       unicodeFraction ? Number(unicodeFraction[1] ?? 0) + FRACTIONS[unicodeFraction[2]] : decimal(originalText);
     return [{ value, originalText, index, range: range.length === 2 }];
   });
+  const words = Array.from(text.matchAll(WORD_AMOUNT_RE)).flatMap(match => {
+    const originalText = match[1];
+    const index = (match.index ?? 0) + match[0].indexOf(originalText);
+    const end = index + originalText.length;
+    const prefix = text.slice(0,index);
+    // Word quantities are accepted only in culinary quantity positions.
+    // Avoid stealing words from the middle of a product or brand name.
+    const unit = findUnitNearNumber(text,index,end);
+    const leading = /^\s*[-−]?\s*$/u.test(prefix);
+    if (!(unit && unit.start >= end) && !(leading && findImplicitPieceAfterNumber(text,end))) return [];
+    const amount = WORD_AMOUNTS[match[2].toLowerCase()];
+    const value = /(?:^|\s)[-−]$/u.test(prefix) || (match[3] && !Number.isInteger(amount))
+      ? NaN : amount + (match[3] ? 0.5 : 0);
+    return [{ value, originalText, index, range: false }];
+  });
+  return [...digits,...words].sort((a,b) => a.index-b.index);
 }
 function findUnitNearNumber(text: string, numberStart: number, numberEnd: number): UnitMatch | null {
   const after = text.slice(numberEnd);
@@ -516,17 +542,37 @@ function parseLine(rawLine: string): ParsedRecipeIngredient | null {
   const explicitUnit=measure?.[3]?.toLowerCase();
   const explicitVolume=explicitUnit==='мл'||explicitUnit==='л';
   const explicitFactor=explicitVolume ? (gramsPerMl(productName) ?? Number.NaN) : 1;
-  const explicitGrams=measure ? Number(measure[2].replace(',','.')) * (explicitUnit==='кг'||explicitUnit==='л'?1000:1)
-    * (measure[1]?amount:1)*explicitFactor : undefined;
-  const validExplicit = explicitGrams !== undefined && Number.isFinite(explicitGrams) && explicitGrams>0;
-  const conversion: ReturnType<typeof convertToGrams> = !name || quantities.length > 1 || (explicitGrams !== undefined && !validExplicit) ||
-    (validExplicit && unitInfo?.unit.calculation === 'mass' && Math.abs(amount * unitInfo.unit.baseFactor - explicitGrams!) > 0.005)
-    ? { amountGrams: 0, warning: !name ? 'Укажите название продукта.' : quantities.length > 1 ? 'Укажите каждый ингредиент отдельно.' : explicitVolume && !Number.isFinite(explicitFactor) ? 'На упаковке указан объём. Для этого продукта нужен вес в граммах.' : 'Проверьте вес в скобках: он должен быть положительным и не противоречить основному весу.' }
+  const explicitBase=measure ? Number(measure[2].replace(',','.')) * (explicitUnit==='кг'||explicitUnit==='л'?1000:1)
+    * (measure[1]?amount:1) : undefined;
+  const primaryDimension = unitInfo?.unit.calculation;
+  const explicitGrams=explicitBase === undefined ? undefined : explicitBase * explicitFactor;
+  const validExplicit = explicitBase !== undefined && Number.isFinite(explicitBase) && explicitBase>0 &&
+    ((primaryDimension === 'mass' && explicitVolume) || (Number.isFinite(explicitGrams) && explicitGrams!>0));
+  const primaryBase = amount * (unitInfo?.unit.baseFactor ?? 1);
+  const primaryPhysical = primaryDimension === 'mass' || primaryDimension === 'volume';
+  const unequal = explicitBase !== undefined && Number.isFinite(primaryBase) && Math.abs(primaryBase-explicitBase)>0.005;
+  const sameDimension = primaryDimension === (explicitVolume ? 'volume' : 'mass');
+  // Compare absolute quantities in their own dimension. An actual weight
+  // on a scale may override a density estimate; water uses 1 g/ml exactly.
+  const quantityConflict = primaryPhysical && unequal && (sameDimension || productName.toLowerCase() === 'вода');
+  const perUnitConflict = primaryPhysical && Boolean(measure?.[1]);
+  const warningForInput = !name ? 'Укажите название продукта.' :
+    quantities.length > 1 ? 'Укажите каждый ингредиент отдельно.' :
+    perUnitConflict ? 'Для веса или объёма укажите одно количество без «по».' :
+    quantityConflict ? primaryDimension === 'volume' && explicitVolume
+      ? 'Указаны разные объёмы. Оставьте одно значение.' :
+      'Проверьте количество в скобках: оно должно быть положительным и не противоречить основному весу или объёму.' :
+    explicitGrams !== undefined && !validExplicit ? explicitVolume && primaryDimension !== 'mass' && !Number.isFinite(explicitFactor)
+      ? 'На упаковке указан объём. Для этого продукта нужен вес в граммах.' :
+      'Проверьте количество в скобках: оно должно быть положительным.' : null;
+  const conversion: ReturnType<typeof convertToGrams> = warningForInput
+    ? { amountGrams: 0, warning: warningForInput }
     : heaped && spoonMeasure && (!validExplicit || explicitVolume)
       ? { amountGrams: 0, warning:'У ложки с горкой нет стандартного веса. Укажите вес в граммах, если он известен.' }
       : !validExplicit && unitInfo?.unit.norm === 'pcs' && mediumCarrot !== undefined && Number.isFinite(amount) && amount > 0
         ? { amountGrams: amount * mediumCarrot, warning: null, assumedMeasure: 'средняя морковь: 61 г за штуку по справочнику' }
-        : convertToGrams(amount, unitInfo?.unit ?? null, productName, explicitGrams);
+        : convertToGrams(amount, unitInfo?.unit ?? null, productName,
+          primaryDimension === 'mass' && explicitVolume ? undefined : explicitGrams);
   const gramsEquivalent = Math.round(conversion.amountGrams * 100) / 100;
   const usableWeight = Number.isFinite(gramsEquivalent) && gramsEquivalent > 0 && gramsEquivalent <= 999999.99;
   const warning = conversion.warning ?? (usableWeight ? null : 'Вес вне диапазона расчёта в граммах.');
@@ -547,10 +593,14 @@ function parseLine(rawLine: string): ParsedRecipeIngredient | null {
     displayAmount,
     displayUnit,
     unitConversionWarning: warning,
-    measuredMass: validExplicit && !warning,
+    measuredMass: validExplicit && !explicitVolume && !warning,
     assumedMeasure: conversion.assumedMeasure,
-    weightIsEstimate: !warning && ((validExplicit && explicitVolume && explicitFactor!==1) || (!validExplicit && (numberInfo.range ||
-      (unitInfo?.unit.calculation !== 'mass' && (productName.toLowerCase() !== 'вода' || unitInfo?.unit.calculation === 'product-rule'))))),
+    weightIsEstimate: !warning && (
+      (validExplicit && explicitVolume && primaryDimension !== 'mass' && productName.toLowerCase() !== 'вода') ||
+      (numberInfo.range && (!validExplicit || explicitVolume)) ||
+      (!validExplicit && primaryDimension !== 'mass' &&
+        (productName.toLowerCase() !== 'вода' || primaryDimension === 'product-rule'))
+    ),
   };
 }
 
