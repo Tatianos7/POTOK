@@ -41,7 +41,7 @@ jobs:
       - name: Diary contract tests
         run: |
           npm run test:diary
-          node --import tsx --test src/utils/__tests__/diaryNutrientDisplay.test.ts
+          node --import tsx --test src/utils/__tests__/diaryNutrientDisplay.test.ts src/utils/__tests__/diaryAddIntent.test.ts
 
       # Isolated label and evidence contracts do not use a hosted database.
       - name: Nutrition Integrity V1 contract tests when present
@@ -74,6 +74,7 @@ jobs:
           export POTOK_PGLITE_MODULE="$RUNNER_TEMP/potok-native-pg/node_modules/@electric-sql/pglite/dist/index.js"
           node --import tsx scripts/contracts/native-manual-food-diary-v1.acceptance.mts
           node scripts/contracts/recipe-analyzer-capture-v1.acceptance.mjs
+          node scripts/contracts/diary-day-metadata-v1.acceptance.mjs
           node scripts/contracts/personal-recipe-integrity-v1.acceptance.mjs
           node scripts/contracts/mixed-meal-recipe-v1.acceptance.mjs
           node --import tsx --test src/utils/__tests__/manualFoodPending.test.ts src/utils/__tests__/recipeAnalyzerDraft.test.ts src/services/__tests__/recipeDetailsSaveContract.test.ts src/utils/__tests__/recipeDiaryPortionPrecision.test.ts src/services/__tests__/recipeAnalyzerCaptureRelease.test.ts src/services/__tests__/recipeAnalyzerReal.food-core.test.ts src/components/__tests__/RecipeAnalyzerResult.test.tsx
@@ -106,6 +107,23 @@ jobs:
           POTOK_TEST_ORIGIN=http://127.0.0.1:4625 node scripts/contracts/private-favorite-recipes-v1.browser.mjs
           POTOK_TEST_ORIGIN=http://127.0.0.1:4625 node scripts/contracts/diary-optional-reads.browser.mjs
           POTOK_TEST_ORIGIN=http://127.0.0.1:4625 node scripts/contracts/diary-auth-recovery.browser.mjs
+
+      - name: Diary metadata in two isolated mobile browser sessions
+        shell: bash
+        env:
+          VITE_NATIVE_MANUAL_DIARY_STAGING: 'true'
+          VITE_NATIVE_MANUAL_PROGRESS_STAGING: 'true'
+          VITE_DIARY_DAY_METADATA_SYNC: 'true'
+          VITE_SUPABASE_URL: https://ozidryfvhkcbtpnulakq.supabase.co
+          VITE_SUPABASE_ANON_KEY: browser-ci-fixture-only
+        run: |
+          export POTOK_CHROMIUM_MODULE="$RUNNER_TEMP/potok-native-pg/node_modules/@sparticuz/chromium/build/index.js"
+          npm run build -- --mode mobile
+          npx --no-install vite preview --mode mobile --host 127.0.0.1 --port 4630 --strictPort &
+          PREVIEW_PID=$!
+          trap 'kill "$PREVIEW_PID" 2>/dev/null || true' EXIT
+          for i in {1..25}; do curl -fsS http://127.0.0.1:4630/ >/dev/null 2>&1 && break; sleep .3; done
+          POTOK_TEST_ORIGIN=http://127.0.0.1:4630 node scripts/contracts/diary-day-metadata-v1.browser.mjs
 
       - name: Recipe capture in the Pages build (disposable backend)
         shell: bash

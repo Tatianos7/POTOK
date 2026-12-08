@@ -140,6 +140,7 @@ export interface DailyMeals {
   dinner: MealEntry[];
   snack: MealEntry[];
   water: number; // glasses
+  dayMetadataUnavailable?: true; // Water and meal notes could not be refreshed.
   entryNotesUnavailable?: true; // Confirmed food rows; optional notes could not be refreshed.
   notes?: {
     breakfast?: string | null;
