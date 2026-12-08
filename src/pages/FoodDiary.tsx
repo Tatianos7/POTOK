@@ -1116,7 +1116,7 @@ const FoodDiaryForAccount = () => {
                   <StickyNote className="w-4 h-4 text-gray-500 dark:text-gray-400 mt-0.5 flex-shrink-0" />
                   <div className="min-w-0">
                     <p className="text-xs text-gray-600 dark:text-gray-400 line-clamp-2">{mealNote}</p>
-                    <p className="text-xs text-gray-500 dark:text-gray-400">Только на этом устройстве</p>
+                    <p className="text-xs text-gray-500 dark:text-gray-400">{diaryDayMetadataSyncEnabled ? 'Синхронизируется с аккаунтом' : 'Только на этом устройстве'}</p>
                   </div>
                 </div>
                 
@@ -1592,7 +1592,7 @@ const FoodDiaryForAccount = () => {
                 <p className="text-xs text-gray-500 dark:text-gray-400">
                   {waterGlasses} ст. · {(waterGlasses * 0.3).toFixed(1)} л
                 </p>
-                <p className="text-xs text-gray-500">Только на этом устройстве</p>
+                <p className="text-xs text-gray-500">{diaryDayMetadataSyncEnabled ? 'Синхронизируется с аккаунтом' : 'Только на этом устройстве'}</p>
                 {waterGlasses > 0 && <button type="button" className="min-h-9 text-xs underline text-gray-700 dark:text-gray-300"
                   onClick={() => void handleWaterChange(0)} aria-label="Сбросить воду до нуля">Сбросить</button>}
               </div>
