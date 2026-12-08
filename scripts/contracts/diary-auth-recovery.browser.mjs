@@ -9,11 +9,12 @@ const host = 'ozidryfvhkcbtpnulakq.supabase.co';
 const project = host.split('.')[0];
 const storageKey = 'sb-' + project + '-auth-token';
 const { default: runtime } = await import(pathToFileURL(process.env.POTOK_CHROMIUM_MODULE).href);
-const browser = await chromium.launch({ executablePath: await runtime.executablePath(), args: runtime.args });
-
 async function scenario(mode) {
-  const page = await browser.newPage({ viewport: { width: 360, height: 800 }, timezoneId: 'UTC' });
+  // The headless shell in CI runs in single-process mode. Recreate it for each
+  // isolated context, as the other diary suites do.
+  const browser = await chromium.launch({ executablePath: await runtime.executablePath(), args: runtime.args });
   try {
+    const page = await browser.newPage({ viewport: { width: 360, height: 800 }, timezoneId: 'UTC' });
     await page.route('**/*', r => new URL(r.request().url()).origin === origin.origin ? r.continue() : r.abort());
     await page.addInitScript({ content: `
       // The helper installs an isolated API fixture. Preserve the existing
@@ -100,10 +101,11 @@ async function scenario(mode) {
     assert.match(page.url(), /\/nutrition$/);
     await page.getByText('Заметка после восстановления QA', { exact: true }).waitFor();
     await page.getByText('3 ст. · 0.9 л', { exact: true }).waitFor();
-  } finally { await page.close(); }
+  } finally { await browser.close(); }
 }
 
-try {
-  const modes = process.argv[2] ? [process.argv[2]] : ['healthy', 'otp-success', 'signed-out', 'revoked', 'transient'];
-  for (const mode of modes) { await scenario(mode); console.log('PASS auth after diary reload:', mode); }
-} finally { await browser.close(); }
+const modes = process.argv[2] ? [process.argv[2]] : ['healthy', 'otp-success', 'signed-out', 'revoked', 'transient'];
+for (const mode of modes) {
+  await scenario(mode);
+  console.log('PASS auth after diary reload:', mode);
+}
