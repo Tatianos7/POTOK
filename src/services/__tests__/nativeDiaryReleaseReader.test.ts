@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isNativeManualDiaryCompatWriter, isNativeManualDiaryCompatReader, isNativeManualDiaryReadRpc, isNativeManualFoodStaging } from '../nativeManualFoodStaging';
+import { isNativeManualDiaryCompatWriter, isNativeManualDiaryCompatReader, isNativeManualDiaryDefaultAndroidReader, isNativeManualDiaryReadRpc, isNativeManualFoodStaging } from '../nativeManualFoodStaging';
 
 test('release reader requires an explicit selected environment and exact backend', () => {
   const stage = 'https://ozidryfvhkcbtpnulakq.supabase.co';
@@ -13,6 +13,18 @@ test('release reader requires an explicit selected environment and exact backend
   }
   assert.equal(isNativeManualFoodStaging('true', production), false);
 });
+test('ordinary production Android defaults to read-only without enabling web, Staging, or explicit-off builds', () => {
+  const stage = 'https://ozidryfvhkcbtpnulakq.supabase.co';
+  const production = 'https://dtsdnhbcwpbfrhcazqkb.supabase.co';
+  assert.equal(isNativeManualDiaryDefaultAndroidReader(undefined, production, 'android'), true);
+  assert.equal(isNativeManualDiaryCompatWriter('true', undefined, production, true), false);
+  for (const [mode, origin, platform] of [
+    ['', production, 'android'], ['off', production, 'android'], ['staging', production, 'android'],
+    [undefined, stage, 'android'], [undefined, production + '/', 'android'],
+    [undefined, production, 'web'], [undefined, production, 'ios'], [undefined, production, undefined],
+  ]) assert.equal(isNativeManualDiaryDefaultAndroidReader(mode, origin, platform), false);
+});
+
 test('release reader allows only day and progress RPCs, never save, edit or copy', () => {
   for (const method of ['read_native_manual_food_diary_day_v1','read_native_manual_diary_progress_v1']) {
     assert.equal(isNativeManualDiaryReadRpc(method), true);

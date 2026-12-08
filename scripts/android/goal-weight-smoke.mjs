@@ -14,7 +14,8 @@ import { installManualFoodFixture, verifyManualFood } from './manual-food-scenar
 const preview = process.env.POTOK_ANDROID_ML_PREVIEW === '1';
 const pkg = preview ? 'com.potok.fitness.mlpreview' : 'com.potok.fitness.staging';
 const writer = process.env.POTOK_ANDROID_WRITER_SMOKE === '1';
-const stagingHost = writer && !preview ? 'dtsdnhbcwpbfrhcazqkb.supabase.co' : 'ozidryfvhkcbtpnulakq.supabase.co';
+const defaultReader = process.env.POTOK_ANDROID_DEFAULT_READER_SMOKE === '1';
+const stagingHost = (writer && !preview) || defaultReader ? 'dtsdnhbcwpbfrhcazqkb.supabase.co' : 'ozidryfvhkcbtpnulakq.supabase.co';
 const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8', timeout: 60_000 }).trim();
 
 async function waitFor(label, check, ms = 40_000) {
@@ -120,6 +121,7 @@ try {
   if (writer) {
     await verifyNativeDiaryWriter({ evaluate, waitFor, go });
   } else if (reader) {
+    if (defaultReader) assert.equal(await evaluate('window.Capacitor.getPlatform()'), 'android');
     await verifyNativeDiaryReader({ evaluate, waitFor, go });
   } else {
   const remaining = () => evaluate(`

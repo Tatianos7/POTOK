@@ -35,6 +35,7 @@ const qaFoods = [
         {id:'00000000-9000-4000-8000-100000000044',name:'Мёд цветочный',calories:322,protein:0.3,fat:0,carbs:79},
         {id:'00000000-9000-4000-8000-100000000045',name:'Соус соевый',calories:53,protein:7,fat:0,carbs:8},
         {id:'00000000-9000-4000-8000-100000000046',name:'Базилик свежий',calories:27,protein:2.5,fat:0.6,carbs:4.3},
+        {id:'00000000-9000-4000-8000-100000000047',name:'Молоко',calories:64,protein:3.2,fat:3.6,carbs:4.8},
       ].map(f=>({...f,canonical_food_id:f.id,source:'core',normalized_name:f.name.toLowerCase().replace(/[^a-z0-9а-яё]+/giu,' ').trim(),is_searchable:true,needs_review:false}));
 const session=installGoalWeightFixture.toString().replace('0bdf0804-0bdf-4080-a0bf-08040bdf0804',owner);
 try {
@@ -159,6 +160,18 @@ try {
   await page.getByLabel('Итог рецепта').getByText('134,7 ккал',{exact:true}).waitFor();
   assert.match(await spoon.innerText(),/15 г/);
   console.log('PASS olive oil tablespoon estimate and explicit weight precedence in mobile browser');
+  await analyze('20 мл оливкового масла (25 мл)');
+  await page.getByText('Указаны разные объёмы. Оставьте одно значение.',{exact:false}).first().waitFor();
+  assert.equal(await page.getByRole('button',{name:'СОХРАНИТЬ В ДНЕВНИК',exact:true}).isEnabled(),false);
+  assert.equal(await page.getByLabel('Итог рецепта').count(),0);
+  await analyze('20 мл оливкового масла');
+  await page.getByLabel('Итог рецепта').getByText('161,64 ккал',{exact:true}).waitFor();
+  await analyze('полтора литра молока; два яйца');
+  await page.getByLabel('Итог рецепта').getByText(/^1\s146,1 ккал$/u).waitFor();
+  assert.match(await page.getByTestId('recipe-ingredient-quantity-0').innerText(),/полтора л/);
+  assert.equal(await page.getByRole('button',{name:'СОХРАНИТЬ В ДНЕВНИК',exact:true}).isEnabled(),true);
+  console.log('PASS contradictory volumes block save; written Russian measures reach catalog totals');
+
   await analyze('1 ст. л. с горкой пшеничной муки; соль по вкусу');
   await page.getByText('Расчёт неполный.',{exact:false}).waitFor();
   assert.equal(await page.getByRole('button',{name:'СОХРАНИТЬ В ДНЕВНИК',exact:true}).isEnabled(),false);

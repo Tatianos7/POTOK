@@ -15,8 +15,18 @@ export function isNativeManualDiaryCompatReader(mode: unknown, backend: unknown)
     (mode === 'production' && backend === 'https://dtsdnhbcwpbfrhcazqkb.supabase.co');
 }
 
+// Default only for the native Android bridge on the exact production backend.
+// An explicit mode (including an empty/off value) still wins. The write guard
+// below deliberately continues to require the raw explicit production mode.
+export function isNativeManualDiaryDefaultAndroidReader(mode: unknown, backend: unknown, platform: unknown): boolean {
+  return mode === undefined && platform === 'android' &&
+    isNativeManualDiaryCompatReader('production', backend);
+}
+
 export const nativeManualDiaryCompatReaderEnabled = isNativeManualDiaryCompatReader(
   env?.VITE_NATIVE_MANUAL_DIARY_COMPAT_READ, env?.VITE_SUPABASE_URL,
+) || isNativeManualDiaryDefaultAndroidReader(
+  env?.VITE_NATIVE_MANUAL_DIARY_COMPAT_READ, env?.VITE_SUPABASE_URL, Capacitor.getPlatform(),
 );
 export const nativeManualFoodStagingEnabled = !nativeManualDiaryCompatReaderEnabled && isNativeManualFoodStaging(
   env?.VITE_NATIVE_MANUAL_DIARY_STAGING, env?.VITE_SUPABASE_URL,

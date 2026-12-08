@@ -580,3 +580,28 @@ test('generic honey uses only an exact catalogue card and does not override an e
     ['resolved',cards[1].id,21,322*0.21],
   ]);
 });
+
+test('recognizes written Russian quantities without treating product name words as amounts', () => {
+  const values = parseRecipeText('полтора литра молока; два яйца; две с половиной столовые ложки соевого соуса; молока полтора литра; четверть стакана пшеничной муки; 150 г хлеба Два сорта');
+  assert.deepEqual(values.map(x => [x.name, x.quantity_g, x.displayAmount]), [
+    ['молоко', 1545, 'полтора'],
+    ['яйцо куриное', 110, 'два'],
+    ['соус соевый', 39.38, 'две с половиной'],
+    ['молоко', 1545, 'полтора'],
+    ['мука пшеничная', 31.25, 'четверть'],
+    ['хлеб Два сорта', 150, '150'],
+  ]);
+  assert.equal(values[0].weightIsEstimate, true);
+});
+
+test('rejects contradictory quantities before catalog lookup; keeps measured and equivalent amounts', async () => {
+  const conflicts = '20 мл оливкового масла (25 мл); 100 мл воды (150 г); 100 г муки (200 г); 20 мл оливкового масла (по 20 мл)';
+  const invalid = await analyzeReal(conflicts, { resolve: async () => { throw Error('Must not look up contradictory ingredients'); } });
+  assert.equal(invalid.length, 4);
+  assert.ok(invalid.every(x => x.resolution_reason === 'unit_conversion_missing' && !x.canonical_food_id && x.quantity_g === 0));
+  const values = parseRecipeText('0,02 л оливкового масла (20 мл); 20 мл оливкового масла (15 г); 1 ст. л. оливкового масла (15 г); 2 банки фасоли по 210 г; 15 г неизвестного напитка (20 мл)');
+  assert.deepEqual(values.map(x => [x.quantity_g, x.measuredMass, x.weightIsEstimate, x.unitConversionWarning]), [
+    [18, false, true, null], [15, true, false, null], [15, true, false, null],
+    [420, true, false, null], [15, false, false, null],
+  ]);
+});
