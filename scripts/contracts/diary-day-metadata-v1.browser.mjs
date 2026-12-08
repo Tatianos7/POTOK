@@ -13,7 +13,7 @@ const browsers = [];
 const fields = {};
 let unavailable = false;
 try {
-  const device = async (seed = null) => {
+  const device = async (seed = null, backupSeed = null) => {
     // Separate processes because the CI shell runs with --single-process.
     const browser = await chromium.launch({ executablePath: await runtime.executablePath(), args: runtime.args });
     browsers.push(browser);
@@ -39,6 +39,9 @@ try {
       const key = 'potok_daily_meals_' + ${JSON.stringify(owner)};
       const legacy = ${JSON.stringify(seed)};
       if (legacy && !localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(legacy));
+      const backupKey = 'potok_legacy_day_metadata_' + ${JSON.stringify(owner)} + '_' + ${JSON.stringify(day)};
+      const backupSeed = ${JSON.stringify(backupSeed)};
+      if (backupSeed && !localStorage.getItem(backupKey)) localStorage.setItem(backupKey, JSON.stringify(backupSeed));
       const regular = window.fetch.bind(window);
       window.fetch = async (input, init) => {
         const req = new Request(input, init), url = new URL(req.url);
@@ -66,11 +69,13 @@ try {
   await first.getByText(note, {exact:true}).waitFor();
   assert.equal(fields.water?.value, 3);
   assert.equal(fields.lunch?.value, note);
-  const second = await device();
+  const second = await device(null, {lunch:note, dinner:"Резерв ужина QA"});
   await second.getByText('3 ст. · 0.9 л', {exact:true}).waitFor();
   await second.getByText(note, {exact:true}).click();
   await second.getByRole('button', {name:'Удалить',exact:true}).click();
   await second.getByText(note,{exact:true}).waitFor({state:'hidden'});
+  const backupKey = `potok_legacy_day_metadata_${owner}_${day}`;
+  assert.deepEqual(await second.evaluate(key => JSON.parse(localStorage.getItem(key)), backupKey), {dinner:"Резерв ужина QA"});
   await second.getByRole('button',{name:'Сбросить воду до нуля',exact:true}).click();
   await second.getByText('0 ст. · 0.0 л',{exact:true}).waitFor();
   assert.equal(fields.water?.value, 0);
@@ -84,7 +89,14 @@ try {
   await stale.getByText('0 ст. · 0.0 л',{exact:true}).waitFor();
   assert.equal(await stale.getByText(note,{exact:true}).count(), 0);
   const backup = await stale.evaluate(key => JSON.parse(localStorage.getItem(key)), `potok_legacy_day_metadata_${owner}_${day}`);
-  assert.deepEqual(backup, {water:3, lunch:note});
+  assert.deepEqual(backup, {water:3});
+  const preExisting = await device(old, {water:3,lunch:note,dinner:"Другая заметка QA"});
+  assert.deepEqual(await preExisting.evaluate(key => JSON.parse(localStorage.getItem(key)), backupKey),
+    {water:3,dinner:"Другая заметка QA"});
+  for (const page of [second, first, stale, preExisting]) {
+    const containsDeletedText = await page.evaluate(text => Object.values(localStorage).some(value => value.includes(text)), note);
+    assert.equal(containsDeletedText, false);
+  }
   unavailable = true;
   await first.reload();
   await first.getByText(/Не удалось синхронизировать воду и заметки/).waitFor();
