@@ -1,9 +1,10 @@
+import { saveWithDiaryAddIntent } from '../utils/diaryAddIntent';
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { X, Calendar, Plus, Coffee, UtensilsCrossed, Utensils, Apple, ChevronUp, ChevronDown, MoreVertical, Check, Heart, Copy, Trash2, StickyNote } from 'lucide-react';
 import { DailyMeals, MealEntry, Food, UserCustomFood } from '../types';
-import { mealService, type MealSyncStatus } from '../services/mealService';
+import { diaryDayMetadataSyncEnabled, mealService, type MealSyncStatus } from '../services/mealService';
 import { foodService, isSuspiciousAllZeroCatalogFood } from '../services/foodService';
 import { getFoodDisplayName } from '../utils/foodDisplayName';
 import ProductSearch from '../components/ProductSearch';
@@ -334,7 +335,7 @@ const FoodDiaryForAccount = () => {
       const owner = user.id;
       const hasSupplement = nativeManualDiaryReadEnabled || freeDiaryForwardEnabled;
       const [state, nativeRows, futureRows] = await Promise.all([
-        uiRuntimeAdapter.getFoodDiaryState(owner, selectedDate, { fresh: hasSupplement }),
+        uiRuntimeAdapter.getFoodDiaryState(owner, selectedDate, { fresh: hasSupplement || diaryDayMetadataSyncEnabled }),
         nativeManualDiaryReadEnabled
           ? readDiarySupplement(() => readNativeManualDiaryDay(owner, selectedDate))
           : Promise.resolve([]),
@@ -713,7 +714,6 @@ const FoodDiaryForAccount = () => {
       baseUnit: 'г',
       displayUnit: unit,
       displayAmount: amount,
-      idempotencyKey: buildIdempotencyKey(mealType, scannedFood.id),
     };
 
     await saveConfirmedFood(user.id, mealType, entry);
@@ -730,11 +730,11 @@ const FoodDiaryForAccount = () => {
     mealType: NonNullable<typeof selectedMealType>,
     entry: MealEntry
   ) => {
-    const normalizedEntry = normalizeEntry({
-      ...entry,
-      idempotencyKey: entry.idempotencyKey || buildIdempotencyKey(mealType, entry.foodId),
-    });
-    const saved = await mealService.addMealEntry(owner, diaryScope.day, mealType, normalizedEntry);
+    const day = diaryScope.day;
+    const saved = await saveWithDiaryAddIntent({
+      owner, day, meal: mealType, foodId: entry.canonicalFoodId || entry.foodId,
+      unit: entry.displayUnit ?? 'г', amount: entry.displayAmount ?? entry.weight,
+    }, idempotencyKey => mealService.addMealEntry(owner, day, mealType, normalizeEntry({ ...entry, idempotencyKey })));
     if (activeNativeScope.current !== diaryScope) return;
 
     setDailyMeals(prev => {
@@ -770,7 +770,7 @@ const FoodDiaryForAccount = () => {
       setDailyMeals(previous => previous?.date === scope.day ? { ...previous, water } : previous);
       setErrorMessage(null);
     } catch {
-      if (activeNativeScope.current === scope) setErrorMessage('Не удалось сохранить воду на этом устройстве. Попробуйте ещё раз.');
+      if (activeNativeScope.current === scope) setErrorMessage('Не удалось подтвердить сохранение воды. Обновите дневник и попробуйте ещё раз.');
     } finally {
       waterWriteInFlight.current = false;
     }
@@ -933,7 +933,7 @@ const FoodDiaryForAccount = () => {
     try {
       await writeMealNote(mealType, '');
     } catch {
-      if (activeNativeScope.current === scope) setErrorMessage('Не удалось удалить заметку с этого устройства. Попробуйте ещё раз.');
+      if (activeNativeScope.current === scope) setErrorMessage('Не удалось подтвердить удаление заметки. Обновите дневник и попробуйте ещё раз.');
     }
   };
 
@@ -1498,10 +1498,11 @@ const FoodDiaryForAccount = () => {
               <button type="button" disabled={isRetrying} className="ml-2 underline" onClick={() => void retryDiary()}>Повторить</button>
             </p>
           )}
-          {!isLoading && (dailyMeals?.entryNotesUnavailable || goalUnavailable) && (
+          {!isLoading && (dailyMeals?.entryNotesUnavailable || dailyMeals?.dayMetadataUnavailable || goalUnavailable) && (
             <p className="mb-4 text-sm" role="status">
               {dailyMeals?.entryNotesUnavailable && 'Не удалось обновить заметки к продуктам. '}
               {goalUnavailable && 'Не удалось обновить дневную норму. '}
+              {dailyMeals?.dayMetadataUnavailable && 'Не удалось синхронизировать воду и заметки к приёмам пищи. '}
               <button type="button" disabled={isRetrying} className="ml-1 underline" onClick={() => void retryDiary()}>Повторить</button>
             </p>
           )}

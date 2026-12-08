@@ -1,4 +1,5 @@
 import { DIARY_OPTIONAL_WAIT_MS, readDiaryOptional } from '../utils/diaryOptionalRead';
+import { applyDayMetadata, legacyMetadata, metadataFields, parseDayMetadata, parseMetadataCell, type DayMetadata, type MetadataField, type MetadataValue } from './diaryDayMetadata';
 import { DailyMeals, MealEntry, Food } from '../types';
 import type { Recipe } from '../types/recipe';
 import { trackEvent } from './analyticsService';
@@ -34,6 +35,8 @@ const nullableNumber = (value: number | undefined | null): number | null => {
   return Number.isFinite(num) ? num : null;
 };
 
+export const diaryDayMetadataSyncEnabled = import.meta.env?.VITE_DIARY_DAY_METADATA_SYNC === 'true';
+
 type MealType = 'breakfast' | 'lunch' | 'dinner' | 'snack';
 
 class MealService {
@@ -42,6 +45,7 @@ class MealService {
   private readonly FOOD_DIARY_SYNC_STORAGE_KEY = 'potok_food_diary_changed';
   private syncStatusByDate = new Map<string, MealSyncStatus>();
   private syncGeneration = 0;
+  private dayMetadata = new Map<string, DayMetadata>();
 
   // If DB missing unique index for idempotency upsert, warn once
   private idempotencyIndexWarned = false;
@@ -131,6 +135,7 @@ class MealService {
   resetSyncStateForAuthChange(): void {
     this.syncGeneration += 1;
     this.syncStatusByDate.clear();
+    this.dayMetadata.clear();
     this.idempotencyIndexWarned = false;
     this.upsertErrorLogged = false;
   }
@@ -757,14 +762,26 @@ class MealService {
         }
       }
 
+      // Only the interactive diary reads optional day metadata; totals and historical
+      // readers do not depend on it.
+      if (diaryDayMetadataSyncEnabled && options.optionalEntryNotes) {
+        const optional = await readDiaryOptional(
+          () => this.refreshDayMetadata(sessionUserId, date, generation),
+          DIARY_OPTIONAL_WAIT_MS,
+        );
+        this.assertSyncGeneration(generation);
+        if (!optional.available) meals.dayMetadataUnavailable = true;
+      }
       if (options.strict) this.assertSyncGeneration(generation);
-      // The server owns the food rows, not the device-only water and meal notes.
-      // Read local metadata after all remote awaits so a refresh cannot erase a
-      // note or water change made while it was in flight.
+      // Read local state after remote awaits so a refresh cannot erase a change
+      // made while it was in flight.
       const local = this.getMealsFromLocalStorage(sessionUserId, date);
       if (local) {
         meals.water = typeof local.water === 'number' ? local.water : meals.water;
         meals.notes = { ...meals.notes, ...local.notes };
+      }
+      if (diaryDayMetadataSyncEnabled) {
+        applyDayMetadata(meals, this.dayMetadata.get(this.getSyncStatusKey(sessionUserId, date)) ?? {});
       }
       this.saveMealsToLocalStorage(sessionUserId, meals);
 
@@ -1321,6 +1338,10 @@ class MealService {
   // Save note for a specific meal type
   async saveMealNote(userId: string, date: string, mealType: 'breakfast' | 'lunch' | 'dinner' | 'snack', note: string): Promise<void> {
     const meals = this.getMealsFromLocalStorage(userId, date) ?? this.createEmptyMeals(date);
+    if (diaryDayMetadataSyncEnabled) {
+      await this.writeDayMetadata(userId, date, mealType, note.trim() || null);
+      return;
+    }
     const previousNotes = meals.notes ?? { breakfast: null, lunch: null, dinner: null, snack: null };
     this.saveLocalMealMetadata(userId, { ...meals, notes: { ...previousNotes, [mealType]: note.trim() || null } });
   }
@@ -1412,8 +1433,114 @@ class MealService {
 
   // Update water intake
   async updateWater(userId: string, date: string, glasses: number): Promise<void> {
+    if (diaryDayMetadataSyncEnabled) {
+      await this.writeDayMetadata(userId, date, 'water', glasses);
+      return;
+    }
     const meals = this.getMealsFromLocalStorage(userId, date) ?? this.createEmptyMeals(date);
     this.saveLocalMealMetadata(userId, { ...meals, water: glasses });
+  }
+
+  private mergeMetadata(owner: string, day: string, cells: DayMetadata) {
+    const key = this.getSyncStatusKey(owner, day);
+    const latest = { ...this.dayMetadata.get(key) };
+    for (const field of metadataFields) {
+      const cell = cells[field];
+      if (cell && cell.revision > (latest[field]?.revision ?? 0)) latest[field] = cell;
+    }
+    this.dayMetadata.set(key, latest);
+    return latest;
+  }
+
+  private async readDayMetadata(owner: string, day: string, signal?: AbortSignal): Promise<DayMetadata> {
+    if (!supabase) throw new Error('auth_required');
+    let query = supabase.rpc('potok_diary_metadata_read_v1', { p_owner: owner, p_day: day });
+    if (signal) query = query.abortSignal(signal);
+    const result = await query;
+    if (result.error) throw result.error;
+    return parseDayMetadata(result.data);
+  }
+
+  private async submitDayMetadata(owner: string, day: string, field: MetadataField,
+      value: MetadataValue, expected: number, operation: string, signal?: AbortSignal) {
+    if (!supabase) throw new Error('auth_required');
+    let query = supabase.rpc('potok_diary_metadata_write_v1', {
+      p_owner: owner, p_day: day, p_field: field, p_value: { value },
+      p_expected_revision: expected, p_operation: operation,
+    });
+    if (signal) query = query.abortSignal(signal);
+    const result = await query;
+    if (result.error) throw result.error;
+    return parseMetadataCell(field, result.data);
+  }
+
+  private async refreshDayMetadata(owner: string, day: string, generation: number) {
+    const control = new AbortController();
+    const timer = setTimeout(() => control.abort(), DIARY_OPTIONAL_WAIT_MS);
+    try {
+      const remote = await this.readDayMetadata(owner, day, control.signal);
+      this.assertSyncGeneration(generation);
+      const old = legacyMetadata(this.getMealsFromLocalStorage(owner, day));
+      // Back up local values before a remote value can replace them. A legacy
+      // device has no revision or trustworthy edit time to resolve a conflict.
+      if (metadataFields.some(field => old[field] !== undefined && remote[field] && remote[field]?.value !== old[field])) {
+        const key = `potok_legacy_day_metadata_${owner}_${day}`;
+        if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(old));
+      }
+      this.mergeMetadata(owner, day, remote);
+      for (const field of metadataFields) {
+        const value = old[field];
+        if (value === undefined || this.dayMetadata.get(this.getSyncStatusKey(owner, day))?.[field]) continue;
+        this.assertSyncGeneration(generation);
+        try {
+          const cell = await this.submitDayMetadata(owner, day, field, value, 0, crypto.randomUUID(), control.signal);
+          this.assertSyncGeneration(generation);
+          this.mergeMetadata(owner, day, { [field]: cell });
+        } catch (error) {
+          if ((error as { code?: string })?.code !== '40001') throw error;
+          const newer = await this.readDayMetadata(owner, day, control.signal);
+          this.assertSyncGeneration(generation);
+          if (newer[field]?.value !== value) {
+            const key = `potok_legacy_day_metadata_${owner}_${day}`;
+            if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(old));
+          }
+          this.mergeMetadata(owner, day, newer);
+        }
+      }
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  private async writeDayMetadata(owner: string, day: string, field: MetadataField, value: MetadataValue) {
+    const generation = this.syncGeneration;
+    await this.requireSessionUser(owner);
+    this.assertSyncGeneration(generation);
+    const key = this.getSyncStatusKey(owner, day);
+    const expected = this.dayMetadata.get(key)?.[field]?.revision ?? 0;
+    const operation = crypto.randomUUID();
+    let cell;
+    for (let attempt = 0; ; attempt++) {
+      const control = new AbortController();
+      const timer = setTimeout(() => control.abort(), 6_000);
+      try {
+        this.assertSyncGeneration(generation);
+        cell = await this.submitDayMetadata(owner, day, field, value, expected, operation, control.signal);
+        break;
+      } catch (error) {
+        const code = (error as {code?: string})?.code;
+        // An unknown transport outcome can replay the same operation once.
+        if (attempt || (code && code !== 'PGRST000' && code !== 'PGRST001' && code !== 'PGRST002')) throw error;
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+    this.assertSyncGeneration(generation);
+    const latest = this.mergeMetadata(owner, day, { [field]: cell });
+    const meals = this.getMealsFromLocalStorage(owner, day) ?? this.createEmptyMeals(day);
+    applyDayMetadata(meals, latest);
+    this.saveMealsToLocalStorage(owner, meals);
+    this.publishFoodDiaryChanged({ userId: owner, date: day });
   }
 
   private saveLocalMealMetadata(userId: string, meals: DailyMeals): void {
