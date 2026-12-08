@@ -1474,6 +1474,33 @@ class MealService {
     return parseMetadataCell(field, result.data);
   }
 
+  private updateLegacyMetadataBackup(owner: string, day: string, authoritative: DayMetadata,
+      candidate?: ReturnType<typeof legacyMetadata>): void {
+    const key = `potok_legacy_day_metadata_${owner}_${day}`;
+    const deleted = metadataFields.filter(field => field !== 'water' && authoritative[field]?.value === null);
+    const saved = localStorage.getItem(key);
+
+    if (saved !== null) {
+      if (!deleted.length) return;
+      let backup: ReturnType<typeof legacyMetadata>;
+      try {
+        backup = JSON.parse(saved);
+        if (!backup || typeof backup !== 'object' || Array.isArray(backup)) throw new Error('invalid_backup');
+      } catch {
+        localStorage.removeItem(key);
+        return;
+      }
+      for (const field of deleted) delete backup[field];
+      if (Object.keys(backup).length) localStorage.setItem(key, JSON.stringify(backup));
+      else localStorage.removeItem(key);
+      return;
+    }
+    if (!candidate) return;
+    const backup = { ...candidate };
+    for (const field of deleted) delete backup[field];
+    if (Object.keys(backup).length) localStorage.setItem(key, JSON.stringify(backup));
+  }
+
   private async refreshDayMetadata(owner: string, day: string, generation: number) {
     const control = new AbortController();
     const timer = setTimeout(() => control.abort(), DIARY_OPTIONAL_WAIT_MS);
@@ -1483,11 +1510,9 @@ class MealService {
       const old = legacyMetadata(this.getMealsFromLocalStorage(owner, day));
       // Back up local values before a remote value can replace them. A legacy
       // device has no revision or trustworthy edit time to resolve a conflict.
-      if (metadataFields.some(field => old[field] !== undefined && remote[field] && remote[field]?.value !== old[field])) {
-        const key = `potok_legacy_day_metadata_${owner}_${day}`;
-        if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(old));
-      }
-      this.mergeMetadata(owner, day, remote);
+      const current = this.mergeMetadata(owner, day, remote);
+      const conflict = metadataFields.some(field => old[field] !== undefined && current[field] && current[field]?.value !== old[field]);
+      this.updateLegacyMetadataBackup(owner, day, current, conflict ? old : undefined);
       for (const field of metadataFields) {
         const value = old[field];
         if (value === undefined || this.dayMetadata.get(this.getSyncStatusKey(owner, day))?.[field]) continue;
@@ -1500,11 +1525,8 @@ class MealService {
           if ((error as { code?: string })?.code !== '40001') throw error;
           const newer = await this.readDayMetadata(owner, day, control.signal);
           this.assertSyncGeneration(generation);
-          if (newer[field]?.value !== value) {
-            const key = `potok_legacy_day_metadata_${owner}_${day}`;
-            if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(old));
-          }
-          this.mergeMetadata(owner, day, newer);
+          const current = this.mergeMetadata(owner, day, newer);
+          this.updateLegacyMetadataBackup(owner, day, current, current[field]?.value !== value ? old : undefined);
         }
       }
     } finally {
@@ -1537,6 +1559,8 @@ class MealService {
     }
     this.assertSyncGeneration(generation);
     const latest = this.mergeMetadata(owner, day, { [field]: cell });
+    // The server write is committed; unavailable browser storage is not a write failure.
+    try { this.updateLegacyMetadataBackup(owner, day, latest); } catch { /* browser storage unavailable */ }
     const meals = this.getMealsFromLocalStorage(owner, day) ?? this.createEmptyMeals(day);
     applyDayMetadata(meals, latest);
     this.saveMealsToLocalStorage(owner, meals);

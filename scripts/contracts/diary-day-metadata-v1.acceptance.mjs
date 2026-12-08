@@ -53,5 +53,42 @@ try {
   await expectCode(write(owner,owner,'lunch','Импорт старой заметки',0),'40001');
   assert.deepEqual(await read(owner,owner),{water:{value:0,revision:2},lunch:{value:null,revision:2}});
   await expectCode(invoke(owner, () => db.query('select * from potok_diary_metadata_v1.revisions')),'42501');
+  // Upgrade a populated v1 store; only superseded note text may be erased.
+  const breakfast = randomUUID();
+  await write(owner,owner,'breakfast','История до обновления',0,breakfast);
+  await write(owner,owner,'breakfast','Текущая заметка',1);
+  await write(owner,owner,'dinner','Заметка в другом дне',0,randomUUID(),yesterday);
+  await write(other,other,'lunch','Заметка другого пользователя',0);
+  await db.exec(await readFile(new URL('../../supabase/migration_drafts/20261208_diary_note_retention_v1.sql', import.meta.url), 'utf8'));
+  const historicalValues = async (viewer, field, day = today) =>
+    (await db.query('select value from potok_diary_metadata_v1.revisions where owner_id=$1 and day=$2 and field=$3 order by revision',
+      [viewer,day,field])).rows.map(row => row.value);
+
+  assert.deepEqual(await historicalValues(owner,'breakfast'),[null,'Текущая заметка']);
+  assert.deepEqual(await historicalValues(owner,'lunch'),[null,null]);
+  assert.deepEqual(await historicalValues(owner,'water'),[4,0]);
+  assert.deepEqual(await historicalValues(owner,'dinner',yesterday),['Заметка в другом дне']);
+  assert.deepEqual(await historicalValues(other,'lunch'),['Заметка другого пользователя']);
+  await expectCode(write(owner,owner,'breakfast','История до обновления',0,breakfast),'40001');
+  await expectCode(write(owner,owner,'breakfast','Подмена со старого устройства',1),'40001');
+  await expectCode(write(other,owner,'breakfast',null,2),'42501');
+  await expectCode(read(null,owner),'42501');
+
+  const edit = randomUUID();
+  assert.deepEqual(await write(owner,owner,'breakfast','Правка',2,edit),{value:'Правка',revision:3});
+  assert.deepEqual(await write(owner,owner,'breakfast','Правка',2,edit),{value:'Правка',revision:3});
+  assert.deepEqual(await historicalValues(owner,'breakfast'),[null,null,'Правка']);
+  const deletion = randomUUID();
+  assert.deepEqual(await write(owner,owner,'breakfast',null,3,deletion),{value:null,revision:4});
+  assert.deepEqual(await write(owner,owner,'breakfast',null,3,deletion),{value:null,revision:4});
+  await expectCode(write(owner,owner,'breakfast','Правка',2,edit),'40001');
+  assert.deepEqual(await historicalValues(owner,'breakfast'),[null,null,null,null]);
+  assert.equal((await read(owner,owner)).breakfast.value,null);
+  assert.deepEqual(await write(owner,owner,'breakfast','Новая заметка',4),{value:'Новая заметка',revision:5});
+  await expectCode(write(owner,owner,'breakfast',null,3,deletion),'40001');
+  assert.deepEqual(await historicalValues(owner,'breakfast'),[null,null,null,null,'Новая заметка']);
+  assert.deepEqual(await write(owner,owner,'water',4,0,op),{value:4,revision:1});
+  assert.equal((await read(owner,owner)).water.value,0);
+  console.log('PASS note retention: backfill, edit and delete erase prior text; retry, dates, ACL and water preserved');
   console.log('PASS day metadata: ownership, isolated dates and fields, conflict, exact retry, reset and deletion');
 } finally { await db.close(); }
