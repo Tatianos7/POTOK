@@ -39,7 +39,9 @@ jobs:
           VITE_SUPABASE_ANON_KEY: ''
 
       - name: Diary contract tests
-        run: npm run test:diary
+        run: |
+          npm run test:diary
+          node --import tsx --test src/utils/__tests__/diaryNutrientDisplay.test.ts
 
       # Isolated label and evidence contracts do not use a hosted database.
       - name: Nutrition Integrity V1 contract tests when present

@@ -757,22 +757,15 @@ class MealService {
         }
       }
 
-      // Загружаем воду из localStorage (вода хранится только в localStorage)
-      try {
-        const stored = localStorage.getItem(`${this.MEALS_STORAGE_KEY}_${userId}`);
-        if (stored) {
-          const allMeals: Record<string, DailyMeals> = JSON.parse(stored);
-          const localMeals = allMeals[date];
-          if (localMeals && typeof localMeals.water === 'number') {
-            meals.water = localMeals.water;
-          }
-        }
-      } catch (err) {
-        console.error('[mealService] Error loading water from localStorage:', err);
-      }
-
-      // Синхронизируем с localStorage
       if (options.strict) this.assertSyncGeneration(generation);
+      // The server owns the food rows, not the device-only water and meal notes.
+      // Read local metadata after all remote awaits so a refresh cannot erase a
+      // note or water change made while it was in flight.
+      const local = this.getMealsFromLocalStorage(sessionUserId, date);
+      if (local) {
+        meals.water = typeof local.water === 'number' ? local.water : meals.water;
+        meals.notes = { ...meals.notes, ...local.notes };
+      }
       this.saveMealsToLocalStorage(sessionUserId, meals);
 
       return meals;

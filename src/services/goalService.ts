@@ -108,13 +108,12 @@ class GoalService {
   }
 
   // Get user goal from Supabase or localStorage
-  async getUserGoal(userId: string): Promise<UserGoal | null> {
-    if (!userId) {
+  async getUserGoal(userId: string, options: { confirmedOnly?: boolean } = {}): Promise<UserGoal | null> {
+    const sessionUserId = userId ? await this.getLocalSessionUserId(userId).catch(() => null) : null;
+    if (!sessionUserId) {
+      if (options.confirmedOnly) throw new Error('diary_goal_unavailable');
       return null;
     }
-
-    const sessionUserId = await this.getLocalSessionUserId(userId).catch(() => null);
-    if (!sessionUserId) return null;
 
     let canUseLocalFallback = true;
 
@@ -127,6 +126,13 @@ class GoalService {
           .select('*')
           .eq('user_id', sessionUserId)
           .maybeSingle();
+
+        if (options.confirmedOnly) {
+          if (error || (data && ![data.calories, data.protein, data.fat, data.carbs].every(value =>
+            (typeof value === 'number' || (typeof value === 'string' && value.trim() !== '')) &&
+            Number.isFinite(Number(value)) && Number(value) >= 0
+          ))) throw new Error('diary_goal_unavailable');
+        }
 
         // Игнорируем ошибки 406 (Not Acceptable) и PGRST116 (no rows returned)
         if (error) {
@@ -166,11 +172,13 @@ class GoalService {
           return null;
         }
       } catch (err) {
+        if (options.confirmedOnly) throw err;
         // Игнорируем ошибки подключения, используем localStorage
         // Не логируем, чтобы не засорять консоль
       }
     }
 
+    if (options.confirmedOnly) throw new Error('diary_goal_unavailable');
     if (!canUseLocalFallback) {
       return null;
     }
