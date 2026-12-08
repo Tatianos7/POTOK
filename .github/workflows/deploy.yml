@@ -49,6 +49,7 @@ jobs:
           VITE_FREE_DIARY_FORWARD_QUANTITY: ${{ github.ref == 'refs/heads/master' && 'true' || 'false' }}
           VITE_NATIVE_MANUAL_LABEL_REUSE: ${{ github.ref == 'refs/heads/master' && 'true' || 'false' }}
           VITE_MIXED_MEAL_RECIPE: ${{ github.ref == 'refs/heads/master' && 'true' || 'false' }}
+          VITE_DIARY_DAY_METADATA_SYNC: ${{ github.ref == 'refs/heads/master' && 'true' || 'false' }}
           VITE_NATIVE_MANUAL_DIARY_WEB_PILOT: ${{ github.ref == 'refs/heads/master' && 'true' || 'false' }}
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || '' }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY || '' }}
