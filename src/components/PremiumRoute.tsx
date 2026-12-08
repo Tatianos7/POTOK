@@ -1,9 +1,8 @@
 import { type ReactNode } from 'react';
 import { Navigate } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import { useAuth, type AuthStatus } from '../context/AuthContext';
 import { hasEffectivePremiumAccess, type PremiumAccessUser } from '../utils/premiumAccess';
 
-type AuthStatus = 'booting' | 'authenticated' | 'unauthenticated';
 
 export type PremiumRouteResolution = 'loading' | 'auth' | 'paywall' | 'allow';
 
@@ -12,7 +11,7 @@ export function resolvePremiumRouteAccess(
   user: PremiumAccessUser | null,
   hasPremiumAccess: boolean,
 ): PremiumRouteResolution {
-  if (authStatus === 'booting' || (authStatus === 'authenticated' && !user)) {
+  if (authStatus === 'booting' || authStatus === 'unavailable' || (authStatus === 'authenticated' && !user)) {
     return 'loading';
   }
 

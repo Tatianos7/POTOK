@@ -1,3 +1,4 @@
+import type { AuthStatus } from '../context/AuthContext';
 import {
   BarChart3,
   BookOpen,
@@ -13,7 +14,6 @@ import {
 import { Link, useLocation } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 
-type AuthStatus = 'booting' | 'authenticated' | 'unauthenticated';
 
 export type BottomNavSection = 'home' | 'goal' | 'nutrition' | 'workouts' | 'more';
 

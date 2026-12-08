@@ -60,6 +60,21 @@ function AppRoutes() {
     );
   }
 
+  if (authStatus === 'unavailable') {
+    return (
+      <main className="min-h-screen flex items-center justify-center px-6 text-center">
+        <div>
+          <h1 className="text-lg font-semibold">Не удалось восстановить вход</h1>
+          <p className="mt-2 text-sm text-gray-600 dark:text-gray-300">
+            Проверьте соединение и попробуйте снова. Новый код пока не нужен.
+          </p>
+          <button type="button" className="mt-4 min-h-11 rounded-lg bg-emerald-700 px-5 text-white"
+            onClick={() => window.location.reload()}>Повторить</button>
+        </div>
+      </main>
+    );
+  }
+
   const pinEnabled = isPinLockEnabled();
   const pinUnlocked = isPinSessionUnlocked();
   const isPinUnlockRoute = location.pathname === '/pin/unlock';

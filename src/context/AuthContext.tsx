@@ -16,7 +16,7 @@ import { useTheme } from './ThemeContext';
 import { createAuthRequestGuard } from '../utils/authRequestGuard';
 import { adminAccessService } from '../services/adminAccessService';
 
-type AuthStatus = 'booting' | 'authenticated' | 'unauthenticated';
+export type AuthStatus = 'booting' | 'unavailable' | 'authenticated' | 'unauthenticated';
 
 interface AuthContextType {
   user: User | null;
@@ -179,44 +179,26 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
     const init = async () => {
       const isCurrent = requestGuard.begin();
-      const sessionResult = await withTimeout(getSessionCached(), 12000).catch(() => null);
+      let sessionResult = await withTimeout(getSessionCached(), 12000).catch(() => null);
       if (!isMounted || !isCurrent()) return;
       if (!sessionResult) {
-        console.warn('[AuthContext] getSession timeout, retrying direct session fetch');
-        try {
-          const directSession = await withTimeout(supabaseClient.auth.getSession(), 5000);
-          if (!isMounted || !isCurrent()) return;
-          const directUser = directSession?.data?.session?.user ?? null;
-          resetSyncIfUserChanged(directUser?.id ?? null);
-          if (directUser) {
-            const built = await withTimeout(buildUser(directUser), 8000);
-            if (!isMounted || !isCurrent()) return;
-            if (built) {
-              setUser(built.user);
-              setProfile(built.profile);
-              setAuthStatus('authenticated');
-              activityService.updateActivity(directUser.id);
-            } else {
-              clearSessionState();
-            }
-          } else {
-            clearSessionState();
-          }
-        } catch {
-          if (!isMounted || !isCurrent()) return;
-          clearSessionState();
-        }
+        sessionResult = await withTimeout(supabaseClient.auth.getSession(), 5000).catch(() => null);
+        if (!isMounted || !isCurrent()) return;
+      }
+      window.clearTimeout(authInitGuard);
+      if (!sessionResult) {
+        // A slow connection cannot tell us whether the stored session is gone.
+        setAuthStatus('unavailable');
         return;
       }
       const { data, error } = sessionResult;
-      if (!isMounted || !isCurrent()) return;
-
       if (error) {
-        if (isInvalidRefreshTokenError(error)) {
-          resetInvalidSessionSafely(supabaseClient);
-          return;
+        if (isInvalidRefreshTokenError(error) || error.name === 'AuthSessionMissingError') {
+          clearSessionState();
+        } else {
+          setAuthStatus('unavailable');
         }
-        console.warn('[AuthContext] getSession error:', error);
+        return;
       }
 
       const currentSession = data?.session ?? null;
@@ -309,13 +291,16 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
     const authInitGuard = window.setTimeout(() => {
       if (!isMounted) return;
-      setAuthStatus((prev) => (prev === 'booting' ? 'unauthenticated' : prev));
+      setAuthStatus((prev) => (prev === 'booting' ? 'unavailable' : prev));
     }, 20000);
 
     void init();
 
-    const { data: authListener } = supabaseClient.auth.onAuthStateChange((_event, newSession) => {
+    const { data: authListener } = supabaseClient.auth.onAuthStateChange((event, newSession) => {
       if (!isMounted) return;
+      // Supabase emits INITIAL_SESSION with null for an errored read too.
+      // Let the explicit startup read distinguish an error from a true logout.
+      if (!newSession?.user && event !== 'SIGNED_OUT') return;
       window.clearTimeout(authInitGuard);
       invalidateSessionCache();
       const isCurrent = requestGuard.begin();
