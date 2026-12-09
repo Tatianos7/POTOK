@@ -1,0 +1,257 @@
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
+import { installGoalWeightFixture } from '../android/goal-weight-fixture.mjs';
+
+// Build: VITE_SUPABASE_URL=https://potok-workout-fixture.supabase.co VITE_SUPABASE_ANON_KEY=fixture-public-key npm run build
+// Serve: npm run preview -- --host 127.0.0.1 --port 4217
+// Run with Playwright Chromium installed. All backend requests stay in the fixture.
+const app = new URL(process.env.POTOK_QA_URL || 'http://127.0.0.1:4217/POTOK/');
+assert.ok(['localhost', '127.0.0.1'].includes(app.hostname));
+const host = 'potok-workout-fixture.supabase.co';
+const browserArgs = process.env.POTOK_CHROMIUM_MODULE
+  ? await import(process.env.POTOK_CHROMIUM_MODULE).then(async ({ default: c }) => ({
+      executablePath: await c.executablePath(), args: c.args,
+    }))
+  : {};
+const browser = await chromium.launch({ ...browserArgs, headless: true });
+const context = await browser.newContext({
+  viewport: { width: 360, height: 800 }, isMobile: true, timezoneId: 'UTC', serviceWorkers: 'block',
+});
+const userId = '0bdf0804-0bdf-4080-a0bf-08040bdf0804';
+const today = '2026-12-09';
+const tomorrow = '2026-12-10';
+const repeatDate = '2026-12-11';
+const category = { id: 'f17c7849-d83f-45c4-96fb-a5b69133c608', name: 'Грудь', order: 1 };
+const muscle = { id: '0dacc816-d5e8-4547-a6ac-43960051be8e', name: 'Грудные мышцы', slug: 'chest', key: 'chest' };
+const exercise = {
+  id: 'f4700449-7029-4eba-97d9-33430e0640d6',
+  name: 'Жим проверочный', category_id: category.id, category, exercise_muscles: [{ muscle }],
+};
+const days = new Map(), entries = [], writes = [];
+let next = 500, mode = '', slowDayStarted, slowDayFinished;
+const uuid = () => `d3a40000-35ae-4aeb-a821-${String(++next).padStart(12, '0')}`;
+const createDay = (date) => {
+  if (!days.has(date)) days.set(date, { id: uuid(), date, user_id: userId });
+  return days.get(date);
+};
+const addRow = (date, weight) => entries.push({
+  id: uuid(), workout_day_id: createDay(date).id, exercise_id: exercise.id,
+  metric_type: 'weight', sets: 3, reps: 12, weight, display_amount: weight, display_unit: 'кг',
+  updated_at: `${today}T12:00:00Z`,
+});
+const getRows = (date) => entries.filter((row) => row.workout_day_id === days.get(date)?.id);
+const hydrate = (row) => ({
+  ...row, workout_day: [...days.values()].find((day) => day.id === row.workout_day_id), exercise,
+});
+const fail = () => ({ status: 503, body: { message: 'Test network failure' } });
+await context.route('**/*', (route) =>
+  new URL(route.request().url()).origin === app.origin ? route.continue() : route.abort());
+await context.exposeFunction('__workoutBackend', async ({ url, method, data, single, prefer }) => {
+  const { pathname, searchParams } = new URL(url);
+  const table = pathname.split('/').at(-1);
+  const match = (row, key) => searchParams.getAll(key).every((filter) => {
+    if (filter.startsWith('gte.')) return row[key] >= filter.slice(4);
+    if (filter.startsWith('lte.')) return row[key] <= filter.slice(4);
+    if (filter.startsWith('eq.')) return row[key] === filter.slice(3);
+    if (filter.startsWith('in.')) return filter.slice(4, -1).split(',').includes(row[key]);
+    if (filter === 'is.null') return row[key] == null;
+    return true;
+  });
+  let rows = [];
+  if (method !== 'GET') writes.push({ table, method, data, query: String(searchParams), prefer });
+  if (table === 'exercise_categories') rows = [category];
+  if (table === 'muscles') rows = [muscle];
+  if (table === 'exercises_full_view') rows = [{
+    id: exercise.id, exercise_id: exercise.id, exercise_name: exercise.name, category: category.name,
+    muscle_name: muscle.name, muscles: [muscle],
+  }];
+  if (table === 'exercises') rows = searchParams.has('id') ? [exercise] : [];
+  if (table === 'workout_days') {
+    if (mode === 'read-fail' && method === 'GET') return fail();
+    if (mode === 'day-write-fail' && method === 'POST') return fail();
+    rows = method === 'POST' ? [createDay(data.date)] : [...days.values()].filter((row) => match(row, 'date'));
+  }
+  if (table === 'workout_entries') {
+    if (method === 'POST') {
+      rows = data.flatMap((candidate) => {
+        const existing = entries.find((entry) => entry.workout_day_id === candidate.workout_day_id &&
+          entry.idempotency_key === candidate.idempotency_key && searchParams.has('on_conflict'));
+        if (existing && prefer.includes('ignore-duplicates')) return [];
+        if (existing) { Object.assign(existing, candidate); return [hydrate(existing)]; }
+        const row = { ...candidate, id: uuid(), updated_at: `${today}T12:00:00Z` };
+        entries.push(row);
+        return [hydrate(row)];
+      });
+      if (mode === 'lost-reply') return fail();
+    } else {
+      rows = entries.filter((row) => ['workout_day_id', 'id', 'idempotency_key', 'deleted_at', 'updated_at']
+        .every((key) => match(row, key)));
+      if (method === 'PATCH') {
+        rows.forEach((row) => Object.assign(row, data, { updated_at: `${today}T12:00:02Z` }));
+      }
+      rows = rows.map(hydrate);
+      if (mode === 'date-race' && method === 'GET' &&
+          searchParams.get('workout_day_id') === `eq.${days.get(today).id}`) {
+        slowDayStarted();
+        await new Promise((release) => { slowDayFinished = release; });
+      }
+    }
+  }
+  return { status: 200, body: single ? rows[0] ?? null : rows };
+});
+
+await context.addInitScript((date) => {
+  const fixed = new Date(date).getTime();
+  Date = new Proxy(Date, {
+    construct(target, args) { return Reflect.construct(target, args.length ? args : [fixed]); },
+    apply(target) { return new target(fixed).toString(); },
+    get(target, property) { return property === 'now' ? () => fixed : target[property]; },
+  });
+}, `${today}T12:00:00Z`);
+await context.addInitScript(`(${installGoalWeightFixture.toString()})(${JSON.stringify(host)},${JSON.stringify(userId)});
+(${((host) => {
+  const boundFetch = window.fetch.bind(window);
+  window.fetch = async (input, init) => {
+    const request = new Request(input, init);
+    const url = new URL(request.url);
+    if (url.host !== host || !url.pathname.startsWith('/rest/v1/')) return boundFetch(input, init);
+    const raw = ['GET', 'DELETE', 'HEAD'].includes(request.method) ? null : await request.text();
+    const result = await window.__workoutBackend({
+      url: request.url, method: request.method, data: raw ? JSON.parse(raw) : null,
+      single: request.headers.get('accept')?.includes('vnd.pgrst.object') ?? false,
+      prefer: request.headers.get('prefer') ?? '',
+    });
+    return new Response(JSON.stringify(result.body), { status: result.status, headers: { 'content-type': 'application/json' } });
+  };
+}).toString()})(${JSON.stringify(host)});`);
+const page = await context.newPage();
+page.setDefaultTimeout(10_000);
+page.on('dialog', (dialog) => void dialog.accept());
+const go = (route) => page.goto(new URL(route, app).href);
+const text = (value) => page.getByText(value, { exact: false }).first();
+const visible = (value) => text(value).waitFor({ state: 'visible' });
+const button = (name) => page.getByRole('button', { name, exact: typeof name === 'string' });
+const weight = () => page.locator('input[inputmode=decimal]:visible').first();
+const sets = () => page.locator('input[inputmode=numeric]:visible').first();
+async function openEditor() {
+  await button('ДОБАВИТЬ').click();
+  await button('ГРУДЬ').click();
+  await button('Выбрать Жим проверочный').click();
+  await button(/далее/i).click();
+}
+try {
+  addRow(today, 20);
+  addRow(tomorrow, 91);
+  mode = 'date-race';
+  const slowRequest = new Promise((resolve) => { slowDayStarted = resolve; });
+  await go('workouts');
+  await Promise.race([slowRequest, new Promise((_, reject) => {
+    const timer = setTimeout(() => reject(new Error('Day request did not start')), 10_000);
+    timer.unref();
+  })]);
+  await button(/^10 /).click();
+  await visible('91 кг');
+  slowDayFinished();
+  await page.waitForLoadState('networkidle');
+  assert.match(await page.locator('main').innerText(), /10 декабря[\s\S]*91 кг/);
+  assert.equal(await text('20 кг').count(), 0);
+  mode = '';
+  console.log('PASS slow previous date cannot replace the active day');
+
+  await go('workouts');
+  await openEditor();
+  await sets().fill('7');
+  await weight().fill('53,5');
+  await page.reload();
+  await button(/^10 /).click();
+  await visible('91 кг');
+  assert.equal(await button('ПРОДОЛЖИТЬ').count(), 0);
+  await button(/^9 /).click();
+  await button('ПРОДОЛЖИТЬ').click();
+  await weight().waitFor();
+  assert.equal(await sets().inputValue(), '7');
+  assert.match(await weight().inputValue(), /^53[,.]5$/);
+  console.log('PASS unsubmitted sets and decimal weight survive reload');
+
+  mode = 'day-write-fail';
+  await button('СОХРАНИТЬ').click();
+  await visible('Сохранение не подтверждено');
+  assert.equal(getRows(today).length, 1);
+  await page.reload();
+  await button('ПРОДОЛЖИТЬ').click();
+  assert.match(await weight().inputValue(), /^53[,.]5$/);
+  mode = 'lost-reply';
+  await button('ПОВТОРИТЬ СОХРАНЕНИЕ').click();
+  await visible('Сохранение не подтверждено');
+  assert.equal(getRows(today).length, 2);
+  const confirmed = getRows(today).find((row) => row.weight === 53.5);
+  assert.equal(confirmed.sets, 7);
+  // A replay must not overwrite edits made after the write was accepted.
+  confirmed.weight = confirmed.display_amount = 57.5;
+  mode = '';
+  await page.reload();
+  await button('ПРОДОЛЖИТЬ').click();
+  await button('ПОВТОРИТЬ СОХРАНЕНИЕ').click();
+  await visible('57.5 кг');
+  assert.equal(getRows(today).length, 2);
+  await button('ПРОДОЛЖИТЬ').waitFor({ state: 'hidden' });
+  console.log('PASS failed write and lost reply keep the draft; safe replay does not duplicate or overwrite');
+
+  await button('История тренировок').click();
+  await visible('57.5');
+  await button('Повторить тренировку').click();
+  await page.locator('input[type=date]').fill(repeatDate);
+  mode = 'lost-reply';
+  await button('Повторить').last().click();
+  await visible('Повтор не подтверждён');
+  assert.equal(getRows(repeatDate).length, 2);
+  // The pending repeat must still use the original selection, even if the source changed.
+  addRow(today, 88);
+  await page.reload();
+  await button(/подтвердить повтор/i).click();
+  assert.equal(await page.locator('input[type=date]').inputValue(), repeatDate);
+  mode = '';
+  await button('Проверить и повторить').click();
+  await page.waitForURL(/workouts(?!\/history)/);
+  await visible('57.5 кг');
+  assert.equal(getRows(repeatDate).length, 2);
+  assert.deepEqual(getRows(repeatDate).map((row) => row.weight), [20, 57.5]);
+  console.log('PASS repeat after reload preserves source snapshot and does not duplicate');
+
+  await button(/^9 /).click();
+  await visible('88 кг');
+  await button('⋮').last().click();
+  await button('РЕДАКТИРОВАТЬ').click();
+  await page.waitForFunction(() => document.querySelector('input[inputmode=decimal]')?.value === '88');
+  await weight().fill('67.5');
+  assert.equal(await weight().inputValue(), '67.5');
+  const current = getRows(today).at(-1);
+  current.updated_at = `${today}T12:00:01Z`;
+  const conflicted = page.waitForEvent('dialog');
+  await button('Сохранить').click();
+  assert.match((await conflicted).message(), /Запись уже изменена или удалена/);
+  const patch = writes.findLast((write) => write.table === 'workout_entries' && write.method === 'PATCH');
+  assert.match(patch.query, /updated_at=eq/);
+  assert.equal(current.weight, 88);
+  console.log('PASS an edit cannot overwrite a newer server version');
+
+  mode = 'read-fail';
+  await go('workouts/history');
+  await visible('Не удалось загрузить тренировку за выбранный день');
+  assert.equal(await text('Для этого дня тренировка не найдена').count(), 0);
+  mode = '';
+  await button('Загрузить снова').click();
+  await visible('57.5');
+  mode = 'read-fail';
+  await go('progress/workouts');
+  await visible('Не удалось загрузить тренировки за выбранный период');
+  assert.equal(await text('За выбранный период пока нет данных').count(), 0);
+  await button(/прогресс по упражнениям/i).click();
+  await visible('Не удалось загрузить прогресс упражнений');
+  console.log('PASS failed reads are explained instead of showing an empty history or progress');
+} catch (error) {
+  console.error((await page.locator('body').innerText()).slice(-4000));
+  throw error;
+} finally {
+  await browser.close();
+}

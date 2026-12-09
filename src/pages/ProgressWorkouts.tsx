@@ -311,6 +311,7 @@ const ProgressWorkouts: FC = () => {
   const [isExerciseProgressLoading, setIsExerciseProgressLoading] = useState(false);
   const [exerciseProgressErrorMessage, setExerciseProgressErrorMessage] = useState<string | null>(null);
   const [summary, setSummary] = useState<WorkoutProgressSummary | null>(null);
+  const [summaryLoadError, setSummaryLoadError] = useState(false);
   const [isSummaryLoading, setIsSummaryLoading] = useState(false);
   const [isExerciseListOpen, setIsExerciseListOpen] = useState(false);
   const [workoutSyncVersion, setWorkoutSyncVersion] = useState(0);
@@ -356,7 +357,8 @@ const ProgressWorkouts: FC = () => {
       };
 
   useEffect(() => {
-    const handleWorkoutsSynced = () => {
+    const handleWorkoutsSynced = (event: Event) => {
+      if ((event as CustomEvent).detail?.userId !== user?.id) return;
       progressObservationsCache = null;
       setObservations([]);
       setWorkoutSyncVersion((version) => version + 1);
@@ -366,7 +368,7 @@ const ProgressWorkouts: FC = () => {
     return () => {
       window.removeEventListener('workouts-synced', handleWorkoutsSynced as EventListener);
     };
-  }, []);
+  }, [user?.id]);
 
   useEffect(() => {
     if (!user?.id) return;
@@ -438,6 +440,8 @@ const ProgressWorkouts: FC = () => {
 
     let isMounted = true;
     setIsSummaryLoading(true);
+    setSummaryLoadError(false);
+    setSummary(null);
 
     workoutProgressService
       .getWorkoutProgressSummary({
@@ -453,7 +457,7 @@ const ProgressWorkouts: FC = () => {
       .catch((error: any) => {
         if (!isMounted) return;
         console.error('[ProgressWorkouts] summary failed', error);
-        setSummary(null);
+        setSummaryLoadError(true);
       })
       .finally(() => {
         if (isMounted) {
@@ -527,6 +531,9 @@ const ProgressWorkouts: FC = () => {
               {exerciseProgressErrorMessage ? (
                 <div className="bg-white px-1 py-6 text-sm text-red-700">
                   {exerciseProgressErrorMessage}
+                  <button type="button" className="ml-2 underline" onClick={() => setWorkoutSyncVersion((version) => version + 1)}>
+                    Загрузить снова
+                  </button>
                 </div>
               ) : isExerciseProgressLoading ? (
                 <div className="bg-white px-1 py-6 text-sm text-gray-500">
@@ -555,6 +562,13 @@ const ProgressWorkouts: FC = () => {
           </div>
           {isSummaryLoading ? (
             <div className="mt-3 text-sm text-gray-500">Обновляем мышечную карту...</div>
+          ) : summaryLoadError ? (
+            <div role="alert" className="mt-3 text-sm text-red-700">
+              Не удалось загрузить тренировки за выбранный период.
+              <button type="button" className="ml-2 underline" onClick={() => setWorkoutSyncVersion((version) => version + 1)}>
+                Загрузить снова
+              </button>
+            </div>
           ) : (summary?.totalWorkouts ?? 0) > 0 &&
             (loadedMuscles.primaryMuscles.length > 0 || loadedMuscles.secondaryMuscles.length > 0) ? (
             <div className="mt-3 space-y-3">
@@ -574,7 +588,7 @@ const ProgressWorkouts: FC = () => {
           )}
         </section>
 
-        <section className={`rounded-xl border border-gray-200 border-l-4 bg-white p-4 ${recommendationStyle.accent}`}>
+        {summary && !isSummaryLoading && <section className={`rounded-xl border border-gray-200 border-l-4 bg-white p-4 ${recommendationStyle.accent}`}>
           <div className="flex items-start gap-2.5">
             <div className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${recommendationStyle.icon}`}>
               <Target className="h-4 w-4" />
@@ -584,7 +598,7 @@ const ProgressWorkouts: FC = () => {
               <p className="mt-0.5 text-sm leading-5 text-stone-600">{workoutRecommendation.body}</p>
             </div>
           </div>
-        </section>
+        </section>}
       </main>
     </ScreenContainer>
   );

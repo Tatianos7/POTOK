@@ -32,6 +32,10 @@ interface SelectedExercisesEditorProps {
   onClose: () => void;
   exercises: Exercise[];
   initialSelectedExercises?: SelectedExercise[];
+  onDraftChange?: (exercises: SelectedExercise[]) => void;
+  onDiscard?: () => void;
+  saveMessage?: string | null;
+  isRetrying?: boolean;
   onSave: (exercises: SelectedExercise[]) => void;
   onAddExercise?: () => void;
   isSaving?: boolean;
@@ -685,12 +689,13 @@ const buildInitialEditedExercises = (
   initialSelectedExercises?: SelectedExercise[],
 ): SelectedExercise[] => {
   if (initialSelectedExercises && initialSelectedExercises.length > 0) {
-    return initialSelectedExercises.map((item) => ({
+    const initialIds = new Set(initialSelectedExercises.map((item) => item.exercise.id));
+    return [...initialSelectedExercises.map((item) => ({
       ...item,
       metricType: normalizeWorkoutMetricType(item.metricType),
       metricUnit: normalizeWorkoutMetricUnit(normalizeWorkoutMetricType(item.metricType), item.metricUnit),
       weight: normalizeWorkoutMetricValue(normalizeWorkoutMetricType(item.metricType), item.weight),
-    }));
+    })), ...exercises.filter((exercise) => !initialIds.has(exercise.id)).map(createDefaultSelectedExercise)];
   }
 
   if (exercises.length > 0) {
@@ -706,6 +711,10 @@ const SelectedExercisesEditor = ({
   exercises,
   initialSelectedExercises,
   onSave,
+  onDraftChange,
+  onDiscard,
+  saveMessage,
+  isRetrying = false,
   onAddExercise,
   isSaving = false,
   title = 'ВЫБРАННЫЕ УПРАЖНЕНИЯ',
@@ -742,9 +751,9 @@ const SelectedExercisesEditor = ({
     if (!isOpen) return;
 
     if (!isInitializedRef.current && initialSelectedExercises && initialSelectedExercises.length > 0) {
-      setEditedExercises(buildInitialEditedExercises([], initialSelectedExercises));
+      setEditedExercises(buildInitialEditedExercises(exercises, initialSelectedExercises));
       isInitializedRef.current = true;
-      previousExercisesRef.current = initialSelectedExercises.map((item) => item.exercise);
+      previousExercisesRef.current = exercises.length ? exercises : initialSelectedExercises.map((item) => item.exercise);
     } else if (!isInitializedRef.current && exercises.length > 0) {
       setEditedExercises(buildInitialEditedExercises(exercises));
       isInitializedRef.current = true;
@@ -760,6 +769,10 @@ const SelectedExercisesEditor = ({
       }
     }
   }, [exercises, initialSelectedExercises, isOpen]);
+
+  useEffect(() => {
+    if (isOpen && editedExercises.length > 0) onDraftChange?.(editedExercises);
+  }, [isOpen, editedExercises, onDraftChange]);
 
   const handleIntegerDraftChange = useCallback((
     index: number,
@@ -835,6 +848,7 @@ const SelectedExercisesEditor = ({
             </h2>
             <button
               onClick={onClose}
+              disabled={isSaving}
               className="absolute right-2 min-[376px]:right-3 sm:right-4 p-1 min-[376px]:p-1.5 sm:p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors flex-shrink-0"
               aria-label="Закрыть"
             >
@@ -842,7 +856,7 @@ const SelectedExercisesEditor = ({
             </button>
           </div>
 
-          <div className="flex-1 min-h-0 overflow-hidden px-2 min-[376px]:px-3 sm:px-4 py-2 min-[376px]:py-3 sm:py-4">
+          <fieldset disabled={isSaving || isRetrying} className="min-w-0 flex-1 min-h-0 overflow-hidden px-2 min-[376px]:px-3 sm:px-4 py-2 min-[376px]:py-3 sm:py-4">
             {editedExercises.length === 0 ? (
               <div className="flex h-full min-h-[12rem] items-center justify-center py-8 sm:py-12 text-center">
                 <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400">
@@ -883,14 +897,19 @@ const SelectedExercisesEditor = ({
                 </div>
               </div>
             )}
-          </div>
+          </fieldset>
 
           <div className="px-2 min-[376px]:px-3 sm:px-4 py-2.5 min-[376px]:py-3 sm:py-4 border-t border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 flex flex-col gap-2 min-[376px]:gap-2.5 sm:gap-3 flex-shrink-0">
-            {validationError ? (
+            {(validationError || saveMessage) ? (
               <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-300">
-                {validationError}
+                {validationError || saveMessage}
               </p>
             ) : null}
+            {onDiscard && !isSaving && (
+              <button type="button" onClick={onDiscard} className="text-xs text-gray-600 dark:text-gray-300">
+                Удалить черновик
+              </button>
+            )}
             {onAddExercise && (
               <button
                 onClick={onAddExercise}
@@ -904,7 +923,7 @@ const SelectedExercisesEditor = ({
               disabled={editedExercises.length === 0 || isSaving}
               className="w-full py-2.5 min-[376px]:py-3 sm:py-3 px-3 min-[376px]:px-4 rounded-lg sm:rounded-xl font-semibold text-[11px] min-[376px]:text-xs sm:text-sm uppercase bg-gray-900 dark:bg-white text-white dark:text-gray-900 hover:bg-gray-800 dark:hover:bg-gray-100 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {isSaving ? 'СОХРАНЕНИЕ...' : 'СОХРАНИТЬ'}
+              {isSaving ? 'СОХРАНЕНИЕ...' : isRetrying ? 'ПОВТОРИТЬ СОХРАНЕНИЕ' : 'СОХРАНИТЬ'}
             </button>
           </div>
         </div>

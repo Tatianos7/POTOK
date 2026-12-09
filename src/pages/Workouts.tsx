@@ -15,7 +15,7 @@ import WorkoutEntryInlineNote from '../components/WorkoutEntryInlineNote';
 import WorkoutExerciseCardSheet from '../components/WorkoutExerciseCardSheet';
 import MuscleMap from '../components/muscle-map/MuscleMap';
 import { exerciseService } from '../services/exerciseService';
-import { workoutService } from '../services/workoutService';
+import { WorkoutArchivedExerciseError, workoutService } from '../services/workoutService';
 import { workoutEntryNotesService } from '../services/workoutEntryNotesService';
 import { workoutDayNotesService } from '../services/workoutDayNotesService';
 import { uiRuntimeAdapter, type RuntimeStatus } from '../services/uiRuntimeAdapter';
@@ -54,6 +54,10 @@ import {
   toggleWorkoutEntryNoteExpanded,
 } from '../utils/workoutEntryNotesUi';
 import { submitModalAction } from '../utils/asyncModalSubmit';
+import {
+  clearWorkoutPendingAction, createWorkoutOperationId, readWorkoutAddDraft, workoutDraftKey, writeWorkoutPendingAction,
+  type WorkoutAddDraft,
+} from '../utils/workoutPendingAction';
 import {
   formatWorkoutMetricValue,
   getWorkoutMetricUnit,
@@ -124,28 +128,52 @@ const CUSTOM_EXERCISES_CATEGORY: ExerciseCategory = {
   order: 999,
 };
 
-const createWorkoutAddOperationId = () =>
-  `ui-add-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-
 type CustomExerciseView = 'active' | 'archived';
+
+function getTodayDate() {
+  const today = new Date();
+  const year = today.getFullYear();
+  const month = String(today.getMonth() + 1).padStart(2, '0');
+  const day = String(today.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
 
 const Workouts = () => {
   const location = useLocation();
-  const navigate = useNavigate();
   const { user } = useAuth();
-  
-  // Получаем сегодняшнюю дату в формате YYYY-MM-DD
-  const getTodayDate = () => {
-    const today = new Date();
-    const year = today.getFullYear();
-    const month = String(today.getMonth() + 1).padStart(2, '0');
-    const day = String(today.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
-  };
-
   const [selectedDate, setSelectedDate] = useState(() =>
     resolveDiarySelectedDateFromState(location.state, getTodayDate()),
   );
+  useEffect(() => {
+    setSelectedDate(resolveDiarySelectedDateFromState(location.state, getTodayDate()));
+  }, [location.state]);
+
+  return <WorkoutDayScreen key={JSON.stringify([user?.id, selectedDate])}
+    selectedDate={selectedDate} setSelectedDate={setSelectedDate} />;
+};
+
+const WorkoutDayScreen = ({ selectedDate, setSelectedDate }: {
+  selectedDate: string;
+  setSelectedDate: (date: string) => void;
+}) => {
+  const navigate = useNavigate();
+  const { user } = useAuth();
+  const draftKey = user?.id ? workoutDraftKey(user.id, selectedDate) : null;
+  const [draft, setDraft] = useState<WorkoutAddDraft | null>(() => draftKey ? readWorkoutAddDraft(draftKey) : null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [draftWarning, setDraftWarning] = useState<string | null>(null);
+  const addLock = useRef(false);
+  const entriesRequest = useRef(0);
+  const noteRequest = useRef(0);
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      entriesRequest.current++;
+      noteRequest.current++;
+    };
+  }, []);
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
   const [isExerciseCategorySheetOpen, setIsExerciseCategorySheetOpen] = useState(false);
   const [isExerciseListSheetOpen, setIsExerciseListSheetOpen] = useState(false);
@@ -157,7 +185,6 @@ const Workouts = () => {
   const [exercises, setExercises] = useState<Exercise[]>([]);
   const [customExerciseView, setCustomExerciseView] = useState<CustomExerciseView>('active');
   const [selectedExercises, setSelectedExercises] = useState<Exercise[]>([]);
-  const [addOperationId, setAddOperationId] = useState<string | null>(null);
   const [workoutEntries, setWorkoutEntries] = useState<WorkoutEntry[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -302,10 +329,6 @@ const Workouts = () => {
     return base;
   };
 
-  useEffect(() => {
-    setSelectedDate(resolveDiarySelectedDateFromState(location.state, getTodayDate()));
-  }, [location.state]); // синхронизация с навигацией из истории
-
   // Загружаем категории при монтировании. Категории являются shared read-only catalog:
   // клиент не должен создавать их при пустом ответе или RLS ошибке.
   useEffect(() => {
@@ -326,22 +349,16 @@ const Workouts = () => {
   }, []);
 
   const reloadWorkoutEntries = useCallback(async () => {
-    if (!user?.id) return;
+    if (!user?.id || !mounted.current) return;
+    const request = ++entriesRequest.current;
+    const isCurrent = () => request === entriesRequest.current;
     setIsLoading(true);
     setRuntimeStatus('loading');
     setErrorMessage(null);
     setTrustMessage(null);
-    uiRuntimeAdapter.startLoadingTimer('TrainingDiary', {
-      pendingSources: ['workout_entries', 'local_cache'],
-      onTimeout: () => {
-        const decision = classifyTrustDecision('loading_timeout');
-        setRuntimeStatus('error');
-        setErrorMessage('Загрузка тренировки заняла слишком много времени.');
-        setTrustMessage(decision.message);
-      },
-    });
     try {
       const state = await uiRuntimeAdapter.getTrainingDiaryState(user.id, selectedDate);
+      if (!isCurrent()) return;
       setRuntimeStatus(state.status);
       setTrustMessage(state.trust?.message ?? null);
       setWorkoutEntries(state.entries ?? []);
@@ -349,6 +366,7 @@ const Workouts = () => {
         setErrorMessage(state.message || 'Не удалось загрузить тренировку. Проверьте соединение и попробуйте снова.');
       }
     } catch (error) {
+      if (!isCurrent()) return;
       console.error('Ошибка загрузки записей тренировки:', error);
       const decision = classifyTrustDecision(error);
       setRuntimeStatus('error');
@@ -356,17 +374,19 @@ const Workouts = () => {
       setTrustMessage(decision.message);
       setWorkoutEntries([]);
     } finally {
-      uiRuntimeAdapter.clearLoadingTimer('TrainingDiary');
-      setIsLoading(false);
+      if (isCurrent()) setIsLoading(false);
     }
   }, [user?.id, selectedDate]);
 
   const reloadWorkoutDayNote = useCallback(async () => {
-    if (!user?.id) return;
+    if (!user?.id || !mounted.current) return;
+    const request = ++noteRequest.current;
+    const isCurrent = () => request === noteRequest.current;
 
     setIsLoadingWorkoutDayNote(true);
     try {
       const workoutDay = await workoutService.getWorkoutDay(user.id, selectedDate);
+      if (!isCurrent()) return;
       if (!workoutDay?.id) {
         setWorkoutDayNoteDayId(null);
         setWorkoutDayNote(null);
@@ -374,14 +394,16 @@ const Workouts = () => {
       }
 
       const note = await workoutDayNotesService.getNoteByWorkoutDayId(user.id, workoutDay.id);
+      if (!isCurrent()) return;
       setWorkoutDayNoteDayId(workoutDay.id);
       setWorkoutDayNote(note);
     } catch (error) {
+      if (!isCurrent()) return;
       console.error('Ошибка загрузки заметки тренировки:', error);
       setWorkoutDayNoteDayId(null);
       setWorkoutDayNote(null);
     } finally {
-      setIsLoadingWorkoutDayNote(false);
+      if (isCurrent()) setIsLoadingWorkoutDayNote(false);
     }
   }, [user?.id, selectedDate]);
 
@@ -428,20 +450,6 @@ const Workouts = () => {
       isCancelled = true;
     };
   }, [user?.id, workoutEntries]);
-
-  // Обновляем данные при фоновом sync
-  useEffect(() => {
-    const handleWorkoutsSynced = (event: CustomEvent) => {
-      const { date, entries } = event.detail;
-      if (date === selectedDate) {
-        setWorkoutEntries(entries);
-      }
-    };
-    window.addEventListener('workouts-synced', handleWorkoutsSynced as EventListener);
-    return () => {
-      window.removeEventListener('workouts-synced', handleWorkoutsSynced as EventListener);
-    };
-  }, [selectedDate]);
 
   // Закрытие календаря при клике вне его
   useEffect(() => {
@@ -765,12 +773,24 @@ const Workouts = () => {
   };
 
 
+  const updateAddDraft = useCallback((exercises: SelectedExercise[]) => {
+    if (!draftKey || addLock.current) return;
+    const next = { exercises };
+    setDraft(next);
+    setDraftWarning(writeWorkoutPendingAction(draftKey, next) ? null :
+      'Не удалось сохранить черновик в браузере. Не обновляйте страницу.');
+  }, [draftKey]);
+
   const handleAdd = () => {
+    if (draft) {
+      setSelectedExercises(draft.exercises.map((item) => item.exercise));
+      applyFlowLayer('editor');
+      return;
+    }
     setSelectedCategory(null);
     setExercises([]);
     setCustomExerciseView('active');
     setSelectedExercises([]);
-    setAddOperationId(createWorkoutAddOperationId());
     applyFlowLayer('category');
   };
 
@@ -900,7 +920,6 @@ const Workouts = () => {
   };
 
   const handleExercisesSelect = (selected: Exercise[]) => {
-    setAddOperationId((current) => current || createWorkoutAddOperationId());
     // Всегда добавляем новые упражнения к существующим, если они есть
     setSelectedExercises(prev => {
       if (prev.length === 0) {
@@ -914,23 +933,41 @@ const Workouts = () => {
   };
 
   const handleSaveSelectedExercises = async (exercises: SelectedExercise[]) => {
-    if (!user?.id) return;
-
+    if (!user?.id || !draftKey || addLock.current) return;
+    const pending = draft?.operationId ? draft : { exercises, operationId: createWorkoutOperationId() };
+    if (!writeWorkoutPendingAction(draftKey, pending)) {
+      setSaveError('Браузер не может защитить запись при обрыве связи. Освободите место или откройте дневник в обычной вкладке.');
+      return;
+    }
+    addLock.current = true;
     setIsSaving(true);
-    setErrorMessage(null);
+    setSaveError(null);
+    setDraft(pending);
     try {
-      const currentAddOperationId = addOperationId || createWorkoutAddOperationId();
-      if (!addOperationId) {
-        setAddOperationId(currentAddOperationId);
-      }
-      await workoutService.addExercisesToWorkout(user.id, selectedDate, exercises, {
-        operationId: currentAddOperationId,
+      await workoutService.addExercisesToWorkout(user.id, selectedDate, pending.exercises, {
+        operationId: pending.operationId,
       });
-      
-      // Перезагружаем записи тренировки
-      const entries = await workoutService.getWorkoutEntries(user.id, selectedDate);
-      setWorkoutEntries(entries);
+    } catch (error) {
+      console.error('Ошибка сохранения упражнений:', error);
+      setSaveError(error instanceof WorkoutArchivedExerciseError ? error.message :
+        'Сохранение не подтверждено. Запись сохранена как черновик: нажмите «Повторить сохранение».');
+      return;
+    } finally {
+      addLock.current = false;
+      setIsSaving(false);
+    }
 
+    clearWorkoutPendingAction(draftKey, pending.operationId);
+    if (!mounted.current) return;
+    setDraft(null);
+    setDraftWarning(null);
+    setSelectedExercises([]);
+    applyFlowLayer('root');
+    void reloadWorkoutEntries();
+
+    exercises = pending.exercises;
+    // Coach side effects must never turn a confirmed diary write into a failed save.
+    try {
       const totalSets = exercises.reduce((sum, item) => sum + item.sets, 0);
       const totalVolume = exercises.reduce((sum, item) => sum + item.sets * item.reps * item.weight, 0);
       void coachRuntime.handleUserEvent(
@@ -981,16 +1018,8 @@ const Workouts = () => {
         );
       }
       
-      applyFlowLayer('root');
-      setSelectedExercises([]);
-      setAddOperationId(null);
-    } catch (error: any) {
-      console.error('Ошибка сохранения упражнений:', error);
-      const errorMessage = error?.message || 'Ошибка при сохранении упражнений';
-      setErrorMessage(errorMessage);
-      alert(errorMessage);
-    } finally {
-      setIsSaving(false);
+    } catch (error) {
+      console.error('Не удалось обновить сведения о рекорде:', error);
     }
   };
 
@@ -1158,7 +1187,7 @@ const Workouts = () => {
                 <div className="flex items-center justify-center py-12 min-[376px]:py-16 w-full max-w-full">
                   <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-green-500"></div>
                 </div>
-              ) : workoutEntries.length === 0 ? (
+              ) : runtimeStatus === 'error' ? null : workoutEntries.length === 0 ? (
                 <div className="flex items-center justify-center py-12 min-[376px]:py-16 w-full max-w-full">
                   <p className="text-sm min-[376px]:text-base text-gray-500 dark:text-gray-400 text-center break-words overflow-wrap-anywhere">
                     Здесь будет ваша тренировка....
@@ -1260,7 +1289,7 @@ const Workouts = () => {
                   <Plus className="w-5 h-5 min-[376px]:w-6 min-[376px]:h-6" />
                 </div>
                 <span className="text-[10px] min-[376px]:text-xs font-medium uppercase break-words overflow-wrap-anywhere">
-                  ДОБАВИТЬ
+                  {draft ? 'ПРОДОЛЖИТЬ' : 'ДОБАВИТЬ'}
                 </span>
               </button>
             </div>
@@ -1338,15 +1367,23 @@ const Workouts = () => {
       {/* Selected Exercises Editor */}
       <SelectedExercisesEditor
         isOpen={isSelectedExercisesEditorOpen}
-        onClose={() => {
-          applyFlowLayer('root');
-          setSelectedExercises([]);
-          setAddOperationId(null);
-        }}
+        onClose={() => { if (!addLock.current) applyFlowLayer('root'); }}
         exercises={selectedExercises}
+        initialSelectedExercises={draft?.exercises}
+        onDraftChange={draft?.operationId ? undefined : updateAddDraft}
         onSave={handleSaveSelectedExercises}
-        onAddExercise={() => applyFlowLayer('category')}
+        onAddExercise={draft?.operationId ? undefined : () => applyFlowLayer('category')}
+        onDiscard={draft && !draft.operationId ? () => {
+          if (!window.confirm('Удалить несохранённый черновик?')) return;
+          if (draftKey) clearWorkoutPendingAction(draftKey);
+          setDraft(null);
+          setSelectedExercises([]);
+          setDraftWarning(null);
+          applyFlowLayer('root');
+        } : undefined}
         isSaving={isSaving}
+        isRetrying={Boolean(draft?.operationId)}
+        saveMessage={saveError || draftWarning || (draft?.operationId && !isSaving ? 'Сохранение не подтверждено. Повтор не создаст дубль.' : null)}
         title="ВЫБРАННЫЕ УПРАЖНЕНИЯ"
       />
 
