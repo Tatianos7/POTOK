@@ -357,7 +357,7 @@ test('progress entry reads still work with legacy-safe select when metric column
   assert.doesNotMatch(clause, /base_unit/);
   assert.match(clause, /exercise_name_snapshot/);
   assert.match(clause, /primary_muscles_snapshot/);
-  assert.match(clause, /exercise:exercises\(id,name,category_id\)/);
+  assert.match(clause, /exercise:exercises\(\*\)/);
 });
 
 test('workout entry snapshot fields capture canonical exercise name and muscles', () => {

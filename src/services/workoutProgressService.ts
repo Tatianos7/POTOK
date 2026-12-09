@@ -128,7 +128,7 @@ function getFallbackWorkoutMuscles(entry: WorkoutEntry): { primaryMuscles: Muscl
   return { primaryMuscles, secondaryMuscles };
 }
 
-function getSnapshotWorkoutMuscles(entry: WorkoutEntry): { primaryMuscles: MuscleKey[]; secondaryMuscles: MuscleKey[] } | null {
+export function getSnapshotWorkoutMuscles(entry: WorkoutEntry): { primaryMuscles: MuscleKey[]; secondaryMuscles: MuscleKey[] } | null {
   const primaryMuscles = (entry.primary_muscles_snapshot ?? [])
     .map(canonicalizeCoverageMuscleKey)
     .filter((key): key is MuscleKey => Boolean(key));
@@ -302,7 +302,7 @@ export function buildWorkoutProgressSummaryFromEntries(
       exercise_id: entry.exercise_id,
       canonical_exercise_id: entry.canonical_exercise_id,
       name: entry.exercise?.name,
-      category: entry.exercise?.category_id,
+      category: entry.exercise?.category ?? entry.exercise_category_name_snapshot ?? entry.exercise?.category_id,
       exercise: entry.exercise,
     });
 

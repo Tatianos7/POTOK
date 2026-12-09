@@ -54,13 +54,7 @@ export function dedupeExercisesForList(exercises: Exercise[]) {
 }
 
 export function getExerciseMusclesForList(exercise: Exercise) {
-  const content = getExerciseContentForExercise({
-    id: exercise.id,
-    exercise_id: exercise.canonical_exercise_id ?? null,
-    canonical_exercise_id: exercise.canonical_exercise_id ?? null,
-    name: exercise.name,
-    normalized_name: exercise.normalized_name ?? null,
-  });
+  const content = getExerciseContentForExercise(exercise);
 
   const primaryMuscles = content?.primary_muscles
     ?.map((muscleKey) => getMuscleLabel(muscleKey))
@@ -239,7 +233,14 @@ const ExerciseListSheet = ({
 
     try {
       const definition = await exerciseService.getExerciseDefinitionCard(exercise.id);
-      setActiveExerciseDefinition(definition ?? exercise);
+      setActiveExerciseDefinition(definition ? {
+        ...definition,
+        // The catalogue's vetted binding wins over legacy definition rows.
+        catalog_content_id: exercise.catalog_content_id === undefined
+          ? definition.catalog_content_id
+          : exercise.catalog_content_id,
+        category: definition.category ?? exercise.category,
+      } : exercise);
     } catch (error: any) {
       console.error('Ошибка загрузки карточки упражнения:', error);
       setDefinitionError(error?.message || 'Не удалось загрузить карточку упражнения');

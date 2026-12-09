@@ -3,6 +3,9 @@ import { exerciseContentMap } from '../data/exerciseContent';
 import { resolveCanonicalExerciseContentIdByName } from './exerciseContentLookup';
 
 type ExerciseLike = {
+  id?: string | null;
+  is_custom?: boolean | null;
+  catalog_content_id?: string | null;
   exercise_id?: string | null;
   content_id?: string | null;
   canonical_exercise_id?: string | null;
@@ -35,6 +38,10 @@ const canonicalExerciseNameToId = new Map(
 const canonicalExerciseNames = new Set(canonicalExerciseNameToId.keys());
 
 export function getExerciseDedupKey(exercise: ExerciseLike) {
+  // Similar names and shared instruction cards are not proof of identity.
+  if (exercise?.catalog_content_id !== undefined) {
+    return exercise.canonical_exercise_id ?? exercise.id ?? null;
+  }
   const stableContentId = getExerciseStableContentId(exercise);
 
   if (stableContentId && !isLikelyUuid(stableContentId)) {
@@ -54,7 +61,8 @@ export function getExerciseDedupKey(exercise: ExerciseLike) {
 
 function isUserExercise(exercise: ExerciseLike) {
   return Boolean(
-    exercise?.user_id
+    exercise?.is_custom
+      || exercise?.user_id
       || exercise?.created_by_user_id
       || exercise?.source === 'user',
   );

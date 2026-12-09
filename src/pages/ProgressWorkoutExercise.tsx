@@ -77,8 +77,10 @@ const ProgressWorkoutExercise: FC = () => {
       .then(async (entries) => {
         if (cancelled) return;
 
-        const matchingEntries = entries.filter((entry) => getWorkoutExerciseProgressGroupKey(entry) === exerciseGroupKey);
-        const nextMetricRows = buildWorkoutExerciseProgressMetricRows(matchingEntries, exerciseGroupKey);
+        const legacyEntry = entries.find((entry) => entry.exercise_id === exerciseGroupKey);
+        const resolvedGroupKey = legacyEntry ? getWorkoutExerciseProgressGroupKey(legacyEntry) : exerciseGroupKey;
+        const matchingEntries = entries.filter((entry) => getWorkoutExerciseProgressGroupKey(entry) === resolvedGroupKey);
+        const nextMetricRows = buildWorkoutExerciseProgressMetricRows(matchingEntries, resolvedGroupKey);
         const fallbackDatesByWorkoutEntryId = new Map(
           matchingEntries
             .filter((entry): entry is typeof entry & { workout_day: { date: string } } => Boolean(entry.workout_day?.date))

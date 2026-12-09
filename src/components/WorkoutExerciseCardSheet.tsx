@@ -271,19 +271,7 @@ const WorkoutExerciseCardSheet = ({ isOpen, entry, onClose }: WorkoutExerciseCar
     if (isUserCreatedExercise) return undefined;
     if (!renderEntry?.exercise_id && !renderEntry?.exercise?.name?.trim()) return undefined;
 
-    return getExerciseContentForExercise({
-      exercise_id: renderEntry?.exercise_id,
-      canonical_exercise_id: renderEntry?.canonical_exercise_id,
-      exercise: renderEntry?.exercise
-        ? {
-            exercise_id: renderEntry.exercise_id,
-            id: renderEntry.exercise.id,
-            canonical_exercise_id: renderEntry.exercise.canonical_exercise_id,
-            normalized_name: renderEntry.exercise.normalized_name,
-            name: renderEntry.exercise.name,
-          }
-        : null,
-    });
+    return getExerciseContentForExercise(renderEntry);
   }, [
     isUserCreatedExercise,
     renderEntry?.canonical_exercise_id,
