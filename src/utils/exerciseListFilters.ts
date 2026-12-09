@@ -213,9 +213,12 @@ export function dedupeExercisesForList(exercises: Exercise[]): Exercise[] {
     if (!exerciseName) return;
 
     const currentMuscles = exercise.muscles ?? [];
-    const existing = exercisesMap.get(exerciseName);
+    const key = exercise.is_custom || exercise.catalog_content_id !== undefined
+      ? 'id:' + (exercise.is_custom ? exercise.id : exercise.canonical_exercise_id ?? exercise.id)
+      : 'legacy:' + exercise.category_id + ':' + exerciseName;
+    const existing = exercisesMap.get(key);
     if (!existing) {
-      exercisesMap.set(exerciseName, exercise);
+      exercisesMap.set(key, exercise);
       return;
     }
 
@@ -224,7 +227,7 @@ export function dedupeExercisesForList(exercises: Exercise[]): Exercise[] {
     const currentHasMuscles = currentMuscles.length > 0;
 
     if (currentHasMuscles && !existingHasMuscles) {
-      exercisesMap.set(exerciseName, exercise);
+      exercisesMap.set(key, exercise);
       return;
     }
 
@@ -237,7 +240,7 @@ export function dedupeExercisesForList(exercises: Exercise[]): Exercise[] {
       ...currentMuscles.map((muscle) => muscle.name),
     ]).map((name) => ({ id: name, name }));
 
-    exercisesMap.set(exerciseName, {
+    exercisesMap.set(key, {
       ...existing,
       muscles: mergedMuscles,
     });
@@ -245,6 +248,8 @@ export function dedupeExercisesForList(exercises: Exercise[]): Exercise[] {
 
   return Array.from(exercisesMap.values());
 }
+
+const normalizeExerciseSearch = (value: string) => value.normalize('NFC').trim().toLowerCase().replace(/ё/g, 'е');
 
 export function filterExercisesForList(
   exercises: Exercise[],
@@ -256,11 +261,11 @@ export function filterExercisesForList(
   let filtered = dedupeExercisesForList(options.includeArchived ? exercises : exercises.filter(isActiveExerciseForList));
 
   if (searchTerm.trim()) {
-    const term = searchTerm.toLowerCase();
+    const term = normalizeExerciseSearch(searchTerm);
     filtered = filtered.filter(
       (exercise) =>
-        exercise.name.toLowerCase().includes(term) ||
-        exercise.muscles?.some((muscle) => (muscle.name || '').toLowerCase().includes(term)),
+        normalizeExerciseSearch(exercise.name).includes(term) ||
+        exercise.muscles?.some((muscle) => normalizeExerciseSearch(muscle.name || '').includes(term)),
     );
   }
 

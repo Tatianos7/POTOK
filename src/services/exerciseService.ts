@@ -727,83 +727,18 @@ class ExerciseService {
     try {
       const sessionUserId = await this.getSessionUserId(userId);
 
-      const { data: existingExercise, error: existingError } = await supabase
-        .from('exercises')
-        .select('id, is_custom, created_by_user_id')
-        .eq('id', exerciseId)
-        .single();
-
-      if (existingError || !existingExercise) {
-        throw new Error(existingError?.message || 'Упражнение не найдено');
-      }
-
-      if (!canEditCustomExercise(existingExercise, sessionUserId)) {
-        throw new Error('Можно редактировать только свои пользовательские упражнения');
-      }
-
-      const { data: existingLinks, error: existingLinksError } = await supabase
-        .from('exercise_muscles')
-        .select('muscle_id')
-        .eq('exercise_id', exerciseId);
-
-      if (existingLinksError) {
-        throw new Error(existingLinksError.message || 'Не удалось загрузить текущие связи мышц упражнения');
-      }
-
-      const { error: updateError } = await supabase
-        .from('exercises')
-        .update({
-          name: data.name,
-          category_id: data.category_id,
-          description: data.description,
-        })
-        .eq('id', exerciseId)
-        .eq('created_by_user_id', sessionUserId)
-        .eq('is_custom', true);
-
-      if (updateError) {
-        throw new Error(updateError.message || 'Не удалось обновить упражнение');
-      }
-
-      const { error: deleteLinksError } = await supabase
-        .from('exercise_muscles')
-        .delete()
-        .eq('exercise_id', exerciseId);
-
-      if (deleteLinksError) {
-        throw new Error(deleteLinksError.message || 'Не удалось обновить целевые мышцы упражнения');
-      }
-
-      if (data.muscle_ids.length > 0) {
-        const { error: insertLinksError } = await supabase
-          .from('exercise_muscles')
-          .insert(buildExerciseMuscleLinkRows(exerciseId, data.muscle_ids));
-
-        if (insertLinksError) {
-          const previousMuscleIds = (existingLinks || []).map((link: any) => link.muscle_id).filter(Boolean);
-          if (previousMuscleIds.length > 0) {
-            await supabase
-              .from('exercise_muscles')
-              .insert(buildExerciseMuscleLinkRows(exerciseId, previousMuscleIds));
-          }
-          throw new Error('Не удалось обновить целевые мышцы упражнения');
-        }
-      }
-
-      const { data: fullExercise, error: fetchError } = await supabase
-        .from('exercises')
-        .select(`
-          *,
-          category:exercise_categories(*),
-          exercise_muscles(
-            muscle:muscles(*)
-          )
-        `)
-        .eq('id', exerciseId)
-        .single();
-
-      if (fetchError || !fullExercise) {
-        throw new Error(fetchError?.message || 'Не удалось перечитать обновлённое упражнение');
+      const { data: fullExercise, error } = await supabase.rpc('update_workout_custom_exercise_v1', {
+        p_exercise_id: exerciseId,
+        p_name: data.name,
+        p_category_id: data.category_id,
+        p_description: data.description ?? null,
+        p_muscle_ids: data.muscle_ids,
+      });
+      if (error || !fullExercise) {
+        if (error?.code === '42501') throw new Error('Можно редактировать только свои упражнения');
+        if (error?.code === '22023') throw new Error('Проверь название, категорию и выбранные мышцы');
+        if (error?.code === '23505') throw new Error('Упражнение с таким названием уже есть');
+        throw new Error('Не удалось подтвердить сохранение. Попробуй ещё раз');
       }
 
       const updatedExercise = this.mapExerciseFromDirectRow(fullExercise);
