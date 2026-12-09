@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { validateGoalInput, type GoalInputLike } from '../goalValidation';
+import { getGoalTargetRange, validateGoalInput, type GoalInputLike } from '../goalValidation';
 
 const validGoalInput: GoalInputLike = {
   age: '32',
@@ -143,4 +143,37 @@ test('validates the target against the same available ranges as the sliders', ()
 test('explains when no permissible target exists without changing the existing ranges', () => {
   assert.match(validateGoalInput({ ...validGoalInput, weight: '40', targetWeight: '39' }).errors.targetWeight ?? '', /нет целевого веса ниже/);
   assert.match(validateGoalInput({ ...validGoalInput, goal: 'gain', weight: '150', targetWeight: '151' }).errors.targetWeight ?? '', /нет целевого веса выше/);
+});
+
+test('adult BMI floor is rounded up and new goals check the same limit as the slider', () => {
+  const input = { ...validGoalInput, weight: '75', height: '175' };
+  const range = getGoalTargetRange('weight-loss', 75, 175);
+  assert.equal(range?.min, 56.7);
+  assert.equal(range?.max, 74.9);
+  for (const value of ['45', '56.6', '56.69', '56.71', '75']) {
+    assert.equal(validateGoalInput({ ...input, targetWeight: value }).isValid, false, value);
+  }
+  for (const value of ['56.7', '57', '74.9']) {
+    assert.equal(validateGoalInput({ ...input, targetWeight: value }).isValid, true, value);
+  }
+  assert.equal(getGoalTargetRange('weight-loss', 75, 200)?.min, 74);
+  assert.equal(getGoalTargetRange('weight-loss', 75, 120)?.min, 40);
+});
+
+test('weight loss cannot be selected where no lower valid target exists', () => {
+  const input = { ...validGoalInput, height: '175', targetWeight: '56.7' };
+  for (const weight of ['55', '56.65', '56.7']) {
+    assert.match(validateGoalInput({ ...input, weight }).errors.targetWeight ?? '', /Похудение недоступно/);
+  }
+  assert.equal(validateGoalInput({ ...input, weight: '56.8' }).isValid, true);
+  assert.equal(validateGoalInput({ ...input, weight: '55', goal: 'maintain' }).isValid, true);
+});
+
+test('gain still respects its existing limits and may not save a new target below the BMI floor', () => {
+  const input = { ...validGoalInput, goal: 'gain', weight: '48', height: '175' };
+  assert.equal(getGoalTargetRange('gain', 48, 175)?.min, 56.7);
+  assert.equal(validateGoalInput({ ...input, targetWeight: '54' }).isValid, false);
+  assert.equal(validateGoalInput({ ...input, targetWeight: '56.7' }).isValid, true);
+  assert.equal(validateGoalInput({ ...input, targetWeight: '78.1' }).isValid, false);
+  assert.match(validateGoalInput({ ...input, height: '250', targetWeight: '78' }).errors.targetWeight ?? '', /выше доступного диапазона/);
 });

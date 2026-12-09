@@ -77,16 +77,6 @@ test('calculateMacros keeps protein and fat unchanged when carbs are clamped', (
   assert.equal(lowCalories.carbs, 0);
 });
 
-test('create and edit goal flows can use the same macro helper result', () => {
-  const weight = 82;
-  const calories = 2400;
-
-  const createFlowMacros = calculateMacros(weight, calories);
-  const editFlowMacros = calculateMacros(weight, calories);
-
-  assert.deepEqual(editFlowMacros, createFlowMacros);
-});
-
 test('maintain goal returns no timeline duration', () => {
   const timeline = calculateGoalTimeline({
     goal: 'maintain',
