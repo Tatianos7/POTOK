@@ -23,12 +23,18 @@ function createSelectClientMock(options: {
       assert.equal(table, 'workout_day_notes');
       return {
         select(_fields: string) {
+          const filters: Record<string, string> = {};
           return {
-            eq(_field: string, _value: string) {
+            eq(field: string, value: string) {
+              filters[field] = value;
               return this;
             },
-            limit(_count: number) {
-              return Promise.resolve({ data: rows, error });
+            maybeSingle() {
+              assert.deepEqual(filters, {
+                user_id: '11111111-1111-4111-8111-111111111111',
+                workout_day_id: '22222222-2222-4222-8222-222222222222',
+              });
+              return Promise.resolve({ data: rows[0] ?? null, error });
             },
           };
         },
@@ -143,5 +149,35 @@ test('no-note read path is safe and does not surface false errors', async () => 
   } finally {
     console.error = originalConsoleError;
     service.getSupabaseClient = originalGetSupabaseClient;
+  }
+});
+
+
+test('workout day note load error does not look like an empty note', async () => {
+  const service = workoutDayNotesService as any;
+  const original = service.getSupabaseClient;
+  const failure = { code: '503', message: 'Unavailable' };
+  service.getSupabaseClient = () => createSelectClientMock({ error: failure });
+  try {
+    await assert.rejects(() => workoutDayNotesService.getNoteByWorkoutDayId(
+      '11111111-1111-4111-8111-111111111111',
+      '22222222-2222-4222-8222-222222222222',
+    ), (error) => error === failure);
+  } finally {
+    service.getSupabaseClient = original;
+  }
+});
+
+test('scoped workout day note read refuses a different account', async () => {
+  const service = workoutDayNotesService as any;
+  const original = service.getSupabaseClient;
+  service.getSupabaseClient = () => createSelectClientMock({});
+  try {
+    await assert.rejects(() => workoutDayNotesService.getNoteByWorkoutDayId(
+      '33333333-3333-4333-8333-333333333333',
+      '22222222-2222-4222-8222-222222222222',
+    ), /Аккаунт изменился/);
+  } finally {
+    service.getSupabaseClient = original;
   }
 });

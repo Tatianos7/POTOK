@@ -223,6 +223,7 @@ const WorkoutDayScreen = ({ selectedDate, setSelectedDate }: {
   const [workoutDayNote, setWorkoutDayNote] = useState<string | null>(null);
   const [workoutDayNoteDayId, setWorkoutDayNoteDayId] = useState<string | null>(null);
   const [isLoadingWorkoutDayNote, setIsLoadingWorkoutDayNote] = useState(false);
+  const [workoutDayNoteLoadError, setWorkoutDayNoteLoadError] = useState(false);
   const [isDeletingWorkoutDayNote, setIsDeletingWorkoutDayNote] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [runtimeStatus, setRuntimeStatus] = useState<RuntimeStatus>('loading');
@@ -402,6 +403,7 @@ const WorkoutDayScreen = ({ selectedDate, setSelectedDate }: {
     const isCurrent = () => request === noteRequest.current;
 
     setIsLoadingWorkoutDayNote(true);
+    setWorkoutDayNoteLoadError(false);
     try {
       const workoutDay = await workoutService.getWorkoutDay(user.id, selectedDate);
       if (!isCurrent()) return;
@@ -417,9 +419,8 @@ const WorkoutDayScreen = ({ selectedDate, setSelectedDate }: {
       setWorkoutDayNote(note);
     } catch (error) {
       if (!isCurrent()) return;
-      console.error('Ошибка загрузки заметки тренировки:', error);
-      setWorkoutDayNoteDayId(null);
-      setWorkoutDayNote(null);
+      console.error('Ошибка загрузки заметки дня:', error);
+      setWorkoutDayNoteLoadError(true);
     } finally {
       if (isCurrent()) setIsLoadingWorkoutDayNote(false);
     }
@@ -629,17 +630,15 @@ const WorkoutDayScreen = ({ selectedDate, setSelectedDate }: {
 
   const handleDeleteWorkout = async () => {
     if (!user?.id || isDeletingWorkout || isSaving || isLoading || workoutEntries.length === 0) return;
-    const confirmed = window.confirm('Удалить всю тренировку за выбранный день?');
+    const confirmed = window.confirm('Удалить все выполненные упражнения за этот день? Заметка дня и план останутся.');
     if (!confirmed) return;
 
     setIsDeletingWorkout(true);
     setErrorMessage(null);
     try {
       await workoutService.deleteWorkoutDay(user.id, selectedDate);
+      // The note belongs to the day, not the list of performed exercises.
       setWorkoutEntries(clearWorkoutEntriesForDay());
-      setWorkoutDayNote(null);
-      setWorkoutDayNoteDayId(null);
-      setIsWorkoutDayNoteOpen(false);
       setRuntimeStatus('empty');
     } catch (error: any) {
       console.error('Ошибка удаления тренировки:', error);
@@ -665,12 +664,11 @@ const WorkoutDayScreen = ({ selectedDate, setSelectedDate }: {
 
       setWorkoutDayNoteDayId(workoutDay?.id ?? null);
       setWorkoutDayNote(note);
+      setWorkoutDayNoteLoadError(false);
       setIsWorkoutDayNoteOpen(true);
     } catch (error: any) {
-      console.error('Ошибка загрузки заметки тренировки:', error);
-      const message = error?.message || 'Ошибка при загрузке заметки тренировки';
-      setErrorMessage(message);
-      alert(message);
+      console.error('Ошибка загрузки заметки дня:', error);
+      setWorkoutDayNoteLoadError(true);
     } finally {
       setIsLoadingWorkoutDayNote(false);
     }
@@ -698,7 +696,7 @@ const WorkoutDayScreen = ({ selectedDate, setSelectedDate }: {
 
   const handleDeleteWorkoutDayNoteFromBlock = async () => {
     if (!user?.id || !workoutDayNoteDayId || isDeletingWorkoutDayNote) return;
-    const confirmed = window.confirm('Удалить заметку ко всей тренировке?');
+    const confirmed = window.confirm('Удалить только заметку дня? Тренировка и план останутся.');
     if (!confirmed) return;
 
     setIsDeletingWorkoutDayNote(true);
@@ -1300,7 +1298,7 @@ const WorkoutDayScreen = ({ selectedDate, setSelectedDate }: {
                   onClick={() => void handleOpenWorkoutDayNote()}
                   disabled={isLoadingWorkoutDayNote || isDeletingWorkout || isSaving || isLoading}
                   className="p-1.5 min-[376px]:p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                  aria-label="Заметка к тренировке"
+                  aria-label="Заметка дня"
                 >
                   <StickyNote className="w-4 h-4 min-[376px]:w-5 min-[376px]:h-5 text-gray-700 dark:text-gray-300" />
                 </button>
@@ -1308,7 +1306,7 @@ const WorkoutDayScreen = ({ selectedDate, setSelectedDate }: {
                   onClick={handleDeleteWorkout}
                   disabled={isDeletingWorkout || isSaving || isLoading || workoutEntries.length === 0}
                   className="p-1.5 min-[376px]:p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors"
-                  aria-label="Удалить"
+                  aria-label="Удалить выполненную тренировку"
                 >
                   <Trash2 className="w-4 h-4 min-[376px]:w-5 min-[376px]:h-5 text-gray-700 dark:text-gray-300" />
                 </button>
@@ -1398,10 +1396,17 @@ const WorkoutDayScreen = ({ selectedDate, setSelectedDate }: {
               </div>
             ) : null}
 
+            {workoutDayNoteLoadError ? (
+              <p role="alert" className="mt-4 text-sm text-red-700 dark:text-red-300">
+                Не удалось загрузить заметку дня.{' '}
+                <button type="button" className="underline" disabled={isLoadingWorkoutDayNote}
+                  onClick={() => void reloadWorkoutDayNote()}>Загрузить заметку снова</button>
+              </p>
+            ) : null}
             {workoutDayNote?.trim() ? (
               <WorkoutDayNoteBlock
                 note={workoutDayNote}
-                isDeleting={isDeletingWorkoutDayNote}
+                isDeleting={isDeletingWorkoutDayNote || isLoadingWorkoutDayNote || workoutDayNoteLoadError}
                 onEdit={() => setIsWorkoutDayNoteOpen(true)}
                 onDelete={() => void handleDeleteWorkoutDayNoteFromBlock()}
               />
@@ -1559,6 +1564,7 @@ const WorkoutDayScreen = ({ selectedDate, setSelectedDate }: {
           if (isLoadingWorkoutDayNote) return;
           setIsWorkoutDayNoteOpen(false);
         }}
+        title="Заметка дня"
         initialNote={workoutDayNote}
         onSave={handleSaveWorkoutDayNote}
         onDelete={workoutDayNoteDayId && workoutDayNote ? handleDeleteWorkoutDayNote : undefined}

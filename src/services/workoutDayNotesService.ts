@@ -24,7 +24,7 @@ class WorkoutDayNotesService {
     }
 
     if (userId && userId !== data.user.id) {
-      console.warn('[workoutDayNotesService] Передан userId не совпадает с сессией');
+      throw new Error('Аккаунт изменился. Откройте дневник снова.');
     }
 
     return data.user.id;
@@ -36,42 +36,17 @@ class WorkoutDayNotesService {
     }
 
     const client = this.getSupabaseClient();
-    if (!client) {
-      console.warn('[workoutDayNotesService] Supabase not available');
-      return null;
-    }
+    if (!client) throw new Error('Supabase не инициализирован');
 
-    try {
-      const sessionUserId = await this.getSessionUserId(userId);
-      const { data, error } = await client
-        .from('workout_day_notes')
-        .select('text')
-        .eq('user_id', sessionUserId)
-        .eq('workout_day_id', workoutDayId)
-        .limit(2);
-
-      if (error) {
-        if (error.code === 'PGRST205') {
-          console.warn('[workoutDayNotesService] Table workout_day_notes not found. Please run SQL schema from supabase/workout_day_notes_schema.sql');
-          return null;
-        }
-        console.error('[workoutDayNotesService] Error getting note:', error);
-        return null;
-      }
-
-      if (!data || data.length === 0) {
-        return null;
-      }
-
-      if (data.length > 1) {
-        console.warn('[workoutDayNotesService] Multiple notes found for one workout_day_id; expected at most one');
-      }
-
-      return data[0]?.text || null;
-    } catch (error) {
-      console.error('[workoutDayNotesService] Error getting note:', error);
-      return null;
-    }
+    const sessionUserId = await this.getSessionUserId(userId);
+    const { data, error } = await client
+      .from('workout_day_notes')
+      .select('text')
+      .eq('user_id', sessionUserId)
+      .eq('workout_day_id', workoutDayId)
+      .maybeSingle();
+    if (error) throw error;
+    return data?.text || null;
   }
 
   async saveNote(userId: string, workoutDayId: string, text: string): Promise<void> {

@@ -6,6 +6,7 @@ interface MealNoteModalProps {
   onClose: () => void;
   onSave: (note: string) => Promise<void> | void;
   initialNote?: string | null;
+  title?: string;
   onDelete?: () => Promise<void> | void; // Опциональная функция для удаления заметки
   textareaVariant?: 'default' | 'paleGreen';
 }
@@ -15,6 +16,7 @@ const MealNoteModal = ({
   onClose,
   onSave,
   initialNote,
+  title = 'ДОБАВИТЬ ЗАМЕТКУ',
   onDelete,
   textareaVariant = 'default',
 }: MealNoteModalProps) => {
@@ -79,7 +81,7 @@ const MealNoteModal = ({
         {/* Header */}
         <div className="p-6 pb-4">
           <h2 className="text-lg font-bold text-gray-900 dark:text-white text-center uppercase">
-            ДОБАВИТЬ ЗАМЕТКУ
+            {title}
           </h2>
         </div>
 

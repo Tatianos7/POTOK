@@ -27,7 +27,7 @@ const exercise = {
   id: 'f4700449-7029-4eba-97d9-33430e0640d6',
   name: 'Жим проверочный', category_id: category.id, category, exercise_muscles: [{ muscle }],
 };
-const days = new Map(), entries = [], planned = [], writes = [];
+const days = new Map(), entries = [], planned = [], dayNotes = [], writes = [];
 let next = 500, mode = '', slowDayStarted, slowDayFinished;
 const uuid = () => `d3a40000-35ae-4aeb-a821-${String(++next).padStart(12, '0')}`;
 const createDay = (date) => {
@@ -70,6 +70,19 @@ await context.exposeFunction('__workoutBackend', async ({ url, method, data, sin
     if (mode === 'read-fail' && method === 'GET') return fail();
     if (mode === 'day-write-fail' && method === 'POST') return fail();
     rows = method === 'POST' ? [createDay(data.date)] : [...days.values()].filter((row) => match(row, 'date'));
+  }
+  if (table === 'workout_day_notes') {
+    if (mode === 'note-read-fail' && method === 'GET') return fail();
+    if (method === 'POST') {
+      const row = dayNotes.find((note) => note.workout_day_id === data.workout_day_id);
+      if (row) Object.assign(row, data);
+      else dayNotes.push({ ...data });
+    } else {
+      rows = dayNotes.filter((note) => match(note, 'workout_day_id') && match(note, 'user_id'));
+      if (method === 'DELETE') {
+        rows.forEach((note) => dayNotes.splice(dayNotes.indexOf(note), 1));
+      }
+    }
   }
   if (table === 'complete_workout_plan_v1') {
     const source = planned.filter((row) => row.workout_day_id === days.get(data.p_date)?.id &&
@@ -140,7 +153,15 @@ await context.addInitScript(`(${installGoalWeightFixture.toString()})(${JSON.str
 }).toString()})(${JSON.stringify(host)});`);
 const page = await context.newPage();
 page.setDefaultTimeout(10_000);
-page.on('dialog', (dialog) => void dialog.accept());
+const dialogs = [];
+let declineNextConfirm = false;
+page.on('dialog', (dialog) => {
+  dialogs.push(dialog.message());
+  if (dialog.type() === 'confirm' && declineNextConfirm) {
+    declineNextConfirm = false;
+    void dialog.dismiss();
+  } else void dialog.accept();
+});
 const go = (route) => page.goto(new URL(route, app).href);
 const text = (value) => page.getByText(value, { exact: false }).first();
 const visible = (value) => text(value).waitFor({ state: 'visible' });
@@ -321,6 +342,72 @@ try {
   await button(/прогресс по упражнениям/i).click();
   await visible('Жим проверочный');
   console.log('PASS reaching the date does not count the plan; explicit confirmation updates progress exactly once after a lost reply');
+
+  await go('workouts');
+  await visible('57.5 кг');
+  await button('Заметка дня').click();
+  await page.getByPlaceholder('Заметка...').fill('Контрольная заметка дня');
+  await button('ОК').click();
+  await page.getByTestId('workout-day-note-scroll-region').getByText('Контрольная заметка дня', { exact: true }).waitFor();
+  assert.equal(dayNotes.length, 1);
+  // A separate uncompleted plan may share the same day and must also remain.
+  planned.push({
+    ...planned.at(-1), id: uuid(), idempotency_key: 'another-plan',
+    completed_at: null, display_amount: 0.75, weight: 0.75,
+  });
+  await page.reload();
+  await visible('0.75 км');
+  await visible('Контрольная заметка дня');
+
+  declineNextConfirm = true;
+  await button('Удалить выполненную тренировку').click();
+  await visible('57.5 кг');
+  assert.match(dialogs.at(-1), /Заметка дня и план останутся/);
+  assert.equal(getRows(repeatDate).filter((row) => !row.deleted_at).length, 3);
+
+  await page.evaluate(() => {
+    window.__noteDisappeared = false;
+    const obs = new MutationObserver(() => {
+      if (!document.querySelector('[data-testid="workout-day-note-scroll-region"]')?.textContent?.includes('Контрольная заметка дня')) {
+        window.__noteDisappeared = true;
+      }
+    });
+    obs.observe(document.body, { childList: true, subtree: true, characterData: true });
+  });
+  await button('Удалить выполненную тренировку').click();
+  await visible('Выполненных упражнений пока нет');
+  await visible('Контрольная заметка дня');
+  await visible('0.75 км');
+  assert.equal(await page.evaluate(() => window.__noteDisappeared), false);
+  assert.equal(getRows(repeatDate).filter((row) => !row.deleted_at).length, 0);
+  assert.equal(writes.filter((call) => call.table === 'workout_day_notes').length, 1);
+
+  await page.reload();
+  await visible('Контрольная заметка дня');
+  await visible('0.75 км');
+  await visible('Выполненных упражнений пока нет');
+  console.log('PASS workout deletion preserves the note without flicker, the plan, and the same result after reload');
+
+  mode = 'note-read-fail';
+  await page.reload();
+  await visible('Не удалось загрузить заметку дня');
+  mode = '';
+  await button('Загрузить заметку снова').click();
+  await visible('Контрольная заметка дня');
+  await button('Удалить заметку дня').click();
+  assert.match(dialogs.at(-1), /Удалить только заметку дня/);
+  await text('Контрольная заметка дня').waitFor({ state: 'hidden' });
+  assert.equal(dayNotes.length, 0);
+  await page.reload();
+  await visible('0.75 км');
+  await visible('Выполненных упражнений пока нет');
+  assert.equal(await text('Контрольная заметка дня').count(), 0);
+  await button('История тренировок').click();
+  await visible('Для этого дня тренировка не найдена');
+  await go('progress/workouts');
+  await button('День').click();
+  await visible('За выбранный период пока нет тренировок');
+  console.log('PASS note read error is retryable; note deletion is separate and deleted workouts stay out of history and progress');
 } catch (error) {
   console.error((await page.locator('body').innerText()).slice(-4000));
   throw error;
