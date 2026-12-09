@@ -15,7 +15,7 @@ import WorkoutEntryInlineNote from '../components/WorkoutEntryInlineNote';
 import WorkoutExerciseCardSheet from '../components/WorkoutExerciseCardSheet';
 import MuscleMap from '../components/muscle-map/MuscleMap';
 import { exerciseService } from '../services/exerciseService';
-import { WorkoutArchivedExerciseError, workoutService } from '../services/workoutService';
+import { WorkoutArchivedExerciseError, WorkoutPlanChangedError, workoutService } from '../services/workoutService';
 import { workoutEntryNotesService } from '../services/workoutEntryNotesService';
 import { workoutDayNotesService } from '../services/workoutDayNotesService';
 import { uiRuntimeAdapter, type RuntimeStatus } from '../services/uiRuntimeAdapter';
@@ -56,8 +56,9 @@ import {
 import { submitModalAction } from '../utils/asyncModalSubmit';
 import {
   clearWorkoutPendingAction, createWorkoutOperationId, readWorkoutAddDraft, workoutDraftKey, writeWorkoutPendingAction,
-  type WorkoutAddDraft,
+  readWorkoutPlanCompletionIntent, workoutPlanCompletionKey, type WorkoutAddDraft, type WorkoutPlanCompletionIntent,
 } from '../utils/workoutPendingAction';
+import { getLocalWorkoutDate, getPendingWorkoutWriteKind, getWorkoutWriteKind } from '../utils/workoutPlanDate';
 import {
   formatWorkoutMetricValue,
   getWorkoutMetricUnit,
@@ -130,13 +131,7 @@ const CUSTOM_EXERCISES_CATEGORY: ExerciseCategory = {
 
 type CustomExerciseView = 'active' | 'archived';
 
-function getTodayDate() {
-  const today = new Date();
-  const year = today.getFullYear();
-  const month = String(today.getMonth() + 1).padStart(2, '0');
-  const day = String(today.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-}
+const getTodayDate = getLocalWorkoutDate;
 
 const Workouts = () => {
   const location = useLocation();
@@ -159,6 +154,28 @@ const WorkoutDayScreen = ({ selectedDate, setSelectedDate }: {
   const navigate = useNavigate();
   const { user } = useAuth();
   const draftKey = user?.id ? workoutDraftKey(user.id, selectedDate) : null;
+  const planCompletionKey = user?.id ? workoutPlanCompletionKey(user.id, selectedDate) : null;
+  const [pendingCompletion, setPendingCompletion] = useState<WorkoutPlanCompletionIntent | null>(() =>
+    planCompletionKey ? readWorkoutPlanCompletionIntent(planCompletionKey) : null);
+  const [plannedEntries, setPlannedEntries] = useState<WorkoutEntry[]>([]);
+  const [editingPlan, setEditingPlan] = useState<WorkoutEntry | null>(null);
+  const [isLoadingPlan, setIsLoadingPlan] = useState(true);
+  const [planLoadError, setPlanLoadError] = useState(false);
+  const [planActionMessage, setPlanActionMessage] = useState<string | null>(null);
+  const [isChangingPlan, setIsChangingPlan] = useState(false);
+  const planMutation = useRef(false);
+  const planRequest = useRef(0);
+  const [todayForPlan, setTodayForPlan] = useState(getTodayDate);
+  const isFutureWorkout = selectedDate > todayForPlan;
+  useEffect(() => {
+    const refresh = () => setTodayForPlan(getTodayDate());
+    const interval = window.setInterval(refresh, 60_000);
+    window.addEventListener('focus', refresh);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener('focus', refresh);
+    };
+  }, []);
   const [draft, setDraft] = useState<WorkoutAddDraft | null>(() => draftKey ? readWorkoutAddDraft(draftKey) : null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [draftWarning, setDraftWarning] = useState<string | null>(null);
@@ -172,6 +189,7 @@ const WorkoutDayScreen = ({ selectedDate, setSelectedDate }: {
       mounted.current = false;
       entriesRequest.current++;
       noteRequest.current++;
+      planRequest.current++;
     };
   }, []);
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
@@ -406,6 +424,87 @@ const WorkoutDayScreen = ({ selectedDate, setSelectedDate }: {
       if (isCurrent()) setIsLoadingWorkoutDayNote(false);
     }
   }, [user?.id, selectedDate]);
+
+  const reloadWorkoutPlan = useCallback(async () => {
+    if (!user?.id || !mounted.current) return;
+    const token = ++planRequest.current;
+    setIsLoadingPlan(true);
+    setPlanLoadError(false);
+    try {
+      const entries = await workoutService.getWorkoutPlannedEntries(user.id, selectedDate);
+      if (token === planRequest.current) setPlannedEntries(entries);
+    } catch (error) {
+      console.error('Ошибка загрузки плана тренировки:', error);
+      if (token === planRequest.current) setPlanLoadError(true);
+    } finally {
+      if (token === planRequest.current) setIsLoadingPlan(false);
+    }
+  }, [user?.id, selectedDate]);
+
+  useEffect(() => { void reloadWorkoutPlan(); }, [reloadWorkoutPlan]);
+
+  const handleCompletePlan = async () => {
+    if (!user?.id || !planCompletionKey || planMutation.current || selectedDate > getTodayDate()) return;
+    if (!pendingCompletion && (!plannedEntries.length || plannedEntries.some((item) => !item.updated_at))) return;
+    const intent = pendingCompletion ?? {
+      operationId: createWorkoutOperationId(),
+      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+      entries: plannedEntries.map((item) => ({ id: item.id, version: item.updated_at! })),
+    };
+    if (!writeWorkoutPendingAction(planCompletionKey, intent)) {
+      setPlanActionMessage('Не удалось защитить отметку от обрыва связи. Попробуйте открыть дневник в обычной вкладке.');
+      return;
+    }
+    planMutation.current = true;
+    setIsChangingPlan(true);
+    setPendingCompletion(intent);
+    setPlanActionMessage(null);
+    try {
+      await workoutService.completeWorkoutPlan(user.id, selectedDate, intent.entries, intent.timeZone);
+      clearWorkoutPendingAction(planCompletionKey, intent.operationId);
+      setPendingCompletion(null);
+      setPlanActionMessage('Тренировка отмечена выполненной. Она появится в «Прогрессе».');
+      void reloadWorkoutEntries();
+      void reloadWorkoutPlan();
+    } catch (error) {
+      if (error instanceof WorkoutPlanChangedError) {
+        clearWorkoutPendingAction(planCompletionKey, intent.operationId);
+        setPendingCompletion(null);
+        void reloadWorkoutPlan();
+        setPlanActionMessage(error.message);
+      } else {
+        setPlanActionMessage('Отметка не подтверждена. Нажмите «Проверить отметку»: дубликатов не будет.');
+      }
+    } finally {
+      planMutation.current = false;
+      setIsChangingPlan(false);
+    }
+  };
+
+  const handleChangePlanEntry = async (
+    entry: WorkoutEntry,
+    updates: { sets: number; reps: number; weight: number; metricType: WorkoutEntry['metricType']; metricUnit?: WorkoutEntry['metricUnit'] } | null,
+  ) => {
+    if (!user?.id || planMutation.current || pendingCompletion) return;
+    if (!updates && !window.confirm('Убрать упражнение из плана?')) return;
+    planMutation.current = true;
+    setIsChangingPlan(true);
+    setPlanActionMessage(null);
+    try {
+      await workoutService.changePlannedWorkoutEntry(user.id, selectedDate, entry, updates);
+      setEditingPlan(null);
+    } catch (error) {
+      if (error instanceof WorkoutPlanChangedError) setEditingPlan(null);
+      const message = error instanceof WorkoutPlanChangedError ? error.message :
+        'Изменение плана не подтверждено. Проверьте соединение и попробуйте ещё раз.';
+      setPlanActionMessage(message);
+      if (updates) window.alert(message);
+    } finally {
+      void reloadWorkoutPlan();
+      setIsChangingPlan(false);
+      planMutation.current = false;
+    }
+  };
 
   // Загружаем упражнения тренировки при изменении даты
   useEffect(() => {
@@ -934,7 +1033,9 @@ const WorkoutDayScreen = ({ selectedDate, setSelectedDate }: {
 
   const handleSaveSelectedExercises = async (exercises: SelectedExercise[]) => {
     if (!user?.id || !draftKey || addLock.current) return;
-    const pending = draft?.operationId ? draft : { exercises, operationId: createWorkoutOperationId() };
+    const pending = draft?.operationId ? draft :
+      { exercises, operationId: createWorkoutOperationId(), writeKind: getWorkoutWriteKind(selectedDate) };
+    const writeKind = getPendingWorkoutWriteKind(pending.writeKind);
     if (!writeWorkoutPendingAction(draftKey, pending)) {
       setSaveError('Браузер не может защитить запись при обрыве связи. Освободите место или откройте дневник в обычной вкладке.');
       return;
@@ -945,7 +1046,7 @@ const WorkoutDayScreen = ({ selectedDate, setSelectedDate }: {
     setDraft(pending);
     try {
       await workoutService.addExercisesToWorkout(user.id, selectedDate, pending.exercises, {
-        operationId: pending.operationId,
+        operationId: pending.operationId, writeKind,
       });
     } catch (error) {
       console.error('Ошибка сохранения упражнений:', error);
@@ -963,13 +1064,18 @@ const WorkoutDayScreen = ({ selectedDate, setSelectedDate }: {
     setDraftWarning(null);
     setSelectedExercises([]);
     applyFlowLayer('root');
+    if (writeKind === 'plan') {
+      void reloadWorkoutPlan();
+      return;
+    }
     void reloadWorkoutEntries();
 
     exercises = pending.exercises;
     // Coach side effects must never turn a confirmed diary write into a failed save.
     try {
       const totalSets = exercises.reduce((sum, item) => sum + item.sets, 0);
-      const totalVolume = exercises.reduce((sum, item) => sum + item.sets * item.reps * item.weight, 0);
+      const totalVolume = exercises.reduce((sum, item) =>
+        sum + (item.metricType === 'time' || item.metricType === 'distance' ? 0 : item.sets * item.reps * item.weight), 0);
       void coachRuntime.handleUserEvent(
         {
           type: 'WorkoutCompleted',
@@ -990,6 +1096,7 @@ const WorkoutDayScreen = ({ selectedDate, setSelectedDate }: {
 
       const prMap = readPrMap(user.id);
       const newPrs = exercises.filter((item) => {
+        if (item.metricType === 'time' || item.metricType === 'distance') return false;
         const exerciseId = item.exercise.id;
         const currentMax = prMap[exerciseId] ?? 0;
         if (item.weight > currentMax) {
@@ -1142,6 +1249,46 @@ const WorkoutDayScreen = ({ selectedDate, setSelectedDate }: {
             </div>
           </div>
 
+          {(plannedEntries.length > 0 || pendingCompletion || planLoadError || planActionMessage) && (
+            <section aria-label="План тренировки" className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 dark:border-emerald-900 dark:bg-emerald-950/25">
+              <h2 className="font-semibold text-gray-900 dark:text-gray-100">{plannedEntries.length || isFutureWorkout || planLoadError || pendingCompletion ? 'Запланировано' : 'План тренировки'}</h2>
+              {plannedEntries.length > 0 && <p className="mt-1 text-xs text-gray-600 dark:text-gray-300">
+                {isFutureWorkout ? 'Отметить выполнение можно в день тренировки или позже.' :
+                  'Эти упражнения не учитываются в «Прогрессе» до отметки о выполнении.'}
+              </p>}
+              {planLoadError ? (
+                <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-300">Не удалось загрузить план.{' '}
+                  <button type="button" className="underline" onClick={() => void reloadWorkoutPlan()}>Загрузить план снова</button>
+                </p>
+              ) : null}
+              {plannedEntries.length > 0 && <ul className="mt-2 divide-y divide-emerald-100 dark:divide-emerald-900">
+                {plannedEntries.map((entry) => (
+                  <li key={entry.id} className="flex items-center justify-between gap-2 py-2">
+                    <div className="min-w-0 text-sm">
+                      <div className="break-words font-medium">{entry.exercise?.name || 'Упражнение'}</div>
+                      <div className="text-xs text-gray-600 dark:text-gray-300">
+                        {entry.sets} × {entry.reps} · {formatWorkoutMetricValue(entry.displayAmount ?? entry.weight, entry.metricType ?? 'weight', entry.metricUnit ?? entry.displayUnit)}
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 gap-1">
+                      <button type="button" disabled={planLoadError || isLoadingPlan || isChangingPlan || Boolean(pendingCompletion)}
+                        className="px-1 text-xs underline disabled:opacity-50" onClick={() => setEditingPlan(entry)}>Изменить</button>
+                      <button type="button" disabled={planLoadError || isLoadingPlan || isChangingPlan || Boolean(pendingCompletion)}
+                        className="px-1 text-xs underline disabled:opacity-50" onClick={() => void handleChangePlanEntry(entry, null)}>Убрать</button>
+                    </div>
+                  </li>
+                ))}
+              </ul>}
+              {planActionMessage && <p role="status" className="mt-2 text-sm">{planActionMessage}</p>}
+              {!isFutureWorkout && ((plannedEntries.length > 0 && !planLoadError) || pendingCompletion) && (
+                <Button type="button" size="sm" disabled={isChangingPlan || (isLoadingPlan && !pendingCompletion)}
+                  onClick={() => void handleCompletePlan()}>
+                  {isChangingPlan ? 'Сохраняем…' : pendingCompletion ? 'Проверить отметку' : 'Отметить выполненной'}
+                </Button>
+              )}
+            </section>
+          )}
+
           {/* Workout Section */}
           <div className="mb-4 min-[376px]:mb-6 w-full max-w-full overflow-x-hidden overflow-y-visible">
             <div className="flex items-center justify-between mb-3 min-[376px]:mb-4 w-full max-w-full">
@@ -1190,7 +1337,7 @@ const WorkoutDayScreen = ({ selectedDate, setSelectedDate }: {
               ) : runtimeStatus === 'error' ? null : workoutEntries.length === 0 ? (
                 <div className="flex items-center justify-center py-12 min-[376px]:py-16 w-full max-w-full">
                   <p className="text-sm min-[376px]:text-base text-gray-500 dark:text-gray-400 text-center break-words overflow-wrap-anywhere">
-                    Здесь будет ваша тренировка....
+                    {isFutureWorkout || plannedEntries.length ? 'Выполненных упражнений пока нет' : 'Здесь будет ваша тренировка....'}
                   </p>
                 </div>
               ) : (
@@ -1384,7 +1531,15 @@ const WorkoutDayScreen = ({ selectedDate, setSelectedDate }: {
         isSaving={isSaving}
         isRetrying={Boolean(draft?.operationId)}
         saveMessage={saveError || draftWarning || (draft?.operationId && !isSaving ? 'Сохранение не подтверждено. Повтор не создаст дубль.' : null)}
-        title="ВЫБРАННЫЕ УПРАЖНЕНИЯ"
+        title={isFutureWorkout || draft?.writeKind === 'plan' ? 'УПРАЖНЕНИЯ ДЛЯ ПЛАНА' : 'ВЫБРАННЫЕ УПРАЖНЕНИЯ'}
+      />
+
+      <EditWorkoutEntryModal
+        isOpen={editingPlan !== null}
+        entry={editingPlan}
+        isSaving={isChangingPlan}
+        onClose={() => { if (!planMutation.current) setEditingPlan(null); }}
+        onSave={(updates) => editingPlan ? handleChangePlanEntry(editingPlan, updates) : undefined}
       />
 
       <EditWorkoutEntryModal

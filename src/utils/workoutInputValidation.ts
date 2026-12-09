@@ -1,9 +1,16 @@
 import type { SelectedExercise } from '../types/workout';
-import { normalizeWorkoutMetricType, normalizeWorkoutMetricValue } from './workoutEntryMetric';
+import { getWorkoutMetricComparableValue, normalizeWorkoutMetricType, normalizeWorkoutMetricValue } from './workoutEntryMetric';
 
 const MAX_WORKOUT_EDITOR_SETS = 50;
 const MAX_WORKOUT_EDITOR_REPS = 200;
 const MAX_WORKOUT_EDITOR_METRIC_VALUE = 500;
+
+// Keep the existing maximum of 500 kg, km, or min, regardless of the display unit.
+export function exceedsWorkoutMetricLimit(metricType: SelectedExercise['metricType'], value: number, unit?: SelectedExercise['metricUnit']): boolean {
+  const type = normalizeWorkoutMetricType(metricType);
+  const ceiling = MAX_WORKOUT_EDITOR_METRIC_VALUE * (type === 'distance' ? 1000 : type === 'time' ? 60 : 1);
+  return getWorkoutMetricComparableValue(type, value, unit) > ceiling;
+}
 
 export function validateSelectedWorkoutExercisesForSave(items: SelectedExercise[]): string | null {
   for (const item of items) {
@@ -31,7 +38,7 @@ export function validateSelectedWorkoutExercisesForSave(items: SelectedExercise[
       return `${exerciseName}: проверьте значение метрики`;
     }
 
-    if (metricValue > MAX_WORKOUT_EDITOR_METRIC_VALUE) {
+    if (exceedsWorkoutMetricLimit(metricType, metricValue, item.metricUnit)) {
       return `${exerciseName}: слишком большое значение метрики`;
     }
 
