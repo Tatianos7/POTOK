@@ -622,7 +622,7 @@ class UiRuntimeAdapter {
       const entries = await this.runWithTimeout(
         'TrainingDiary',
         ['workout_entries', 'local_cache'],
-        () => workoutService.getWorkoutEntries(userId, date)
+        () => workoutService.getWorkoutEntriesPersisted(userId, date)
       );
       const totals = aggregateWorkoutEntries(entries || []);
       const explainability = this.buildBaseExplainability({

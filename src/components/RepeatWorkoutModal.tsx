@@ -10,6 +10,7 @@ interface RepeatWorkoutModalProps {
   sourceDate: string;
   entries: WorkoutEntry[];
   isSubmitting?: boolean;
+  pendingTarget?: { targetDate: string; exerciseIds: string[] } | null;
   onClose: () => void;
   onConfirm: (targetDate: string, exerciseIds: string[]) => Promise<void>;
 }
@@ -19,6 +20,7 @@ const RepeatWorkoutModal = ({
   sourceDate,
   entries,
   isSubmitting = false,
+  pendingTarget,
   onClose,
   onConfirm,
 }: RepeatWorkoutModalProps) => {
@@ -28,17 +30,19 @@ const RepeatWorkoutModal = ({
   const [submitError, setSubmitError] = useState<string | null>(null);
   const submitLockRef = useRef({ current: false });
 
+  const effectiveDate = pendingTarget?.targetDate ?? targetDate;
+  const effectiveSelection = pendingTarget ? new Set(pendingTarget.exerciseIds) : selectedExerciseIds;
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || pendingTarget) return;
     setTargetDate(getDefaultRepeatTargetDate());
     setSelectedExerciseIds(new Set(options.filter((item) => !item.disabledReason).map((item) => item.exerciseId)));
     setSubmitError(null);
-  }, [isOpen, options]);
+  }, [isOpen, options, pendingTarget]);
 
   if (!isOpen) return null;
 
   const handleToggleExercise = (exerciseId: string) => {
-    if (isSubmitting) return;
+    if (isSubmitting || pendingTarget) return;
     const option = options.find((item) => item.exerciseId === exerciseId);
     if (option?.disabledReason) return;
 
@@ -54,14 +58,14 @@ const RepeatWorkoutModal = ({
   };
 
   const handleConfirm = async () => {
-    if (selectedExerciseIds.size === 0) return;
+    if (effectiveSelection.size === 0) return;
 
     setSubmitError(null);
     try {
       await submitModalAction(
         submitLockRef.current,
         async () => {
-          await onConfirm(targetDate, Array.from(selectedExerciseIds));
+          await onConfirm(effectiveDate, Array.from(effectiveSelection));
         },
         onClose,
       );
@@ -101,7 +105,8 @@ const RepeatWorkoutModal = ({
             </label>
             <input
               type="date"
-              value={targetDate}
+              value={effectiveDate}
+              disabled={isSubmitting || Boolean(pendingTarget)}
               min={getDefaultRepeatTargetDate()}
               onChange={(event) => setTargetDate(event.target.value)}
               className="w-full rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm text-gray-900 focus:border-transparent focus:ring-2 focus:ring-green-500 dark:border-gray-600 dark:bg-gray-800 dark:text-white"
@@ -117,7 +122,7 @@ const RepeatWorkoutModal = ({
             </div>
             <div className="space-y-2">
               {options.map((item) => {
-                const checked = selectedExerciseIds.has(item.exerciseId);
+                const checked = effectiveSelection.has(item.exerciseId);
                 const disabled = Boolean(item.disabledReason);
                 return (
                   <label
@@ -131,7 +136,7 @@ const RepeatWorkoutModal = ({
                     <input
                       type="checkbox"
                       checked={checked}
-                      disabled={disabled}
+                      disabled={disabled || isSubmitting || Boolean(pendingTarget)}
                       onChange={() => handleToggleExercise(item.exerciseId)}
                       className="mt-1 h-4 w-4 accent-green-600"
                     />
@@ -153,9 +158,9 @@ const RepeatWorkoutModal = ({
               })}
             </div>
           </div>
-          {submitError ? (
+          {(submitError || (pendingTarget && !isSubmitting)) ? (
             <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/30 dark:text-red-300">
-              {submitError}
+              {submitError || 'Подтверждение не получено. Повтор не создаст дубль.'}
             </p>
           ) : null}
         </div>
@@ -174,10 +179,10 @@ const RepeatWorkoutModal = ({
           <button
             type="button"
             onClick={() => void handleConfirm()}
-            disabled={isSubmitting || selectedExerciseIds.size === 0}
+            disabled={isSubmitting || effectiveSelection.size === 0}
             className="flex-1 rounded-lg bg-green-600 px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-green-700 disabled:opacity-50"
           >
-            {isSubmitting ? 'Повторяем...' : 'Повторить'}
+            {isSubmitting ? 'Повторяем...' : pendingTarget ? 'Проверить и повторить' : 'Повторить'}
           </button>
         </div>
       </div>

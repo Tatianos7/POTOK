@@ -114,6 +114,8 @@ function getArchivedCustomExerciseNames(exercises: Array<Pick<Exercise, 'is_cust
   ));
 }
 
+export class WorkoutArchivedExerciseError extends Error {}
+
 function assertNoArchivedCustomExercises(
   exercises: Array<Pick<Exercise, 'is_custom' | 'archived_at' | 'name'> | undefined | null>,
   action: 'add' | 'repeat',
@@ -122,7 +124,7 @@ function assertNoArchivedCustomExercises(
   if (names.length === 0) return;
 
   const suffix = names.length === 1 ? `: ${names[0]}` : `: ${names.join(', ')}`;
-  throw new Error(
+  throw new WorkoutArchivedExerciseError(
     action === 'repeat'
       ? `Нельзя повторить тренировку с архивным пользовательским упражнением${suffix}. Сначала восстановите упражнение.`
       : `Нельзя добавить архивное пользовательское упражнение${suffix}. Сначала восстановите упражнение.`,
@@ -561,7 +563,7 @@ class WorkoutService {
       await this.withRetry(async () =>
         await supabaseClient
           .from('workout_entries')
-          .upsert(payload, { onConflict: 'workout_day_id,idempotency_key' })
+          .upsert(payload, { onConflict: 'workout_day_id,idempotency_key', ignoreDuplicates: true })
           .select(selectClause),
       );
 
@@ -582,47 +584,56 @@ class WorkoutService {
     return result;
   }
 
-  private async insertWorkoutEntriesWithMetricFallback(
+  // A replay must acknowledge the original write, not overwrite a later edit or revive a deleted row.
+  private async confirmWorkoutWrite(
     rows: WorkoutEntryWriteRow[],
     selectClause: string,
-  ): Promise<PersistedWorkoutEntryResult> {
-    if (!supabase) {
-      return { data: null, error: { message: 'Supabase не инициализирован' } };
-    }
-    const supabaseClient = supabase;
+    customExerciseIds: string[],
+    action: 'add' | 'repeat',
+  ): Promise<WorkoutEntry[]> {
+    const keys = rows.map((row) => row.idempotency_key);
+    const confirmsAll = (confirmed: any[] | null) => {
+      const confirmedKeys = new Set((confirmed ?? []).map((row) => row.idempotency_key));
+      return keys.every((key) => confirmedKeys.has(key));
+    };
+    const readConfirmation = () => supabase!
+      .from('workout_entries')
+      .select(selectClause)
+      .eq('workout_day_id', rows[0].workout_day_id)
+      .in('idempotency_key', keys);
 
-    const usesLegacyWrite = this.getCachedMetricTypeSchemaCapability() === false;
-    const writeRows = usesLegacyWrite ? stripMetricTypeFromLegacyWorkoutWriteRows(rows) : rows;
-
-    const attempt = async (payload: typeof writeRows) =>
-      await this.withRetry(async () =>
-        await supabaseClient
-          .from('workout_entries')
-          .insert(payload)
-          .select(selectClause),
-      );
-
-    let result = await attempt(writeRows);
-    if (!result.error) {
-      if (!usesLegacyWrite) {
-        this.persistMetricTypeSchemaCapability(true);
+    // Check an existing receipt first: the exercise could have been archived after the original commit.
+    if (customExerciseIds.length > 0) {
+      const receipt = await readConfirmation();
+      if (receipt.error) throw receipt.error;
+      if (confirmsAll(receipt.data)) return (receipt.data ?? []).map((entry) => this.mapWorkoutEntryRow(entry));
+      const { data: exercises, error } = await supabase!.from('exercises')
+        .select('id,name,is_custom,archived_at')
+        .in('id', customExerciseIds)
+        .eq('is_custom', true);
+      if (error) throw error;
+      if ((exercises ?? []).length !== customExerciseIds.length) {
+        throw new WorkoutArchivedExerciseError('Выбранное упражнение больше недоступно.');
       }
-      return result;
+      assertNoArchivedCustomExercises(exercises ?? [], action);
     }
 
-    if (isMetricTypeSchemaCacheError(result.error) && this.getCachedMetricTypeSchemaCapability() !== false) {
-      this.persistMetricTypeSchemaCapability(false);
-      this.warnMetricTypeSchemaFallback();
-      result = await attempt(stripMetricTypeFromLegacyWorkoutWriteRows(rows));
-    }
+    const { data, error } = await this.upsertWorkoutEntriesWithMetricFallback(rows, selectClause);
+    if (error) throw new Error('Не удалось подтвердить сохранение. Попробуйте ещё раз.');
+    if (confirmsAll(data)) return (data ?? []).map((entry) => this.mapWorkoutEntryRow(entry));
 
-    return result;
+    const replay = await readConfirmation();
+    if (replay.error || !confirmsAll(replay.data)) {
+      throw new Error('Не удалось подтвердить сохранение. Попробуйте ещё раз.');
+    }
+    return (replay.data ?? []).map((entry) => this.mapWorkoutEntryRow(entry));
   }
 
   private async updateWorkoutEntryWithMetricFallback(
     entryId: string,
     patch: WorkoutEntryUpdatePatch,
     selectClause: string,
+    expectedUpdatedAt?: string,
   ): Promise<{ data: any | null; error: { code?: string | null; message?: string | null; details?: string | null } | null }> {
     if (!supabase) {
       return { data: null, error: { message: 'Supabase не инициализирован' } };
@@ -632,13 +643,12 @@ class WorkoutService {
     const usesLegacyWrite = this.getCachedMetricTypeSchemaCapability() === false;
     const writePatch = usesLegacyWrite ? stripMetricTypeFromLegacyWorkoutUpdatePatch(patch) : patch;
 
-    const attempt = async (payload: WorkoutEntryUpdatePatch) =>
-      await supabaseClient
-        .from('workout_entries')
-        .update(payload)
-        .eq('id', entryId)
-        .select(selectClause)
-        .single();
+    const attempt = async (payload: WorkoutEntryUpdatePatch) => {
+      let request = supabaseClient.from('workout_entries').update(payload)
+        .eq('id', entryId).is('deleted_at', null);
+      if (expectedUpdatedAt) request = request.eq('updated_at', expectedUpdatedAt);
+      return request.select(selectClause).maybeSingle();
+    };
 
     let result = await attempt(writePatch);
     if (!result.error) {
@@ -695,7 +705,7 @@ class WorkoutService {
     }
 
     if (userId && userId !== data.user.id) {
-      console.warn('[workoutService] Передан userId не совпадает с сессией');
+      throw new Error('Аккаунт изменился. Откройте дневник снова.');
     }
 
     return data.user.id;
@@ -748,9 +758,9 @@ class WorkoutService {
     return entries ? this.filterActiveWorkoutEntries(entries) : null;
   }
 
-  private emitWorkoutsSynced(date: string, entries: WorkoutEntry[]): void {
+  private emitWorkoutsSynced(userId: string, date: string, entries: WorkoutEntry[]): void {
     try {
-      window.dispatchEvent(new CustomEvent('workouts-synced', { detail: { date, entries } }));
+      window.dispatchEvent(new CustomEvent('workouts-synced', { detail: { userId, date, entries } }));
     } catch {
       // ignore if window is not available
     }
@@ -761,7 +771,7 @@ class WorkoutService {
     const next = updater(current);
     this.saveWorkoutsToLocalStorage(userId, date, next);
     const activeEntries = this.filterActiveWorkoutEntries(next);
-    this.emitWorkoutsSynced(date, activeEntries);
+    this.emitWorkoutsSynced(userId, date, activeEntries);
     return activeEntries;
   }
 
@@ -983,12 +993,7 @@ class WorkoutService {
       return null;
     }
 
-    let sessionUserId: string;
-    try {
-      sessionUserId = await this.getSessionUserId(userId);
-    } catch {
-      return null;
-    }
+    const sessionUserId = await this.getSessionUserId(userId);
 
     const { data, error } = await supabase
       .from('workout_days')
@@ -997,12 +1002,7 @@ class WorkoutService {
       .eq('date', date)
       .maybeSingle();
 
-    if (error) {
-      if (error.code !== 'PGRST205') {
-        console.error('[workoutService] Error fetching workout day:', error);
-      }
-      return null;
-    }
+    if (error) throw error;
 
     return data ?? null;
   }
@@ -1010,7 +1010,7 @@ class WorkoutService {
   async getOrCreatePersistedWorkoutDay(userId: string, date: string): Promise<WorkoutDay> {
     const workoutDay = await this.getOrCreateWorkoutDay(userId, date);
     if (!workoutDay?.id || String(workoutDay.id).startsWith('local-')) {
-      throw new Error('Не удалось создать persisted workout day для заметки');
+      throw new Error('Не удалось сохранить день тренировки. Попробуйте ещё раз.');
     }
     return workoutDay;
   }
@@ -1044,12 +1044,7 @@ class WorkoutService {
       return [];
     }
 
-    let sessionUserId: string;
-    try {
-      sessionUserId = await this.getSessionUserId(userId);
-    } catch {
-      return [];
-    }
+    const sessionUserId = await this.getSessionUserId(userId);
 
     const { data: workoutDays, error: workoutDaysError } = await supabase
       .from('workout_days')
@@ -1059,12 +1054,7 @@ class WorkoutService {
       .lte('date', toDate)
       .order('date', { ascending: false });
 
-    if (workoutDaysError) {
-      if (workoutDaysError.code !== 'PGRST205') {
-        console.error('[workoutService] Error fetching workout history days:', workoutDaysError);
-      }
-      return [];
-    }
+    if (workoutDaysError) throw workoutDaysError;
 
     const dayIds = (workoutDays || []).map((day) => day.id).filter(Boolean);
     if (dayIds.length === 0) {
@@ -1083,12 +1073,7 @@ class WorkoutService {
       .in('workout_day_id', dayIds)
       .is('deleted_at', null);
 
-    if (entriesError) {
-      if (entriesError.code !== 'PGRST205') {
-        console.error('[workoutService] Error fetching workout history entries:', entriesError);
-      }
-      return [];
-    }
+    if (entriesError) throw entriesError;
 
     const aggregateRows: WorkoutHistoryAggregateRow[] = (entryRows || [])
       .map((row: any) => ({
@@ -1115,12 +1100,7 @@ class WorkoutService {
     }
     const supabaseClient = supabase;
 
-    let sessionUserId: string;
-    try {
-      sessionUserId = await this.getSessionUserId(userId);
-    } catch {
-      return [];
-    }
+    const sessionUserId = await this.getSessionUserId(userId);
 
     const { data: workoutDays, error: workoutDaysError } = await supabase
       .from('workout_days')
@@ -1130,12 +1110,7 @@ class WorkoutService {
       .lte('date', toDate)
       .order('date', { ascending: true });
 
-    if (workoutDaysError) {
-      if (workoutDaysError.code !== 'PGRST205') {
-        console.error('[workoutService] Error fetching workout progress days:', workoutDaysError);
-      }
-      return [];
-    }
+    if (workoutDaysError) throw workoutDaysError;
 
     const dayIds = (workoutDays || []).map((day) => day.id).filter(Boolean);
     if (dayIds.length === 0) {
@@ -1167,12 +1142,7 @@ class WorkoutService {
       this.persistMetricTypeSchemaCapability(true);
     }
 
-    if (result.error) {
-      if (result.error.code !== 'PGRST205') {
-        console.error('[workoutService] Error fetching workout progress observations:', result.error);
-      }
-      return [];
-    }
+    if (result.error) throw result.error;
 
     const rows = Array.isArray(result.data) ? (result.data as WorkoutProgressObservationRow[]) : [];
     return buildWorkoutProgressObservations(rows, dayDateMap);
@@ -1189,12 +1159,7 @@ class WorkoutService {
     }
     const supabaseClient = supabase;
 
-    let sessionUserId: string;
-    try {
-      sessionUserId = await this.getSessionUserId(userId);
-    } catch {
-      return [];
-    }
+    const sessionUserId = await this.getSessionUserId(userId);
 
     const { data: workoutDays, error: workoutDaysError } = await supabase
       .from('workout_days')
@@ -1204,12 +1169,7 @@ class WorkoutService {
       .lte('date', toDate)
       .order('date', { ascending: true });
 
-    if (workoutDaysError) {
-      if (workoutDaysError.code !== 'PGRST205') {
-        console.error('[workoutService] Error fetching workout progress entry detail days:', workoutDaysError);
-      }
-      return [];
-    }
+    if (workoutDaysError) throw workoutDaysError;
 
     const dayIds = (workoutDays || []).map((day) => day.id).filter(Boolean);
     if (dayIds.length === 0) {
@@ -1235,29 +1195,17 @@ class WorkoutService {
       this.persistMetricTypeSchemaCapability(true);
     }
 
-    if (result.error) {
-      if (result.error.code !== 'PGRST205') {
-        console.error('[workoutService] Error fetching workout progress entry details:', result.error);
-      }
-      return [];
-    }
+    if (result.error) throw result.error;
 
     return (result.data ?? []).map((entry: any) => this.mapWorkoutEntryRow(entry));
   }
 
   private async getWorkoutEntriesFromSupabase(userId: string, date: string): Promise<WorkoutEntry[]> {
     if (!supabase) {
-      console.warn('[workoutService] Supabase not available, returning empty workouts');
-      return [];
+      return this.getWorkoutsFromLocalStorage(userId, date) ?? [];
     }
 
-    let sessionUserId: string;
-    try {
-      sessionUserId = await this.getSessionUserId(userId);
-    } catch (error) {
-      console.warn('[workoutService] getWorkoutEntries: no active session, using local storage only');
-      return this.getWorkoutsFromLocalStorage(userId, date) || [];
-    }
+    const sessionUserId = await this.getSessionUserId(userId);
 
     const { data: workoutDay, error: dayError } = await supabase
       .from('workout_days')
@@ -1266,12 +1214,7 @@ class WorkoutService {
       .eq('date', date)
       .maybeSingle();
 
-    if (dayError) {
-      if (dayError.code !== 'PGRST205') {
-        console.error('[workoutService] Error fetching workout day:', dayError);
-      }
-      return [];
-    }
+    if (dayError) throw dayError;
 
     if (!workoutDay?.id) {
       return [];
@@ -1294,18 +1237,12 @@ class WorkoutService {
       .is('deleted_at', null)
       .order('created_at', { ascending: true });
 
-    if (error) {
-      if (error.code !== 'PGRST205') {
-        console.error('[workoutService] Error fetching workout entries:', error);
-      }
-      return [];
-    }
+    if (error) throw error;
 
     // Преобразуем данные
     const entries: WorkoutEntry[] = (data || []).map((entry: any) => this.mapWorkoutEntryRow(entry));
 
     this.saveWorkoutsToLocalStorage(sessionUserId, date, entries);
-    this.emitWorkoutsSynced(date, entries);
 
     return entries;
   }
@@ -1322,67 +1259,60 @@ class WorkoutService {
     assertNoArchivedCustomExercises(exercises.map((item) => item.exercise), 'add');
 
     const operationId = options.operationId || this.createWorkoutAddOperationId();
-    // Оптимистично обновляем localStorage (manual mode)
-    const localExisting = this.getWorkoutsFromLocalStorage(userId, date) || [];
-    const withKeys = exercises.map((ex, index) => {
-      const metricType = normalizeWorkoutMetricType(ex.metricType);
-      const metricValue = normalizeWorkoutMetricValue(metricType, ex.weight);
-      this.assertEntryNumbers({ sets: ex.sets, reps: ex.reps, weight: metricValue });
-      const key = this.buildIdempotencyKey(date, ex.exercise.id, operationId, index);
-      const displayUnit = normalizeWorkoutMetricUnit(metricType, ex.metricUnit) ?? undefined;
-      const displayAmount = metricValue;
-      const baseWeight = metricType === 'weight'
-        ? convertWeightToKg(displayAmount, 'кг')
-        : metricValue;
-      const existing = localExisting.find((entry) => entry.idempotencyKey === key);
-      const snapshot = buildWorkoutEntrySnapshotFields(ex.exercise);
-      return {
-        id: existing?.id || `local-${key}`,
-        workout_day_id: existing?.workout_day_id || `local-${date}`,
-        exercise_id: ex.exercise.id,
-        canonical_exercise_id: snapshot.canonical_exercise_id_snapshot,
-        exercise_name_snapshot: snapshot.exercise_name_snapshot,
-        exercise_category_id_snapshot: snapshot.exercise_category_id_snapshot,
-        exercise_category_name_snapshot: snapshot.exercise_category_name_snapshot,
-        canonical_exercise_id_snapshot: snapshot.canonical_exercise_id_snapshot,
-        primary_muscles_snapshot: snapshot.primary_muscles_snapshot,
-        secondary_muscles_snapshot: snapshot.secondary_muscles_snapshot,
-        muscles_snapshot: snapshot.muscles_snapshot,
-        metricType,
-        metricUnit: displayUnit,
-        sets: ex.sets,
-        reps: ex.reps,
-        weight: baseWeight,
-        baseUnit: displayUnit,
-        displayUnit,
-        displayAmount,
-        idempotencyKey: key,
-        exercise: ex.exercise,
-      } as WorkoutEntry;
-    });
-
-    const merged = [...localExisting];
-    withKeys.forEach((entry) => {
-      const index = merged.findIndex((e) => e.idempotencyKey === entry.idempotencyKey);
-      if (index >= 0) {
-        merged[index] = entry;
-      } else {
-        merged.push(entry);
-      }
-    });
-    this.saveWorkoutsToLocalStorage(userId, date, merged);
-
+    if (exercises.length === 0) throw new Error('Не выбраны упражнения.');
     if (!supabase) {
+      const localExisting = this.getWorkoutsFromLocalStorage(userId, date) || [];
+      const withKeys = exercises.map((ex, index) => {
+        const metricType = normalizeWorkoutMetricType(ex.metricType);
+        const metricValue = normalizeWorkoutMetricValue(metricType, ex.weight);
+        this.assertEntryNumbers({ sets: ex.sets, reps: ex.reps, weight: metricValue });
+        const key = this.buildIdempotencyKey(date, ex.exercise.id, operationId, index);
+        const displayUnit = normalizeWorkoutMetricUnit(metricType, ex.metricUnit) ?? undefined;
+        const displayAmount = metricValue;
+        const baseWeight = metricType === 'weight'
+          ? convertWeightToKg(displayAmount, 'кг')
+          : metricValue;
+        const existing = localExisting.find((entry) => entry.idempotencyKey === key);
+        const snapshot = buildWorkoutEntrySnapshotFields(ex.exercise);
+        return {
+          id: existing?.id || `local-${key}`,
+          workout_day_id: existing?.workout_day_id || `local-${date}`,
+          exercise_id: ex.exercise.id,
+          canonical_exercise_id: snapshot.canonical_exercise_id_snapshot,
+          exercise_name_snapshot: snapshot.exercise_name_snapshot,
+          exercise_category_id_snapshot: snapshot.exercise_category_id_snapshot,
+          exercise_category_name_snapshot: snapshot.exercise_category_name_snapshot,
+          canonical_exercise_id_snapshot: snapshot.canonical_exercise_id_snapshot,
+          primary_muscles_snapshot: snapshot.primary_muscles_snapshot,
+          secondary_muscles_snapshot: snapshot.secondary_muscles_snapshot,
+          muscles_snapshot: snapshot.muscles_snapshot,
+          metricType,
+          metricUnit: displayUnit,
+          sets: ex.sets,
+          reps: ex.reps,
+          weight: baseWeight,
+          baseUnit: displayUnit,
+          displayUnit,
+          displayAmount,
+          idempotencyKey: key,
+          exercise: ex.exercise,
+        } as WorkoutEntry;
+      });
+
+      const merged = [...localExisting];
+      withKeys.forEach((entry) => {
+        const index = merged.findIndex((e) => e.idempotencyKey === entry.idempotencyKey);
+        if (index >= 0) {
+          merged[index] = entry;
+        } else {
+          merged.push(entry);
+        }
+      });
+      this.saveWorkoutsToLocalStorage(userId, date, merged);
+
       return merged;
     }
-    // Получаем или создаем день тренировки (UUID сгенерируется в БД)
-    let workoutDay: WorkoutDay;
-    try {
-      workoutDay = await this.getOrCreateWorkoutDay(userId, date);
-    } catch (error) {
-      console.warn('[workoutService] addExercisesToWorkout: no active session, using local storage only');
-      return merged;
-    }
+    const workoutDay = await this.getOrCreatePersistedWorkoutDay(userId, date);
 
     // Создаем записи (UUID для каждой записи сгенерируется в БД через DEFAULT gen_random_uuid())
     exercises.forEach((ex) => {
@@ -1414,54 +1344,21 @@ class WorkoutService {
       throw new Error('[workoutService] Suspicious volume spike');
     }
 
-    const { data, error } = await this.upsertWorkoutEntriesWithMetricFallback(
-      entries,
-      `
+    const workoutEntries = await this.confirmWorkoutWrite(entries, `
         *,
         exercise:exercises(
-          *,
-          category:exercise_categories(*),
-          exercise_muscles(
-            muscle:muscles(*)
-          )
+          *, category:exercise_categories(*), exercise_muscles(muscle:muscles(*))
         )
-      `,
-    );
+      `, [...new Set(exercises.filter((item) => item.exercise.is_custom).map((item) => item.exercise.id))], 'add');
 
-    if (error) {
-      const errorMessage = error.message || 'Ошибка добавления упражнений';
-      console.error('[workoutService] Error adding exercises:', error);
+    this.updateLocalWorkoutEntries(userId, date, (current) => {
+      const confirmedKeys = new Set(workoutEntries.map((entry) => entry.idempotencyKey));
+      return [...current.filter((entry) => !confirmedKeys.has(entry.idempotencyKey)), ...workoutEntries];
+    });
 
-      try {
-        const { isSchemaError } = await import('./dbUtils');
-        if (isSchemaError(error)) {
-          if (!this.schemaWarned) {
-            console.warn('[workoutService] Schema error while upserting exercises — falling back to local-only mode');
-            this.schemaWarned = true;
-          }
-          return merged; // return local-only merged entries
-        }
-      } catch (e) {
-        // ignore
-      }
-
-      if (error.code === '42501' || errorMessage.includes('row-level security')) {
-        throw new Error('Ошибка доступа: обновите RLS политики в Supabase SQL Editor. Выполните команды из файла supabase/workout_schema.sql (строки 135-145)');
-      }
-
-      throw new Error(errorMessage);
-    }
-
-    // Преобразуем данные
-    const workoutEntries: WorkoutEntry[] = (data || []).map((entry: any) => this.mapWorkoutEntryRow(entry));
-
-    this.saveWorkoutsToLocalStorage(userId, date, workoutEntries);
-
-    try {
-      await aiTrainingPlansService.markTrainingPlanOutdated(userId, workoutDay.date);
-    } catch (aiError) {
-      console.error('[workoutService] Error marking AI training plan outdated:', aiError);
-    }
+    void aiTrainingPlansService.markTrainingPlanOutdated(userId, workoutDay.date).catch((error) => {
+      console.error('[workoutService] Error marking AI training plan outdated:', error);
+    });
 
     return workoutEntries;
   }
@@ -1471,15 +1368,14 @@ class WorkoutService {
     sourceDate: string,
     targetDate: string,
     exerciseIds: string[],
+    options: { operationId?: string; sourceEntries?: WorkoutEntry[] } = {},
   ): Promise<WorkoutEntry[]> {
     const selectedExerciseIds = new Set(exerciseIds.filter(Boolean));
     if (selectedExerciseIds.size === 0) {
       throw new Error('Не выбраны упражнения для повторения');
     }
 
-    const sourceEntries = supabase
-      ? await this.getWorkoutEntriesPersisted(userId, sourceDate)
-      : this.getWorkoutsFromLocalStorage(userId, sourceDate) || [];
+    const sourceEntries = options.sourceEntries ?? await this.getWorkoutEntriesPersisted(userId, sourceDate);
 
     const entriesToCopy = sourceEntries.filter((entry) => selectedExerciseIds.has(entry.exercise_id));
     if (entriesToCopy.length === 0) {
@@ -1487,7 +1383,7 @@ class WorkoutService {
     }
     assertNoArchivedCustomExercises(entriesToCopy.map((entry) => entry.exercise), 'repeat');
 
-    const operationId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const operationId = options.operationId ?? this.createWorkoutAddOperationId();
 
     if (!supabase) {
       const existingTargetEntries = this.getWorkoutsFromLocalStorage(userId, targetDate) || [];
@@ -1497,28 +1393,14 @@ class WorkoutService {
         workout_day_id: `local-${targetDate}`,
         idempotencyKey: this.buildRepeatIdempotencyKey(targetDate, entry.id, entry.exercise_id, operationId),
       }));
-      const nextEntries = [...existingTargetEntries, ...copiedEntries];
+      const keys = new Set(existingTargetEntries.map((entry) => entry.idempotencyKey));
+      const nextEntries = [...existingTargetEntries, ...copiedEntries.filter((entry) => !keys.has(entry.idempotencyKey))];
       this.saveWorkoutsToLocalStorage(userId, targetDate, nextEntries);
-      this.emitWorkoutsSynced(targetDate, nextEntries);
+      this.emitWorkoutsSynced(userId, targetDate, nextEntries);
       return nextEntries;
     }
 
-    let workoutDay: WorkoutDay;
-    try {
-      workoutDay = await this.getOrCreateWorkoutDay(userId, targetDate);
-    } catch (error) {
-      const existingTargetEntries = this.getWorkoutsFromLocalStorage(userId, targetDate) || [];
-      const copiedEntries = entriesToCopy.map((entry, index) => ({
-        ...entry,
-        id: `local-repeat-${operationId}-${index}`,
-        workout_day_id: `local-${targetDate}`,
-        idempotencyKey: this.buildRepeatIdempotencyKey(targetDate, entry.id, entry.exercise_id, operationId),
-      }));
-      const nextEntries = [...existingTargetEntries, ...copiedEntries];
-      this.saveWorkoutsToLocalStorage(userId, targetDate, nextEntries);
-      this.emitWorkoutsSynced(targetDate, nextEntries);
-      return nextEntries;
-    }
+    const workoutDay = await this.getOrCreatePersistedWorkoutDay(userId, targetDate);
     const rows = entriesToCopy.map((entry) => {
       const metricType = normalizeWorkoutMetricType(entry.metricType);
       const displayAmount = normalizeWorkoutMetricValue(metricType, entry.displayAmount ?? entry.weight);
@@ -1557,33 +1439,20 @@ class WorkoutService {
       throw new Error('[workoutService] Suspicious volume spike');
     }
 
-    const { error } = await this.insertWorkoutEntriesWithMetricFallback(
-      rows,
-      `
+    const confirmed = await this.confirmWorkoutWrite(rows, `
         *,
         exercise:exercises(
-          *,
-          category:exercise_categories(*),
-          exercise_muscles(
-            muscle:muscles(*)
-          )
+          *, category:exercise_categories(*), exercise_muscles(muscle:muscles(*))
         ),
         workout_day:workout_days(*)
-      `,
-    );
-
-    if (error) {
-      const errorMessage = error.message || 'Ошибка повторения тренировки';
-      console.error('[workoutService] Error copying workout entries:', error);
-      throw new Error(errorMessage);
-    }
-
-    const targetEntries = await this.getWorkoutEntriesFromSupabase(userId, targetDate);
-    try {
-      await aiTrainingPlansService.markTrainingPlanOutdated(userId, targetDate);
-    } catch (aiError) {
-      console.error('[workoutService] Error marking AI training plan outdated:', aiError);
-    }
+      `, [...new Set(entriesToCopy.filter((entry) => entry.exercise?.is_custom).map((entry) => entry.exercise_id))], 'repeat');
+    const targetEntries = this.updateLocalWorkoutEntries(userId, targetDate, (current) => {
+      const confirmedKeys = new Set(confirmed.map((entry) => entry.idempotencyKey));
+      return [...current.filter((entry) => !confirmedKeys.has(entry.idempotencyKey)), ...confirmed];
+    });
+    void aiTrainingPlansService.markTrainingPlanOutdated(userId, targetDate).catch((error) => {
+      console.error('[workoutService] Error marking AI training plan outdated:', error);
+    });
 
     return targetEntries;
   }
@@ -1647,71 +1516,8 @@ class WorkoutService {
     }
 
     try {
-      let sessionUserId: string;
-      try {
-        sessionUserId = await this.getSessionUserId(context?.userId);
-      } catch (error) {
-        if (context?.userId && context?.date) {
-          const localEntries = this.getWorkoutsFromLocalStorage(context.userId, context.date) || [];
-          const currentEntry = localEntries.find((entry) => entry.id === entryId);
-          if (!currentEntry) {
-            throw new Error('Запись тренировки не найдена');
-          }
-          const mergedEntry: WorkoutEntry = {
-            ...currentEntry,
-            metricType: normalizeWorkoutMetricType(updates.metricType ?? currentEntry.metricType),
-            metricUnit: normalizeWorkoutMetricUnit(
-              normalizeWorkoutMetricType(updates.metricType ?? currentEntry.metricType),
-              updates.metricUnit ?? currentEntry.metricUnit ?? currentEntry.displayUnit ?? null,
-            ) || undefined,
-            sets: updates.sets ?? currentEntry.sets,
-            reps: updates.reps ?? currentEntry.reps,
-            weight: normalizeWorkoutMetricValue(
-              normalizeWorkoutMetricType(updates.metricType ?? currentEntry.metricType),
-              updates.weight ?? currentEntry.weight,
-            ),
-            displayAmount: normalizeWorkoutMetricValue(
-              normalizeWorkoutMetricType(updates.metricType ?? currentEntry.metricType),
-              updates.weight ?? currentEntry.displayAmount ?? currentEntry.weight,
-            ),
-            baseUnit: getWorkoutMetricUnit(
-              normalizeWorkoutMetricType(updates.metricType ?? currentEntry.metricType),
-              updates.metricUnit ?? currentEntry.metricUnit ?? currentEntry.displayUnit ?? null,
-            ) || undefined,
-            displayUnit: getWorkoutMetricUnit(
-              normalizeWorkoutMetricType(updates.metricType ?? currentEntry.metricType),
-              updates.metricUnit ?? currentEntry.metricUnit ?? currentEntry.displayUnit ?? null,
-            ) || undefined,
-          };
-          this.updateLocalWorkoutEntries(context.userId, context.date, (entries) =>
-            updateWorkoutEntryInList(entries, entryId, {
-              sets: mergedEntry.sets,
-              reps: mergedEntry.reps,
-              weight: mergedEntry.weight,
-              displayAmount: mergedEntry.displayAmount ?? mergedEntry.weight,
-              displayUnit: mergedEntry.displayUnit,
-              metricType: mergedEntry.metricType,
-              metricUnit: mergedEntry.metricUnit,
-            }),
-          );
-          return mergedEntry;
-        }
-        throw error;
-      }
+      const sessionUserId = await this.getSessionUserId(context?.userId);
       this.assertEntryNumbers(updates);
-      if (expectedUpdatedAt) {
-        const { data: current, error: currentError } = await supabase
-          .from('workout_entries')
-          .select('updated_at')
-          .eq('id', entryId)
-          .single();
-        if (currentError) {
-          throw currentError;
-        }
-        if (current?.updated_at && current.updated_at !== expectedUpdatedAt) {
-          throw new Error('[workoutService] Conflict detected: entry was updated');
-        }
-      }
       const patch = buildWorkoutEntryUpdatePatch(updates);
       const { data, error } = await this.updateWorkoutEntryWithMetricFallback(
         entryId,
@@ -1727,11 +1533,11 @@ class WorkoutService {
             )
           )
         `,
+        expectedUpdatedAt,
       );
 
-      if (error || !data) {
-        throw new Error(error?.message || 'Ошибка обновления записи');
-      }
+      if (error) throw new Error('Не удалось сохранить изменения. Попробуйте ещё раз.');
+      if (!data) throw new Error('Запись уже изменена или удалена. Закройте форму и проверьте актуальные данные.');
 
       if (data.workout_day?.date) {
         try {
@@ -1881,16 +1687,7 @@ class WorkoutService {
       throw new Error('Supabase не инициализирован. Проверьте переменные окружения VITE_SUPABASE_URL и VITE_SUPABASE_ANON_KEY');
     }
 
-    let sessionUserId: string;
-    try {
-      sessionUserId = await this.getSessionUserId(userId);
-    } catch (error) {
-      if (userId && date) {
-        this.updateLocalWorkoutEntries(userId, date, (entries) => this.markLocalWorkoutEntryDeleted(entries, entryId, userId));
-        return;
-      }
-      throw error;
-    }
+    const sessionUserId = await this.getSessionUserId(userId);
 
     const deletedAt = new Date().toISOString();
     const { data, error } = await supabase
@@ -1937,13 +1734,7 @@ class WorkoutService {
       return;
     }
 
-    let sessionUserId: string;
-    try {
-      sessionUserId = await this.getSessionUserId(userId);
-    } catch (error) {
-      this.updateLocalWorkoutEntries(userId, date, (entries) => this.markLocalWorkoutEntriesDeletedForDay(entries, userId));
-      return;
-    }
+    const sessionUserId = await this.getSessionUserId(userId);
 
     const { data: workoutDay, error: workoutDayError } = await supabase
       .from('workout_days')

@@ -6,7 +6,7 @@ import Button from '../ui/components/Button';
 import { Calendar, ChevronUp, ChevronDown, X } from 'lucide-react';
 import InlineCalendar from '../components/InlineCalendar';
 import RepeatWorkoutModal from '../components/RepeatWorkoutModal';
-import { workoutService } from '../services/workoutService';
+import { WorkoutArchivedExerciseError, workoutService } from '../services/workoutService';
 import type { WorkoutEntry } from '../types/workout';
 import WorkoutHistoryDayDetails from '../components/WorkoutHistoryDayDetails';
 import { getDefaultWorkoutHistoryRange } from '../utils/workoutHistoryRange';
@@ -16,6 +16,10 @@ import {
   toggleWorkoutHistoryCalendar,
 } from '../utils/workoutHistoryUi';
 import { runRepeatWorkoutCopy } from '../utils/repeatWorkoutFlow';
+import {
+  clearWorkoutPendingAction, createWorkoutOperationId, readWorkoutRepeatIntent, workoutRepeatKey, writeWorkoutPendingAction,
+  type WorkoutRepeatIntent,
+} from '../utils/workoutPendingAction';
 import { spacing, typography, colors } from '../ui/theme/tokens';
 import { WORKOUT_SCREEN_BACKGROUND } from '../utils/workoutLayout';
 
@@ -27,6 +31,11 @@ export function createWorkoutHistoryRepeatSnapshot(selectedDate: string, entries
 }
 
 const WorkoutHistory = () => {
+  const { user } = useAuth();
+  return <WorkoutHistoryScreen key={user?.id ?? 'anonymous'} />;
+};
+
+const WorkoutHistoryScreen = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
   const range = useMemo(() => getDefaultWorkoutHistoryRange(), []);
@@ -34,11 +43,16 @@ const WorkoutHistory = () => {
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
   const [isRepeatModalOpen, setIsRepeatModalOpen] = useState(false);
   const [isRepeating, setIsRepeating] = useState(false);
-  const [entries, setEntries] = useState<WorkoutEntry[]>([]);
+  const repeatKey = user?.id ? workoutRepeatKey(user.id) : null;
+  const [pendingRepeat, setPendingRepeat] = useState<WorkoutRepeatIntent | null>(() =>
+    repeatKey ? readWorkoutRepeatIntent(repeatKey) : null);
+  const [dayResult, setDayResult] = useState<{ date: string; entries: WorkoutEntry[] } | null>(null);
+  const entries = dayResult?.date === selectedDate ? dayResult.entries : [];
+  const [dayRetry, setDayRetry] = useState(0);
   const [repeatSourceDate, setRepeatSourceDate] = useState<string | null>(null);
   const [repeatSourceEntries, setRepeatSourceEntries] = useState<WorkoutEntry[]>([]);
   const [isLoadingDay, setIsLoadingDay] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [dayError, setDayError] = useState<{ date: string; message: string } | null>(null);
 
   const formatSelectedDate = (date: string) => {
     const [year, month, day] = date.split('-').map(Number);
@@ -51,22 +65,25 @@ const WorkoutHistory = () => {
 
   useEffect(() => {
     if (!user?.id) return;
-
+    let active = true;
     setIsLoadingDay(true);
-    setErrorMessage(null);
+    setDayError(null);
 
     workoutService
       .getWorkoutEntriesPersisted(user.id, selectedDate)
       .then((nextEntries) => {
-        setEntries(nextEntries);
+        if (active) setDayResult({ date: selectedDate, entries: nextEntries });
       })
-      .catch((error: any) => {
+      .catch((error: unknown) => {
+        if (!active) return;
         console.error('Ошибка загрузки деталей тренировки:', error);
-        setEntries([]);
-        setErrorMessage(error?.message || 'Не удалось загрузить тренировку за выбранный день');
+        setDayResult(null);
+        setDayError({ date: selectedDate, message: 'Не удалось загрузить тренировку за выбранный день.' });
       })
-      .finally(() => setIsLoadingDay(false));
-  }, [user?.id, selectedDate]);
+      .finally(() => { if (active) setIsLoadingDay(false); });
+
+    return () => { active = false; };
+  }, [user?.id, selectedDate, dayRetry]);
 
   const closeRepeatModal = () => {
     if (isRepeating) return;
@@ -131,20 +148,28 @@ const WorkoutHistory = () => {
           ) : null}
         </div>
 
-        {errorMessage && (
-          <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-800 dark:bg-red-900/30 dark:text-red-200">
-            {errorMessage}
+        {dayError?.date === selectedDate && (
+          <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-800 dark:bg-red-900/30 dark:text-red-200">
+            {dayError.message}
+            <button type="button" className="ml-2 underline" onClick={() => setDayRetry((count) => count + 1)}>
+              Загрузить снова
+            </button>
           </div>
         )}
 
         <div className="text-sm text-gray-900 dark:text-white">{formatSelectedDate(selectedDate)}</div>
 
-        <WorkoutHistoryDayDetails
+        {dayError?.date !== selectedDate && <WorkoutHistoryDayDetails
           date={selectedDate}
           entries={entries}
-          isLoading={isLoadingDay}
-        />
-        {shouldShowWorkoutHistoryRepeatButton(entries.length, isLoadingDay) ? (
+          isLoading={isLoadingDay || dayResult?.date !== selectedDate}
+        />}
+        {pendingRepeat ? (
+          <button type="button" className="text-sm font-semibold text-green-700 dark:text-green-400"
+            onClick={() => setIsRepeatModalOpen(true)}>
+            Подтвердить повтор на {formatSelectedDate(pendingRepeat.targetDate)}
+          </button>
+        ) : shouldShowWorkoutHistoryRepeatButton(entries.length, isLoadingDay) ? (
           <div className="flex justify-end">
             <button
               type="button"
@@ -165,34 +190,44 @@ const WorkoutHistory = () => {
 
       <RepeatWorkoutModal
         isOpen={isRepeatModalOpen}
-        sourceDate={repeatSourceDate ?? selectedDate}
-        entries={repeatSourceEntries}
+        sourceDate={pendingRepeat?.sourceDate ?? repeatSourceDate ?? selectedDate}
+        entries={pendingRepeat?.sourceEntries ?? repeatSourceEntries}
+        pendingTarget={pendingRepeat}
         isSubmitting={isRepeating}
         onClose={closeRepeatModal}
         onConfirm={async (targetDate, exerciseIds) => {
-          if (!user?.id) {
-            throw new Error('Пользователь не авторизован');
-          }
+          if (!user?.id || !repeatKey) throw new Error('Войдите в аккаунт и попробуйте снова.');
+          if (!repeatSourceDate && !pendingRepeat) throw new Error('Не удалось определить исходную дату.');
 
-          if (!repeatSourceDate) {
-            throw new Error('Не удалось определить исходную дату тренировки');
+          const intent = pendingRepeat ?? {
+            operationId: createWorkoutOperationId(),
+            sourceDate: repeatSourceDate!,
+            sourceEntries: repeatSourceEntries.filter((entry) => exerciseIds.includes(entry.exercise_id)),
+            targetDate,
+            exerciseIds,
+          };
+          if (!writeWorkoutPendingAction(repeatKey, intent)) {
+            throw new Error('Браузер не может защитить повтор от дублей. Освободите место или откройте дневник в обычной вкладке.');
           }
-
+          setPendingRepeat(intent);
           setIsRepeating(true);
           try {
             const result = await runRepeatWorkoutCopy({
-              copyWorkoutEntriesToDate: workoutService.copyWorkoutEntriesToDate.bind(workoutService),
+              copyWorkoutEntriesToDate: (owner, source, target, ids) =>
+                workoutService.copyWorkoutEntriesToDate(owner, source, target, ids, intent),
               userId: user.id,
-              sourceDate: repeatSourceDate,
-              targetDate,
-              exerciseIds,
+              sourceDate: intent.sourceDate,
+              targetDate: intent.targetDate,
+              exerciseIds: intent.exerciseIds,
             });
+            clearWorkoutPendingAction(repeatKey, intent.operationId);
+            setPendingRepeat(null);
             alert(result.successMessage);
             navigate('/workouts', { state: { selectedDate: result.selectedDate } });
-          } catch (error: any) {
-            const message = error?.message || 'Не удалось повторить тренировку';
-            setErrorMessage(message);
-            throw error;
+          } catch (error) {
+            console.error('Ошибка повторения тренировки:', error);
+            if (error instanceof WorkoutArchivedExerciseError) throw error;
+            throw new Error('Повтор не подтверждён. Нажмите «Проверить и повторить». Дубля не будет.');
           } finally {
             setIsRepeating(false);
           }
