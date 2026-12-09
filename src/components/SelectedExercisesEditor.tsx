@@ -25,6 +25,8 @@ import {
   isWorkoutMetricValueEditable,
   supportsWorkoutMetricUnitSelection,
 } from '../utils/workoutEntryMetric';
+import { getExerciseContentForExercise } from '../utils/exerciseContentLookup';
+import { normalizeExerciseCategory } from '../utils/exerciseMedia';
 import { validateSelectedWorkoutExercisesForSave } from '../utils/workoutInputValidation';
 
 interface SelectedExercisesEditorProps {
@@ -675,14 +677,19 @@ const SelectedExerciseEditorRow = memo(function SelectedExerciseEditorRow({
   );
 });
 
-const createDefaultSelectedExercise = (exercise: Exercise): SelectedExercise => ({
-  exercise,
-  metricType: DEFAULT_WORKOUT_METRIC_TYPE,
-  metricUnit: normalizeWorkoutMetricUnit(DEFAULT_WORKOUT_METRIC_TYPE, null),
-  sets: 3,
-  reps: 12,
-  weight: 20,
-});
+export const createDefaultSelectedExercise = (exercise: Exercise): SelectedExercise => {
+  const cardio = normalizeExerciseCategory(exercise.category?.name ?? exercise.category_id) === 'cardio'
+    || getExerciseContentForExercise(exercise)?.category === 'cardio';
+  const metricType = cardio ? 'time' : DEFAULT_WORKOUT_METRIC_TYPE;
+  return {
+    exercise,
+    metricType,
+    metricUnit: cardio ? 'мин' : normalizeWorkoutMetricUnit(metricType, null),
+    sets: cardio ? 1 : 3,
+    reps: cardio ? 1 : 12,
+    weight: cardio ? 0 : 20,
+  };
+};
 
 const buildInitialEditedExercises = (
   exercises: Exercise[],

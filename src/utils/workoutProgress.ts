@@ -224,8 +224,12 @@ export function buildWorkoutProgressList(
       }
 
       const historyGroup = historyByGroup.get(group.exerciseGroupKey);
-      const collapsedHistoryObservations = collapseWorkoutProgressObservationsByBestDay(historyGroup?.observations ?? group.observations);
-      const trendObservations = takeObservationsUntil(collapsedHistoryObservations, latestObservation);
+      const comparableHistory = (historyGroup?.observations ?? group.observations).filter((item) =>
+        isSameMetricFamily(normalizeWorkoutMetricType(item.metricType), normalizeWorkoutMetricType(latestObservation.metricType)),
+      );
+      const trendObservations = collapseWorkoutProgressObservationsByBestDay(
+        takeObservationsUntil(comparableHistory, latestObservation),
+      );
 
       return {
         exerciseGroupKey: group.exerciseGroupKey,
@@ -240,7 +244,7 @@ export function buildWorkoutProgressList(
         ),
         setsTrend: getWorkoutMetricTrend(trendObservations.map((item) => item.sets)),
         repsTrend: getWorkoutMetricTrend(trendObservations.map((item) => item.reps)),
-        weightTrend: getWorkoutMetricTrend(trendObservations.map((item) => item.weight)),
+        weightTrend: getWorkoutMetricTrend(trendObservations.map(getBestComparableValue)),
         lastDate: latestObservation.date,
       } satisfies WorkoutProgressRow;
     })
