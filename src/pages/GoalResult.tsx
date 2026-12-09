@@ -1,4 +1,4 @@
-import { useRef, useState, useEffect } from 'react';
+import { useRef, useState, useEffect, useMemo } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { X } from 'lucide-react';
@@ -6,10 +6,10 @@ import { GoalFormData } from '../components/CreateGoalModal';
 import { goalService, type GoalTrainingPlace } from '../services/goalService';
 import { profileService } from '../services/profileService';
 import { uiRuntimeAdapter } from '../services/uiRuntimeAdapter';
-import { computeGoalPlan } from '../utils/goalProjection';
+import { calculateCaloriesFromMacros, computeGoalPlan, isGoalEnergyConsistent } from '../utils/goalProjection';
 import { aiRecommendationsService, type DayAnalysisContext } from '../services/aiRecommendationsService';
 import { getLocalDayKey } from '../utils/dayKey';
-import { validateGoalInput } from '../utils/goalValidation';
+import { GOAL_LOSS_INTENSITIES, validateGoalInput } from '../utils/goalValidation';
 
 interface CalculatedResult {
   bmr: number;
@@ -33,90 +33,45 @@ const getEffectiveTargetWeight = (data: GoalFormData): number => {
   return normalizeGoal(data.goal) === 'maintain' || !Number.isFinite(targetWeight) ? weight : targetWeight;
 };
 
+const planForForm = (form: GoalFormData) => computeGoalPlan({
+  gender: form.gender,
+  age: Number(form.age),
+  weight: Number(form.weight),
+  height: Number(form.height),
+  lifestyle: form.lifestyle,
+  goal: normalizeGoal(form.goal),
+  intensity: form.intensity,
+  targetWeight: getEffectiveTargetWeight(form),
+});
+
+const canSavePlan = (plan: Pick<CalculatedResult, 'calories' | 'proteins' | 'fats' | 'carbs'>) =>
+  isGoalEnergyConsistent(plan.calories, plan.proteins, plan.fats, plan.carbs);
+
 const GoalResult = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const [formData, setFormData] = useState<GoalFormData | null>(null);
-  const [result, setResult] = useState<CalculatedResult | null>(null);
-  const [saveNotice, setSaveNotice] = useState<{ type: 'warning' | 'error'; text: string } | null>(null);
-  const [validationError, setValidationError] = useState<string | null>(null);
+  const formData = useMemo<GoalFormData | null>(() => {
+    const data = location.state?.formData;
+    return data ? { ...data, trainingPlace: data.trainingPlace ?? 'home' } : null;
+  }, [location.state]);
+  const validationError = formData && !validateGoalInput(formData).isValid
+    ? 'Проверьте данные цели и попробуйте рассчитать её снова.'
+    : null;
+  const result = useMemo<CalculatedResult | null>(() => {
+    if (!formData || validationError) return null;
+    const plan = planForForm(formData);
+    return { ...plan, ...plan.timeline };
+  }, [formData, validationError]);
+  const [saveNotice, setSaveNotice] = useState<{ type: 'error'; text: string } | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
   const saveInFlightRef = useRef(false);
 
   useEffect(() => {
-    if (!user) {
-      navigate('/login');
-      return;
-    }
-
-    // Получаем данные формы из location.state или localStorage
-    const data = location.state?.formData || null;
-    if (data) {
-      setFormData({
-        ...data,
-        trainingPlace: data.trainingPlace ?? 'home',
-      });
-    } else {
-      // Если данных нет, возвращаемся на страницу цели
-      navigate('/goal');
-    }
-  }, [user, navigate, location]);
-
-  useEffect(() => {
-    if (!formData) return;
-
-    const validation = validateGoalInput(formData);
-    if (!validation.isValid) {
-      setResult(null);
-      setValidationError('Проверьте данные цели и попробуйте рассчитать её снова.');
-      return;
-    }
-
-    setValidationError(null);
-    const age = Number(formData.age);
-    const weight = Number(formData.weight);
-    const height = Number(formData.height);
-    const normalizedGoal = normalizeGoal(formData.goal);
-    const effectiveTargetWeight = getEffectiveTargetWeight(formData);
-    const computed = computeGoalPlan({
-      gender: formData.gender,
-      age,
-      weight,
-      height,
-      lifestyle: formData.lifestyle,
-      goal: normalizedGoal,
-      intensity: formData.intensity,
-      targetWeight: effectiveTargetWeight,
-    });
-
-    if (import.meta.env.DEV) {
-      console.debug('[goal:projection][result]', {
-        weight,
-        targetWeight: effectiveTargetWeight,
-        tdee: computed.tdee,
-        calories: computed.calories,
-        deficitPerDay: computed.timeline.deficitPerDay,
-        surplusPerDay: computed.timeline.surplusPerDay,
-        rateKgPerWeek: computed.timeline.kgPerWeek,
-        daysToGoal: computed.timeline.daysToGoal,
-        monthsToGoal: computed.timeline.monthsToGoal,
-      });
-    }
-
-    setResult({
-      bmr: computed.bmr,
-      tdee: computed.tdee,
-      calories: computed.calories,
-      proteins: computed.proteins,
-      fats: computed.fats,
-      carbs: computed.carbs,
-      monthsToGoal: computed.timeline.monthsToGoal,
-      daysToGoal: computed.timeline.daysToGoal,
-      deficitPerDay: computed.timeline.deficitPerDay,
-      surplusPerDay: computed.timeline.surplusPerDay,
-      kgPerWeek: computed.timeline.kgPerWeek,
-    });
-  }, [formData]);
+    if (!user) navigate('/login');
+    else if (!formData) navigate('/goal');
+    setSaveNotice(null);
+  }, [user, navigate, formData]);
 
   useEffect(() => {
     if (!user || !result) return;
@@ -163,9 +118,10 @@ const GoalResult = () => {
   };
 
   const handleSave = async () => {
-    if (!user?.id || !formData || !result) return;
+    if (!user?.id || !formData || !result || !canSavePlan(result)) return;
     if (saveInFlightRef.current) return;
     saveInFlightRef.current = true;
+    setIsSaving(true);
     setSaveNotice(null);
     try {
       const effectiveTargetWeight = getEffectiveTargetWeight(formData);
@@ -220,18 +176,10 @@ const GoalResult = () => {
         height: Number(formData.height),
         lifestyle: formData.lifestyle,
         intensity: formData.intensity,
-      });
+      }, { confirmedOnly: true });
 
-      if (saveResult.status === 'failed') {
-        setSaveNotice({ type: 'error', text: 'Не удалось сохранить цель.' });
-        return;
-      }
-
-      if (saveResult.status === 'success_local_only') {
-        setSaveNotice({
-          type: 'warning',
-          text: 'Цель сохранена только на этом устройстве. Подключитесь к интернету и попробуйте сохранить снова.',
-        });
+      if (!saveResult.remoteSaved) {
+        setSaveNotice({ type: 'error', text: 'Не удалось подтвердить сохранение. Повторите попытку. Дневник использует только сохранённую цель.' });
         return;
       }
 
@@ -262,6 +210,7 @@ const GoalResult = () => {
       setSaveNotice({ type: 'error', text: 'Не удалось сохранить цель.' });
     } finally {
       saveInFlightRef.current = false;
+      setIsSaving(false);
     }
   };
 
@@ -315,6 +264,12 @@ const GoalResult = () => {
       </div>
     );
   }
+
+  const canSave = canSavePlan(result);
+  const alternatives = !canSave && formData.goal === 'weight-loss'
+    ? GOAL_LOSS_INTENSITIES.filter((intensity) => intensity !== formData.intensity && canSavePlan(planForForm({ ...formData, intensity })))
+    : [];
+  const returnToInputs = () => navigate('/goal', { replace: true, state: { resumeGoalForm: formData } });
 
   return (
     <div
@@ -416,19 +371,30 @@ const GoalResult = () => {
           className="px-5 pt-2 pb-4 border-t border-gray-100 dark:border-gray-800"
           style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 16px)' }}
         >
-          <button
-            onClick={handleSave}
-            className="w-full rounded-full border border-gray-900 dark:border-gray-300 py-3 text-sm font-semibold uppercase text-gray-900 dark:text-white hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
-          >
-            СОХРАНИТЬ
-          </button>
+          {canSave ? (
+            <button type="button" onClick={handleSave} disabled={isSaving}
+              className="w-full rounded-full border border-gray-900 dark:border-gray-300 py-3 text-sm font-semibold uppercase text-gray-900 dark:text-white disabled:opacity-50">
+              {isSaving ? 'Сохраняем…' : 'СОХРАНИТЬ'}
+            </button>
+          ) : (
+            <div className="space-y-2 text-sm">
+              <p role="alert" className="rounded-lg bg-amber-50 p-2 text-amber-900">
+                При этих настройках калории и БЖУ не сходятся: БЖУ дают {calculateCaloriesFromMacros(result.proteins, result.fats, result.carbs)} ккал вместо {result.calories}. Цель не изменена.
+              </p>
+              {alternatives.length > 0 && <p className="text-gray-700 dark:text-gray-300">Пересчитать с другой интенсивностью:</p>}
+              {alternatives.map((intensity) => (
+                <button key={intensity} type="button" className="mr-2 rounded-lg border px-3 py-2"
+                  onClick={() => navigate('/goal/result', { replace: true, state: { formData: { ...formData, intensity } } })}>
+                  Пересчитать с {intensity}%
+                </button>
+              ))}
+              <button type="button" className="rounded-lg border px-3 py-2" onClick={returnToInputs}>Изменить параметры</button>
+            </div>
+          )}
           {saveNotice && (
             <p
-              className={`mt-2 rounded-lg border px-3 py-2 text-xs ${
-                saveNotice.type === 'warning'
-                  ? 'border-amber-200 bg-amber-50 text-amber-800'
-                  : 'border-red-200 bg-red-50 text-red-700'
-              }`}
+              role="alert"
+              className="mt-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700"
             >
               {saveNotice.text}
             </p>

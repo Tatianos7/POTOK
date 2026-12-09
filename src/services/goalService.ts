@@ -224,7 +224,7 @@ class GoalService {
   }
 
   // Save user goal to Supabase and localStorage
-  async saveUserGoal(userId: string, goal: UserGoal): Promise<GoalSaveResult> {
+  async saveUserGoal(userId: string, goal: UserGoal, options: { confirmedOnly?: boolean; macrosOnly?: boolean } = {}): Promise<GoalSaveResult> {
     let remoteSaved = false;
     let localSaved = false;
 
@@ -291,13 +291,17 @@ class GoalService {
         if (goal.height !== undefined) payload.height = goal.height;
         if (goal.lifestyle !== undefined) payload.lifestyle = goal.lifestyle;
         if (goal.intensity !== undefined) payload.intensity = goal.intensity;
-        const { data: savedGoal, error } = await supabase
-          .from('user_goals')
-          .upsert(payload, {
-            onConflict: 'user_id',
-          })
-          .select('user_id')
-          .maybeSingle();
+        const goals = supabase.from('user_goals');
+        const write = options.macrosOnly
+          ? goals.update({
+              calories: payload.calories,
+              protein: payload.protein,
+              fat: payload.fat,
+              carbs: payload.carbs,
+              updated_at: payload.updated_at,
+            }).eq('user_id', sessionUserId)
+          : goals.upsert(payload, { onConflict: 'user_id' });
+        const { data: savedGoal, error } = await write.select('user_id').maybeSingle();
 
         if (error || savedGoal?.user_id !== sessionUserId) {
           this.logSupabaseErrorOnce('user_goals upsert', error ?? new Error('goal_write_unconfirmed'));
@@ -310,7 +314,11 @@ class GoalService {
       }
     }
 
-    // Always persist a local fallback for manual flow
+    if (!remoteSaved && options.confirmedOnly) {
+      return { status: 'failed', remoteSaved, localSaved };
+    }
+
+    // Cache confirmed goals; retain legacy fallback only for callers that request it.
     try {
       if (await this.getLocalSessionUserId(userId) !== localSessionUserId) {
         return { status: getGoalSaveStatus(remoteSaved, false), remoteSaved, localSaved: false };

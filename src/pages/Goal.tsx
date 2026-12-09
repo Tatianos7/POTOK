@@ -1,15 +1,24 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { X } from 'lucide-react';
 import CreateGoalModal, { GoalFormData } from '../components/CreateGoalModal';
 import EditGoalModal from '../components/EditGoalModal';
 import { goalService, normalizeGoalTrainingPlace, type GoalTrainingPlace } from '../services/goalService';
-import { measurementsService, type MeasurementHistory } from '../services/measurementsService';
 import AiAdviceBlock from '../components/AiAdviceBlock';
 import { uiRuntimeAdapter, type RuntimeStatus } from '../services/uiRuntimeAdapter';
-import { calculateBMR, calculateGoalTimeline, getActivityFactor, isGoalEnergyConsistent, type GoalMode } from '../utils/goalProjection';
+import { calculateBMR, calculateGoalTimeline, getActivityFactor, isGoalEnergyConsistent, type GoalEditValues, type GoalMode } from '../utils/goalProjection';
 import { latestRecordedWeight, weightLeftToGoal } from '../utils/goalWeight';
+
+import { clearGoalEditDraft, readGoalEditDraft, storeGoalEditDraft, type GoalEditDraft } from '../utils/goalEditDraft';
+
+const readCachedGoal = (owner: string): Partial<GoalData> & { protein?: string; fat?: string } => {
+  try {
+    return JSON.parse(localStorage.getItem(`goal_${owner}`) ?? '{}') ?? {};
+  } catch {
+    return {};
+  }
+};
 
 const SHOW_GOAL_PDF_RECOMMENDATIONS = false;
 
@@ -18,19 +27,6 @@ const normalizeGoalMode = (goalType?: string): GoalMode => {
   if (value.includes('похуд') || value === 'weight-loss') return 'weight-loss';
   if (value.includes('набор') || value === 'gain') return 'gain';
   return 'maintain';
-};
-
-const getGoalSaveNotice = (status: 'success_remote' | 'success_local_only' | 'failed') => {
-  if (status === 'success_remote') {
-    return { type: 'success' as const, text: 'Цель сохранена.' };
-  }
-  if (status === 'success_local_only') {
-    return {
-      type: 'warning' as const,
-      text: 'Цель сохранена только на этом устройстве. Подключитесь к интернету и попробуйте сохранить снова.',
-    };
-  }
-  return { type: 'error' as const, text: 'Не удалось сохранить цель.' };
 };
 
 const getTrainingPlaceLabel = (trainingPlace?: GoalTrainingPlace): string => {
@@ -78,8 +74,7 @@ interface GoalData {
   age?: number;
   height?: number;
   lifestyle?: string;
-  surplusPerDay?: number;
-  kgPerWeek?: number;
+  intensity?: string;
   calories: string;
   proteins: string;
   fats: string;
@@ -100,7 +95,16 @@ const EMPTY_GOAL_DATA: GoalData = {
 const Goal = () => {
   const { user, authStatus } = useAuth();
   const navigate = useNavigate();
-  const [isCreateGoalModalOpen, setIsCreateGoalModalOpen] = useState(false);
+  const location = useLocation();
+  const resumedForm = location.state?.resumeGoalForm as GoalFormData | undefined;
+  const [isCreateGoalModalOpen, setIsCreateGoalModalOpen] = useState(Boolean(resumedForm));
+  const [measurementsStatus, setMeasurementsStatus] = useState<'loading' | 'available' | 'unavailable'>('loading');
+  const [editDraft, setEditDraft] = useState<GoalEditDraft | null>(null);
+  const [editInitialValues, setEditInitialValues] = useState<GoalEditValues>(EMPTY_GOAL_DATA);
+  const [savingMacros, setSavingMacros] = useState(false);
+  const saveInFlight = useRef(false);
+  const ownerRef = useRef(user?.id);
+  ownerRef.current = user?.id;
   const [isEditGoalModalOpen, setIsEditGoalModalOpen] = useState(false);
   const [goalData, setGoalData] = useState<GoalData>(EMPTY_GOAL_DATA);
   const [recordedWeight, setRecordedWeight] = useState<number | null>(null);
@@ -117,77 +121,61 @@ const Goal = () => {
     setRuntimeStatus('loading');
     setRuntimeMessage(null);
     setTrustMessage(null);
+    setMeasurementsStatus('loading');
     try {
       const [state, history] = await Promise.all([
         uiRuntimeAdapter.getGoalState(user.id),
-        measurementsService.getMeasurementHistory(user.id).catch(() => [] as MeasurementHistory[]),
+        uiRuntimeAdapter.getGoalMeasurementHistory(user.id).catch(() => null),
       ]);
       if (requestId !== loadRequestIdRef.current) return;
-      setRecordedWeight(latestRecordedWeight(history, state.goal?.start_date));
+      const source = state.status === 'active' ? state.goal : null;
+      const cached = ['offline', 'error', 'recovery'].includes(state.status) ? readCachedGoal(user.id) : {};
+      const startDate = source?.start_date ?? cached.startDate ?? '';
+      setRecordedWeight(history ? latestRecordedWeight(history, startDate) : null);
+      setMeasurementsStatus(history ? 'available' : 'unavailable');
       setRuntimeStatus(state.status);
       setRuntimeMessage(state.message || null);
       setTrustMessage(state.trust?.message ?? null);
-      const stored = localStorage.getItem(`goal_${user.id}`);
-      const parsed = stored ? JSON.parse(stored) : {};
-      const hasRemoteGoal = Boolean(state.goal && (state.goal.calories || state.goal.protein || state.goal.fat || state.goal.carbs));
-      const allowLocalFallback = !hasRemoteGoal && (state.status === 'offline' || state.status === 'error' || state.status === 'recovery');
-      setGoalData((prev) => {
-        const source = hasRemoteGoal ? state.goal ?? null : null;
-        const fallback = allowLocalFallback ? parsed : {};
-        const merged: GoalData = {
-          ...prev,
-          ...fallback,
-          goalType: source?.goal_type ?? fallback.goalType ?? prev.goalType ?? '',
-          currentWeight: source?.current_weight != null ? String(source.current_weight) : fallback.currentWeight ?? prev.currentWeight ?? '',
-          targetWeight: source?.target_weight != null ? String(source.target_weight) : fallback.targetWeight ?? prev.targetWeight ?? '',
-          startDate: source?.start_date ?? fallback.startDate ?? prev.startDate ?? '',
-          endDate: hasRemoteGoal
-            ? source?.end_date ?? ''
-            : allowLocalFallback
-              ? fallback.endDate ?? ''
-              : prev.endDate ?? '',
-          trainingPlace:
-            hasRemoteGoal
-              ? normalizeGoalTrainingPlace(source?.training_place)
-              : allowLocalFallback
-                ? normalizeGoalTrainingPlace(fallback.trainingPlace)
-                : prev.trainingPlace ?? 'home',
-          bmr: source?.bmr ?? fallback.bmr ?? prev.bmr,
-          tdee: source?.tdee ?? fallback.tdee ?? prev.tdee,
-          gender: source?.gender ?? fallback.gender ?? prev.gender,
-          age: source?.age ?? fallback.age ?? prev.age,
-          height: source?.height ?? fallback.height ?? prev.height,
-          lifestyle: source?.lifestyle ?? fallback.lifestyle ?? prev.lifestyle,
-          monthsToGoal: hasRemoteGoal
-            ? source?.months_to_goal ?? 0
-            : allowLocalFallback
-              ? fallback.monthsToGoal ?? 0
-              : prev.monthsToGoal,
-          calories: source?.calories?.toString() ?? fallback.calories ?? prev.calories ?? '',
-          proteins: source?.protein?.toString() ?? fallback.proteins ?? fallback.protein ?? prev.proteins ?? '',
-          fats: source?.fat?.toString() ?? fallback.fats ?? fallback.fat ?? prev.fats ?? '',
-          carbs: source?.carbs?.toString() ?? fallback.carbs ?? prev.carbs ?? '',
-        };
-        const nextDerived = computeDerivedGoal(merged);
-        const enriched = {
-          ...merged,
-          endDate: nextDerived.isLoss || nextDerived.isGain ? merged.endDate : '',
-          surplusPerDay: nextDerived.surplusPerDay,
-          kgPerWeek: nextDerived.kgPerWeek,
-          monthsToGoal: nextDerived.monthsToGoal,
-        };
-        localStorage.setItem(`goal_${user.id}`, JSON.stringify(enriched));
-        return enriched;
-      });
+      const next: GoalData = {
+        goalType: source?.goal_type ?? cached.goalType ?? '',
+        currentWeight: source?.current_weight?.toString() ?? cached.currentWeight,
+        targetWeight: source?.target_weight?.toString() ?? cached.targetWeight ?? '',
+        startDate,
+        endDate: source?.end_date ?? cached.endDate ?? '',
+        trainingPlace: normalizeGoalTrainingPlace(source?.training_place ?? cached.trainingPlace),
+        bmr: source?.bmr ?? cached.bmr,
+        tdee: source?.tdee ?? cached.tdee,
+        gender: source?.gender ?? cached.gender,
+        age: source?.age ?? cached.age,
+        height: source?.height ?? cached.height,
+        lifestyle: source?.lifestyle ?? cached.lifestyle,
+        intensity: source?.intensity ?? cached.intensity,
+        monthsToGoal: source?.months_to_goal ?? cached.monthsToGoal,
+        calories: source?.calories?.toString() ?? cached.calories ?? '',
+        proteins: source?.protein?.toString() ?? cached.proteins ?? cached.protein ?? '',
+        fats: source?.fat?.toString() ?? cached.fats ?? cached.fat ?? '',
+        carbs: source?.carbs?.toString() ?? cached.carbs ?? '',
+      };
+      setGoalData(next);
+      if (state.status === 'active' || state.status === 'empty') {
+        try {
+          if (source) localStorage.setItem(`goal_${user.id}`, JSON.stringify(next));
+          else localStorage.removeItem(`goal_${user.id}`);
+        } catch { /* The confirmed server read is still usable. */ }
+      }
     } catch (error) {
       if (requestId !== loadRequestIdRef.current) return;
+      setMeasurementsStatus('unavailable');
       setRuntimeStatus('error');
       setRuntimeMessage('Не удалось загрузить цель.');
       setTrustMessage('Проверьте соединение и попробуйте снова.');
     }
   }, [user?.id]);
 
-  const currentWeight = recordedWeight ?? Number(goalData.currentWeight);
+  const hasGoal = Number(goalData.calories) > 0;
+  const startWeight = Number(goalData.currentWeight);
+  const currentWeight = measurementsStatus === 'available' && recordedWeight !== null ? recordedWeight : NaN;
+  const projectionWeight = Number.isFinite(currentWeight) ? currentWeight : measurementsStatus === 'available' ? startWeight : NaN;
   const canRecalculateExpenditure = recordedWeight !== null &&
     (goalData.gender === 'male' || goalData.gender === 'female') &&
     Number.isFinite(goalData.age) && Number(goalData.age) > 0 &&
@@ -201,15 +189,15 @@ const Goal = () => {
     : Number(goalData.tdee);
   const caloriesValue = Number(goalData.calories);
   const derived = useMemo(
-    () => computeDerivedGoal({ ...goalData, currentWeight: String(currentWeight), tdee: tdeeValue }),
-    [goalData, currentWeight, tdeeValue],
+    () => computeDerivedGoal({ ...goalData, currentWeight: String(projectionWeight), tdee: tdeeValue }),
+    [goalData, projectionWeight, tdeeValue],
   );
   const monthsValue = derived.monthsToGoal;
   const daysToGoalValue = derived.daysToGoal;
   const kgPerWeekValue = derived.kgPerWeek;
   const isGainGoal = derived.isGain;
   const isMaintainGoal = normalizeGoalMode(goalData.goalType) === 'maintain';
-  const showWhyBlock =
+  const showWhyBlock = measurementsStatus === 'available' &&
     Number.isFinite(bmrValue) &&
     Number.isFinite(tdeeValue) &&
     Number.isFinite(caloriesValue) &&
@@ -225,6 +213,12 @@ const Goal = () => {
     if (authStatus !== 'authenticated' || !user?.id) return;
     setGoalData(EMPTY_GOAL_DATA);
     setRecordedWeight(null);
+    setEditDraft(readGoalEditDraft(user.id));
+    setIsEditGoalModalOpen(false);
+    setEditInitialValues(EMPTY_GOAL_DATA);
+    setSaveNotice(null);
+    setSavingMacros(false);
+    saveInFlight.current = false;
     void loadGoalState();
     return () => { loadRequestIdRef.current += 1; };
   }, [authStatus, user?.id, navigate, loadGoalState]);
@@ -264,77 +258,53 @@ const Goal = () => {
   };
 
   const handleEditGoal = () => {
-    // Проверяем, есть ли сохраненная цель
-    if (!goalData.calories && !goalData.proteins && !goalData.fats && !goalData.carbs) {
-      // Если цели нет, можно показать сообщение или открыть модальное окно создания цели
-      return;
-    }
+    if (!hasGoal || !user?.id || savingMacros) return;
+    const draft = readGoalEditDraft(user.id);
+    setEditDraft(draft);
+    setEditInitialValues(draft?.values ?? {
+      calories: goalData.calories, proteins: goalData.proteins, fats: goalData.fats, carbs: goalData.carbs,
+    });
     setIsEditGoalModalOpen(true);
   };
 
-  const handleSaveEdit = async (data: { calories: string; proteins: string; fats: string; carbs: string }) => {
-    if (!user?.id) throw new Error('not_authenticated');
-    if (!isGoalEnergyConsistent(Number(data.calories), Number(data.proteins), Number(data.fats), Number(data.carbs))) {
-      setSaveNotice({ type: 'error', text: 'Калории и БЖУ не совпадают. Проверьте значения.' });
-      throw new Error('inconsistent_goal_energy');
-    }
-    const isMaintainGoal = normalizeGoalMode(goalData.goalType) === 'maintain';
+  const discardDraft = () => {
+    if (!user?.id || !editDraft || savingMacros) return;
+    clearGoalEditDraft(user.id, editDraft.attempt);
+    setEditDraft(readGoalEditDraft(user.id));
     setSaveNotice(null);
+  };
+
+  const handleSaveEdit = async (data: GoalEditValues) => {
+    const owner = user?.id;
+    if (!owner || saveInFlight.current) throw new Error('Сохранение уже выполняется.');
+    if (!isGoalEnergyConsistent(+data.calories, +data.proteins, +data.fats, +data.carbs)) {
+      throw new Error('Калории и БЖУ не совпадают. Проверьте значения.');
+    }
+    saveInFlight.current = true;
+    setSavingMacros(true);
+    setSaveNotice(null);
+    const attempt = storeGoalEditDraft(owner, data);
+    if (attempt) setEditDraft({ attempt, values: data });
     try {
-      const saveResult = await goalService.saveUserGoal(user.id, {
-        calories: Number(data.calories),
-        protein: Number(data.proteins),
-        fat: Number(data.fats),
-        carbs: Number(data.carbs),
-        goal_type: goalData.goalType || undefined,
-        current_weight: goalData.currentWeight ? Number(goalData.currentWeight) : undefined,
-        target_weight: goalData.targetWeight ? Number(goalData.targetWeight) : undefined,
-        start_date: goalData.startDate || undefined,
-        end_date: isMaintainGoal ? null : goalData.endDate || undefined,
-        months_to_goal: isMaintainGoal ? 0 : goalData.monthsToGoal,
-        bmr: goalData.bmr,
-        tdee: goalData.tdee,
-        training_place: goalData.trainingPlace ?? 'home',
-      });
-      if (saveResult.status === 'failed') {
-        setSaveNotice(getGoalSaveNotice(saveResult.status));
-        throw new Error('goal_save_failed');
+      const result = await goalService.saveUserGoal(owner, {
+        calories: +data.calories, protein: +data.proteins, fat: +data.fats, carbs: +data.carbs,
+      }, { confirmedOnly: true, macrosOnly: true });
+      if (!result.remoteSaved) {
+        throw new Error(attempt
+          ? 'Сохранение не подтверждено. Черновик остался на этом устройстве. Попробуйте ещё раз.'
+          : 'Сохранение не подтверждено. Черновик нельзя записать на этом устройстве. Повторите, не закрывая форму.');
       }
-
-      const updatedGoalData: GoalData = {
-        ...goalData,
-        calories: data.calories,
-        proteins: data.proteins,
-        fats: data.fats,
-        carbs: data.carbs,
-        endDate: isMaintainGoal ? '' : goalData.endDate,
-      };
-
-      const nextDerived = computeDerivedGoal(updatedGoalData);
-      updatedGoalData.surplusPerDay = nextDerived.surplusPerDay;
-      updatedGoalData.kgPerWeek = nextDerived.kgPerWeek;
-      updatedGoalData.monthsToGoal = nextDerived.monthsToGoal;
-
-      localStorage.setItem(`goal_${user.id}`, JSON.stringify(updatedGoalData));
-      if (import.meta.env.DEV) {
-        console.debug('[goal:projection][edit-save]', {
-          weight: Number(updatedGoalData.currentWeight),
-          targetWeight: Number(updatedGoalData.targetWeight),
-          tdee: Number(updatedGoalData.tdee),
-          calories: Number(updatedGoalData.calories),
-          deficitPerDay: nextDerived.deficitPerDay,
-          surplusPerDay: nextDerived.surplusPerDay,
-          rateKgPerWeek: nextDerived.kgPerWeek,
-          daysToGoal: nextDerived.daysToGoal,
-          monthsToGoal: nextDerived.monthsToGoal,
-        });
+      if (attempt) clearGoalEditDraft(owner, attempt);
+      if (ownerRef.current !== owner) return;
+      setEditDraft(readGoalEditDraft(owner));
+      setGoalData((previous) => ({ ...previous, ...data }));
+      setSaveNotice({ type: 'success', text: 'Цель сохранена.' });
+      void loadGoalState();
+    } finally {
+      if (ownerRef.current === owner) {
+        saveInFlight.current = false;
+        setSavingMacros(false);
       }
-      setGoalData(updatedGoalData);
-      setSaveNotice(getGoalSaveNotice(saveResult.status));
-      setIsEditGoalModalOpen(false);
-    } catch (error) {
-      setSaveNotice({ type: 'error', text: 'Не удалось сохранить цель. Повторите попытку.' });
-      throw error;
     }
   };
 
@@ -363,9 +333,9 @@ const Goal = () => {
 
   // Расчет разницы в весе до цели
   const calculateWeightDifference = (): string => {
-    if (!Number.isFinite(currentWeight) || currentWeight <= 0 || !goalData.targetWeight) return '-';
+    if (!Number.isFinite(projectionWeight) || projectionWeight <= 0 || !goalData.targetWeight) return '-';
     
-    const current = currentWeight;
+    const current = projectionWeight;
     const target = parseFloat(goalData.targetWeight);
     
     if (isNaN(current) || isNaN(target)) return '-';
@@ -382,8 +352,12 @@ const Goal = () => {
   const hasMonthsToGoal = Number.isFinite(monthsValue) && monthsValue > 0;
   const targetReached = weightDifference !== '-' && Number(weightDifference) === 0;
   const remainingLabel =
-    isMaintainGoal
+    !hasGoal
+      ? '—'
+      : isMaintainGoal
       ? 'Цель активна'
+      : measurementsStatus !== 'available'
+      ? 'Нет прогноза'
       : targetReached
         ? 'Цель достигнута'
       : hasDaysToGoal && daysToGoalValue < 31
@@ -474,6 +448,13 @@ const Goal = () => {
               Цель ещё не задана. Начните с расчёта.
             </div>
           )}
+          {hasGoal && measurementsStatus === 'unavailable' && (
+            <div role="status" className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+              Не удалось обновить вес из замеров. Прогноз временно недоступен.
+              <button type="button" className="ml-2 underline" onClick={() => void loadGoalState()}>Повторить загрузку замеров</button>
+            </div>
+          )}
+          {hasGoal && <>
           {/* Goal Summary Section */}
           <div className="space-y-3 min-[376px]:space-y-4 mb-4 min-[376px]:mb-6 w-full max-w-full overflow-hidden">
             <div className="flex items-center justify-between gap-2 w-full max-w-full overflow-hidden">
@@ -484,9 +465,9 @@ const Goal = () => {
             </div>
             <div className="grid grid-cols-1 min-[376px]:grid-cols-2 gap-3 min-[376px]:gap-4 w-full max-w-full">
               <div className="flex items-center justify-between gap-2 w-full max-w-full overflow-hidden">
-                <p className="text-xs min-[376px]:text-sm text-gray-600 dark:text-gray-400 flex-shrink-0">Текущий вес:</p>
+                <p className="text-xs min-[376px]:text-sm text-gray-600 dark:text-gray-400 flex-shrink-0">{Number.isFinite(currentWeight) ? 'Текущий вес:' : 'Стартовый вес:'}</p>
                 <p className="text-sm min-[376px]:text-base font-medium text-gray-900 dark:text-white whitespace-nowrap flex-shrink-0">
-                  {currentWeight > 0 ? `${currentWeight} кг` : '-'}
+                  {projectionWeight > 0 ? `${projectionWeight} кг` : startWeight > 0 ? `${startWeight} кг` : '-'}
                 </p>
               </div>
               <div className="flex items-center justify-between gap-2 w-full max-w-full overflow-hidden">
@@ -651,11 +632,22 @@ const Goal = () => {
             </div>
           )}
 
+          </>}
+
           {/* AI Advice Block */}
           {SHOW_GOAL_PDF_RECOMMENDATIONS && <AiAdviceBlock />}
 
           {/* Action Buttons */}
           <div className="pt-4 min-[376px]:pt-6 pb-4 min-[376px]:pb-6 w-full max-w-full overflow-hidden">
+            {editDraft && (
+              <div className="mb-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+                Есть черновик КБЖУ. Он не меняет норму, пока сохранение не подтверждено.
+                <div className="mt-2 flex gap-3">
+                  {hasGoal && <button type="button" className="underline" disabled={savingMacros} onClick={handleEditGoal}>Открыть черновик</button>}
+                  <button type="button" className="underline" disabled={savingMacros} onClick={discardDraft}>Удалить черновик</button>
+                </div>
+              </div>
+            )}
             {saveNotice && (
               <div
                 className={`mb-3 rounded-lg px-3 py-2 text-xs ${
@@ -669,20 +661,20 @@ const Goal = () => {
                 {saveNotice.text}
               </div>
             )}
-            <button
+            {(runtimeStatus === 'active' || runtimeStatus === 'empty') && <button
               onClick={handleSetGoal}
               style={{ height: '40px', minHeight: '40px', maxHeight: '40px', boxSizing: 'border-box' }}
               className="w-full max-w-full min-[768px]:button-limited px-2 min-[376px]:px-2.5 flex items-center justify-center rounded-xl font-semibold text-xs min-[376px]:text-base uppercase bg-gray-900 text-white dark:bg-white dark:text-gray-900 hover:bg-gray-800 dark:hover:bg-gray-100 transition-colors mb-2 min-[376px]:mb-3"
             >
-              ИЗМЕНИТЬ ЦЕЛЬ
-            </button>
-            <button
+              {hasGoal ? 'ИЗМЕНИТЬ ЦЕЛЬ' : 'ЗАДАТЬ ЦЕЛЬ'}
+            </button>}
+            {hasGoal && <button
               onClick={handleEditGoal}
               style={{ height: '40px', minHeight: '40px', maxHeight: '40px', boxSizing: 'border-box' }}
               className="w-full max-w-full min-[768px]:button-limited px-2 min-[376px]:px-2.5 flex items-center justify-center rounded-xl font-semibold text-xs min-[376px]:text-base uppercase bg-white dark:bg-gray-800 border-2 border-gray-900 dark:border-gray-300 text-gray-900 dark:text-white hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors mb-2 min-[376px]:mb-3 break-words overflow-wrap-anywhere"
             >
               НАСТРОИТЬ КБЖУ
-            </button>
+            </button>}
           </div>
         </main>
       </div>
@@ -692,6 +684,7 @@ const Goal = () => {
         isOpen={isCreateGoalModalOpen}
         onClose={() => setIsCreateGoalModalOpen(false)}
         onCalculate={handleCalculate}
+        initialForm={resumedForm}
       />
 
       {/* Edit Goal Modal */}
@@ -699,14 +692,9 @@ const Goal = () => {
         isOpen={isEditGoalModalOpen}
         onClose={() => setIsEditGoalModalOpen(false)}
         onSave={handleSaveEdit}
-        initialData={{
-          calories: goalData.calories || '',
-          proteins: goalData.proteins || '',
-          fats: goalData.fats || '',
-          carbs: goalData.carbs || '',
-        }}
+        initialData={editInitialValues}
         bmr={Number.isFinite(bmrValue) ? bmrValue : null}
-        weight={Number.isFinite(currentWeight) && currentWeight > 0 ? currentWeight : null}
+        weight={Number.isFinite(projectionWeight) && projectionWeight > 0 ? projectionWeight : startWeight || null}
       />
     </div>
   );
