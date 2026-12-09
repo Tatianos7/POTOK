@@ -88,8 +88,8 @@ const EditGoalModal = ({ isOpen, onClose, onSave, initialData, bmr, weight }: Ed
     try {
       await onSave(formData);
       onClose();
-    } catch {
-      setSaveError('Не удалось сохранить цель. Попробуйте ещё раз.');
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : 'Не удалось сохранить цель. Попробуйте ещё раз.');
     } finally {
       setIsSaving(false);
     }
@@ -109,6 +109,7 @@ const EditGoalModal = ({ isOpen, onClose, onSave, initialData, bmr, weight }: Ed
           </h1>
           <div className="flex-1 flex justify-end">
             <button
+              disabled={isSaving}
               onClick={onClose}
               className="p-1.5 min-[376px]:p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors flex-shrink-0"
               aria-label="Закрыть"

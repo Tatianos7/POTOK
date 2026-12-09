@@ -2,12 +2,13 @@ import { useState, useEffect, useRef } from 'react';
 import { X, Check } from 'lucide-react';
 import { ACTIVITY_HINTS } from '../constants/activityHints';
 import BaseInput from './ui/BaseInput';
-import { validateGoalInput, type GoalInputField } from '../utils/goalValidation';
+import { GOAL_LOSS_INTENSITIES, GOAL_TARGET_MAX, GOAL_LOSS_TARGET_MIN, goalGainWeightRange, validateGoalInput, type GoalInputField } from '../utils/goalValidation';
 
 interface CreateGoalModalProps {
   isOpen: boolean;
   onClose: () => void;
   onCalculate: (data: GoalFormData) => void;
+  initialForm?: GoalFormData;
 }
 
 export interface GoalFormData {
@@ -22,12 +23,12 @@ export interface GoalFormData {
   intensity: string;
 }
 
-const CreateGoalModal = ({ isOpen, onClose, onCalculate }: CreateGoalModalProps) => {
+const CreateGoalModal = ({ isOpen, onClose, onCalculate, initialForm }: CreateGoalModalProps) => {
   const [openLifestyleHint, setOpenLifestyleHint] = useState<string | null>(null);
   const [hintPosition, setHintPosition] = useState<{ top: number; left: number; width: number } | null>(null);
   const lifestyleHintRef = useRef<HTMLDivElement | null>(null);
   const modalBodyRef = useRef<HTMLDivElement | null>(null);
-  const [formData, setFormData] = useState<GoalFormData>({
+  const [formData, setFormData] = useState<GoalFormData>(initialForm ?? {
     gender: 'female',
     age: '',
     weight: '',
@@ -45,8 +46,7 @@ const CreateGoalModal = ({ isOpen, onClose, onCalculate }: CreateGoalModalProps)
     if (!Number.isFinite(weightValue) || weightValue <= 0) return;
     if (formData.goal !== 'gain') return;
 
-    const max = Math.min(weightValue + 30, 150);
-    const min = Math.min(weightValue + 1, max);
+    const { min, max } = goalGainWeightRange(weightValue);
     const currentTarget = Number(formData.targetWeight);
     if (!Number.isFinite(currentTarget) || currentTarget < min || currentTarget > max) {
       const fallback = Math.min(weightValue + 5, max);
@@ -178,8 +178,9 @@ const CreateGoalModal = ({ isOpen, onClose, onCalculate }: CreateGoalModalProps)
   };
 
   const weightValue = Number(formData.weight);
-  const gainMax = Number.isFinite(weightValue) && weightValue > 0 ? Math.min(weightValue + 30, 150) : 150;
-  const gainMin = Number.isFinite(weightValue) && weightValue > 0 ? Math.min(weightValue + 1, gainMax) : 40;
+  const { min: gainMin, max: gainMax } = Number.isFinite(weightValue) && weightValue > 0
+    ? goalGainWeightRange(weightValue)
+    : { min: GOAL_LOSS_TARGET_MIN, max: GOAL_TARGET_MAX };
   const rawGainTarget = Number(formData.targetWeight);
   const gainTarget =
     Number.isFinite(rawGainTarget) && rawGainTarget >= gainMin && rawGainTarget <= gainMax
@@ -189,7 +190,7 @@ const CreateGoalModal = ({ isOpen, onClose, onCalculate }: CreateGoalModalProps)
   const gainProgress = gainRange > 0 ? (gainTarget - gainMin) / gainRange : 1;
   const gainProgressClamped = Math.min(0.98, Math.max(0.02, gainProgress));
   const lossTarget = Number(formData.targetWeight) || 55;
-  const lossProgress = (lossTarget - 40) / (150 - 40);
+  const lossProgress = (lossTarget - GOAL_LOSS_TARGET_MIN) / (GOAL_TARGET_MAX - GOAL_LOSS_TARGET_MIN);
   const lossProgressClamped = Math.min(0.98, Math.max(0.02, lossProgress));
 
   return (
@@ -524,8 +525,8 @@ const CreateGoalModal = ({ isOpen, onClose, onCalculate }: CreateGoalModalProps)
               <div className="relative">
                 <input
                   type="range"
-                  min="40"
-                  max="150"
+                  min={GOAL_LOSS_TARGET_MIN}
+                  max={GOAL_TARGET_MAX}
                   value={lossTarget}
                   onChange={handleSliderChange}
                   className="weight-slider w-full h-2 bg-gray-200 dark:bg-gray-700 rounded-lg appearance-none cursor-pointer"
@@ -669,7 +670,7 @@ const CreateGoalModal = ({ isOpen, onClose, onCalculate }: CreateGoalModalProps)
                 Интенсивность похудения:
               </label>
               <div className="flex gap-3 min-[376px]:gap-4">
-                {['10', '15', '20'].map((value) => {
+                {GOAL_LOSS_INTENSITIES.map((value) => {
                   const isChecked = formData.intensity === value;
                   return (
                     <label key={value} className="flex items-center gap-1.5 min-[376px]:gap-2 cursor-pointer flex-shrink-0">

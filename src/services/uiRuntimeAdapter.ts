@@ -269,8 +269,8 @@ class UiRuntimeAdapter {
 
   async getGoalState(userId: string): Promise<GoalState> {
     try {
-      const goal = await this.runWithTimeout('Goal', ['user_goals', 'local_cache'], () =>
-        goalService.getUserGoal(userId)
+      const goal = await this.runWithTimeout('Goal', ['user_goals'], () =>
+        goalService.getUserGoal(userId, { confirmedOnly: true })
       );
       const hasGoal = Boolean(goal && (goal.calories || goal.protein || goal.fat || goal.carbs));
       const explainability = this.buildBaseExplainability({
@@ -293,6 +293,12 @@ class UiRuntimeAdapter {
         trust: classifyTrustDecision(error),
       };
     }
+  }
+
+  async getGoalMeasurementHistory(userId: string): Promise<MeasurementHistory[]> {
+    return this.runWithTimeout('GoalMeasurements', ['measurement_history'], () =>
+      measurementsService.getMeasurementHistory(userId, true),
+    );
   }
 
   async getMeasurementsState(userId: string): Promise<MeasurementsState> {

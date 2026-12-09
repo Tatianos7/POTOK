@@ -1,3 +1,12 @@
+export const GOAL_LOSS_INTENSITIES = ['10', '15', '20'] as const;
+export const GOAL_TARGET_MAX = 150;
+export const GOAL_LOSS_TARGET_MIN = 40;
+
+export const goalGainWeightRange = (weight: number) => {
+  const max = Math.min(weight + 30, GOAL_TARGET_MAX);
+  return { min: Math.min(weight + 1, max), max };
+};
+
 export type GoalInputGoal = 'weight-loss' | 'maintain' | 'gain';
 export type GoalInputLifestyle = 'sedentary' | 'light' | 'moderate' | 'high' | 'very-high';
 
@@ -60,12 +69,25 @@ export const validateGoalInput = (input: GoalInputLike): GoalValidationResult =>
   }
 
   const targetWeight = parseRequiredNumber(input.targetWeight ?? '');
-  if (weight !== null && input.goal === 'weight-loss' && (targetWeight === null || targetWeight >= weight)) {
-    errors.targetWeight = 'Для похудения целевой вес должен быть меньше текущего.';
+  if (weight !== null && input.goal === 'weight-loss') {
+    if (weight <= GOAL_LOSS_TARGET_MIN) {
+      errors.targetWeight = 'В доступном диапазоне нет целевого веса ниже текущего.';
+    } else if (targetWeight === null || targetWeight < GOAL_LOSS_TARGET_MIN || targetWeight > GOAL_TARGET_MAX) {
+      errors.targetWeight = `Выберите целевой вес от ${GOAL_LOSS_TARGET_MIN} до ${GOAL_TARGET_MAX} кг.`;
+    } else if (targetWeight >= weight) {
+      errors.targetWeight = 'Для похудения целевой вес должен быть меньше текущего.';
+    }
   }
 
-  if (weight !== null && input.goal === 'gain' && (targetWeight === null || targetWeight <= weight)) {
-    errors.targetWeight = 'Для набора массы целевой вес должен быть больше текущего.';
+  if (weight !== null && input.goal === 'gain') {
+    const { min, max } = goalGainWeightRange(weight);
+    if (max <= weight) {
+      errors.targetWeight = 'В доступном диапазоне нет целевого веса выше текущего.';
+    } else if (targetWeight === null || targetWeight <= weight) {
+      errors.targetWeight = 'Для набора массы целевой вес должен быть больше текущего.';
+    } else if (targetWeight < min || targetWeight > max) {
+      errors.targetWeight = `Выберите целевой вес от ${min} до ${max} кг.`;
+    }
   }
 
   return {

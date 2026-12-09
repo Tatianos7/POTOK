@@ -129,3 +129,18 @@ test('maintain goal does not require target weight', () => {
   assert.equal(result.isValid, true);
   assert.equal(result.errors.targetWeight, undefined);
 });
+
+test('validates the target against the same available ranges as the sliders', () => {
+  for (const targetWeight of ['-5', '39', '151']) {
+    assert.equal(validateGoalInput({ ...validGoalInput, weight: '170', targetWeight }).isValid, false);
+  }
+  for (const targetWeight of ['71', '100']) {
+    assert.equal(validateGoalInput({ ...validGoalInput, goal: 'gain', weight: '70', targetWeight }).isValid, true);
+  }
+  assert.equal(validateGoalInput({ ...validGoalInput, goal: 'gain', weight: '70', targetWeight: '101' }).isValid, false);
+});
+
+test('explains when no permissible target exists without changing the existing ranges', () => {
+  assert.match(validateGoalInput({ ...validGoalInput, weight: '40', targetWeight: '39' }).errors.targetWeight ?? '', /нет целевого веса ниже/);
+  assert.match(validateGoalInput({ ...validGoalInput, goal: 'gain', weight: '150', targetWeight: '151' }).errors.targetWeight ?? '', /нет целевого веса выше/);
+});
