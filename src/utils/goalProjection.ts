@@ -34,6 +34,7 @@ export interface GoalPlanResult {
   proteins: number;
   fats: number;
   carbs: number;
+  macrosAdjusted: boolean;
   timeline: GoalTimelineResult;
 }
 
@@ -122,12 +123,76 @@ export function hasLowGoalCalories(calories: number | null | undefined): boolean
     calories > 0 && calories < MIN_AUTOMATIC_GOAL_CALORIES;
 }
 
+type GoalMacros = Pick<GoalPlanResult, 'proteins' | 'fats' | 'carbs'>;
+type MacroKey = keyof GoalMacros;
+const MACRO_KCAL: Record<MacroKey, number> = { proteins: 4, fats: 9, carbs: 4 };
+const macroKeys = ['proteins', 'fats', 'carbs'] as const;
+
+// Adult / age-18 AMDR percentages (Health Canada, Dietary Reference Intakes).
+// This is an automatic distribution guard, not an individualized nutrition prescription.
+const getAutomaticMacroShares = (age: number): Record<MacroKey, readonly [number, number]> => ({
+  proteins: [10, age < 19 ? 30 : 35],
+  fats: [age < 19 ? 25 : 20, 35],
+  carbs: [45, 65],
+});
+
+export function hasAutomaticMacroShares(age: number, macros: GoalMacros): boolean {
+  if (!Number.isFinite(age) || age < 18 || age > 100) return false;
+  const shares = getAutomaticMacroShares(age);
+  const energy = calculateCaloriesFromMacros(macros.proteins, macros.fats, macros.carbs);
+  return energy > 0 && macroKeys.every((key) => {
+    const [min, max] = shares[key];
+    const shareNumerator = macros[key] * MACRO_KCAL[key] * 100;
+    return shareNumerator >= energy * min && shareNumerator <= energy * max;
+  });
+}
+
 export function getAutomaticGoalPlanBlock(
-  plan: Pick<GoalPlanResult, 'calories' | 'proteins' | 'fats' | 'carbs'>,
+  plan: GoalMacros & { calories: number },
+  age: number,
 ): 'below_minimum' | 'macro_mismatch' | null {
   if (Number.isFinite(plan.calories) && plan.calories < MIN_AUTOMATIC_GOAL_CALORIES) return 'below_minimum';
-  if (!isGoalEnergyConsistent(plan.calories, plan.proteins, plan.fats, plan.carbs)) return 'macro_mismatch';
+  if (!isGoalEnergyConsistent(plan.calories, plan.proteins, plan.fats, plan.carbs) ||
+      !hasAutomaticMacroShares(age, plan)) return 'macro_mismatch';
   return null;
+}
+
+function fitAutomaticGoalMacros(previous: GoalMacros, calories: number, age: number): GoalMacros | null {
+  if (getAutomaticGoalPlanBlock({ ...previous, calories }, age) !== 'macro_mismatch' ||
+      !Number.isSafeInteger(calories) || !Number.isFinite(age) || age < 18 || age > 100) return null;
+  const shares = getAutomaticMacroShares(age);
+  const grams = (key: MacroKey): [number, number] => {
+    const [min, max] = shares[key];
+    return [
+      Math.ceil(calories * min / (100 * MACRO_KCAL[key])),
+      Math.floor(calories * max / (100 * MACRO_KCAL[key])),
+    ];
+  };
+  const [pMin, pMax] = grams('proteins');
+  const [fMin, fMax] = grams('fats');
+  const [cMin, cMax] = grams('carbs');
+  let best: GoalMacros | null = null;
+  let bestScore = Infinity;
+
+  // Preserve the original plan if it passes. Otherwise use exact calories and minimize
+  // squared change in macro energy. For any fat amount, protein + carbs is fixed.
+  for (let fats = fMin; fats <= fMax; fats++) {
+    const total = (calories - fats * 9) / 4;
+    if (!Number.isInteger(total)) continue;
+    const minProtein = Math.max(pMin, total - cMax);
+    const maxProtein = Math.min(pMax, total - cMin);
+    if (minProtein > maxProtein) continue;
+    const idealProtein = (total + previous.proteins - previous.carbs) / 2;
+    const proteins = clamp(Math.round(idealProtein), minProtein, maxProtein);
+    const carbs = total - proteins;
+    const score = ((proteins - previous.proteins) * 4) ** 2 +
+      ((fats - previous.fats) * 9) ** 2 + ((carbs - previous.carbs) * 4) ** 2;
+    if (score < bestScore) {
+      bestScore = score;
+      best = { proteins, fats, carbs };
+    }
+  }
+  return best;
 }
 
 function pluralizeGoalDuration(value: number, labels: [string, string, string]): string {
@@ -256,7 +321,9 @@ export const computeGoalPlan = (input: GoalPlanInput): GoalPlanResult => {
   const activityFactor = getActivityFactor(input.lifestyle);
   const tdee = Math.round(bmr * activityFactor);
   const calories = calculateTargetCalories(bmr, activityFactor, input.goal, input.intensity);
-  const { proteins, fats, carbs } = calculateMacros(input.weight, calories);
+  const initialMacros = calculateMacros(input.weight, calories);
+  const adjusted = fitAutomaticGoalMacros(initialMacros, calories, input.age);
+  const { proteins, fats, carbs } = adjusted ?? initialMacros;
   const timeline = calculateGoalTimeline({
     goal: input.goal,
     currentWeight: input.weight,
@@ -272,6 +339,7 @@ export const computeGoalPlan = (input: GoalPlanInput): GoalPlanResult => {
     proteins,
     fats,
     carbs,
+    macrosAdjusted: adjusted !== null,
     timeline,
   };
 };

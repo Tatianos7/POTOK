@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { X, Check } from 'lucide-react';
 import { ACTIVITY_HINTS } from '../constants/activityHints';
 import BaseInput from './ui/BaseInput';
-import { GOAL_LOSS_INTENSITIES, GOAL_TARGET_MAX, GOAL_LOSS_TARGET_MIN, goalGainWeightRange, validateGoalInput, type GoalInputField } from '../utils/goalValidation';
+import { GOAL_LOSS_INTENSITIES, GOAL_TARGET_STEP, getGoalTargetRange, isGoalTargetStep, validateGoalInput, type GoalInputField } from '../utils/goalValidation';
 
 interface CreateGoalModalProps {
   isOpen: boolean;
@@ -40,22 +40,6 @@ const CreateGoalModal = ({ isOpen, onClose, onCalculate, initialForm }: CreateGo
     intensity: '10',
   });
   const [validationErrors, setValidationErrors] = useState<Partial<Record<GoalInputField, string>>>({});
-
-  useEffect(() => {
-    const weightValue = Number(formData.weight);
-    if (!Number.isFinite(weightValue) || weightValue <= 0) return;
-    if (formData.goal !== 'gain') return;
-
-    const { min, max } = goalGainWeightRange(weightValue);
-    const currentTarget = Number(formData.targetWeight);
-    if (!Number.isFinite(currentTarget) || currentTarget < min || currentTarget > max) {
-      const fallback = Math.min(weightValue + 5, max);
-      setFormData((prev) => ({
-        ...prev,
-        targetWeight: String(fallback),
-      }));
-    }
-  }, [formData.goal, formData.weight, formData.targetWeight]);
 
   useEffect(() => {
     if (isOpen) {
@@ -132,14 +116,29 @@ const CreateGoalModal = ({ isOpen, onClose, onCalculate, initialForm }: CreateGo
 
   if (!isOpen) return null;
 
+  const changeMode = formData.goal === 'weight-loss' || formData.goal === 'gain' ? formData.goal : null;
+  const weight = Number(formData.weight);
+  const height = Number(formData.height);
+  const lossUnavailable = getGoalTargetRange('weight-loss', weight, height)?.unavailable;
+  const range = changeMode ? getGoalTargetRange(changeMode, weight, height) : null;
+  const rawTarget = Number(formData.targetWeight);
+  const target = range && !range.unavailable
+    ? (rawTarget >= range.min && rawTarget <= range.max && isGoalTargetStep(rawTarget)
+      ? rawTarget
+      : Math.min(range.max, Math.max(range.min, Math.round((weight + (changeMode === 'gain' ? 5 : -5)) * 10) / 10)))
+    : null;
+  const targetProgress = range && target !== null && range.max > range.min
+    ? (target - range.min) / (range.max - range.min) : 1;
+  const targetProgressClamped = Math.min(0.98, Math.max(0.02, targetProgress));
+
   const handleChange = (field: keyof GoalFormData) => (
     e: React.ChangeEvent<HTMLInputElement>
   ) => {
-    if (field in validationErrors || ((field === 'weight' || field === 'goal') && validationErrors.targetWeight)) {
+    if (field in validationErrors || ((field === 'weight' || field === 'height' || field === 'goal') && validationErrors.targetWeight)) {
       setValidationErrors((prev) => {
         const next = { ...prev };
         delete next[field as GoalInputField];
-        if (field === 'weight' || field === 'goal') {
+        if (field === 'weight' || field === 'height' || field === 'goal') {
           delete next.targetWeight;
         }
         return next;
@@ -168,30 +167,15 @@ const CreateGoalModal = ({ isOpen, onClose, onCalculate, initialForm }: CreateGo
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const validation = validateGoalInput(formData);
+    const submitted = target === null ? formData : { ...formData, targetWeight: String(target) };
+    const validation = validateGoalInput(submitted);
     if (!validation.isValid) {
       setValidationErrors(validation.errors);
       return;
     }
     setValidationErrors({});
-    onCalculate(formData);
+    onCalculate(submitted);
   };
-
-  const weightValue = Number(formData.weight);
-  const { min: gainMin, max: gainMax } = Number.isFinite(weightValue) && weightValue > 0
-    ? goalGainWeightRange(weightValue)
-    : { min: GOAL_LOSS_TARGET_MIN, max: GOAL_TARGET_MAX };
-  const rawGainTarget = Number(formData.targetWeight);
-  const gainTarget =
-    Number.isFinite(rawGainTarget) && rawGainTarget >= gainMin && rawGainTarget <= gainMax
-      ? rawGainTarget
-      : Math.min((Number.isFinite(weightValue) ? weightValue + 5 : 55), gainMax);
-  const gainRange = gainMax - gainMin;
-  const gainProgress = gainRange > 0 ? (gainTarget - gainMin) / gainRange : 1;
-  const gainProgressClamped = Math.min(0.98, Math.max(0.02, gainProgress));
-  const lossTarget = Number(formData.targetWeight) || 55;
-  const lossProgress = (lossTarget - GOAL_LOSS_TARGET_MIN) / (GOAL_TARGET_MAX - GOAL_LOSS_TARGET_MIN);
-  const lossProgressClamped = Math.min(0.98, Math.max(0.02, lossProgress));
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 p-2 min-[376px]:p-4">
@@ -472,6 +456,8 @@ const CreateGoalModal = ({ isOpen, onClose, onCalculate, initialForm }: CreateGo
                       type="radio"
                       name="goal"
                       value={option.value}
+                      disabled={option.value === 'weight-loss' && Boolean(lossUnavailable)}
+                      aria-describedby={option.value === 'weight-loss' && lossUnavailable && changeMode !== 'weight-loss' ? 'goal-loss-unavailable' : undefined}
                       checked={isChecked}
                       onChange={handleChange('goal')}
                       className="sr-only"
@@ -498,6 +484,9 @@ const CreateGoalModal = ({ isOpen, onClose, onCalculate, initialForm }: CreateGo
                 );
               })}
             </div>
+            {lossUnavailable && changeMode !== 'weight-loss' && (
+              <p id="goal-loss-unavailable" className="mt-2 text-xs text-gray-700 dark:text-gray-300">{lossUnavailable}</p>
+            )}
             {validationErrors.goal && (
               <p className="mt-2 text-[11px] min-[376px]:text-xs text-red-600">
                 {validationErrors.goal}
@@ -505,35 +494,32 @@ const CreateGoalModal = ({ isOpen, onClose, onCalculate, initialForm }: CreateGo
             )}
           </div>
 
-          {/* Target Weight Slider (only if weight loss is selected) */}
-          {formData.goal === 'weight-loss' && (
+          {changeMode && (
             <div className="w-full max-w-full overflow-hidden">
-              <label className="block text-xs min-[376px]:text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                Похудеть до, кг
-              </label>
-              <div className="relative h-5 mb-1">
-                <div
-                  className="absolute text-sm font-medium text-gray-900 dark:text-white"
-                  style={{
-                    left: `calc(${lossProgressClamped * 100}%)`,
-                    transform: 'translateX(-50%)',
-                  }}
-                >
-                  {lossTarget}
-                </div>
-              </div>
-              <div className="relative">
-                <input
-                  type="range"
-                  min={GOAL_LOSS_TARGET_MIN}
-                  max={GOAL_TARGET_MAX}
-                  value={lossTarget}
-                  onChange={handleSliderChange}
-                  className="weight-slider w-full h-2 bg-gray-200 dark:bg-gray-700 rounded-lg appearance-none cursor-pointer"
-                  style={{
-                    background: `linear-gradient(to right, #10b981 0%, #10b981 ${lossProgress * 100}%, #e5e7eb ${lossProgress * 100}%, #e5e7eb 100%)`
-                  }}
-                />
+              {range?.unavailable ? (
+                <p role="status" className="text-xs text-gray-700 dark:text-gray-300">{range.unavailable}</p>
+              ) : range && target !== null ? (
+                <>
+                  <label htmlFor="goal-target-weight" className="block text-xs min-[376px]:text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    {changeMode === 'weight-loss' ? 'Похудеть до, кг' : 'Набрать до, кг'}
+                  </label>
+                  <div className="relative h-5 mb-1">
+                    <output htmlFor="goal-target-weight" className="absolute text-sm font-medium text-gray-900 dark:text-white"
+                      style={{ left: `${targetProgressClamped * 100}%`, transform: 'translateX(-50%)' }}>
+                      {target.toLocaleString('ru-RU')}
+                    </output>
+                  </div>
+                  <input id="goal-target-weight" type="range"
+                    min={range.min} max={range.max} step={GOAL_TARGET_STEP} value={target} onChange={handleSliderChange}
+                    aria-describedby="goal-target-minimum"
+                    className="weight-slider w-full h-2 bg-gray-200 dark:bg-gray-700 rounded-lg appearance-none cursor-pointer"
+                    style={{
+                      background: `linear-gradient(to right, #10b981 0%, #10b981 ${targetProgress * 100}%, #e5e7eb ${targetProgress * 100}%, #e5e7eb 100%)`,
+                    }}
+                  />
+                  <p id="goal-target-minimum" className="mt-2 text-xs text-gray-600 dark:text-gray-400">
+                    Минимум в калькуляторе для вашего роста: {range.bmiFloor.toLocaleString('ru-RU')} кг. Это ограничение, а не рекомендуемый вес.
+                  </p>
                 <style>{`
                   .weight-slider::-webkit-slider-thumb {
                     -webkit-appearance: none !important;
@@ -576,95 +562,18 @@ const CreateGoalModal = ({ isOpen, onClose, onCalculate, initialForm }: CreateGo
                     color: transparent;
                   }
                 `}</style>
-              </div>
-              {validationErrors.targetWeight && (
-                <p className="mt-2 text-[11px] min-[376px]:text-xs text-red-600">
-                  {validationErrors.targetWeight}
-                </p>
+                </>
+              ) : (
+                <p className="text-xs text-gray-600 dark:text-gray-400">Укажите рост и текущий вес, чтобы выбрать целевой вес.</p>
               )}
-            </div>
-          )}
-          {formData.goal === 'gain' && (
-            <div className="w-full max-w-full overflow-hidden">
-              <label className="block text-xs min-[376px]:text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                Набрать до, кг
-              </label>
-              <div className="relative h-5 mb-1">
-                <div
-                  className="absolute text-sm font-medium text-gray-900 dark:text-white"
-                  style={{
-                    left: `calc(${gainProgressClamped * 100}%)`,
-                    transform: 'translateX(-50%)',
-                  }}
-                >
-                  {gainTarget}
-                </div>
-              </div>
-              <div className="relative">
-                <input
-                  type="range"
-                  min={gainMin}
-                  max={gainMax}
-                  value={gainTarget}
-                  onChange={handleSliderChange}
-                  className="weight-slider w-full h-2 bg-gray-200 dark:bg-gray-700 rounded-lg appearance-none cursor-pointer"
-                  style={{
-                    background: `linear-gradient(to right, #10b981 0%, #10b981 ${gainProgress * 100}%, #e5e7eb ${gainProgress * 100}%, #e5e7eb 100%)`
-                  }}
-                />
-                <style>{`
-                  .weight-slider::-webkit-slider-thumb {
-                    -webkit-appearance: none !important;
-                    appearance: none !important;
-                    width: 20px !important;
-                    height: 20px !important;
-                    border-radius: 50% !important;
-                    background: #10b981 !important;
-                    cursor: pointer !important;
-                    border: 2px solid #10b981 !important;
-                    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.3) !important;
-                  }
-                  .weight-slider::-webkit-slider-thumb:hover {
-                    box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.2) !important;
-                  }
-                  .weight-slider::-moz-range-thumb {
-                    width: 20px !important;
-                    height: 20px !important;
-                    border-radius: 50% !important;
-                    background: #10b981 !important;
-                    cursor: pointer !important;
-                    border: 2px solid #10b981 !important;
-                    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.3) !important;
-                    -moz-appearance: none !important;
-                  }
-                  .weight-slider::-moz-range-thumb:hover {
-                    box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.2) !important;
-                  }
-                  .weight-slider::-ms-thumb {
-                    width: 20px !important;
-                    height: 20px !important;
-                    border-radius: 50% !important;
-                    background: #10b981 !important;
-                    cursor: pointer !important;
-                    border: 2px solid #10b981 !important;
-                  }
-                  .weight-slider::-ms-track {
-                    background: transparent;
-                    border-color: transparent;
-                    color: transparent;
-                  }
-                `}</style>
-              </div>
-              {validationErrors.targetWeight && (
-                <p className="mt-2 text-[11px] min-[376px]:text-xs text-red-600">
-                  {validationErrors.targetWeight}
-                </p>
+              {validationErrors.targetWeight && !range?.unavailable && (
+                <p role="alert" className="mt-2 text-xs text-red-600">{validationErrors.targetWeight}</p>
               )}
             </div>
           )}
 
           {/* Intensity (only if weight loss is selected) */}
-          {formData.goal === 'weight-loss' && (
+          {formData.goal === 'weight-loss' && !range?.unavailable && (
             <div className="w-full max-w-full overflow-hidden" style={{ marginTop: '20px' }}>
               <label className="block text-xs min-[376px]:text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 min-[376px]:mb-3">
                 Интенсивность похудения:
@@ -702,7 +611,8 @@ const CreateGoalModal = ({ isOpen, onClose, onCalculate, initialForm }: CreateGo
           {/* Calculate Button */}
           <button
             type="submit"
-            className="w-full max-w-full py-3 min-[376px]:py-4 rounded-xl font-semibold text-xs min-[376px]:text-base uppercase bg-gray-900 text-white dark:bg-white dark:text-gray-900 hover:bg-gray-800 dark:hover:bg-gray-100 transition-colors"
+            disabled={Boolean(range?.unavailable)}
+            className="disabled:opacity-50 w-full max-w-full py-3 min-[376px]:py-4 rounded-xl font-semibold text-xs min-[376px]:text-base uppercase bg-gray-900 text-white dark:bg-white dark:text-gray-900 hover:bg-gray-800 dark:hover:bg-gray-100 transition-colors"
             style={{ boxSizing: 'border-box' }}
           >
             РАСЧИТАТЬ

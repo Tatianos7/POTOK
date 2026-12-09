@@ -76,24 +76,22 @@ try {
   }
   await page.locator('input[type="range"]').fill('100');
   await page.getByRole('button', { name: /РАСЧ(ИТАТЬ|СЧИТАТЬ)/ }).click();
-  await visible('БЖУ дают 1856 ккал вместо 1670');
-  assert.equal(await button('СОХРАНИТЬ').count(), 0);
-  assert.equal(await button('Пересчитать с 15%').count(), 0);
+  await visible('Соотношение БЖУ скорректировано');
   assert.equal(state.writes.length, 0);
-  await button('Изменить параметры').click();
-  assert.equal(await page.locator('input[type="range"]').inputValue(), '100');
-  await page.getByRole('button', { name: /РАСЧ(ИТАТЬ|СЧИТАТЬ)/ }).click();
-  await button('Пересчитать с 10%').click();
   await button('СОХРАНИТЬ').click();
   await button('НАСТРОИТЬ КБЖУ').waitFor();
-  assert.equal(state.goal.calories, 1879);
-  console.log('PASS invalid calculation blocked, form restored, compatible option explicitly saved');
+  assert.equal(state.goal.calories, 1670);
+  assert.equal(state.goal.intensity, '20');
+  assert.equal(state.goal.protein * 4 + state.goal.fat * 9 + state.goal.carbs * 4, 1670);
+  await page.goto(path('nutrition'));
+  await visible('1670');
+  console.log('PASS audit mismatch now fits the same 1670 kcal and reaches the diary');
 
   state.goal = { user_id: owner, goal_type: 'Похудение', current_weight: 70, target_weight: 65,
     start_date: '2020-01-01', bmr: 1600, tdee: 2300, gender: 'female', age: 32, height: 174, lifestyle: 'moderate',
     calories: 2000, protein: 130, fat: 60, carbs: 235, training_place: 'gym' };
   state.fail = 'weight';
-  await page.reload();
+  await page.goto(path('goal'));
   await visible('Не удалось обновить вес из замеров');
   await visible('Стартовый вес:');
   assert.equal(await page.getByText('Текущий вес:', { exact: true }).count(), 0);
@@ -187,12 +185,52 @@ try {
   console.log('PASS subminimum plan is not offered or written; explicit compatible preset reaches diary');
 
   await chooseLoss({ age: 58, weight: 140, height: 155, lifestyle: 'sedentary', intensity: '10', target: 120 });
-  await visible('Не получилось подобрать подходящий план автоматически');
-  assert.equal(await button('СОХРАНИТЬ').count(), 0);
-  await button('Вернуться в «Цели»').click();
-  await button('ИЗМЕНИТЬ ЦЕЛЬ').waitFor();
+  await visible('Соотношение БЖУ скорректировано');
   assert.equal(state.goal.calories, presetCalories);
-  console.log('PASS no-option route explains the conflict and preserves saved goal');
+  await button('СОХРАНИТЬ').click();
+  await button('ИЗМЕНИТЬ ЦЕЛЬ').waitFor();
+  assert.equal(state.goal.calories, 2129);
+  assert.equal(state.goal.intensity, '10');
+  assert.equal(state.goal.protein * 4 + state.goal.fat * 9 + state.goal.carbs * 4, 2129);
+  console.log('PASS previously unavailable 2129 kcal plan saves at exactly the selected intensity');
+
+  state.goal.target_weight = 45; // Existing target predates guard; should not be changed by opening the form.
+  await page.reload();
+  await button('ИЗМЕНИТЬ ЦЕЛЬ').click();
+  for (const [k,v] of [32, 75, 175].entries()) await fields.nth(k).fill(String(v));
+  for (const [name, value] of [['lifestyle', 'sedentary'], ['goal', 'weight-loss']]) {
+    await page.locator(`input[name="${name}"][value="${value}"]`).evaluate(el => el.click());
+  }
+  const target = page.getByRole('slider', { name: 'Похудеть до, кг' });
+  assert.equal(await target.getAttribute('min'), '56.7');
+  assert.equal(await target.getAttribute('max'), '74.9');
+  await visible('Минимум в калькуляторе для вашего роста: 56,7 кг');
+  await target.press('Home');
+  assert.equal(await target.inputValue(), '56.7');
+  assert.equal(state.goal.target_weight, 45);
+  await page.getByRole('button', { name: /РАСЧ(ИТАТЬ|СЧИТАТЬ)/ }).click();
+  await visible('56.7 кг');
+
+  // Resume a stale result created before the guard, without changing fixture data.
+  const writesBeforeStaleResult = state.writes.length;
+  await page.evaluate(() => {
+    const saved = history.state;
+    history.replaceState({ ...saved, usr: { ...saved.usr, formData: { ...saved.usr.formData, targetWeight: '45' } } }, '');
+  });
+  await page.reload();
+  await visible('минимальный целевой вес в калькуляторе: 56,7 кг');
+  assert.equal(await button('СОХРАНИТЬ').count(), 0);
+  assert.equal(state.writes.length, writesBeforeStaleResult);
+  assert.equal(state.goal.target_weight, 45);
+  await button('Вернуться к цели').click();
+  await button('ИЗМЕНИТЬ ЦЕЛЬ').click();
+  await fields.nth(1).fill('55');
+  await fields.nth(2).fill('175');
+  assert.equal(await page.locator('input[name="goal"][value="weight-loss"]').isDisabled(), true);
+  assert.equal(await target.count(), 0);
+  await visible('Похудение недоступно.');
+  assert.equal(state.goal.target_weight, 45);
+  console.log('PASS height-specific weight floor in slider and result; underweight loss unavailable and legacy saved goal preserved');
 
   await chooseLoss({ age: 32, weight: 70, height: 174, lifestyle: 'moderate', intensity: '20', target: 69 });
   await visible('17 дней');

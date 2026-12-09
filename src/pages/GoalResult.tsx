@@ -6,7 +6,7 @@ import { GoalFormData } from '../components/CreateGoalModal';
 import { goalService, type GoalTrainingPlace } from '../services/goalService';
 import { profileService } from '../services/profileService';
 import { uiRuntimeAdapter } from '../services/uiRuntimeAdapter';
-import { calculateCaloriesFromMacros, computeGoalPlan, formatGoalDuration, getAutomaticGoalPlanBlock, MIN_AUTOMATIC_GOAL_CALORIES } from '../utils/goalProjection';
+import { computeGoalPlan, formatGoalDuration, getAutomaticGoalPlanBlock, MIN_AUTOMATIC_GOAL_CALORIES } from '../utils/goalProjection';
 import { aiRecommendationsService, type DayAnalysisContext } from '../services/aiRecommendationsService';
 import { getLocalDayKey } from '../utils/dayKey';
 import { GOAL_LOSS_INTENSITIES, validateGoalInput } from '../utils/goalValidation';
@@ -18,6 +18,7 @@ interface CalculatedResult {
   proteins: number;
   fats: number;
   carbs: number;
+  macrosAdjusted: boolean;
   monthsToGoal: number;
   daysToGoal: number;
   deficitPerDay?: number;
@@ -52,8 +53,9 @@ const GoalResult = () => {
     const data = location.state?.formData;
     return data ? { ...data, trainingPlace: data.trainingPlace ?? 'home' } : null;
   }, [location.state]);
-  const validationError = formData && !validateGoalInput(formData).isValid
-    ? 'Проверьте данные цели и попробуйте рассчитать её снова.'
+  const validation = formData && validateGoalInput(formData);
+  const validationError = validation && !validation.isValid
+    ? (validation.errors.targetWeight ?? 'Проверьте данные цели и попробуйте рассчитать её снова.')
     : null;
   const result = useMemo<CalculatedResult | null>(() => {
     if (!formData || validationError) return null;
@@ -71,7 +73,7 @@ const GoalResult = () => {
   }, [user, navigate, formData]);
 
   useEffect(() => {
-    if (!user || !result || getAutomaticGoalPlanBlock(result)) return;
+    if (!user || !formData || !result || getAutomaticGoalPlanBlock(result, Number(formData.age))) return;
     void uiRuntimeAdapter.getDecisionSupport({
       decision_type: 'goal_change',
       emotional_state: 'neutral',
@@ -82,7 +84,7 @@ const GoalResult = () => {
       subscription_state: user.hasPremium ? 'Premium' : 'Free',
       safety_flags: [],
     });
-  }, [user, result]);
+  }, [user, formData, result]);
 
   // Маппинг образа жизни
   const getLifestyleLabel = (lifestyle: string): string => {
@@ -115,7 +117,7 @@ const GoalResult = () => {
   };
 
   const handleSave = async () => {
-    if (!user?.id || !formData || !result || getAutomaticGoalPlanBlock(result)) return;
+    if (!user?.id || !formData || !result || !validateGoalInput(formData).isValid || getAutomaticGoalPlanBlock(result, Number(formData.age))) return;
     if (saveInFlightRef.current) return;
     saveInFlightRef.current = true;
     setIsSaving(true);
@@ -263,11 +265,11 @@ const GoalResult = () => {
     );
   }
 
-  const planBlock = getAutomaticGoalPlanBlock(result);
+  const planBlock = getAutomaticGoalPlanBlock(result, Number(formData.age));
   const canSave = planBlock === null;
   const durationLabel = canSave ? formatGoalDuration(result.daysToGoal) : null;
   const alternatives = !canSave && formData.goal === 'weight-loss'
-    ? GOAL_LOSS_INTENSITIES.filter((intensity) => intensity !== formData.intensity && getAutomaticGoalPlanBlock(planForForm({ ...formData, intensity })) === null)
+    ? GOAL_LOSS_INTENSITIES.filter((intensity) => intensity !== formData.intensity && getAutomaticGoalPlanBlock(planForForm({ ...formData, intensity }), Number(formData.age)) === null)
     : [];
   const returnToInputs = () => navigate('/goal', { replace: true, state: { resumeGoalForm: formData } });
 
@@ -331,9 +333,9 @@ const GoalResult = () => {
             </p>
           </div>
 
-          {planBlock !== 'below_minimum' && <>
+          {canSave && <>
             <div className="mt-4 text-sm text-gray-700 dark:text-gray-300">
-              {canSave ? 'Ваш суточный калораж:' : 'Расчёт не подходит для сохранения:'}
+              Ваш суточный калораж:
             </div>
 
             <div className="mt-2 grid grid-cols-2 min-[360px]:grid-cols-4 gap-2">
@@ -362,6 +364,11 @@ const GoalResult = () => {
                 </div>
               </div>
             </div>
+            {result.macrosAdjusted && (
+              <p className="mt-2 text-xs text-gray-600 dark:text-gray-400">
+                Соотношение БЖУ скорректировано с учётом возрастных диапазонов. Суточная калорийность не изменилась.
+              </p>
+            )}
           </>}
 
         </main>
@@ -380,7 +387,7 @@ const GoalResult = () => {
               <p role="alert" className="rounded-lg bg-amber-50 p-2 text-amber-900">
                 {planBlock === 'below_minimum'
                   ? `Расчёт ниже ${MIN_AUTOMATIC_GOAL_CALORIES} ккал. Такой план нельзя выбрать автоматически.`
-                  : `При этих настройках калории и БЖУ не сходятся: БЖУ дают ${calculateCaloriesFromMacros(result.proteins, result.fats, result.carbs)} ккал вместо ${result.calories}.`} Цель не изменена.
+                  : 'Не удалось подобрать БЖУ в возрастных диапазонах для рассчитанной калорийности.'} Цель не изменена.
               </p>
               {alternatives.length > 0 ? (
                 <p className="text-gray-700 dark:text-gray-300">Пересчитать с другой интенсивностью:</p>
