@@ -44,14 +44,15 @@ const WorkoutDayNoteBlock = ({
     <div className="mt-4 rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 dark:border-gray-700 dark:bg-gray-800/60">
       <div className="flex items-center justify-between gap-3">
         <div className="text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
-          Заметка к тренировке
+          Заметка дня
         </div>
         <div className="flex shrink-0 items-center gap-1">
           <button
             onClick={() => setIsExpanded((current) => !current)}
             disabled={isDeleting}
             className="rounded-lg p-1.5 text-gray-600 transition-colors hover:bg-gray-200 hover:text-gray-900 disabled:cursor-not-allowed disabled:opacity-50 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white"
-            aria-label={isExpanded ? 'Свернуть заметку тренировки' : 'Развернуть заметку тренировки'}
+            aria-expanded={isExpanded}
+            aria-label={isExpanded ? 'Свернуть заметку дня' : 'Развернуть заметку дня'}
           >
             {isExpanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
           </button>
@@ -59,7 +60,7 @@ const WorkoutDayNoteBlock = ({
             onClick={() => void handleCopy()}
             disabled={isDeleting}
             className="rounded-lg p-1.5 text-gray-600 transition-colors hover:bg-gray-200 hover:text-gray-900 disabled:cursor-not-allowed disabled:opacity-50 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white"
-            aria-label="Скопировать заметку тренировки"
+            aria-label="Скопировать заметку дня"
             title={copied ? 'Скопировано' : 'Скопировать'}
           >
             {copied ? <Check className="h-4 w-4 text-green-600" /> : <Copy className="h-4 w-4" />}
@@ -68,7 +69,7 @@ const WorkoutDayNoteBlock = ({
             onClick={onEdit}
             disabled={isDeleting}
             className="rounded-lg p-1.5 text-gray-600 transition-colors hover:bg-gray-200 hover:text-gray-900 disabled:cursor-not-allowed disabled:opacity-50 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white"
-            aria-label="Редактировать заметку тренировки"
+            aria-label="Редактировать заметку дня"
           >
             <Edit className="h-4 w-4" />
           </button>
@@ -76,7 +77,7 @@ const WorkoutDayNoteBlock = ({
             onClick={onDelete}
             disabled={isDeleting}
             className="rounded-lg p-1.5 text-gray-600 transition-colors hover:bg-gray-200 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-50 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-red-400"
-            aria-label="Удалить заметку тренировки"
+            aria-label="Удалить заметку дня"
           >
             <Trash2 className="h-4 w-4" />
           </button>

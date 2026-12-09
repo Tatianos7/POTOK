@@ -13,17 +13,17 @@ test('existing day note is rendered on workout screen block', () => {
     />,
   );
 
-  assert.match(html, /Заметка к тренировке/);
+  assert.match(html, /Заметка дня/);
   assert.match(html, /Тренировка прошла тяжело/);
   assert.match(html, /workout-day-note-scroll-region/);
   assert.match(html, /max-h-32/);
   assert.match(html, /overflow-y-scroll/);
   assert.match(html, /scrollbar-gutter:stable/);
   assert.match(html, /justify-between/);
-  assert.match(html, /Свернуть заметку тренировки/);
-  assert.match(html, /Редактировать заметку тренировки/);
-  assert.match(html, /Удалить заметку тренировки/);
-  assert.match(html, /Скопировать заметку тренировки/);
+  assert.match(html, /Свернуть заметку дня/);
+  assert.match(html, /Редактировать заметку дня/);
+  assert.match(html, /Удалить заметку дня/);
+  assert.match(html, /Скопировать заметку дня/);
 });
 
 test('workout day note block supports collapsed and expanded states', () => {
@@ -45,12 +45,14 @@ test('workout day note block supports collapsed and expanded states', () => {
   );
 
   assert.match(expandedHtml, /workout-day-note-scroll-region/);
-  assert.match(expandedHtml, /Свернуть заметку тренировки/);
-  assert.match(collapsedHtml, /Развернуть заметку тренировки/);
+  assert.match(expandedHtml, /Свернуть заметку дня/);
+  assert.match(expandedHtml, /aria-expanded="true"/);
+  assert.match(collapsedHtml, /Развернуть заметку дня/);
+  assert.match(collapsedHtml, /aria-expanded="false"/);
   assert.doesNotMatch(collapsedHtml, /workout-day-note-scroll-region/);
-  assert.match(collapsedHtml, /Скопировать заметку тренировки/);
-  assert.match(collapsedHtml, /Редактировать заметку тренировки/);
-  assert.match(collapsedHtml, /Удалить заметку тренировки/);
+  assert.match(collapsedHtml, /Скопировать заметку дня/);
+  assert.match(collapsedHtml, /Редактировать заметку дня/);
+  assert.match(collapsedHtml, /Удалить заметку дня/);
 });
 
 test('no-note state remains clean for workout day note block', () => {
