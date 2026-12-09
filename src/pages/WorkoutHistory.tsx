@@ -20,6 +20,7 @@ import {
   clearWorkoutPendingAction, createWorkoutOperationId, readWorkoutRepeatIntent, workoutRepeatKey, writeWorkoutPendingAction,
   type WorkoutRepeatIntent,
 } from '../utils/workoutPendingAction';
+import { getPendingWorkoutWriteKind, getWorkoutWriteKind } from '../utils/workoutPlanDate';
 import { spacing, typography, colors } from '../ui/theme/tokens';
 import { WORKOUT_SCREEN_BACKGROUND } from '../utils/workoutLayout';
 
@@ -205,6 +206,7 @@ const WorkoutHistoryScreen = () => {
             sourceEntries: repeatSourceEntries.filter((entry) => exerciseIds.includes(entry.exercise_id)),
             targetDate,
             exerciseIds,
+            writeKind: getWorkoutWriteKind(targetDate),
           };
           if (!writeWorkoutPendingAction(repeatKey, intent)) {
             throw new Error('Браузер не может защитить повтор от дублей. Освободите место или откройте дневник в обычной вкладке.');
@@ -214,7 +216,9 @@ const WorkoutHistoryScreen = () => {
           try {
             const result = await runRepeatWorkoutCopy({
               copyWorkoutEntriesToDate: (owner, source, target, ids) =>
-                workoutService.copyWorkoutEntriesToDate(owner, source, target, ids, intent),
+                workoutService.copyWorkoutEntriesToDate(owner, source, target, ids, {
+                  ...intent, writeKind: getPendingWorkoutWriteKind(intent.writeKind),
+                }),
               userId: user.id,
               sourceDate: intent.sourceDate,
               targetDate: intent.targetDate,
@@ -222,7 +226,7 @@ const WorkoutHistoryScreen = () => {
             });
             clearWorkoutPendingAction(repeatKey, intent.operationId);
             setPendingRepeat(null);
-            alert(result.successMessage);
+            alert(intent.writeKind === 'plan' ? 'Тренировка добавлена в план. В «Прогрессе» её пока нет.' : result.successMessage);
             navigate('/workouts', { state: { selectedDate: result.selectedDate } });
           } catch (error) {
             console.error('Ошибка повторения тренировки:', error);

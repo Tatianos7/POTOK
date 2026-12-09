@@ -27,7 +27,7 @@ const exercise = {
   id: 'f4700449-7029-4eba-97d9-33430e0640d6',
   name: 'Жим проверочный', category_id: category.id, category, exercise_muscles: [{ muscle }],
 };
-const days = new Map(), entries = [], writes = [];
+const days = new Map(), entries = [], planned = [], writes = [];
 let next = 500, mode = '', slowDayStarted, slowDayFinished;
 const uuid = () => `d3a40000-35ae-4aeb-a821-${String(++next).padStart(12, '0')}`;
 const createDay = (date) => {
@@ -71,26 +71,40 @@ await context.exposeFunction('__workoutBackend', async ({ url, method, data, sin
     if (mode === 'day-write-fail' && method === 'POST') return fail();
     rows = method === 'POST' ? [createDay(data.date)] : [...days.values()].filter((row) => match(row, 'date'));
   }
-  if (table === 'workout_entries') {
+  if (table === 'complete_workout_plan_v1') {
+    const source = planned.filter((row) => row.workout_day_id === days.get(data.p_date)?.id &&
+      data.p_entries.some((expected) => expected.id === row.id));
+    if (source.length !== data.p_entries.length) return { status: 409, body: { code: '40001' } };
+    for (const row of source) {
+      if (row.completed_at) continue;
+      const { completed_at, ...fact } = row;
+      entries.push({ ...fact, id: uuid() });
+      row.completed_at = `${repeatDate}T12:00:00Z`;
+    }
+    if (mode === 'complete-lost-reply') return fail();
+    return { status: 200, body: source.length };
+  }
+  if (table === 'workout_entries' || table === 'workout_planned_entries') {
+    const target = table === 'workout_entries' ? entries : planned;
     if (method === 'POST') {
       rows = data.flatMap((candidate) => {
-        const existing = entries.find((entry) => entry.workout_day_id === candidate.workout_day_id &&
+        const existing = target.find((entry) => entry.workout_day_id === candidate.workout_day_id &&
           entry.idempotency_key === candidate.idempotency_key && searchParams.has('on_conflict'));
         if (existing && prefer.includes('ignore-duplicates')) return [];
         if (existing) { Object.assign(existing, candidate); return [hydrate(existing)]; }
         const row = { ...candidate, id: uuid(), updated_at: `${today}T12:00:00Z` };
-        entries.push(row);
+        target.push(row);
         return [hydrate(row)];
       });
       if (mode === 'lost-reply') return fail();
     } else {
-      rows = entries.filter((row) => ['workout_day_id', 'id', 'idempotency_key', 'deleted_at', 'updated_at']
+      rows = target.filter((row) => ['workout_day_id', 'id', 'idempotency_key', 'deleted_at', 'updated_at', 'completed_at']
         .every((key) => match(row, key)));
       if (method === 'PATCH') {
         rows.forEach((row) => Object.assign(row, data, { updated_at: `${today}T12:00:02Z` }));
       }
       rows = rows.map(hydrate);
-      if (mode === 'date-race' && method === 'GET' &&
+      if (table === 'workout_entries' && mode === 'date-race' && method === 'GET' &&
           searchParams.get('workout_day_id') === `eq.${days.get(today).id}`) {
         slowDayStarted();
         await new Promise((release) => { slowDayFinished = release; });
@@ -101,7 +115,7 @@ await context.exposeFunction('__workoutBackend', async ({ url, method, data, sin
 });
 
 await context.addInitScript((date) => {
-  const fixed = new Date(date).getTime();
+  const fixed = new Date(sessionStorage.getItem('qa-clock') ?? date).getTime();
   Date = new Proxy(Date, {
     construct(target, args) { return Reflect.construct(target, args.length ? args : [fixed]); },
     apply(target) { return new target(fixed).toString(); },
@@ -114,7 +128,7 @@ await context.addInitScript(`(${installGoalWeightFixture.toString()})(${JSON.str
   window.fetch = async (input, init) => {
     const request = new Request(input, init);
     const url = new URL(request.url);
-    if (url.host !== host || !url.pathname.startsWith('/rest/v1/')) return boundFetch(input, init);
+    if (url.host !== host || !/\/(rest\/v1)\//.test(url.pathname)) return boundFetch(input, init);
     const raw = ['GET', 'DELETE', 'HEAD'].includes(request.method) ? null : await request.text();
     const result = await window.__workoutBackend({
       url: request.url, method: request.method, data: raw ? JSON.parse(raw) : null,
@@ -204,8 +218,9 @@ try {
   mode = 'lost-reply';
   await button('Повторить').last().click();
   await visible('Повтор не подтверждён');
-  assert.equal(getRows(repeatDate).length, 2);
-  // The pending repeat must still use the original selection, even if the source changed.
+  assert.equal(getRows(repeatDate).length, 0);
+  assert.equal(planned.length, 2);
+  // A retry keeps the original selection and the original plan destination.
   addRow(today, 88);
   await page.reload();
   await button(/подтвердить повтор/i).click();
@@ -214,9 +229,38 @@ try {
   await button('Проверить и повторить').click();
   await page.waitForURL(/workouts(?!\/history)/);
   await visible('57.5 кг');
-  assert.equal(getRows(repeatDate).length, 2);
-  assert.deepEqual(getRows(repeatDate).map((row) => row.weight), [20, 57.5]);
-  console.log('PASS repeat after reload preserves source snapshot and does not duplicate');
+  await visible('Отметить выполнение можно в день тренировки или позже');
+  assert.equal(await button('Отметить выполненной').count(), 0);
+  assert.equal(getRows(repeatDate).length, 0);
+  assert.deepEqual(planned.map((row) => row.weight), [20, 57.5]);
+  console.log('PASS repeat to the future, including retry, stores a plan without changing facts');
+
+  await openEditor();
+  await visible('УПРАЖНЕНИЯ ДЛЯ ПЛАНА');
+  await button('Вес').click();
+  await button('Дист').click();
+  await button('ОК').click();
+  await button('км').click();
+  await button('м').click();
+  await button('ОК').click();
+  await weight().fill('600');
+  await button('СОХРАНИТЬ').click();
+  await visible('600 м');
+  assert.equal(planned.length, 3);
+  assert.equal(getRows(repeatDate).length, 0);
+  assert.equal(planned.at(-1).display_amount, 600);
+  assert.equal(planned.at(-1).display_unit, 'м');
+  await page.getByRole('region', {name:'План тренировки'}).getByRole('button', {name:'Изменить'}).last().click();
+  await page.waitForFunction(() => document.querySelector('input[inputmode=decimal]')?.value === '600');
+  await button('м ▼').click();
+  await button('км').click();
+  await button('ОК').click();
+  await weight().fill('0.6');
+  await button('Сохранить').click();
+  await visible('0.6 км');
+  assert.equal(planned.at(-1).display_unit, 'км');
+  assert.equal(planned.at(-1).display_amount, 0.6);
+  console.log('PASS a future manual plan accepts 600 m and its equivalent 0.6 km on edit');
 
   await button(/^9 /).click();
   await visible('88 кг');
@@ -249,6 +293,34 @@ try {
   await button(/прогресс по упражнениям/i).click();
   await visible('Не удалось загрузить прогресс упражнений');
   console.log('PASS failed reads are explained instead of showing an empty history or progress');
+
+  mode = '';
+  await page.evaluate((date) => sessionStorage.setItem('qa-clock', date + 'T12:00:00Z'), repeatDate);
+  await go('progress/workouts');
+  await button('День').click();
+  await visible('За выбранный период пока нет тренировок');
+  await go('workouts');
+  await visible('0.6 км');
+  await visible('Эти упражнения не учитываются');
+  await button('Отметить выполненной').waitFor();
+  assert.equal(getRows(repeatDate).length, 0, 'time passing is not confirmation');
+
+  mode = 'complete-lost-reply';
+  await button('Отметить выполненной').click();
+  await visible('Отметка не подтверждена');
+  assert.equal(getRows(repeatDate).length, 3);
+  await page.reload();
+  await button('Проверить отметку').waitFor();
+  mode = '';
+  await button('Проверить отметку').click();
+  await visible('Тренировка отмечена выполненной');
+  assert.equal(getRows(repeatDate).length, 3);
+  assert.equal(await text('Эти упражнения не учитываются').count(), 0);
+  await go('progress/workouts');
+  await button('День').click();
+  await button(/прогресс по упражнениям/i).click();
+  await visible('Жим проверочный');
+  console.log('PASS reaching the date does not count the plan; explicit confirmation updates progress exactly once after a lost reply');
 } catch (error) {
   console.error((await page.locator('body').innerText()).slice(-4000));
   throw error;

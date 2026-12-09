@@ -3,6 +3,7 @@ import { X } from 'lucide-react';
 
 import type { WorkoutEntry } from '../types/workout';
 import { submitModalAction } from '../utils/asyncModalSubmit';
+import { getWorkoutWriteKind, type WorkoutWriteKind } from '../utils/workoutPlanDate';
 import { buildRepeatWorkoutOptions, getDefaultRepeatTargetDate } from '../utils/repeatWorkoutFlow';
 
 interface RepeatWorkoutModalProps {
@@ -10,7 +11,7 @@ interface RepeatWorkoutModalProps {
   sourceDate: string;
   entries: WorkoutEntry[];
   isSubmitting?: boolean;
-  pendingTarget?: { targetDate: string; exerciseIds: string[] } | null;
+  pendingTarget?: { targetDate: string; exerciseIds: string[]; writeKind?: WorkoutWriteKind } | null;
   onClose: () => void;
   onConfirm: (targetDate: string, exerciseIds: string[]) => Promise<void>;
 }
@@ -112,7 +113,9 @@ const RepeatWorkoutModal = ({
               className="w-full rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm text-gray-900 focus:border-transparent focus:ring-2 focus:ring-green-500 dark:border-gray-600 dark:bg-gray-800 dark:text-white"
             />
             <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
-              Выбранные упражнения будут добавлены к тренировке на эту дату. Существующие записи не заменяются.
+              {(pendingTarget ? pendingTarget.writeKind : getWorkoutWriteKind(effectiveDate)) === 'plan'
+                ? 'Выбранные упражнения попадут в план. «Прогресс» учтёт их только после отметки о выполнении.'
+                : 'Выбранные упражнения будут добавлены к тренировке на эту дату. Существующие записи не заменяются.'}
             </p>
           </div>
 

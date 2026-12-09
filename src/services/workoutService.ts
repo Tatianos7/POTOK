@@ -27,6 +27,25 @@ import { getExerciseContentForExercise } from '../utils/exerciseContentLookup';
 import { getMuscleLabel } from '../data/muscles/muscleLabels';
 import { normalizeMuscleKeys, type MuscleKey } from '../data/muscles/types';
 import { resolveWorkoutMuscleKeys } from '../utils/workoutMuscleKeyResolver';
+import { exceedsWorkoutMetricLimit } from '../utils/workoutInputValidation';
+import type { WorkoutWriteKind } from '../utils/workoutPlanDate';
+
+const WORKOUT_DAY_ENTRIES_SELECT = `*, exercise:exercises(
+  *, category:exercise_categories(*), exercise_muscles(muscle:muscles(*))
+)`;
+
+type WorkoutWriteTable = 'workout_entries' | 'workout_planned_entries';
+const workoutWriteTable = (kind: WorkoutWriteKind): WorkoutWriteTable =>
+  kind === 'plan' ? 'workout_planned_entries' : 'workout_entries';
+
+export type WorkoutPlanItemVersion = { id: string; version: string };
+
+export class WorkoutPlanChangedError extends Error {}
+
+function getStrengthVolume(row: WorkoutEntryWriteRow): number {
+  const metric = normalizeWorkoutMetricType(row.metric_type);
+  return metric === 'weight' || metric === 'bodyweight' ? calculateVolume(row.sets, row.reps, row.weight) : 0;
+}
 
 type WorkoutHistoryAggregateRow = {
   workout_day_id: string;
@@ -100,6 +119,7 @@ type WorkoutMetricTypeSchemaCapabilityCache = {
 
 type WorkoutAddOptions = {
   operationId?: string;
+  writeKind?: WorkoutWriteKind;
 };
 
 function isArchivedCustomExercise(exercise?: Pick<Exercise, 'is_custom' | 'archived_at' | 'name'> | null): boolean {
@@ -478,7 +498,6 @@ export function buildWorkoutProgressObservations(
 
 class WorkoutService {
   private readonly WORKOUTS_STORAGE_KEY = 'potok_workout_entries';
-  private readonly MAX_WEIGHT = 500;
   private readonly MAX_REPS = 200;
   private readonly MAX_SETS = 50;
   private readonly MAX_VOLUME = 1000000;
@@ -550,32 +569,33 @@ class WorkoutService {
   private async upsertWorkoutEntriesWithMetricFallback(
     rows: WorkoutEntryWriteRow[],
     selectClause: string,
+    table: WorkoutWriteTable,
   ): Promise<PersistedWorkoutEntryResult> {
     if (!supabase) {
       return { data: null, error: { message: 'Supabase не инициализирован' } };
     }
     const supabaseClient = supabase;
 
-    const usesLegacyWrite = this.getCachedMetricTypeSchemaCapability() === false;
+    const usesLegacyWrite = table === 'workout_entries' && this.getCachedMetricTypeSchemaCapability() === false;
     const writeRows = usesLegacyWrite ? stripMetricTypeFromLegacyWorkoutWriteRows(rows) : rows;
 
     const attempt = async (payload: typeof writeRows) =>
       await this.withRetry(async () =>
         await supabaseClient
-          .from('workout_entries')
+          .from(table)
           .upsert(payload, { onConflict: 'workout_day_id,idempotency_key', ignoreDuplicates: true })
           .select(selectClause),
       );
 
     let result = await attempt(writeRows);
     if (!result.error) {
-      if (!usesLegacyWrite) {
+      if (table === 'workout_entries' && !usesLegacyWrite) {
         this.persistMetricTypeSchemaCapability(true);
       }
       return result;
     }
 
-    if (isMetricTypeSchemaCacheError(result.error) && this.getCachedMetricTypeSchemaCapability() !== false) {
+    if (table === 'workout_entries' && isMetricTypeSchemaCacheError(result.error) && this.getCachedMetricTypeSchemaCapability() !== false) {
       this.persistMetricTypeSchemaCapability(false);
       this.warnMetricTypeSchemaFallback();
       result = await attempt(stripMetricTypeFromLegacyWorkoutWriteRows(rows));
@@ -590,6 +610,7 @@ class WorkoutService {
     selectClause: string,
     customExerciseIds: string[],
     action: 'add' | 'repeat',
+    table: WorkoutWriteTable,
   ): Promise<WorkoutEntry[]> {
     const keys = rows.map((row) => row.idempotency_key);
     const confirmsAll = (confirmed: any[] | null) => {
@@ -597,7 +618,7 @@ class WorkoutService {
       return keys.every((key) => confirmedKeys.has(key));
     };
     const readConfirmation = () => supabase!
-      .from('workout_entries')
+      .from(table)
       .select(selectClause)
       .eq('workout_day_id', rows[0].workout_day_id)
       .in('idempotency_key', keys);
@@ -618,7 +639,7 @@ class WorkoutService {
       assertNoArchivedCustomExercises(exercises ?? [], action);
     }
 
-    const { data, error } = await this.upsertWorkoutEntriesWithMetricFallback(rows, selectClause);
+    const { data, error } = await this.upsertWorkoutEntriesWithMetricFallback(rows, selectClause, table);
     if (error) throw new Error('Не удалось подтвердить сохранение. Попробуйте ещё раз.');
     if (confirmsAll(data)) return (data ?? []).map((entry) => this.mapWorkoutEntryRow(entry));
 
@@ -855,7 +876,7 @@ class WorkoutService {
     };
   }
 
-  private assertEntryNumbers(entry: { sets?: number; reps?: number; weight?: number }): void {
+  private assertEntryNumbers(entry: { sets?: number; reps?: number; weight?: number; metricType?: WorkoutMetricType; metricUnit?: WorkoutMetricUnit }): void {
     const { sets, reps, weight } = entry;
     if (sets !== undefined && (!Number.isFinite(sets) || sets < 1)) {
       throw new Error('[workoutService] Invalid sets value');
@@ -872,7 +893,7 @@ class WorkoutService {
     if (reps !== undefined && reps > this.MAX_REPS) {
       throw new Error('[workoutService] Suspicious reps value');
     }
-    if (weight !== undefined && weight > this.MAX_WEIGHT) {
+    if (weight !== undefined && exceedsWorkoutMetricLimit(entry.metricType, weight, entry.metricUnit)) {
       throw new Error('[workoutService] Suspicious weight value');
     }
   }
@@ -1247,6 +1268,58 @@ class WorkoutService {
     return entries;
   }
 
+  async getWorkoutPlannedEntries(userId: string, date: string): Promise<WorkoutEntry[]> {
+    if (!supabase) return [];
+    const day = await this.getWorkoutDay(userId, date);
+    if (!day) return [];
+    const { data, error } = await supabase.from('workout_planned_entries')
+      .select(WORKOUT_DAY_ENTRIES_SELECT).eq('workout_day_id', day.id)
+      .is('deleted_at', null).is('completed_at', null)
+      .order('created_at', { ascending: true }).order('id', { ascending: true });
+    if (error) throw error;
+    return (data ?? []).map((entry) => this.mapWorkoutEntryRow(entry));
+  }
+
+  async changePlannedWorkoutEntry(
+    userId: string,
+    date: string,
+    entry: WorkoutEntry,
+    updates: { sets?: number; reps?: number; weight?: number; metricType?: WorkoutMetricType; metricUnit?: WorkoutMetricUnit } | null,
+  ): Promise<void> {
+    if (!supabase || !entry.updated_at) throw new Error('Не удалось проверить версию плана.');
+    const day = await this.getWorkoutDay(userId, date);
+    if (!day || day.id !== entry.workout_day_id) throw new WorkoutPlanChangedError('План изменился. Обновите день.');
+    if (updates) this.assertEntryNumbers(updates);
+    const patch = updates
+      ? buildWorkoutEntryUpdatePatch(updates)
+      : { deleted_at: new Date().toISOString(), deleted_by_user_id: userId };
+    const { data, error } = await supabase.from('workout_planned_entries').update(patch)
+      .eq('workout_day_id', day.id).eq('id', entry.id).eq('updated_at', entry.updated_at)
+      .is('deleted_at', null).is('completed_at', null).select('id').maybeSingle();
+    if (error) throw error;
+    if (!data) throw new WorkoutPlanChangedError('План уже изменён. Обновите день.');
+  }
+
+  async completeWorkoutPlan(userId: string, date: string, entries: WorkoutPlanItemVersion[], timeZone: string): Promise<void> {
+    if (!supabase) throw new Error('Нет соединения с сервером.');
+    await this.getSessionUserId(userId);
+    const { data, error } = await supabase.rpc('complete_workout_plan_v1', {
+      p_date: date, p_time_zone: timeZone, p_entries: entries,
+    });
+    if (error && ['40001', 'P0002'].includes(error.code)) {
+      throw new WorkoutPlanChangedError('План изменился на другом устройстве. Проверьте обновлённый список.');
+    }
+    if (error || data !== entries.length) throw new Error('Выполнение не подтверждено. Можно повторить без дублей.');
+    // Invalidate only the facts cache, not the separate plan receipts.
+    try {
+      const storageKey = `${this.WORKOUTS_STORAGE_KEY}_${userId}`;
+      const cached = JSON.parse(localStorage.getItem(storageKey) ?? '{}');
+      delete cached[date];
+      localStorage.setItem(storageKey, JSON.stringify(cached));
+    } catch { /* Do not turn a confirmed write into an error. */ }
+    this.emitWorkoutsSynced(userId, date, []);
+  }
+
   /**
    * Добавить упражнения в тренировку
    */
@@ -1259,13 +1332,15 @@ class WorkoutService {
     assertNoArchivedCustomExercises(exercises.map((item) => item.exercise), 'add');
 
     const operationId = options.operationId || this.createWorkoutAddOperationId();
+    const kind = options.writeKind ?? 'fact';
     if (exercises.length === 0) throw new Error('Не выбраны упражнения.');
     if (!supabase) {
+      if (kind === 'plan') throw new Error('Нет соединения с сервером для сохранения плана.');
       const localExisting = this.getWorkoutsFromLocalStorage(userId, date) || [];
       const withKeys = exercises.map((ex, index) => {
         const metricType = normalizeWorkoutMetricType(ex.metricType);
         const metricValue = normalizeWorkoutMetricValue(metricType, ex.weight);
-        this.assertEntryNumbers({ sets: ex.sets, reps: ex.reps, weight: metricValue });
+        this.assertEntryNumbers({ sets: ex.sets, reps: ex.reps, weight: metricValue, metricType, metricUnit: ex.metricUnit });
         const key = this.buildIdempotencyKey(date, ex.exercise.id, operationId, index);
         const displayUnit = normalizeWorkoutMetricUnit(metricType, ex.metricUnit) ?? undefined;
         const displayAmount = metricValue;
@@ -1317,7 +1392,7 @@ class WorkoutService {
     // Создаем записи (UUID для каждой записи сгенерируется в БД через DEFAULT gen_random_uuid())
     exercises.forEach((ex) => {
       const metricType = normalizeWorkoutMetricType(ex.metricType);
-      this.assertEntryNumbers({ sets: ex.sets, reps: ex.reps, weight: normalizeWorkoutMetricValue(metricType, ex.weight) });
+      this.assertEntryNumbers({ sets: ex.sets, reps: ex.reps, weight: normalizeWorkoutMetricValue(metricType, ex.weight), metricType, metricUnit: ex.metricUnit });
     });
 
     const entries = exercises.map((ex, index) => {
@@ -1339,7 +1414,7 @@ class WorkoutService {
         ...snapshot,
       };
     });
-    const totalVolume = entries.reduce((sum, entry) => sum + calculateVolume(entry.sets, entry.reps, entry.weight), 0);
+    const totalVolume = entries.reduce((sum, entry) => sum + getStrengthVolume(entry), 0);
     if (totalVolume > this.MAX_VOLUME) {
       throw new Error('[workoutService] Suspicious volume spike');
     }
@@ -1349,7 +1424,8 @@ class WorkoutService {
         exercise:exercises(
           *, category:exercise_categories(*), exercise_muscles(muscle:muscles(*))
         )
-      `, [...new Set(exercises.filter((item) => item.exercise.is_custom).map((item) => item.exercise.id))], 'add');
+      `, [...new Set(exercises.filter((item) => item.exercise.is_custom).map((item) => item.exercise.id))], 'add', workoutWriteTable(kind));
+    if (kind === 'plan') return workoutEntries;
 
     this.updateLocalWorkoutEntries(userId, date, (current) => {
       const confirmedKeys = new Set(workoutEntries.map((entry) => entry.idempotencyKey));
@@ -1368,7 +1444,7 @@ class WorkoutService {
     sourceDate: string,
     targetDate: string,
     exerciseIds: string[],
-    options: { operationId?: string; sourceEntries?: WorkoutEntry[] } = {},
+    options: WorkoutAddOptions & { sourceEntries?: WorkoutEntry[] } = {},
   ): Promise<WorkoutEntry[]> {
     const selectedExerciseIds = new Set(exerciseIds.filter(Boolean));
     if (selectedExerciseIds.size === 0) {
@@ -1385,7 +1461,9 @@ class WorkoutService {
 
     const operationId = options.operationId ?? this.createWorkoutAddOperationId();
 
+    const kind = options.writeKind ?? 'fact';
     if (!supabase) {
+      if (kind === 'plan') throw new Error('Нет соединения с сервером для сохранения плана.');
       const existingTargetEntries = this.getWorkoutsFromLocalStorage(userId, targetDate) || [];
       const copiedEntries = entriesToCopy.map((entry, index) => ({
         ...entry,
@@ -1434,7 +1512,7 @@ class WorkoutService {
       };
     });
 
-    const totalVolume = rows.reduce((sum, row) => sum + calculateVolume(row.sets, row.reps, row.weight), 0);
+    const totalVolume = rows.reduce((sum, row) => sum + getStrengthVolume(row), 0);
     if (totalVolume > this.MAX_VOLUME) {
       throw new Error('[workoutService] Suspicious volume spike');
     }
@@ -1445,7 +1523,8 @@ class WorkoutService {
           *, category:exercise_categories(*), exercise_muscles(muscle:muscles(*))
         ),
         workout_day:workout_days(*)
-      `, [...new Set(entriesToCopy.filter((entry) => entry.exercise?.is_custom).map((entry) => entry.exercise_id))], 'repeat');
+      `, [...new Set(entriesToCopy.filter((entry) => entry.exercise?.is_custom).map((entry) => entry.exercise_id))], 'repeat', workoutWriteTable(kind));
+    if (kind === 'plan') return confirmed;
     const targetEntries = this.updateLocalWorkoutEntries(userId, targetDate, (current) => {
       const confirmedKeys = new Set(confirmed.map((entry) => entry.idempotencyKey));
       return [...current.filter((entry) => !confirmedKeys.has(entry.idempotencyKey)), ...confirmed];
