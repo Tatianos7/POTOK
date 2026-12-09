@@ -1,4 +1,5 @@
 import { saveWithDiaryAddIntent } from '../utils/diaryAddIntent';
+import LowGoalCaloriesWarning from '../components/LowGoalCaloriesWarning';
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
@@ -1580,6 +1581,8 @@ const FoodDiaryForAccount = () => {
               </div>
             </div>
           )}
+
+          {!isLoading && goalReady && <LowGoalCaloriesWarning calories={(scopedGoal?.targets ?? localGoal)?.calories} />}
 
           {/* Water Intake Tracker */}
           {!isLoading && (

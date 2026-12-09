@@ -6,7 +6,7 @@ import { GoalFormData } from '../components/CreateGoalModal';
 import { goalService, type GoalTrainingPlace } from '../services/goalService';
 import { profileService } from '../services/profileService';
 import { uiRuntimeAdapter } from '../services/uiRuntimeAdapter';
-import { calculateCaloriesFromMacros, computeGoalPlan, isGoalEnergyConsistent } from '../utils/goalProjection';
+import { calculateCaloriesFromMacros, computeGoalPlan, formatGoalDuration, getAutomaticGoalPlanBlock, MIN_AUTOMATIC_GOAL_CALORIES } from '../utils/goalProjection';
 import { aiRecommendationsService, type DayAnalysisContext } from '../services/aiRecommendationsService';
 import { getLocalDayKey } from '../utils/dayKey';
 import { GOAL_LOSS_INTENSITIES, validateGoalInput } from '../utils/goalValidation';
@@ -44,9 +44,6 @@ const planForForm = (form: GoalFormData) => computeGoalPlan({
   targetWeight: getEffectiveTargetWeight(form),
 });
 
-const canSavePlan = (plan: Pick<CalculatedResult, 'calories' | 'proteins' | 'fats' | 'carbs'>) =>
-  isGoalEnergyConsistent(plan.calories, plan.proteins, plan.fats, plan.carbs);
-
 const GoalResult = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -74,12 +71,12 @@ const GoalResult = () => {
   }, [user, navigate, formData]);
 
   useEffect(() => {
-    if (!user || !result) return;
+    if (!user || !result || getAutomaticGoalPlanBlock(result)) return;
     void uiRuntimeAdapter.getDecisionSupport({
       decision_type: 'goal_change',
       emotional_state: 'neutral',
       trust_level: 50,
-      history_pattern: `Оценка срока: ${result.monthsToGoal} мес.`,
+      history_pattern: `Оценка срока: ${formatGoalDuration(result.daysToGoal) ?? "нет прогноза"}.`,
       user_mode: 'Manual',
       screen: 'GoalResult',
       subscription_state: user.hasPremium ? 'Premium' : 'Free',
@@ -118,7 +115,7 @@ const GoalResult = () => {
   };
 
   const handleSave = async () => {
-    if (!user?.id || !formData || !result || !canSavePlan(result)) return;
+    if (!user?.id || !formData || !result || getAutomaticGoalPlanBlock(result)) return;
     if (saveInFlightRef.current) return;
     saveInFlightRef.current = true;
     setIsSaving(true);
@@ -135,11 +132,12 @@ const GoalResult = () => {
       const startDate = getLocalDayKey();
       const isMaintainGoal = normalizeGoal(formData.goal) === 'maintain';
       
-      // Рассчитываем дату окончания на основе месяцев до цели
+      // Store the initial estimate using the same number of days as the preview.
+      const durationDays = Math.ceil(result.daysToGoal);
       let endDate: string | null = null;
-      if (!isMaintainGoal && result.monthsToGoal > 0) {
+      if (!isMaintainGoal && Number.isFinite(durationDays) && durationDays > 0) {
         const endDateObj = new Date();
-        endDateObj.setMonth(endDateObj.getMonth() + result.monthsToGoal);
+        endDateObj.setDate(endDateObj.getDate() + durationDays);
         endDate = getLocalDayKey(endDateObj);
       }
 
@@ -166,7 +164,7 @@ const GoalResult = () => {
         current_weight: Number(formData.weight),
         target_weight: effectiveTargetWeight,
         start_date: startDate,
-        end_date: isMaintainGoal ? null : endDate || undefined,
+        end_date: endDate,
         months_to_goal: isMaintainGoal ? 0 : result.monthsToGoal,
         bmr: Math.round(result.bmr),
         tdee: Math.round(result.tdee),
@@ -265,9 +263,11 @@ const GoalResult = () => {
     );
   }
 
-  const canSave = canSavePlan(result);
+  const planBlock = getAutomaticGoalPlanBlock(result);
+  const canSave = planBlock === null;
+  const durationLabel = canSave ? formatGoalDuration(result.daysToGoal) : null;
   const alternatives = !canSave && formData.goal === 'weight-loss'
-    ? GOAL_LOSS_INTENSITIES.filter((intensity) => intensity !== formData.intensity && canSavePlan(planForForm({ ...formData, intensity })))
+    ? GOAL_LOSS_INTENSITIES.filter((intensity) => intensity !== formData.intensity && getAutomaticGoalPlanBlock(planForForm({ ...formData, intensity })) === null)
     : [];
   const returnToInputs = () => navigate('/goal', { replace: true, state: { resumeGoalForm: formData } });
 
@@ -315,12 +315,9 @@ const GoalResult = () => {
             </p>
           </div>
 
-          {result.monthsToGoal > 0 && (
+          {durationLabel && (
             <p className="mt-4 text-sm text-gray-900 dark:text-white">
-              Для достижения цели: понадобится{' '}
-              <span className="font-medium">
-                {result.monthsToGoal} {result.monthsToGoal === 1 ? 'месяц' : result.monthsToGoal < 5 ? 'месяца' : 'месяцев'}
-              </span>
+              Примерный срок: <span className="font-medium">{durationLabel}</span>, если текущий темп сохранится.
             </p>
           )}
           <div className="mt-4 space-y-2 text-sm text-gray-600 dark:text-gray-400">
@@ -334,36 +331,38 @@ const GoalResult = () => {
             </p>
           </div>
 
-          <div className="mt-4 text-sm text-gray-700 dark:text-gray-300">
-            Ваш суточный калораж:
-          </div>
+          {planBlock !== 'below_minimum' && <>
+            <div className="mt-4 text-sm text-gray-700 dark:text-gray-300">
+              {canSave ? 'Ваш суточный калораж:' : 'Расчёт не подходит для сохранения:'}
+            </div>
 
-          <div className="mt-2 grid grid-cols-2 min-[360px]:grid-cols-4 gap-2">
-            <div className="flex flex-col items-center gap-1">
-              <span className="text-[11px] text-gray-600 dark:text-gray-400">калории</span>
-              <div className="w-full rounded-full border border-gray-300 dark:border-gray-600 px-3 py-1 text-center text-sm font-medium text-gray-900 dark:text-white">
-                {result.calories}
+            <div className="mt-2 grid grid-cols-2 min-[360px]:grid-cols-4 gap-2">
+              <div className="flex flex-col items-center gap-1">
+                <span className="text-[11px] text-gray-600 dark:text-gray-400">калории</span>
+                <div className="w-full rounded-full border border-gray-300 dark:border-gray-600 px-3 py-1 text-center text-sm font-medium text-gray-900 dark:text-white">
+                  {result.calories}
+                </div>
+              </div>
+              <div className="flex flex-col items-center gap-1">
+                <span className="text-[11px] text-gray-600 dark:text-gray-400">белки</span>
+                <div className="w-full rounded-full border border-gray-300 dark:border-gray-600 px-3 py-1 text-center text-sm font-medium text-gray-900 dark:text-white">
+                  {result.proteins}
+                </div>
+              </div>
+              <div className="flex flex-col items-center gap-1">
+                <span className="text-[11px] text-gray-600 dark:text-gray-400">жиры</span>
+                <div className="w-full rounded-full border border-gray-300 dark:border-gray-600 px-3 py-1 text-center text-sm font-medium text-gray-900 dark:text-white">
+                  {result.fats}
+                </div>
+              </div>
+              <div className="flex flex-col items-center gap-1">
+                <span className="text-[11px] text-gray-600 dark:text-gray-400">углеводы</span>
+                <div className="w-full rounded-full border border-gray-300 dark:border-gray-600 px-3 py-1 text-center text-sm font-medium text-gray-900 dark:text-white">
+                  {result.carbs}
+                </div>
               </div>
             </div>
-            <div className="flex flex-col items-center gap-1">
-              <span className="text-[11px] text-gray-600 dark:text-gray-400">белки</span>
-              <div className="w-full rounded-full border border-gray-300 dark:border-gray-600 px-3 py-1 text-center text-sm font-medium text-gray-900 dark:text-white">
-                {result.proteins}
-              </div>
-            </div>
-            <div className="flex flex-col items-center gap-1">
-              <span className="text-[11px] text-gray-600 dark:text-gray-400">жиры</span>
-              <div className="w-full rounded-full border border-gray-300 dark:border-gray-600 px-3 py-1 text-center text-sm font-medium text-gray-900 dark:text-white">
-                {result.fats}
-              </div>
-            </div>
-            <div className="flex flex-col items-center gap-1">
-              <span className="text-[11px] text-gray-600 dark:text-gray-400">углеводы</span>
-              <div className="w-full rounded-full border border-gray-300 dark:border-gray-600 px-3 py-1 text-center text-sm font-medium text-gray-900 dark:text-white">
-                {result.carbs}
-              </div>
-            </div>
-          </div>
+          </>}
 
         </main>
 
@@ -379,9 +378,17 @@ const GoalResult = () => {
           ) : (
             <div className="space-y-2 text-sm">
               <p role="alert" className="rounded-lg bg-amber-50 p-2 text-amber-900">
-                При этих настройках калории и БЖУ не сходятся: БЖУ дают {calculateCaloriesFromMacros(result.proteins, result.fats, result.carbs)} ккал вместо {result.calories}. Цель не изменена.
+                {planBlock === 'below_minimum'
+                  ? `Расчёт ниже ${MIN_AUTOMATIC_GOAL_CALORIES} ккал. Такой план нельзя выбрать автоматически.`
+                  : `При этих настройках калории и БЖУ не сходятся: БЖУ дают ${calculateCaloriesFromMacros(result.proteins, result.fats, result.carbs)} ккал вместо ${result.calories}.`} Цель не изменена.
               </p>
-              {alternatives.length > 0 && <p className="text-gray-700 dark:text-gray-300">Пересчитать с другой интенсивностью:</p>}
+              {alternatives.length > 0 ? (
+                <p className="text-gray-700 dark:text-gray-300">Пересчитать с другой интенсивностью:</p>
+              ) : (
+                <p className="text-gray-700 dark:text-gray-300">
+                  Не получилось подобрать подходящий план автоматически. Можно изменить параметры цели или вернуться в «Цели», не меняя сохранённую норму.
+                </p>
+              )}
               {alternatives.map((intensity) => (
                 <button key={intensity} type="button" className="mr-2 rounded-lg border px-3 py-2"
                   onClick={() => navigate('/goal/result', { replace: true, state: { formData: { ...formData, intensity } } })}>
@@ -389,6 +396,9 @@ const GoalResult = () => {
                 </button>
               ))}
               <button type="button" className="rounded-lg border px-3 py-2" onClick={returnToInputs}>Изменить параметры</button>
+              {alternatives.length === 0 && (
+                <button type="button" className="ml-2 rounded-lg border px-3 py-2" onClick={handleClose}>Вернуться в «Цели»</button>
+              )}
             </div>
           )}
           {saveNotice && (

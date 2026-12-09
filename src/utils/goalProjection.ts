@@ -114,6 +114,37 @@ export const isGoalEnergyConsistent = (calories: number, proteins: number, fats:
   calories > 0 &&
   Math.abs(calories - calculateCaloriesFromMacros(proteins, fats, carbs)) <= 2;
 
+// A minimum for automatic recommendations, not a daily recommendation or a medical clearance.
+export const MIN_AUTOMATIC_GOAL_CALORIES = 1000;
+
+export function hasLowGoalCalories(calories: number | null | undefined): boolean {
+  return typeof calories === 'number' && Number.isFinite(calories) &&
+    calories > 0 && calories < MIN_AUTOMATIC_GOAL_CALORIES;
+}
+
+export function getAutomaticGoalPlanBlock(
+  plan: Pick<GoalPlanResult, 'calories' | 'proteins' | 'fats' | 'carbs'>,
+): 'below_minimum' | 'macro_mismatch' | null {
+  if (Number.isFinite(plan.calories) && plan.calories < MIN_AUTOMATIC_GOAL_CALORIES) return 'below_minimum';
+  if (!isGoalEnergyConsistent(plan.calories, plan.proteins, plan.fats, plan.carbs)) return 'macro_mismatch';
+  return null;
+}
+
+function pluralizeGoalDuration(value: number, labels: [string, string, string]): string {
+  const last = value % 10;
+  const lastTwo = value % 100;
+  const index = lastTwo >= 11 && lastTwo <= 14 ? 2 : last === 1 ? 0 : last >= 2 && last <= 4 ? 1 : 2;
+  return `${value} ${labels[index]}`;
+}
+
+export function formatGoalDuration(days: number): string | null {
+  if (!Number.isFinite(days) || days <= 0) return null;
+  const roundedDays = Math.ceil(days);
+  return roundedDays <= 30
+    ? pluralizeGoalDuration(roundedDays, ['день', 'дня', 'дней'])
+    : pluralizeGoalDuration(Math.round(days / (7 * WEEKS_PER_MONTH)), ['месяц', 'месяца', 'месяцев']);
+}
+
 export interface GoalEditValues {
   calories: string;
   proteins: string;
