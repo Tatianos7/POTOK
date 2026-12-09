@@ -156,6 +156,89 @@ try {
   assert.equal(await page.getByText('Цель ещё не задана', { exact: false }).count(), 0);
   assert.equal(await button('ЗАДАТЬ ЦЕЛЬ').count(), 0);
   console.log('PASS HTTP success without matching row stays unconfirmed, discarded draft stays gone, load error is not an empty goal');
+
+  const chooseLoss = async ({ age, weight, height, lifestyle, intensity, target }) => {
+    state.fail = '';
+    await page.goto(path('goal'));
+    await button('ИЗМЕНИТЬ ЦЕЛЬ').click();
+    for (const [k,v] of [age, weight, height].entries()) await fields.nth(k).fill(String(v));
+    const set = (name, value) => page.locator(`input[name="${name}"][value="${value}"]`).evaluate(el => el.click());
+    await set('lifestyle', lifestyle);
+    await set('goal', 'weight-loss');
+    await set('intensity', intensity);
+    await page.locator('input[type="range"]').fill(String(target));
+    await page.getByRole('button', { name: /РАСЧ(ИТАТЬ|СЧИТАТЬ)/ }).click();
+    await visible('ВАШИ РЕЗУЛЬТАТЫ');
+  };
+  state.history = [];
+  const count = state.writes.length;
+  await chooseLoss({ age: 75, weight: 48, height: 145, lifestyle: 'sedentary', intensity: '20', target: 45 });
+  await visible('Расчёт ниже 1000 ккал');
+  assert.equal(await page.getByText('975', { exact: true }).count(), 0);
+  assert.equal(await button('СОХРАНИТЬ').count(), 0);
+  assert.equal(state.writes.length, count);
+  await button('Пересчитать с 15%').click();
+  await button('СОХРАНИТЬ').click();
+  await button('ИЗМЕНИТЬ ЦЕЛЬ').waitFor();
+  assert.ok(state.goal.calories >= 1000);
+  const presetCalories = state.goal.calories;
+  await page.goto(path('nutrition'));
+  await visible(String(presetCalories));
+  console.log('PASS subminimum plan is not offered or written; explicit compatible preset reaches diary');
+
+  await chooseLoss({ age: 58, weight: 140, height: 155, lifestyle: 'sedentary', intensity: '10', target: 120 });
+  await visible('Не получилось подобрать подходящий план автоматически');
+  assert.equal(await button('СОХРАНИТЬ').count(), 0);
+  await button('Вернуться в «Цели»').click();
+  await button('ИЗМЕНИТЬ ЦЕЛЬ').waitFor();
+  assert.equal(state.goal.calories, presetCalories);
+  console.log('PASS no-option route explains the conflict and preserves saved goal');
+
+  await chooseLoss({ age: 32, weight: 70, height: 174, lifestyle: 'moderate', intensity: '20', target: 69 });
+  await visible('17 дней');
+  await visible('если текущий темп сохранится');
+  await button('СОХРАНИТЬ').click();
+  await visible('около 17 дней');
+  const duration = (Date.parse(state.goal.end_date) - Date.parse(state.goal.start_date)) / 86400000;
+  assert.equal(duration, 17);
+  await button('Почему так?').click();
+  await visible('Примерный срок: 17 дней');
+  console.log('PASS preview, saved initial date and explanation agree on 17 days');
+
+  const warning = page.getByText('Дневная цель ниже 1000 ккал.', { exact: true });
+  await page.goto(path('nutrition'));
+  await visible('1854'); // A day with no logged calories must not show a warning.
+  assert.equal(await warning.count(), 0);
+
+  await page.goto(path('goal'));
+  await button('НАСТРОИТЬ КБЖУ').click();
+  for (const [k,v] of [[1,'100'],[2,'40'],[3,'50']]) await fields.nth(k).fill(v);
+  await warning.waitFor();
+  assert.equal(await fields.nth(0).inputValue(), '960');
+  assert.equal(await warning.locator('..').getByRole('button').count(), 0);
+  await button('СОХРАНИТЬ').click();
+  await visible('Цель сохранена.');
+  await warning.waitFor();
+  assert.equal(state.goal.calories, 960);
+  await page.reload();
+  await warning.waitFor();
+  await page.goto(path('nutrition'));
+  await visible('960');
+  await warning.waitFor();
+
+  await page.goto(path('goal'));
+  await button('НАСТРОИТЬ КБЖУ').click();
+  await fields.nth(3).fill('60');
+  assert.equal(await fields.nth(0).inputValue(), '1000');
+  assert.equal(await page.locator('#manual-low-goal-calories').count(), 0);
+  await button('СОХРАНИТЬ').click();
+  await visible('Цель сохранена.');
+  assert.equal(state.goal.calories, 1000);
+  assert.equal(await warning.count(), 0);
+  await page.goto(path('nutrition'));
+  await visible('1000');
+  assert.equal(await warning.count(), 0);
+  console.log('PASS low manual target warns before save, after save, after reload and in diary; exact 1000 clears it');
 } catch (error) {
   console.error((await page.locator('body').innerText()).slice(0, 3000));
   throw error;

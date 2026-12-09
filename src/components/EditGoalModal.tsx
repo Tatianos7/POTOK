@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { X } from 'lucide-react';
 import BaseInput from './ui/BaseInput';
-import { finalizeGoalCaloriesEdit, isGoalEnergyConsistent, updateGoalEditValues } from '../utils/goalProjection';
+import LowGoalCaloriesWarning from './LowGoalCaloriesWarning';
+import { finalizeGoalCaloriesEdit, hasLowGoalCalories, isGoalEnergyConsistent, updateGoalEditValues } from '../utils/goalProjection';
 
 interface EditGoalModalProps {
   isOpen: boolean;
@@ -35,7 +36,8 @@ const EditGoalModal = ({ isOpen, onClose, onSave, initialData, bmr, weight }: Ed
 
   const bmrValue = Number(bmr);
   const caloriesValue = Number(formData.calories);
-  const showBmrWarning =
+  const showLowCaloriesWarning = hasLowGoalCalories(caloriesValue);
+  const showBmrWarning = !showLowCaloriesWarning &&
     Number.isFinite(bmrValue) &&
     Number.isFinite(caloriesValue) &&
     bmrValue > 0 &&
@@ -128,12 +130,14 @@ const EditGoalModal = ({ isOpen, onClose, onSave, initialData, bmr, weight }: Ed
             <BaseInput
               type="text"
               inputMode="numeric"
+              aria-describedby={showLowCaloriesWarning ? 'manual-low-goal-calories' : undefined}
               value={formData.calories}
               onChange={handleCaloriesChange}
               onBlur={() => setFormData((prev) => finalizeGoalCaloriesEdit(prev, weight))}
               className={inputClasses}
               placeholder="0"
             />
+            <LowGoalCaloriesWarning id="manual-low-goal-calories" calories={caloriesValue} />
             {showBmrWarning && (
               <div className="mt-1 text-[11px] text-red-600">
                 Это ниже базового обмена. Может быть опасно для здоровья.

@@ -4,10 +4,11 @@ import { useAuth } from '../context/AuthContext';
 import { X } from 'lucide-react';
 import CreateGoalModal, { GoalFormData } from '../components/CreateGoalModal';
 import EditGoalModal from '../components/EditGoalModal';
+import LowGoalCaloriesWarning from '../components/LowGoalCaloriesWarning';
 import { goalService, normalizeGoalTrainingPlace, type GoalTrainingPlace } from '../services/goalService';
 import AiAdviceBlock from '../components/AiAdviceBlock';
 import { uiRuntimeAdapter, type RuntimeStatus } from '../services/uiRuntimeAdapter';
-import { calculateBMR, calculateGoalTimeline, getActivityFactor, isGoalEnergyConsistent, type GoalEditValues, type GoalMode } from '../utils/goalProjection';
+import { calculateBMR, calculateGoalTimeline, formatGoalDuration, getActivityFactor, isGoalEnergyConsistent, type GoalEditValues, type GoalMode } from '../utils/goalProjection';
 import { latestRecordedWeight, weightLeftToGoal } from '../utils/goalWeight';
 
 import { clearGoalEditDraft, readGoalEditDraft, storeGoalEditDraft, type GoalEditDraft } from '../utils/goalEditDraft';
@@ -181,19 +182,19 @@ const Goal = () => {
     Number.isFinite(goalData.age) && Number(goalData.age) > 0 &&
     Number.isFinite(goalData.height) && Number(goalData.height) > 0 &&
     Boolean(goalData.lifestyle);
-  const bmrValue = canRecalculateExpenditure
-    ? Math.round(calculateBMR(goalData.gender!, currentWeight, Number(goalData.height), Number(goalData.age)))
-    : Number(goalData.bmr);
-  const tdeeValue = canRecalculateExpenditure
-    ? Math.round(bmrValue * getActivityFactor(goalData.lifestyle!))
+  const estimatedBmr = canRecalculateExpenditure
+    ? calculateBMR(goalData.gender!, currentWeight, Number(goalData.height), Number(goalData.age))
+    : null;
+  const bmrValue = estimatedBmr !== null ? Math.round(estimatedBmr) : Number(goalData.bmr);
+  const tdeeValue = estimatedBmr !== null
+    ? Math.round(estimatedBmr * getActivityFactor(goalData.lifestyle!))
     : Number(goalData.tdee);
   const caloriesValue = Number(goalData.calories);
   const derived = useMemo(
     () => computeDerivedGoal({ ...goalData, currentWeight: String(projectionWeight), tdee: tdeeValue }),
     [goalData, projectionWeight, tdeeValue],
   );
-  const monthsValue = derived.monthsToGoal;
-  const daysToGoalValue = derived.daysToGoal;
+  const durationLabel = formatGoalDuration(derived.daysToGoal);
   const kgPerWeekValue = derived.kgPerWeek;
   const isGainGoal = derived.isGain;
   const isMaintainGoal = normalizeGoalMode(goalData.goalType) === 'maintain';
@@ -312,25 +313,6 @@ const Goal = () => {
     navigate('/');
   };
 
-  // Форматирование дней с правильным склонением
-  const formatDays = (days: number): string => {
-    if (days === 0) return '0 дней';
-    
-    const lastDigit = days % 10;
-    const lastTwoDigits = days % 100;
-    
-    if (lastTwoDigits >= 11 && lastTwoDigits <= 14) {
-      return `${days} дней`;
-    }
-    if (lastDigit === 1) {
-      return `${days} день`;
-    }
-    if (lastDigit >= 2 && lastDigit <= 4) {
-      return `${days} дня`;
-    }
-    return `${days} дней`;
-  };
-
   // Расчет разницы в весе до цели
   const calculateWeightDifference = (): string => {
     if (!Number.isFinite(projectionWeight) || projectionWeight <= 0 || !goalData.targetWeight) return '-';
@@ -348,23 +330,12 @@ const Goal = () => {
   };
 
   const weightDifference = calculateWeightDifference();
-  const hasDaysToGoal = Number.isFinite(daysToGoalValue) && daysToGoalValue > 0;
-  const hasMonthsToGoal = Number.isFinite(monthsValue) && monthsValue > 0;
-  const targetReached = weightDifference !== '-' && Number(weightDifference) === 0;
-  const remainingLabel =
-    !hasGoal
-      ? '—'
-      : isMaintainGoal
-      ? 'Цель активна'
-      : measurementsStatus !== 'available'
-      ? 'Нет прогноза'
-      : targetReached
-        ? 'Цель достигнута'
-      : hasDaysToGoal && daysToGoalValue < 31
-      ? formatDays(Math.ceil(daysToGoalValue))
-      : hasMonthsToGoal
-        ? `~${Math.ceil(monthsValue)} месяцев`
-        : 'Нет прогноза';
+  const targetReached = weightLeftToGoal(normalizeGoalMode(goalData.goalType), projectionWeight, Number(goalData.targetWeight)) === 0;
+  const remainingLabel = !hasGoal ? '—'
+    : isMaintainGoal ? 'Цель активна'
+    : measurementsStatus !== 'available' ? 'Нет прогноза'
+    : targetReached ? 'Цель достигнута'
+    : durationLabel ? `около ${durationLabel}` : 'Нет прогноза';
 
   // Форматирование даты из YYYY-MM-DD в DD.MM.YYYY
   const formatDate = (dateString: string): string => {
@@ -545,6 +516,7 @@ const Goal = () => {
               </div>
             </div>
           </div>
+          <LowGoalCaloriesWarning calories={caloriesValue} />
           {showWhyBlock && (
             <div className="mb-4 w-full max-w-full">
               <button
@@ -576,8 +548,8 @@ const Goal = () => {
                         <p>
                           Оценка темпа: около {Number.isFinite(kgPerWeekValue) ? kgPerWeekValue.toFixed(2) : '0.00'} кг/нед.
                         </p>
-                        {Number.isFinite(monthsValue) && monthsValue > 0 && (
-                          <p>Расчётное время достижения цели: около {Math.ceil(monthsValue)} мес. Фактический темп может отличаться.</p>
+                        {durationLabel && (
+                          <p>Примерный срок: {durationLabel}, если текущий темп сохранится.</p>
                         )}
                       </>
                     ) : (
@@ -614,8 +586,8 @@ const Goal = () => {
                               Оценка темпа: около {Number.isFinite(kgPerWeekValue) ? kgPerWeekValue.toFixed(2) : '0.00'} кг/нед.
                             </p>
                           )}
-                          {Number.isFinite(monthsValue) && monthsValue > 0 && (
-                            <p>Расчётное время достижения цели: около {Math.ceil(monthsValue)} мес. Фактический темп может отличаться.</p>
+                          {durationLabel && (
+                            <p>Примерный срок: {durationLabel}, если текущий темп сохранится.</p>
                           )}
                         </>
                       ) : (
