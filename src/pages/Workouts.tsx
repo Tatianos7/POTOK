@@ -64,6 +64,7 @@ import {
   getWorkoutMetricUnit,
   normalizeWorkoutMetricType,
 } from '../utils/workoutEntryMetric';
+import { getSnapshotWorkoutMuscles } from '../services/workoutProgressService';
 import { getExerciseContentForExercise } from '../utils/exerciseContentLookup';
 import { resolveWorkoutMuscleKeys } from '../utils/workoutMuscleKeyResolver';
 import { normalizeMuscleKeys, type MuscleKey } from '../data/muscles/types';
@@ -96,6 +97,13 @@ export function buildCurrentWorkoutMuscleMapMuscles(
 
   entries.forEach((entry) => {
     if (entry.deletedAt) {
+      return;
+    }
+
+    const savedMuscles = getSnapshotWorkoutMuscles(entry);
+    if (savedMuscles) {
+      primaryCandidates.push(...savedMuscles.primaryMuscles);
+      secondaryCandidates.push(...savedMuscles.secondaryMuscles);
       return;
     }
 

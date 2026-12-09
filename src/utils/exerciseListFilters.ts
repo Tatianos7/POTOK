@@ -151,15 +151,7 @@ function getCategoryFilterKey(category?: ExerciseCategory | null): string | null
 }
 
 function getExercisePrimaryMuscleKeys(exercise: Exercise): string[] {
-  const content = getExerciseContentForExercise({
-    id: exercise.id,
-    exercise_id: exercise.canonical_exercise_id ?? null,
-    canonical_exercise_id: exercise.canonical_exercise_id ?? null,
-    name: exercise.name,
-    normalized_name: exercise.normalized_name ?? null,
-    category_id: exercise.category_id,
-    category: exercise.category,
-  });
+  const content = getExerciseContentForExercise(exercise);
 
   return content?.primary_muscles ?? [];
 }

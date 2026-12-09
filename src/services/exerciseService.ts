@@ -143,9 +143,10 @@ class ExerciseService {
         muscles: exercise.muscles ? this.normalizeMuscles(exercise.muscles) : [],
       };
 
-      const existing = exercisesMap.get(exerciseName);
+      const key = current.is_custom ? current.id : exerciseName;
+      const existing = exercisesMap.get(key);
       if (!existing) {
-        exercisesMap.set(exerciseName, current);
+        exercisesMap.set(key, current);
         return;
       }
 
@@ -155,7 +156,7 @@ class ExerciseService {
       const currentHasMuscles = currentMuscles.length > 0;
 
       if (currentHasMuscles && !existingHasMuscles) {
-        exercisesMap.set(exerciseName, { ...current, muscles: currentMuscles });
+        exercisesMap.set(key, { ...current, muscles: currentMuscles });
         return;
       }
 
@@ -168,7 +169,7 @@ class ExerciseService {
         ...currentMuscles.map((m) => m.name),
       ]);
 
-      exercisesMap.set(exerciseName, {
+      exercisesMap.set(key, {
         ...existing,
         canonical_exercise_id: existing.canonical_exercise_id ?? current.canonical_exercise_id ?? current.id,
         normalized_name: existing.normalized_name ?? current.normalized_name ?? null,
@@ -194,10 +195,12 @@ class ExerciseService {
       name: exerciseName,
       category_id: categoryId,
       description: undefined,
+      category: { id: categoryId, name: ex.category, order: 0 },
       is_custom: false,
       created_by_user_id: undefined,
       archived_at: null,
       canonical_exercise_id: this.resolveLegacyCanonicalExerciseId(exerciseName, ex.canonical_exercise_id, ex.id),
+      catalog_content_id: ex.catalog_content_id,
       normalized_name: ex.normalized_name ?? null,
       movement_pattern: ex.movement_pattern ?? null,
       equipment_type: ex.equipment_type ?? null,
@@ -221,7 +224,8 @@ class ExerciseService {
       is_custom: ex.is_custom,
       created_by_user_id: ex.created_by_user_id,
       archived_at: ex.archived_at ?? null,
-      canonical_exercise_id: this.resolveLegacyCanonicalExerciseId(exerciseName, ex.canonical_exercise_id, ex.id),
+      catalog_content_id: ex.catalog_content_id,
+      canonical_exercise_id: ex.is_custom ? ex.id : this.resolveLegacyCanonicalExerciseId(exerciseName, ex.canonical_exercise_id, ex.id),
       normalized_name: ex.normalized_name ?? null,
       movement_pattern: ex.movement_pattern ?? null,
       equipment_type: ex.equipment_type ?? null,
@@ -438,7 +442,9 @@ class ExerciseService {
         return this.getExercisesByCategoryFromLocalStorage(categoryId);
       }
 
-      const deduplicated = this.mergeExerciseRecords((data || []).map((ex: any) => this.mapExerciseFromDirectRow(ex)));
+      const deduplicated = this.mergeExerciseRecords((data || [])
+        .filter((ex: any) => ex.is_custom || !ex.canonical_exercise_id || ex.id === ex.canonical_exercise_id)
+        .map((ex: any) => this.mapExerciseFromDirectRow(ex)));
       this.saveExercisesByCategoryToLocalStorage(categoryId, deduplicated);
       return deduplicated;
     } catch (error) {

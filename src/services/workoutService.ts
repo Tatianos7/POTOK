@@ -84,6 +84,7 @@ type WorkoutProgressObservationRow = {
     id?: string | null;
     name?: string | null;
     canonical_exercise_id?: string | null;
+    is_custom?: boolean | null;
   } | null;
 };
 
@@ -179,6 +180,9 @@ export function isWorkoutMetricReadSchemaError(error: { message?: string | null;
   );
 }
 
+// Source schemas without catalogue columns predate this migration. PostgREST's
+// embedded star reads both versions without treating a missing column as an outage.
+const WORKOUT_PROGRESS_EXERCISE_EMBED = 'exercise:exercises(*)';
 export function getWorkoutProgressEntryDetailsSelectClause(metricSchemaAvailable: boolean): string {
   const metricColumns = metricSchemaAvailable
     ? `
@@ -207,7 +211,7 @@ export function getWorkoutProgressEntryDetailsSelectClause(metricSchemaAvailable
         idempotency_key,
         created_at,
         updated_at,
-        exercise:exercises(id,name,category_id),
+        ${WORKOUT_PROGRESS_EXERCISE_EMBED},
         workout_day:workout_days(id,date)
       `;
 }
@@ -232,7 +236,7 @@ function getWorkoutProgressObservationsSelectClause(metricSchemaAvailable: boole
         sets,
         reps,
         weight,
-        exercise:exercises(id,name)
+        ${WORKOUT_PROGRESS_EXERCISE_EMBED}
       `;
 }
 
@@ -315,16 +319,7 @@ function toUuidSnapshot(value?: string | null): string | null {
 }
 
 export function buildWorkoutEntrySnapshotFields(exercise: Exercise): WorkoutEntrySnapshotWriteFields {
-  const content = getExerciseContentForExercise({
-    id: exercise.id,
-    exercise_id: exercise.canonical_exercise_id ?? null,
-    canonical_exercise_id: exercise.canonical_exercise_id ?? null,
-    normalized_name: exercise.normalized_name ?? null,
-    name: exercise.name,
-    category_id: exercise.category_id,
-    category: exercise.category,
-    exercise,
-  });
+  const content = getExerciseContentForExercise(exercise);
 
   const primaryMuscles = content
     ? normalizeMuscleKeys(content.primary_muscles)
@@ -343,7 +338,7 @@ export function buildWorkoutEntrySnapshotFields(exercise: Exercise): WorkoutEntr
     exercise_name_snapshot: exercise.name || null,
     exercise_category_id_snapshot: toUuidSnapshot(exercise.category_id),
     exercise_category_name_snapshot: exercise.category?.name || null,
-    canonical_exercise_id_snapshot: toUuidSnapshot(exercise.canonical_exercise_id ?? exercise.id),
+    canonical_exercise_id_snapshot: toUuidSnapshot(exercise.is_custom ? exercise.id : exercise.canonical_exercise_id) ?? toUuidSnapshot(exercise.id),
     primary_muscles_snapshot: primaryMuscles,
     secondary_muscles_snapshot: secondaryMuscles,
     muscles_snapshot: buildMuscleSnapshotRows(primaryMuscles, secondaryMuscles, !content),
@@ -459,7 +454,9 @@ export function buildWorkoutProgressObservations(
 
     const exerciseId = String(row.exercise?.id ?? row.exercise_id ?? '').trim();
     const exerciseName = String(row.exercise_name_snapshot ?? row.exercise?.name ?? 'Unknown').trim() || 'Unknown';
-    const canonicalExerciseId = '';
+    const canonicalExerciseId = row.exercise?.is_custom === false
+      ? toUuidSnapshot(row.exercise.canonical_exercise_id)
+      : null;
     const entryId = String(row.id ?? '').trim();
     const workoutDayId = typeof row.workout_day_id === 'string' ? row.workout_day_id : '';
     const date = dayDateMap.get(workoutDayId) ?? '';
@@ -831,11 +828,16 @@ class WorkoutService {
     const exerciseName = exerciseNameSnapshot ?? liveExercise?.name;
     const exerciseCategoryId = exerciseCategoryIdSnapshot ?? liveExercise?.category_id ?? '';
     const exerciseCategoryName = exerciseCategoryNameSnapshot ?? liveExercise?.category?.name;
+    // The catalog mapping supersedes stale IDs used before consolidation.
+    // User exercises and unavailable catalog links remain under their own IDs.
+    const progressExerciseId = liveExercise?.is_custom === false
+      ? toUuidSnapshot(liveExercise.canonical_exercise_id) ?? entry.exercise_id
+      : entry.exercise_id;
     return {
       id: entry.id,
       workout_day_id: entry.workout_day_id,
       exercise_id: entry.exercise_id,
-      canonical_exercise_id: canonicalExerciseIdSnapshot ?? liveExercise?.canonical_exercise_id ?? entry.exercise_id ?? null,
+      canonical_exercise_id: progressExerciseId ?? null,
       exercise_name_snapshot: exerciseNameSnapshot,
       exercise_category_id_snapshot: exerciseCategoryIdSnapshot,
       exercise_category_name_snapshot: exerciseCategoryNameSnapshot,
@@ -863,7 +865,7 @@ class WorkoutService {
             name: exerciseName ?? 'Неизвестное упражнение',
             category_id: exerciseCategoryId,
             is_custom: liveExercise?.is_custom ?? false,
-            canonical_exercise_id: canonicalExerciseIdSnapshot ?? liveExercise?.canonical_exercise_id ?? null,
+            canonical_exercise_id: progressExerciseId ?? null,
             primary_muscles: primaryMusclesSnapshot.length > 0 ? primaryMusclesSnapshot : liveExercise?.primary_muscles,
             secondary_muscles: secondaryMusclesSnapshot.length > 0 ? secondaryMusclesSnapshot : liveExercise?.secondary_muscles,
             category: liveExercise?.category ?? (exerciseCategoryName

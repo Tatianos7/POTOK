@@ -7,6 +7,8 @@ type LookupInput = {
 };
 
 type ExerciseContentLookupSource = {
+  is_custom?: boolean | null;
+  catalog_content_id?: string | null;
   exercise_id?: string | null;
   id?: string | null;
   content_id?: string | null;
@@ -16,6 +18,8 @@ type ExerciseContentLookupSource = {
   category?: string | null | { id?: string | null; name?: string | null };
   category_id?: string | null;
   exercise?: {
+    is_custom?: boolean | null;
+    catalog_content_id?: string | null;
     exercise_id?: string | null;
     id?: string | null;
     content_id?: string | null;
@@ -589,6 +593,20 @@ export function resolveCanonicalExerciseContentIdByName(name?: string | null): s
 }
 
 export function getExerciseContentForExercise(source: ExerciseContentLookupSource): ExerciseContent | undefined {
+  if (source?.is_custom === true || source?.exercise?.is_custom === true) return undefined;
+
+  // A migrated catalog supplies either an explicit content ID or null (not vetted).
+  // Do not guess from a display name once the server supplies the binding.
+  if (source?.catalog_content_id !== undefined) return findById(source.catalog_content_id);
+  if (source?.exercise?.catalog_content_id !== undefined) return findById(source.exercise.catalog_content_id);
+
+  const rawName = source?.exercise?.name ?? source?.name;
+  const category = getCategoryContext(source);
+  if (category === 'abs' && normalizeName(rawName) === 'велосипед') return findById('bicycle_crunch');
+  if (normalizeName(rawName) === 'отжимания_на_брусьях' && /без отягощения/i.test(rawName ?? '')) {
+    return findById('bodyweight_dips');
+  }
+
   const directMatch = findById(getStableContentIdFromSource(source))
     ?? findById(source?.exercise_id)
     ?? findById(source?.id)
