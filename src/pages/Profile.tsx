@@ -1,9 +1,12 @@
+import ProfileDialog from '../ui/components/ProfileDialog';
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { X, Camera } from 'lucide-react';
-import ChangePasswordModal from '../components/ChangePasswordModal';
 import PrivacyPolicyModal from '../components/PrivacyPolicyModal';
+import { PROFILE_MAX_AGE } from '../utils/profileFieldValidation';
+import { parseProfileBirthDate } from '../utils/profileBirthDate';
+import type { ProfileDetails } from '../types';
 import { profileService } from '../services/profileService';
 import type {
   CoachMode,
@@ -24,14 +27,19 @@ const SUPPORT_EMAIL = 'potok_sup@mail.ru';
 const SUPPORT_MAILTO = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('POTOK — обращение в поддержку')}`;
 const ACCOUNT_DELETION_MAILTO = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('Удаление аккаунта')}`;
 
+const unavailableActionClass = 'rounded-xl border border-gray-200 px-3 py-2 text-xs text-gray-600 dark:border-gray-700 dark:text-gray-400';
+
 const Profile = () => {
+  const { user } = useAuth();
+  return <ProfileScreen key={user?.id ?? 'signed-out'} />;
+};
+
+const ProfileScreen = () => {
   const { user, authStatus } = useAuth();
   const navigate = useNavigate();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const isProfileLoadInFlightRef = useRef(false);
   const activeProfileRequestIdRef = useRef(0);
-  const profileTimeoutRef = useRef<number | null>(null);
-  const profileDataRef = useRef<any>(null);
   const [avatarState, setAvatarState] = useState<{ owner: string; url: string | null } | null>(null);
   const [avatarStatus, setAvatarStatus] = useState<{ owner: string; status: 'saving' | 'error' } | null>(null);
   const avatarLoadGeneration = useRef(0);
@@ -40,113 +48,90 @@ const Profile = () => {
   avatarOwner.current = user?.id;
   const avatar = avatarState?.owner === user?.id ? avatarState?.url : null;
   const visibleAvatarStatus = avatarStatus?.owner === user?.id ? avatarStatus?.status : null;
-  const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false);
   const [isPrivacyPolicyOpen, setIsPrivacyPolicyOpen] = useState(false);
   const [isAccountDeletionRequestOpen, setIsAccountDeletionRequestOpen] = useState(false);
   const [runtimeStatus, setRuntimeStatus] = useState<RuntimeStatus>('loading');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [trustMessage, setTrustMessage] = useState<string | null>(null);
-  const [profileData, setProfileData] = useState<any>(null);
-  const [coachEnabled, setCoachEnabled] = useState(true);
-  const [coachMode, setCoachMode] = useState<CoachMode>('support');
+  const [profile, setProfile] = useState<ProfileDetails | null>(null);
+  const [coachState, setCoachState] = useState<Awaited<ReturnType<typeof profileService.getCoachSettingsState>> | null>(null);
+  const [coachReadInProgress, setCoachReadInProgress] = useState(false);
+  const [coachWriteError, setCoachWriteError] = useState(false);
+  const [coachSaving, setCoachSaving] = useState(false);
+  const coachWrite = useRef(false);
+  const coachLoad = useRef(0);
+  const coachLoadAbort = useRef<AbortController | null>(null);
+  const mounted = useRef(false);
   const [pinEnabled, setPinEnabled] = useState(false);
   const [pinNotice, setPinNotice] = useState<string | null>(null);
-  const PROFILE_LOAD_TIMEOUT_MS = 10000;
-
-  const loadProfileState = useCallback(async () => {
-    if (authStatus !== 'authenticated' || !user?.id) return;
-    if (isProfileLoadInFlightRef.current) return;
-    activeProfileRequestIdRef.current += 1;
-    const requestId = activeProfileRequestIdRef.current;
-    isProfileLoadInFlightRef.current = true;
-    const initialCoreProfile = profileService.getCachedProfile(user.id) ?? user.profile ?? null;
-    if (initialCoreProfile) {
-      setProfileData((prev: typeof initialCoreProfile) => prev ?? initialCoreProfile);
-      setRuntimeStatus('active');
-    } else {
-      setRuntimeStatus('loading');
-    }
-    setErrorMessage(null);
-    setTrustMessage(null);
-    if (profileTimeoutRef.current) {
-      window.clearTimeout(profileTimeoutRef.current);
-      profileTimeoutRef.current = null;
-    }
-    let timedOut = false;
-    profileTimeoutRef.current = window.setTimeout(() => {
-      if (activeProfileRequestIdRef.current !== requestId) return;
-      timedOut = true;
-      const decision = classifyTrustDecision('loading_timeout');
-      const hasRenderableCore = Boolean(profileService.getCachedProfile(user.id) ?? user.profile ?? profileDataRef.current);
-      if (!hasRenderableCore) {
-        setRuntimeStatus('error');
-      }
-      setErrorMessage('Не удалось загрузить профиль за отведённое время.');
-      setTrustMessage(decision.message);
-    }, PROFILE_LOAD_TIMEOUT_MS);
-
-    uiRuntimeAdapter.startLoadingTimer('Profile', {
-      pendingSources: ['user_profiles'],
-      authState: authStatus,
-      onTimeout: () => {
-        if (activeProfileRequestIdRef.current !== requestId) return;
-        const decision = classifyTrustDecision('loading_timeout');
-        const hasRenderableCore = Boolean(profileService.getCachedProfile(user.id) ?? user.profile ?? profileDataRef.current);
-        if (!hasRenderableCore) {
-          setRuntimeStatus('error');
-        }
-        setErrorMessage('Не удалось загрузить профиль за отведённое время.');
-        setTrustMessage(decision.message);
-      },
-    });
-    try {
-      const state = await uiRuntimeAdapter.getProfileState(user.id);
-      if (activeProfileRequestIdRef.current !== requestId) return;
-      if (profileTimeoutRef.current) {
-        window.clearTimeout(profileTimeoutRef.current);
-        profileTimeoutRef.current = null;
-      }
-      const fallbackProfile = profileService.getCachedProfile(user.id);
-      const effectiveProfile = state.profile ?? fallbackProfile ?? user.profile ?? null;
-      const shouldFallback = state.status === 'error' || state.status === 'partial' || state.status === 'empty';
-      setRuntimeStatus(shouldFallback ? 'active' : state.status);
-      setTrustMessage(state.trust?.message ?? null);
-      setProfileData(effectiveProfile);
-      const serviceNotice = profileService.consumeProfileNotice();
-      if (serviceNotice) {
-        setErrorMessage(serviceNotice);
-      } else if (shouldFallback && !effectiveProfile) {
-        setErrorMessage(state.message || 'Не удалось загрузить профиль.');
-      } else if (!timedOut) {
-        setErrorMessage(null);
-      } else {
-        setErrorMessage(null);
-      }
-    } catch (error) {
-      if (activeProfileRequestIdRef.current !== requestId) return;
-      if (profileTimeoutRef.current) {
-        window.clearTimeout(profileTimeoutRef.current);
-        profileTimeoutRef.current = null;
-      }
-      const decision = classifyTrustDecision(error);
-      const fallbackProfile = profileService.getCachedProfile(user.id) ?? user.profile ?? null;
-      setProfileData(fallbackProfile);
-      setRuntimeStatus(fallbackProfile ? 'active' : 'error');
-      setErrorMessage(fallbackProfile ? 'Не удалось загрузить профиль. Показываем последние сохранённые данные.' : 'Не удалось загрузить профиль.');
-      setTrustMessage(decision.message);
-    } finally {
-      if (activeProfileRequestIdRef.current === requestId && profileTimeoutRef.current) {
-        window.clearTimeout(profileTimeoutRef.current);
-        profileTimeoutRef.current = null;
-      }
-      uiRuntimeAdapter.clearLoadingTimer('Profile');
-      isProfileLoadInFlightRef.current = false;
-    }
-  }, [PROFILE_LOAD_TIMEOUT_MS, authStatus, user?.id, user?.profile]);
 
   useEffect(() => {
-    profileDataRef.current = profileData;
-  }, [profileData]);
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      activeProfileRequestIdRef.current += 1;
+      isProfileLoadInFlightRef.current = false;
+      coachLoad.current += 1;
+      coachLoadAbort.current?.abort();
+    };
+  }, []);
+
+  const loadProfileState = useCallback(async () => {
+    if (authStatus !== 'authenticated' || !user?.id || isProfileLoadInFlightRef.current) return;
+    const owner = user.id;
+    const requestId = ++activeProfileRequestIdRef.current;
+    isProfileLoadInFlightRef.current = true;
+    const previous = profileService.getCachedProfile(owner);
+    if (previous) setProfile(profileService.toProfileDetails(previous));
+    setRuntimeStatus(previous ? 'active' : 'loading');
+    setErrorMessage(null);
+    setTrustMessage(null);
+    try {
+      const state = await uiRuntimeAdapter.getProfileState(owner);
+      if (activeProfileRequestIdRef.current !== requestId) return;
+      const fallback = profileService.getCachedProfile(owner) ?? previous;
+      const resolved = state.profile ?? fallback;
+      setProfile(resolved ? profileService.toProfileDetails(resolved) : null);
+      setRuntimeStatus(resolved ? 'active' : 'error');
+      const notice = profileService.consumeProfileNotice(owner);
+      setErrorMessage(notice ?? (state.status === 'error' && resolved
+        ? 'Не удалось обновить профиль. Показываем последние сохранённые данные.'
+        : state.message ?? null));
+      setTrustMessage(state.trust?.message ?? null);
+    } catch (error) {
+      if (activeProfileRequestIdRef.current !== requestId) return;
+      setRuntimeStatus(previous ? 'active' : 'error');
+      setErrorMessage(previous
+        ? 'Не удалось обновить профиль. Показываем последние сохранённые данные.'
+        : 'Не удалось загрузить профиль.');
+      setTrustMessage(classifyTrustDecision(error).message);
+    } finally {
+      if (activeProfileRequestIdRef.current === requestId) isProfileLoadInFlightRef.current = false;
+    }
+  }, [authStatus, user?.id]);
+
+  const loadCoachState = useCallback(async () => {
+    if (authStatus !== 'authenticated' || !user?.id || coachWrite.current) return;
+    const generation = ++coachLoad.current;
+    setCoachReadInProgress(true);
+    setCoachWriteError(false);
+    coachLoadAbort.current?.abort();
+    const controller = new AbortController();
+    coachLoadAbort.current = controller;
+    const timeout = window.setTimeout(() => controller.abort(), 10000);
+    try {
+      const state = await Promise.race([
+        profileService.getCoachSettingsState(user.id, controller.signal),
+        new Promise<{ status: 'unavailable'; settings: null }>(resolve => {
+          controller.signal.addEventListener('abort', () => resolve({ status: 'unavailable', settings: null }), { once: true });
+        }),
+      ]);
+      if (coachLoad.current === generation) setCoachState(state);
+    } finally {
+      window.clearTimeout(timeout);
+      if (coachLoad.current === generation) setCoachReadInProgress(false);
+    }
+  }, [authStatus, user?.id]);
 
   useEffect(() => {
     const owner = user?.id;
@@ -164,31 +149,13 @@ const Profile = () => {
   }, [loadProfileState]);
 
   useEffect(() => {
-    setPinEnabled(isPinLockEnabled());
-  }, []);
+    setPinEnabled(isPinLockEnabled(user?.id));
+  }, [user?.id]);
 
+  const profileIsAvailable = profile !== null;
   useEffect(() => {
-    return () => {
-      if (profileTimeoutRef.current) {
-        window.clearTimeout(profileTimeoutRef.current);
-        profileTimeoutRef.current = null;
-      }
-    };
-  }, []);
-
-  useEffect(() => {
-    if (authStatus !== 'authenticated' || !user?.id) return;
-    profileService
-      .getCoachSettings(user.id)
-      .then((settings) => {
-        setCoachEnabled(settings.coach_enabled);
-        setCoachMode(settings.coach_mode);
-      })
-      .catch(() => {
-        setCoachEnabled(true);
-        setCoachMode('support');
-      });
-  }, [authStatus, user?.id]);
+    if (profileIsAvailable) void loadCoachState();
+  }, [loadCoachState, profileIsAvailable]);
 
   const handleAvatarClick = () => {
     if (visibleAvatarStatus !== 'saving') fileInputRef.current?.click();
@@ -229,12 +196,17 @@ const Profile = () => {
     navigate('/');
   };
 
-  const profile = profileData || user?.profile;
+  const parsedBirthDate = profile?.birthDate ? parseProfileBirthDate(profile.birthDate) : null;
+  const displayedBirthDate = parsedBirthDate && parsedBirthDate.age <= PROFILE_MAX_AGE && profile?.birthDate
+    ? new Date(profile.birthDate).toLocaleDateString('ru-RU', { timeZone: 'UTC' }) : null;
+  const ageCandidate = parsedBirthDate?.age ?? profile?.age;
+  const displayedAge = typeof ageCandidate === 'number' && Number.isInteger(ageCandidate)
+    && ageCandidate >= 0 && ageCandidate <= PROFILE_MAX_AGE ? ageCandidate : undefined;
   const visibleTrustMessage =
     trustMessage && trustMessage !== PROFILE_GENERIC_TRUST_MESSAGE ? trustMessage : null;
 
   const formatAge = (value?: number) => {
-    if (!value) return '';
+    if (value === undefined) return '';
     const lastDigit = value % 10;
     const lastTwoDigits = value % 100;
     if (lastTwoDigits >= 11 && lastTwoDigits <= 14) {
@@ -253,10 +225,6 @@ const Profile = () => {
     navigate('/profile/edit');
   };
 
-  const handleChangePassword = () => {
-    setIsChangePasswordOpen(true);
-  };
-
   const handlePrivacyPolicy = () => {
     setIsPrivacyPolicyOpen(true);
   };
@@ -271,33 +239,39 @@ const Profile = () => {
   };
 
   const handleDisablePin = () => {
-    clearPinLock();
+    if (!user?.id) return;
+    clearPinLock(user.id);
     setPinEnabled(false);
     setPinNotice('PIN отключён');
     window.setTimeout(() => setPinNotice(null), 3000);
   };
 
+  const coachEnabled = coachState?.settings?.coach_enabled ?? false;
+  const coachMode = coachState?.settings?.coach_mode;
+  const canEditCoach = coachState?.status === 'confirmed' && !coachReadInProgress && !coachSaving;
   const persistCoachSettings = async (settings: CoachSettings) => {
-    if (!user?.id) return;
+    if (!user?.id || coachWrite.current || !canEditCoach) return;
+    coachWrite.current = true;
+    setCoachSaving(true);
+    setCoachWriteError(false);
     try {
-      await profileService.saveCoachSettings(user.id, settings);
-    } catch (error) {
-      console.warn('[Profile] coach settings save failed', error);
+      const confirmed = await profileService.saveCoachSettings(user.id, settings);
+      if (mounted.current) setCoachState({ status: 'confirmed', settings: confirmed });
+    } catch {
+      if (mounted.current) setCoachWriteError(true);
+    } finally {
+      coachWrite.current = false;
+      if (mounted.current) setCoachSaving(false);
     }
   };
 
   const handleCoachToggle = (enabled: boolean) => {
-    const nextMode = enabled ? (coachMode === 'off' ? 'support' : coachMode) : 'off';
-    setCoachEnabled(enabled);
-    setCoachMode(nextMode);
+    const nextMode = enabled ? (coachMode && coachMode !== 'off' ? coachMode : 'support') : 'off';
     void persistCoachSettings({ coach_enabled: enabled, coach_mode: nextMode });
   };
 
   const handleCoachModeChange = (mode: CoachMode) => {
-    setCoachMode(mode);
-    const enabled = mode !== 'off';
-    setCoachEnabled(enabled);
-    void persistCoachSettings({ coach_enabled: enabled, coach_mode: mode });
+    void persistCoachSettings({ coach_enabled: mode !== 'off', coach_mode: mode });
   };
 
   return (
@@ -369,14 +343,14 @@ const Profile = () => {
                       {profile?.middleName && ` ${profile.middleName}`}
                     </h2>
                     <div className="flex min-w-0 flex-wrap gap-1.5 text-xs text-gray-600 dark:text-gray-400 min-[376px]:gap-2">
-                      {profile?.birthDate && (
+                      {displayedBirthDate && (
                         <span className="max-w-full break-words rounded-full bg-gray-100 px-2.5 py-1 dark:bg-gray-800 min-[376px]:px-3">
-                          {new Date(profile.birthDate).toLocaleDateString('ru-RU')}
+                          {displayedBirthDate}
                         </span>
                       )}
-                      {profile?.age && (
+                      {displayedAge !== undefined && (
                         <span className="max-w-full break-words rounded-full bg-gray-100 px-2.5 py-1 dark:bg-gray-800 min-[376px]:px-3">
-                          {formatAge(profile.age)}
+                          {formatAge(displayedAge)}
                         </span>
                       )}
                       {profile?.height && (
@@ -386,7 +360,7 @@ const Profile = () => {
                       )}
                       {profile?.goal && (
                         <span className="max-w-full break-words rounded-full bg-gray-100 px-2.5 py-1 dark:bg-gray-800 min-[376px]:px-3">
-                          Цель: {profile.goal}
+                          Цель в профиле: {profile.goal}
                         </span>
                       )}
                     </div>
@@ -397,6 +371,10 @@ const Profile = () => {
                 </div>
               </Card>
 
+            </div>
+          </StateContainer>
+
+          <div className="mt-4 space-y-4">
               <Card title="Подписка">
                 <div className="text-xs text-gray-700 dark:text-gray-300">
                   Тариф: FREE
@@ -445,19 +423,38 @@ const Profile = () => {
                 )}
               </Card>
 
-              <Card title="Настройки коуча">
+              {profileIsAvailable && <Card title="Настройки коуча">
                 <p className="text-xs text-gray-600 dark:text-gray-400">
                   Коуч помогает поддерживать мотивацию и показывать полезные подсказки в приложении.
                 </p>
+                {(coachState === null || coachReadInProgress) && <p role="status" className="mt-2 text-xs">Загружаем настройки коуча…</p>}
+                {coachState?.status === 'unavailable' && !coachReadInProgress && (
+                  <div className="mt-2">
+                    <p role="alert" className="text-xs text-gray-600 dark:text-gray-400">
+                      Не удалось загрузить настройки коуча.{coachState.settings ? ' Показываем последний подтверждённый выбор.' : ''}
+                    </p>
+                    <Button variant="outline" size="sm" onClick={loadCoachState}>Обновить настройки коуча</Button>
+                  </div>
+                )}
+                {coachSaving && <p role="status" className="mt-2 text-xs">Сохраняем настройки коуча…</p>}
+                {coachWriteError && (
+                  <div className="mt-2">
+                    <p role="alert" className="text-xs text-red-700 dark:text-red-300">Не удалось подтвердить настройки коуча. Повторите выбор или обновите настройки.</p>
+                    <Button variant="outline" size="sm" onClick={loadCoachState}>Обновить настройки коуча</Button>
+                  </div>
+                )}
+                {coachState?.settings && <>
                 <div className="mt-3 flex items-center justify-between rounded-xl border border-gray-200 px-3 py-2 text-xs text-gray-700 dark:border-gray-700 dark:text-gray-300">
                   <span>Коуч включён</span>
                   <button
                     type="button"
                     onClick={() => handleCoachToggle(!coachEnabled)}
-                    className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+                    className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors disabled:opacity-60 ${
                       coachEnabled ? 'bg-gray-900 dark:bg-white' : 'bg-gray-300 dark:bg-gray-700'
                     }`}
                     aria-pressed={coachEnabled}
+                    aria-label="Коуч включён"
+                    disabled={!canEditCoach}
                   >
                     <span
                       className={`inline-block h-5 w-5 transform rounded-full bg-white dark:bg-gray-900 transition-transform ${
@@ -477,7 +474,9 @@ const Profile = () => {
                       key={option.id}
                       type="button"
                       onClick={() => handleCoachModeChange(option.id as CoachMode)}
-                      className={`rounded-xl border px-3 py-2 font-semibold uppercase transition-colors ${
+                      disabled={!canEditCoach}
+                      aria-pressed={coachMode === option.id}
+                      className={`rounded-xl border px-3 py-2 font-semibold uppercase transition-colors disabled:opacity-60 ${
                         coachMode === option.id
                           ? 'border-gray-900 bg-gray-900 text-white dark:border-white dark:bg-white dark:text-gray-900'
                           : 'border-gray-300 text-gray-700 dark:border-gray-700 dark:text-gray-200'
@@ -487,21 +486,19 @@ const Profile = () => {
                     </button>
                   ))}
                 </div>
-              </Card>
+                </>}
+              </Card>}
 
               <Card title="Данные и права">
                 <p className="text-xs text-gray-600 dark:text-gray-400">
-                  Вы владеете своими данными. Мы обеспечиваем полный контроль.
+                  Политика конфиденциальности и запросы по вашему аккаунту.
                 </p>
                 <div className="mt-3 flex flex-col gap-2">
-                  <button className="rounded-xl border border-gray-300 py-2 text-xs font-semibold uppercase text-gray-700 dark:border-gray-700 dark:text-gray-200">
-                    Экспорт данных
-                  </button>
                   <button
                     onClick={() => setIsAccountDeletionRequestOpen(true)}
                     className="rounded-xl border border-red-300 py-2 text-xs font-semibold uppercase text-red-600"
                   >
-                    Запросить удаление аккаунта
+                    Запросить удаление аккаунта через поддержку
                   </button>
                   <button
                     onClick={handlePrivacyPolicy}
@@ -509,29 +506,18 @@ const Profile = () => {
                   >
                     Политика конфиденциальности
                   </button>
-                  <button className="rounded-xl border border-gray-300 py-2 text-xs font-semibold uppercase text-gray-700 dark:border-gray-700 dark:text-gray-200">
-                    Оферта и условия
-                  </button>
-                  <button className="rounded-xl border border-gray-300 py-2 text-xs font-semibold uppercase text-gray-700 dark:border-gray-700 dark:text-gray-200">
-                    Юридические согласия (РФ)
-                  </button>
+                  {['Экспорт данных', 'Оферта и условия', 'Юридические согласия (РФ)'].map(label => (
+                    <p key={label} className={unavailableActionClass}>{label}: недоступно в приложении</p>
+                  ))}
                 </div>
               </Card>
 
               <Card title="Безопасность">
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    onClick={handleChangePassword}
-                    className="rounded-xl border border-gray-300 px-4 py-2 text-xs font-semibold uppercase text-gray-700 dark:border-gray-700 dark:text-gray-200"
-                  >
-                    Сменить пароль
-                  </button>
-                  <button className="rounded-xl border border-gray-300 px-4 py-2 text-xs font-semibold uppercase text-gray-700 dark:border-gray-700 dark:text-gray-200">
-                    Активные сессии
-                  </button>
-                  <button className="rounded-xl border border-gray-300 px-4 py-2 text-xs font-semibold uppercase text-gray-700 dark:border-gray-700 dark:text-gray-200">
-                    Устройства
-                  </button>
+                <p className="text-xs text-gray-600 dark:text-gray-400">Вход в POTOK по коду из письма. PIN защищает вход на этом устройстве.</p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {['Активные сессии', 'Устройства'].map(label => (
+                    <p key={label} className={unavailableActionClass}>{label}: недоступно в приложении</p>
+                  ))}
                 </div>
               </Card>
 
@@ -555,15 +541,8 @@ const Profile = () => {
                   {visibleTrustMessage}
                 </TrustBanner>
               )}
-            </div>
-          </StateContainer>
+          </div>
         </main>
-      {/* Change Password Modal */}
-      <ChangePasswordModal
-        isOpen={isChangePasswordOpen}
-        onClose={() => setIsChangePasswordOpen(false)}
-      />
-
       {/* Privacy Policy Modal */}
       <PrivacyPolicyModal
         isOpen={isPrivacyPolicyOpen}
@@ -571,9 +550,10 @@ const Profile = () => {
       />
 
       {isAccountDeletionRequestOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
-          <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl dark:bg-gray-900">
-            <h2 className="text-base font-semibold text-gray-900 dark:text-white">
+        <ProfileDialog titleId="profile-deletion-title" onClose={() => setIsAccountDeletionRequestOpen(false)}
+          className="max-w-sm rounded-2xl bg-white shadow-xl dark:bg-gray-900">
+          <div className="max-h-[90dvh] overflow-y-auto p-6">
+            <h2 id="profile-deletion-title" className="text-base font-semibold text-gray-900 dark:text-white">
               Запрос на удаление аккаунта
             </h2>
             <p className="mt-3 text-sm leading-6 text-gray-600 dark:text-gray-300">
@@ -594,6 +574,7 @@ const Profile = () => {
             <div className="mt-6 flex gap-3">
               <button
                 type="button"
+                data-dialog-initial-focus
                 onClick={() => setIsAccountDeletionRequestOpen(false)}
                 className="flex-1 rounded-xl border border-gray-300 px-4 py-3 text-sm font-semibold uppercase text-gray-700 dark:border-gray-700 dark:text-gray-200"
               >
@@ -607,7 +588,7 @@ const Profile = () => {
               </a>
             </div>
           </div>
-        </div>
+        </ProfileDialog>
       )}
     </ScreenContainer>
   );

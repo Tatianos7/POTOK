@@ -9,7 +9,8 @@ import {
 import { getSessionCached, invalidateSessionCache, supabase } from '../lib/supabaseClient';
 import { activityService } from '../services/activityService';
 import { profileService, type UserProfile, type ProfileDetailsPatch, type ProfileSaveState } from '../services/profileService';
-import { clearPinSessionUnlocked } from '../services/pinLockService';
+import { bindCoachPreferencesAccount } from '../services/accountCoachPreferences';
+import { acknowledgeLegacyPinAfterEmail, clearPinSessionUnlocked } from '../services/pinLockService';
 import { getAuthCallbackRedirectUrl } from '../utils/authRedirect';
 import { useTheme } from './ThemeContext';
 import { createAuthRequestGuard } from '../utils/authRequestGuard';
@@ -132,7 +133,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         age: supabaseProfile?.age ?? undefined,
         height: supabaseProfile?.height ?? undefined,
         goal: supabaseProfile?.goal ?? undefined,
-        email: supabaseProfile?.email ?? email,
+        email: supabaseProfile?.email,
         phone: supabaseProfile?.phone ?? phone,
       },
       isAdmin: verifiedCapabilities?.admin === true,
@@ -142,6 +143,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   };
 
   const clearSessionState = () => {
+    bindCoachPreferencesAccount(null);
     authRequests.current.invalidate();
     invalidateSessionCache();
     resetMealSyncState();
@@ -164,6 +166,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     let isMounted = true;
     let lastAuthUserId: string | null = null;
     const resetSyncIfUserChanged = (nextUserId: string | null) => {
+      bindCoachPreferencesAccount(nextUserId);
       if (lastAuthUserId !== nextUserId) {
         resetMealSyncState();
         if (lastAuthUserId !== null) clearPinSessionUnlocked();
@@ -234,7 +237,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                 age: undefined,
                 height: undefined,
                 goal: undefined,
-                email: currentSession.user.email ?? undefined,
+                email: undefined,
                 phone: currentSession.user.phone ?? undefined,
               },
               isAdmin: false,
@@ -273,7 +276,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
               age: undefined,
               height: undefined,
               goal: undefined,
-              email: currentSession.user.email ?? undefined,
+              email: undefined,
               phone: currentSession.user.phone ?? undefined,
             },
             isAdmin: false,
@@ -338,7 +341,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                   age: undefined,
                   height: undefined,
                   goal: undefined,
-                  email: newSession.user.email ?? undefined,
+                  email: undefined,
                   phone: newSession.user.phone ?? undefined,
                 },
                 isAdmin: false,
@@ -377,7 +380,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                 age: undefined,
                 height: undefined,
                 goal: undefined,
-                email: newSession.user.email ?? undefined,
+                email: undefined,
                 phone: newSession.user.phone ?? undefined,
               },
               isAdmin: false,
@@ -477,7 +480,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     const token = params.token.trim();
     const isEmail = identifier.includes('@');
 
-    const { error } = await supabase.auth.verifyOtp(
+    const { data, error } = await supabase.auth.verifyOtp(
       isEmail
         ? { email: identifier, token, type: 'email' }
         : { phone: identifier, token, type: 'sms' }
@@ -486,6 +489,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     if (error) {
       throw new Error(error.message || 'Ошибка проверки кода');
     }
+    if (isEmail && data.session?.user.id) acknowledgeLegacyPinAfterEmail(data.session.user.id);
   };
 
   const updateProfile = async (data: ProfileDetailsPatch): Promise<ProfileSaveState> => {
@@ -510,7 +514,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                 age: updatedProfile.age,
                 height: updatedProfile.height,
                 goal: updatedProfile.goal,
-                email: updatedProfile.email ?? prev.email,
+                email: updatedProfile.email,
                 phone: updatedProfile.phone ?? prev.phone,
               },
             }

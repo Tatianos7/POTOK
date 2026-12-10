@@ -1,14 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import OtpCodeInput from '../components/OtpCodeInput';
 import { useAuth } from '../context/AuthContext';
 import Login, { type PinEmailRecovery } from './Login';
 import {
   beginPinEmailRecovery,
-  isPinLockEnabled,
+  getPinRequirement,
   isPinSessionUnlocked,
-  markPinSessionUnlocked,
-  verifyPinLock,
+  unlockPinSession,
 } from '../services/pinLockService';
 
 const PinUnlock = () => {
@@ -19,18 +18,22 @@ const PinUnlock = () => {
   const [isChecking, setIsChecking] = useState(false);
   const [recovery, setRecovery] = useState<PinEmailRecovery | null>(null);
   const [isSigningOut, setIsSigningOut] = useState(false);
+  const mounted = useRef(false);
+  const requirement = getPinRequirement(user?.id);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
 
   useEffect(() => {
     if (authStatus === 'unauthenticated') {
       navigate('/auth?reason=session-expired', { replace: true });
       return;
     }
-    if (authStatus === 'authenticated' && (!isPinLockEnabled() || isPinSessionUnlocked())) {
+    if (authStatus === 'authenticated' && (requirement === 'none' || isPinSessionUnlocked(user?.id))) {
       navigate('/', { replace: true });
     }
-  }, [authStatus, navigate]);
+  }, [authStatus, navigate, requirement, user?.id]);
 
   const handleUnlock = async () => {
+    if (!user?.id || requirement !== 'pin' || isChecking) return;
     setError('');
     if (!/^\d{4}$/.test(pin)) {
       setError('Введите PIN из 4 цифр.');
@@ -38,17 +41,17 @@ const PinUnlock = () => {
     }
     setIsChecking(true);
     try {
-      const ok = await verifyPinLock(pin);
+      const ok = await unlockPinSession(user.id, pin, () => mounted.current);
+      if (!mounted.current) return;
       if (!ok) {
         setError('Неверный PIN.');
         return;
       }
-      markPinSessionUnlocked();
       navigate('/', { replace: true });
     } catch {
-      setError('Не удалось проверить PIN. Попробуйте снова.');
+      if (mounted.current) setError('Не удалось проверить PIN. Попробуйте снова.');
     } finally {
-      setIsChecking(false);
+      if (mounted.current) setIsChecking(false);
     }
   };
 
@@ -82,8 +85,8 @@ const PinUnlock = () => {
   return (
     <div className="min-h-screen flex items-center justify-center bg-white px-4">
       <div className="w-full max-w-md rounded-xl border border-gray-200 p-6 space-y-4">
-        <h1 className="text-xl font-semibold text-gray-900">Введите PIN</h1>
-        <p className="text-sm text-gray-600">Введите локальный PIN для доступа к приложению.</p>
+        <h1 className="text-xl font-semibold text-gray-900">{requirement === 'email' ? 'Подтвердите аккаунт' : 'Введите PIN'}</h1>
+        <p className="text-sm text-gray-600">{requirement === 'email' ? 'Старый PIN был общим для браузера. Подтвердите свою почту один раз, чтобы настроить личный PIN.' : 'Введите локальный PIN для доступа к приложению.'}</p>
 
         {error && (
           <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
@@ -91,32 +94,33 @@ const PinUnlock = () => {
           </div>
         )}
 
-        <OtpCodeInput
+        {requirement === 'pin' && <OtpCodeInput
           id="pinUnlock"
           value={pin}
           onChange={setPin}
           disabled={isChecking}
           label="PIN"
           placeholder="Введите 4 цифры"
+          secret
           minLength={4}
           maxLength={4}
-        />
+        />}
 
         <div className="space-y-3">
-          <button
+          {requirement === 'pin' && <button
             type="button"
             onClick={handleUnlock}
             disabled={isChecking}
             className="w-full bg-black text-white px-6 py-3 rounded-lg font-semibold hover:bg-gray-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {isChecking ? 'Проверяем...' : 'Разблокировать'}
-          </button>
+          </button>}
           <button
             type="button"
             onClick={handleOtherSignIn}
             className="w-full border border-gray-300 text-gray-800 px-6 py-3 rounded-lg font-semibold hover:bg-gray-50 transition-colors"
           >
-            Восстановить через email
+            {requirement === 'email' ? 'Подтвердить по почте' : 'Восстановить через email'}
           </button>
           <button
             type="button"
@@ -126,9 +130,9 @@ const PinUnlock = () => {
           >
             Выйти из аккаунта
           </button>
-          <p className="text-center text-xs leading-5 text-gray-500">
+          {requirement === 'pin' && <p className="text-center text-xs leading-5 text-gray-500">
             Забыли PIN? Подтвердите аккаунт кодом из письма.
-          </p>
+          </p>}
         </div>
       </div>
     </div>

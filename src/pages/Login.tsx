@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { supabase } from '../lib/supabaseClient';
 import OtpCodeInput from '../components/OtpCodeInput';
-import { getPostLoginRoute } from '../services/pinLockService';
+import { acknowledgeLegacyPinAfterEmail, getPostLoginRoute } from '../services/pinLockService';
 import { getAuthCallbackRedirectUrl } from '../utils/authRedirect';
 import { useEmailOtpCooldown } from '../hooks/useEmailOtpCooldown';
 import { EMAIL_OTP_DEFAULT_SECONDS, EMAIL_OTP_RATE_LIMIT_SECONDS } from '../utils/emailOtpCooldown';
@@ -36,7 +36,7 @@ export interface PinEmailRecovery {
 const Login = ({ recovery }: { recovery?: PinEmailRecovery } = {}) => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
   const { setThemeExplicit } = useTheme();
   const [email, setEmail] = useState(recovery?.email ?? '');
   const [emailCode, setEmailCode] = useState('');
@@ -58,8 +58,8 @@ const Login = ({ recovery }: { recovery?: PinEmailRecovery } = {}) => {
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   useEffect(() => { if (!recovery) setThemeExplicit('light'); }, [recovery, setThemeExplicit]);
   useEffect(() => {
-    if (isAuthenticated && !recovery && !emailIsVerifying) navigate(getPostLoginRoute(), { replace: true });
-  }, [isAuthenticated, navigate, recovery, emailIsVerifying]);
+    if (isAuthenticated && !recovery && !emailIsVerifying) navigate(getPostLoginRoute(user?.id), { replace: true });
+  }, [isAuthenticated, navigate, recovery, emailIsVerifying, user?.id]);
 
   const handleSendEmailCode = async () => {
     if (busy.current || emailResendIn > 0) return;
@@ -116,8 +116,9 @@ const Login = ({ recovery }: { recovery?: PinEmailRecovery } = {}) => {
         if (mounted.current) setEmailError('Не удалось восстановить PIN для этого аккаунта. Начните восстановление заново.');
         return;
       }
+      if (!recovery) acknowledgeLegacyPinAfterEmail(verified.session.user.id);
       persistEmailOtpAwaiting(null);
-      if (mounted.current) navigate(getPostLoginRoute(), { replace: true });
+      if (mounted.current) navigate(getPostLoginRoute(verified.session.user.id), { replace: true });
     } catch {
       if (mounted.current) setEmailError('Не удалось выполнить вход. Проверьте соединение и попробуйте снова.');
     } finally {

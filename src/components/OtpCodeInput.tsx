@@ -9,6 +9,7 @@ interface OtpCodeInputProps {
   error?: string | null;
   id?: string;
   autoFocus?: boolean;
+  secret?: boolean;
 }
 
 const OtpCodeInput = ({
@@ -22,6 +23,7 @@ const OtpCodeInput = ({
   error = null,
   id = 'otp-code',
   autoFocus = false,
+  secret = false,
 }: OtpCodeInputProps) => {
   const normalize = (raw: string): string => raw.replace(/\D/g, '').slice(0, Math.max(maxLength, minLength));
 
@@ -32,9 +34,9 @@ const OtpCodeInput = ({
       </label>
       <input
         id={id}
-        type="text"
+        type={secret ? 'password' : 'text'}
         inputMode="numeric"
-        autoComplete="one-time-code"
+        autoComplete={secret ? 'off' : 'one-time-code'}
         value={value}
         onChange={(e) => onChange(normalize(e.target.value))}
         onPaste={(e) => {

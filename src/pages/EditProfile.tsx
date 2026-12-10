@@ -3,9 +3,16 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { X } from 'lucide-react';
+import { PROFILE_MAX_AGE, validateProfileFieldPatch } from '../utils/profileFieldValidation';
+import { currentProfileDate, parseProfileBirthDate } from '../utils/profileBirthDate';
 import type { ProfileDetailsPatch } from '../services/profileService';
 
 const EditProfile = () => {
+  const { user } = useAuth();
+  return <EditProfileScreen key={user?.id ?? 'signed-out'} />;
+};
+
+const EditProfileScreen = () => {
   const { user, updateProfile } = useAuth();
   const { theme } = useTheme();
   const navigate = useNavigate();
@@ -14,15 +21,20 @@ const EditProfile = () => {
     lastName: user?.profile.lastName || '',
     middleName: user?.profile.middleName || '',
     birthDate: user?.profile.birthDate || '',
-    age: user?.profile.age?.toString() || '',
+    age: user?.profile.birthDate ? calculateAge(user.profile.birthDate) : user?.profile.age?.toString() ?? '',
     goal: user?.profile.goal || '',
-    email: user?.profile.email || user?.email || '',
+    email: user?.profile.email || '',
     phone: user?.profile.phone || user?.phone || '',
   });
   const [status, setStatus] = useState('');
   const editedFields = useRef(new Set<keyof typeof form>());
   const formOwner = useRef(user?.id);
   const saving = useRef(false);
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
   const [error, setError] = useState('');
   const [isSaving, setIsSaving] = useState(false);
   const [deleteRequestNotice, setDeleteRequestNotice] = useState('');
@@ -41,8 +53,7 @@ const EditProfile = () => {
     if (editedFields.current.size) return;
     // Инициализируем форму с данными пользователя
     if (user.profile) {
-      const initialAge = user.profile.age?.toString() || 
-        (user.profile.birthDate ? calculateAge(user.profile.birthDate) : '');
+      const initialAge = user.profile.birthDate ? calculateAge(user.profile.birthDate) : user.profile.age?.toString() ?? '';
       
       setForm({
         firstName: user.profile.firstName || '',
@@ -51,38 +62,16 @@ const EditProfile = () => {
         birthDate: user.profile.birthDate || '',
         age: initialAge,
         goal: user.profile.goal || '',
-        email: user.profile.email || user.email || '',
+        email: user.profile.email || '',
         phone: user.profile.phone || user.phone || '',
       });
     }
   }, [user, navigate]);
 
-  const calculateAge = (birthDate: string) => {
-    if (!birthDate) return '';
-    try {
-      const today = new Date();
-      const birth = new Date(birthDate);
-      
-      // Проверяем, что дата валидна
-      if (isNaN(birth.getTime())) {
-        return '';
-      }
-      
-      let age = today.getFullYear() - birth.getFullYear();
-      const monthDiff = today.getMonth() - birth.getMonth();
-      const dayDiff = today.getDate() - birth.getDate();
-      
-      // Если день рождения еще не наступил в этом году, уменьшаем возраст
-      if (monthDiff < 0 || (monthDiff === 0 && dayDiff < 0)) {
-        age--;
-      }
-      
-      return age > 0 ? String(age) : '';
-    } catch (error) {
-      console.error('Ошибка расчета возраста:', error);
-      return '';
-    }
-  };
+  function calculateAge(birthDate: string) {
+    const parsed = parseProfileBirthDate(birthDate);
+    return parsed ? String(parsed.age) : '';
+  }
 
   const handleChange =
     (field: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
@@ -112,18 +101,23 @@ const EditProfile = () => {
         else patch[field] = form[field].trim() || null;
       }
       if (!form.firstName.trim()) throw new Error('Укажите имя.');
+      if ('age' in patch && form.birthDate && patch.birthDate === undefined) {
+        validateProfileFieldPatch({ ...patch, birthDate: form.birthDate });
+      } else {
+        validateProfileFieldPatch(patch);
+      }
       const result = await updateProfile(patch);
-      if (formOwner.current !== user.id) return;
+      if (!mounted.current || formOwner.current !== user.id) return;
       if (result === 'pending') {
         setStatus('Изменения сохранены на устройстве, но ещё не синхронизированы. Можно повторить сохранение.');
       } else {
         navigate('/profile');
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Не удалось сохранить изменения');
+      if (mounted.current) setError(err instanceof Error ? err.message : 'Не удалось сохранить изменения');
     } finally {
       saving.current = false;
-      setIsSaving(false);
+      if (mounted.current) setIsSaving(false);
     }
   };
 
@@ -204,11 +198,13 @@ const EditProfile = () => {
                       type="date"
                       ref={birthInputRef}
                       className={`${fieldClasses} pr-12 w-full date-input`}
+                      max={currentProfileDate()}
                       value={form.birthDate}
                       onChange={handleChange('birthDate')}
                     />
                     <button
                       type="button"
+                      aria-label="Открыть календарь"
                       onClick={() => birthInputRef.current?.showPicker?.()}
                       className="absolute inset-y-0 right-3 flex items-center text-gray-500 dark:text-gray-100"
                     >
@@ -231,14 +227,20 @@ const EditProfile = () => {
                     value={form.age}
                     onChange={handleChange('age')}
                     min={0}
+                    max={PROFILE_MAX_AGE}
+                    step={1}
+                    readOnly={Boolean(form.birthDate)}
+                    aria-describedby={form.birthDate ? 'edit-age-help' : undefined}
                   />
+                  {form.birthDate && <p id="edit-age-help" className="mt-1 text-xs text-gray-600 dark:text-gray-400">Рассчитывается по дате рождения.</p>}
                 </div>
               </div>
 
               <div>
-                <label htmlFor="edit-goal" className="block text-xs font-medium text-gray-600 mb-1">Цель</label>
+                <label htmlFor="edit-goal" className="block text-xs font-medium text-gray-600 mb-1">Цель в профиле</label>
                 <select id="edit-goal"
                   className={fieldClasses}
+                  aria-describedby="edit-goal-help"
                   value={form.goal}
                   onChange={handleChange('goal')}
                 >
@@ -247,22 +249,26 @@ const EditProfile = () => {
                   <option value="Поддержка">Поддержание формы</option>
                   <option value="Набор массы">Набор массы</option>
                 </select>
+                <p id="edit-goal-help" className="mt-1 text-xs text-gray-600 dark:text-gray-400">Не меняет цель и КБЖУ в разделе «Цели».</p>
               </div>
 
               <div>
-                <label htmlFor="edit-email" className="block text-xs font-medium text-gray-600 mb-1">E-mail</label>
+                <label htmlFor="edit-email" className="block text-xs font-medium text-gray-600 mb-1">Контактный e-mail</label>
                 <input id="edit-email"
                   type="email"
                   className={fieldClasses}
+                  aria-describedby="edit-email-help"
                   value={form.email}
                   onChange={handleChange('email')}
                 />
+                <p id="edit-email-help" className="mt-1 text-xs text-gray-600 dark:text-gray-400">Не меняет почту, на которую приходит код входа.</p>
               </div>
 
               <div>
                 <label htmlFor="edit-phone" className="block text-xs font-medium text-gray-600 mb-1">Телефон</label>
                 <input id="edit-phone"
                   type="tel"
+                  autoComplete="tel"
                   className={fieldClasses}
                   value={form.phone}
                   onChange={handleChange('phone')}

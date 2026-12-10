@@ -8,7 +8,7 @@ export function installGoalWeightFixture(stagingHost, id = '0bdf0804-0bdf-4080-a
     access_token: enc({ alg: 'HS256', typ: 'JWT' }) + '.' + enc({ sub: id, exp: expires }) + '.Y2ktb25seQ',
     refresh_token: 'android-ci-offline', expires_at: expires, expires_in: 3600, token_type: 'bearer', user,
   }));
-  localStorage.setItem('pin_offer_skipped_v1', 'true');
+  localStorage.setItem('pin_offer_skipped_v2_' + id, 'true');
   const orig = window.fetch.bind(window);
   const day = new Date();
   const dayKey = [day.getFullYear(), String(day.getMonth() + 1).padStart(2, '0'), String(day.getDate()).padStart(2, '0')].join('-');
