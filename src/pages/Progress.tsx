@@ -44,13 +44,13 @@ function saveDailyGoalPreferences(userId: string | undefined, preferences: Progr
 
 const formatNumber = (value: number | null, unit = ''): string => {
   if (value === null || !Number.isFinite(value)) return '—';
-  const formatted = Number.isInteger(value) ? value.toFixed(0) : value.toFixed(1);
+  const formatted = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 }).format(value);
   return unit ? `${formatted} ${unit}` : formatted;
 };
 
 const formatDelta = (value: number | null, unit: string): string => {
   if (value === null || !Number.isFinite(value)) return 'недостаточно данных';
-  if (Math.abs(value) < 0.05) return 'без изменений';
+  if (Math.abs(value) < 0.005) return 'без изменений';
   const sign = value > 0 ? '+' : '-';
   return `${sign}${formatNumber(Math.abs(value), unit)}`;
 };
@@ -61,7 +61,7 @@ const formatChangeResult = (
   labels: { decreased: string; increased: string; unchanged: string },
 ): string | null => {
   if (value === null || !Number.isFinite(value)) return null;
-  if (Math.abs(value) < 0.05) return labels.unchanged;
+  if (Math.abs(value) < 0.005) return labels.unchanged;
   const amount = formatNumber(Math.abs(value), unit);
   return value < 0 ? `${labels.decreased} на ${amount}.` : `${labels.increased} на ${amount}.`;
 };
@@ -248,7 +248,7 @@ const Progress: FC = () => {
                 <strong>{data.goal.goalTypeLabel ?? '—'}</strong>
               </div>
               <div className="progress-metric-row">
-                <span>Текущий вес</span>
+                <span>{data.goal.weightSource === 'measurement' ? 'Текущий вес' : 'Стартовый вес'}</span>
                 <strong>{formatNumber(data.goal.currentWeight, 'кг')}</strong>
               </div>
               <div className="progress-metric-row">

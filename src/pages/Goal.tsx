@@ -8,8 +8,8 @@ import LowGoalCaloriesWarning from '../components/LowGoalCaloriesWarning';
 import { goalService, normalizeGoalTrainingPlace, type GoalTrainingPlace } from '../services/goalService';
 import AiAdviceBlock from '../components/AiAdviceBlock';
 import { uiRuntimeAdapter, type RuntimeStatus } from '../services/uiRuntimeAdapter';
-import { calculateBMR, calculateGoalTimeline, formatGoalDuration, getActivityFactor, isGoalEnergyConsistent, type GoalEditValues, type GoalMode } from '../utils/goalProjection';
-import { latestRecordedWeight, weightLeftToGoal } from '../utils/goalWeight';
+import { calculateBMR, calculateGoalTimeline, formatGoalDuration, getActivityFactor, isGoalEnergyConsistent, type GoalEditValues } from '../utils/goalProjection';
+import { latestRecordedWeight, normalizeGoalMode, weightLeftToGoal } from '../utils/goalWeight';
 
 import { clearGoalEditDraft, readGoalEditDraft, storeGoalEditDraft, type GoalEditDraft } from '../utils/goalEditDraft';
 
@@ -22,13 +22,6 @@ const readCachedGoal = (owner: string): Partial<GoalData> & { protein?: string; 
 };
 
 const SHOW_GOAL_PDF_RECOMMENDATIONS = false;
-
-const normalizeGoalMode = (goalType?: string): GoalMode => {
-  const value = (goalType || '').toLowerCase();
-  if (value.includes('похуд') || value === 'weight-loss') return 'weight-loss';
-  if (value.includes('набор') || value === 'gain') return 'gain';
-  return 'maintain';
-};
 
 const getTrainingPlaceLabel = (trainingPlace?: GoalTrainingPlace): string => {
   if (trainingPlace === 'none') return 'Без тренировок';
