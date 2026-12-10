@@ -334,3 +334,28 @@ test('goal load error is not reported as missing goal attention', async () => {
   assert.equal(result.goal.state, 'error');
   assert.equal(result.attentionMessages.includes('Цель не задана.'), false);
 });
+
+test('cleared readings do not become zero in Progress and hundredths are preserved', async () => {
+  const entry = (date: string, weight: string) => ({
+    id: date, date, measurements: [{ id: 'weight', name: 'Вес', value: weight }], photos: [], additionalPhotos: [],
+  });
+  const result = await getHubData({ measurements: [
+    entry('2026-06-22', '70,25'), entry('2026-06-23', '70,26'), entry('2026-06-24', ''),
+  ] });
+  assert.equal(result.measurements.latestWeight, 70.26);
+  assert.equal(result.measurements.weightDelta30d, 0.01);
+});
+
+test('Progress goal summary uses the same latest eligible weight as Goals and does not change macros', async () => {
+  const entry = (date: string, value: string) => ({
+    id: date, date, measurements: [{ id: 'weight', name: 'Вес', value }], photos: [], additionalPhotos: [],
+  });
+  const result = await getHubData({
+    goal: { goal_type: 'weight-loss', current_weight: 75, target_weight: 69, start_date: '2026-06-20', calories: 1765, protein: 100, fat: 65, carbs: 195 },
+    measurements: [entry('2026-06-19', '75'), entry('2026-06-24', '68.25'), entry('2026-06-25', '76')],
+  });
+  assert.equal(result.goal.currentWeight, 68.25);
+  assert.equal(result.goal.weightSource, 'measurement');
+  assert.equal(result.goal.remainingWeight, 0);
+  assert.equal(result.goal.caloriesTarget, 1765);
+});

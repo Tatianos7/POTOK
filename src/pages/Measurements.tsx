@@ -388,7 +388,7 @@ const Measurements = () => {
     setDraftMeasurements((prev) =>
       prev.map((m) =>
         m.id === id
-          ? { ...m, value: ((Number.parseFloat(m.value || '0') || 0) + 0.5).toFixed(1) }
+          ? { ...m, value: ((Number.parseFloat(m.value || '0') || 0) + 0.5).toFixed(2) }
           : m
       )
     );
@@ -401,7 +401,7 @@ const Measurements = () => {
         m.id === id
           ? {
               ...m,
-              value: Math.max(0, (Number.parseFloat(m.value || '0') || 0) - 0.5).toFixed(1),
+              value: Math.max(0, (Number.parseFloat(m.value || '0') || 0) - 0.5).toFixed(2),
             }
           : m
       )
@@ -409,11 +409,11 @@ const Measurements = () => {
   };
 
   const handleInputChange = (id: string, value: string) => {
-    // Разрешаем только числа и точку
-    if (value === '' || /^\d*\.?\d*$/.test(value)) {
+    const normalized = value.replace(',', '.');
+    if (/^\d*(?:\.\d{0,2})?$/.test(normalized)) {
       didEditDraftRef.current = true;
       setDraftMeasurements((prev) =>
-        prev.map((m) => (m.id === id ? { ...m, value } : m))
+        prev.map((m) => (m.id === id ? { ...m, value: normalized } : m))
       );
     }
   };
@@ -427,7 +427,7 @@ const Measurements = () => {
           const numValue = parseFloat(m.value);
           return {
             ...m,
-            value: isNaN(numValue) ? '' : numValue.toFixed(1),
+            value: Number.isFinite(numValue) ? String(numValue) : '',
           };
         }
         return m;
@@ -539,6 +539,7 @@ const Measurements = () => {
     setSaveMessage(null);
     setSaveError(null);
     setShowSavedPrompt(false);
+    let historyConfirmed = false;
 
     try {
       if (import.meta.env.DEV) {
@@ -602,13 +603,6 @@ const Measurements = () => {
       const shouldSaveHistory =
         mergedMeasurements.length > 0 || mergedPhotos.length > 0 || mergedAdditionalPhotos.length > 0;
 
-      if (measurementPatch.length > 0) {
-        await runWithTimeout(
-          measurementsService.saveCurrentMeasurementsValues(user.id, measurementPatch),
-          SAVE_TIMEOUT_MS
-        );
-      }
-
       if (shouldSaveHistory) {
         if (import.meta.env.DEV) {
           console.debug('[measurements] save:history:start');
@@ -625,6 +619,7 @@ const Measurements = () => {
           additionalPhotos: mergedAdditionalPhotos,
         };
         await runWithTimeout(measurementsService.saveMeasurementHistory(user.id, historyEntry), SAVE_TIMEOUT_MS);
+        historyConfirmed = true;
         const optimisticHistory: MeasurementHistory[] = [
           {
             ...historyEntry,
@@ -640,6 +635,13 @@ const Measurements = () => {
           new CustomEvent('potok:measurements:saved', {
             detail: { userId: user.id, day: currentDate, phase: 'history_saved' },
           })
+        );
+      }
+
+      if (measurementPatch.length > 0) {
+        await runWithTimeout(
+          measurementsService.refreshCurrentMeasurementValues(user.id, measurementPatch),
+          SAVE_TIMEOUT_MS,
         );
       }
 
@@ -700,7 +702,9 @@ const Measurements = () => {
           reason: error instanceof Error ? error.message : 'unknown',
         });
       }
-      setSaveError('Не удалось сохранить. Проверьте интернет и попробуйте ещё раз.');
+      setSaveError(historyConfirmed
+        ? 'Запись в истории сохранена. Не удалось обновить текущие замеры. Нажмите «Сохранить» ещё раз.'
+        : 'Не удалось сохранить. Проверьте интернет и попробуйте ещё раз.');
     } finally {
       if (reqId === saveReqIdRef.current) {
         setIsSaving(false);
@@ -816,6 +820,8 @@ const Measurements = () => {
                   </button>
                   <input
                     type="text"
+                    aria-label={measurement.name}
+                    inputMode="decimal"
                     value={measurement.value}
                     onChange={(e) => handleInputChange(measurement.id, e.target.value)}
                     onBlur={() => handleInputBlur(measurement.id)}

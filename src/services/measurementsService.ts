@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabaseClient';
+import { parseRecordedMeasurement } from '../utils/measurementValues';
 import { parseLegacyDay, toIsoDay } from '../utils/dateKey';
 import {
   validatePhotoPixelSamples,
@@ -19,10 +20,21 @@ export const mergeCurrentMeasurements = (current: Measurement[], patch: Measurem
   return Array.from(merged.values());
 };
 
-export const latestEditedMeasurements = (edited: MeasurementHistory, history: MeasurementHistory[]): Measurement[] =>
-  edited.measurements.filter((item) => item.value.trim() !== '' && !history.some((row) =>
-    row.date > edited.date && row.measurements.some((newer) => newer.id === item.id && newer.value.trim() !== '')
-  ));
+/** Rebuild just the touched metrics; unrelated values and custom field labels are retained. */
+export function projectCurrentMeasurementValues(
+  affected: Measurement[],
+  history: MeasurementHistory[],
+  today: string,
+): Measurement[] {
+  const latest = new Map<string, Measurement>();
+  const ordered = history.filter((row) => row.date <= today).sort((a, b) => b.date.localeCompare(a.date));
+  for (const row of ordered) {
+    for (const item of row.measurements) {
+      if (!latest.has(item.id) && parseRecordedMeasurement(item.value) !== null) latest.set(item.id, item);
+    }
+  }
+  return affected.map((item) => latest.get(item.id) ?? { ...item, value: '' });
+}
 
 export interface MeasurementHistory {
   id: string;
@@ -1129,14 +1141,22 @@ class MeasurementsService {
     }
   }
 
-  async saveCurrentMeasurementsValues(userId: string, measurements: Measurement[]): Promise<void> {
+  async saveCurrentMeasurementsValues(
+    userId: string,
+    measurements: Measurement[],
+    options?: { replaceEmptyValues: boolean },
+  ): Promise<void> {
     const sessionUserId = await this.requireAuthenticatedUserId(userId);
     if (!supabase) throw new Error('measurements_unavailable');
     try {
       const current = await supabase.from('user_measurements')
         .select('measurements').eq('user_id', sessionUserId).maybeSingle();
       if (current.error) throw current.error;
-      const merged = mergeCurrentMeasurements((current.data?.measurements as Measurement[] | null) ?? [], measurements);
+      const previous = (current.data?.measurements as Measurement[] | null) ?? [];
+      const replacedIds = options?.replaceEmptyValues ? new Set(measurements.map((item) => item.id)) : null;
+      const merged = replacedIds
+        ? [...previous.filter((item) => !replacedIds.has(item.id)), ...measurements]
+        : mergeCurrentMeasurements(previous, measurements);
       const { data: saved, error } = await supabase.from('user_measurements').upsert(
         {
           user_id: sessionUserId,
@@ -1156,6 +1176,13 @@ class MeasurementsService {
       this.logError('[measurementsService] Supabase save values connection error', err);
       throw new Error('measurements_save_failed');
     }
+  }
+
+  async refreshCurrentMeasurementValues(userId: string, affected: Measurement[]): Promise<void> {
+    if (!affected.length) return;
+    const history = await this.getMeasurementHistory(userId, true);
+    const current = projectCurrentMeasurementValues(affected, history, toIsoDay(new Date()));
+    await this.saveCurrentMeasurementsValues(userId, current, { replaceEmptyValues: true });
   }
 
   async getCurrentPhotos(userId: string): Promise<{ photos: string[]; additionalPhotos: string[] }> {
@@ -1908,8 +1935,7 @@ class MeasurementsService {
 
   async deleteMeasurementHistoryDay(userId: string, day: string): Promise<void> {
     const isoDay = this.normalizeHistoryDay(day) || day;
-    const sessionUserId = await this.getSessionUserId(userId);
-    if (!sessionUserId) return;
+    const sessionUserId = await this.requireAuthenticatedUserId(userId);
 
     if (supabase) {
       let error: unknown = null;
@@ -1920,8 +1946,8 @@ class MeasurementsService {
           .from('measurement_history')
           .delete()
           .eq('user_id', sessionUserId)
-          .eq('day', isoDay);
-        error = byDay.error;
+          .eq('day', isoDay).select('id');
+        error = byDay.error ?? (byDay.data?.length ? null : new Error('measurement_delete_unconfirmed'));
         if (!error) {
           this.writeDaySupport('measurement_history', sessionUserId, true);
         } else if (this.isDaySchemaError(error)) {
@@ -1934,8 +1960,8 @@ class MeasurementsService {
           .from('measurement_history')
           .delete()
           .eq('user_id', sessionUserId)
-          .eq('date', isoDay);
-        error = byLegacyDate.error;
+          .eq('date', isoDay).select('id');
+        error = byLegacyDate.error ?? (byLegacyDate.data?.length ? null : new Error('measurement_delete_unconfirmed'));
       }
 
       if (error) {

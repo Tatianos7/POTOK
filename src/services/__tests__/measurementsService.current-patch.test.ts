@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { measurementsService, mergeCurrentMeasurements, latestEditedMeasurements } from '../measurementsService';
+import { measurementsService, mergeCurrentMeasurements, projectCurrentMeasurementValues } from '../measurementsService';
+import { parseRecordedMeasurement } from '../../utils/measurementValues';
 
 test('history and photo reads do not expose another account cache when session scope fails', async () => {
   const service = measurementsService as unknown as { getSessionUserId(userId: string): Promise<string | null> };
@@ -53,6 +54,27 @@ test('editing an older weight does not replace a more recent weight', () => {
     id: 'new', date: '2026-12-01',
     measurements: [{ id: 'weight', name: 'ВЕС', value: '71' }], photos: [], additionalPhotos: [],
   };
-  assert.deepEqual(latestEditedMeasurements(older, [older, newer]), [older.measurements[1]]);
-  assert.deepEqual(latestEditedMeasurements(newer, [older, newer]), newer.measurements);
+  assert.deepEqual(projectCurrentMeasurementValues(older.measurements, [older, newer], newer.date),
+    [newer.measurements[0], older.measurements[1]]);
+});
+
+test('clearing the newest weight restores the previous measured weight, preserving other fields', () => {
+  const weight = { id: 'weight', name: 'ВЕС', value: '72,25' };
+  const waist = { id: 'waist', name: 'ТАЛИЯ', value: '78' };
+  const cleared = { ...weight, value: '' };
+  const row = (date: string, measurements: typeof weight[]) =>
+    ({ id: date, date, measurements, photos: [], additionalPhotos: [] });
+  assert.deepEqual(projectCurrentMeasurementValues([cleared, waist], [
+    row('2026-12-11', [{ ...weight, value: '99' }]),
+    row('2026-12-10', [cleared, waist]),
+    row('2026-12-09', [weight]),
+  ], '2026-12-10'), [weight, waist]);
+  assert.deepEqual(projectCurrentMeasurementValues([cleared], [], '2026-12-10'), [cleared]);
+});
+
+test('recorded numeric values never treat blanks and zero as real readings', () => {
+  assert.equal(parseRecordedMeasurement(' 72,25 '), 72.25);
+  for (const invalid of ['', ' ', null, undefined, 0, '0', '-1', 'ошибка']) {
+    assert.equal(parseRecordedMeasurement(invalid), null);
+  }
 });

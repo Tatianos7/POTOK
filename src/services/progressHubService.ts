@@ -1,3 +1,5 @@
+import { latestRecordedWeight, normalizeGoalMode, weightLeftToGoal } from '../utils/goalWeight';
+import { parseRecordedMeasurement } from '../utils/measurementValues';
 import { goalService, type UserGoal } from './goalService';
 import { measurementsService, type MeasurementHistory } from './measurementsService';
 import { mealService } from './mealService';
@@ -28,6 +30,7 @@ export interface ProgressHubGoalSummary {
   hasGoal: boolean;
   goalTypeLabel: string | null;
   currentWeight: number | null;
+  weightSource: 'measurement' | 'start' | 'unavailable';
   targetWeight: number | null;
   remainingWeight: number | null;
   caloriesTarget: number | null;
@@ -100,7 +103,7 @@ interface ProgressHubDeps {
     getWorkoutEntries(userId: string, date: string): Promise<WorkoutEntry[]>;
   };
   measurementsRepo: {
-    getMeasurementHistory(userId: string): Promise<MeasurementHistory[]>;
+    getMeasurementHistory(userId: string, requireRemote?: boolean): Promise<MeasurementHistory[]>;
   };
   workoutsRepo: {
     getWorkoutProgressSummary(input: {
@@ -130,10 +133,6 @@ function parseDayKey(dayKey: string): Date {
 
 function getDayDiff(fromDate: string, toDate: string): number {
   return Math.max(0, Math.round((parseDayKey(toDate).getTime() - parseDayKey(fromDate).getTime()) / 86400000));
-}
-
-function round1(value: number): number {
-  return Math.round(value * 10) / 10;
 }
 
 function toFiniteNumber(value: unknown): number | null {
@@ -198,14 +197,14 @@ function formatLastDateLabel(lastDate: string | null, anchorDate: string): strin
 
 function getMeasurementValue(row: MeasurementHistory, metricId: 'weight' | 'waist'): number | null {
   const item = row.measurements.find((measurement) => measurement.id === metricId);
-  return toFiniteNumber(item?.value);
+  return parseRecordedMeasurement(item?.value);
 }
 
 function getMetricDelta(rows: MeasurementHistory[], metricId: 'weight' | 'waist'): number | null {
   const points = getMeasurementPoints(rows, metricId);
 
   if (points.length < 2) return null;
-  return round1(points[points.length - 1].value - points[0].value);
+  return Math.round((points[points.length - 1].value - points[0].value) * 100) / 100;
 }
 
 function getMeasurementPoints(rows: MeasurementHistory[], metricId: 'weight' | 'waist'): Array<{ date: string; value: number }> {
@@ -223,29 +222,38 @@ function buildPeriod(anchorDate: string): ProgressHubPeriod {
   };
 }
 
-function buildGoalSummary(goal: UserGoal | null): ProgressHubGoalSummary {
+function buildGoalSummary(
+  goal: UserGoal | null,
+  history: MeasurementHistory[] | null = [],
+  today?: string,
+): ProgressHubGoalSummary {
   if (!goal) {
     return {
       state: 'empty',
       hasGoal: false,
       goalTypeLabel: null,
       currentWeight: null,
+      weightSource: 'unavailable',
       targetWeight: null,
       remainingWeight: null,
       caloriesTarget: null,
     };
   }
 
-  const currentWeight = toFiniteNumber(goal.current_weight);
-  const targetWeight = toFiniteNumber(goal.target_weight);
-  const remainingWeight =
-    currentWeight !== null && targetWeight !== null ? round1(Math.abs(targetWeight - currentWeight)) : null;
+  const recordedWeight = history ? latestRecordedWeight(history, goal.start_date, today) : null;
+  const currentWeight = recordedWeight ?? parseRecordedMeasurement(goal.current_weight);
+  const targetWeight = parseRecordedMeasurement(goal.target_weight);
+  const difference = history && currentWeight !== null && targetWeight !== null
+    ? weightLeftToGoal(normalizeGoalMode(goal.goal_type), currentWeight, targetWeight)
+    : null;
+  const remainingWeight = difference === null ? null : Number(difference.toFixed(1));
 
   return {
     state: 'ok',
     hasGoal: true,
     goalTypeLabel: getGoalTypeLabel(goal.goal_type),
     currentWeight,
+    weightSource: recordedWeight === null ? 'start' : 'measurement',
     targetWeight,
     remainingWeight,
     caloriesTarget: toFiniteNumber(goal.calories),
@@ -285,7 +293,7 @@ function buildMeasurementsSummary(
     state: rows.length > 0 ? 'ok' : 'empty',
     latestWeight: latestWeightPoint?.value ?? null,
     latestMeasurementDate: latestRow?.date ?? null,
-    weightDelta30d: weightPoints.length >= 2 ? round1(weightPoints[weightPoints.length - 1].value - weightPoints[0].value) : null,
+    weightDelta30d: getMetricDelta(rows, 'weight'),
     waistDelta30d: getMetricDelta(rows, 'waist'),
     recordsCount30d: rows.length,
   };
@@ -414,6 +422,7 @@ const errorGoalSummary = (error: unknown): ProgressHubGoalSummary => ({
   hasGoal: false,
   goalTypeLabel: null,
   currentWeight: null,
+  weightSource: 'unavailable',
   targetWeight: null,
   remainingWeight: null,
   caloriesTarget: null,
@@ -461,7 +470,7 @@ export class ProgressHubService {
       this.deps.nutritionRepo.getNutritionProgressForRange(userId, period.startDate, period.endDate),
       this.deps.todayMealsRepo.getMealsForDate(userId, todayDate),
       this.deps.todayWorkoutsRepo.getWorkoutEntries(userId, todayDate),
-      this.deps.measurementsRepo.getMeasurementHistory(userId),
+      this.deps.measurementsRepo.getMeasurementHistory(userId, true),
       this.deps.workoutsRepo.getWorkoutProgressSummary({
         userId,
         dateFrom: period.startDate,
@@ -471,7 +480,9 @@ export class ProgressHubService {
     ]);
 
     const goal =
-      goalResult.status === 'fulfilled' ? buildGoalSummary(goalResult.value) : errorGoalSummary(goalResult.reason);
+      goalResult.status === 'fulfilled'
+        ? buildGoalSummary(goalResult.value, measurementsResult.status === 'fulfilled' ? measurementsResult.value : null, todayDate)
+        : errorGoalSummary(goalResult.reason);
     const nutrition =
       nutritionResult.status === 'fulfilled'
         ? buildNutritionSummary(nutritionResult.value, period.totalDays)

@@ -1,10 +1,11 @@
+import { parseRecordedMeasurement } from '../utils/measurementValues';
 import { type FC, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import {
   measurementsService,
-  latestEditedMeasurements,
+  type Measurement,
   type MeasurementHistory,
   type PhotoHistory,
 } from '../services/measurementsService';
@@ -89,27 +90,20 @@ function shiftIsoDay(isoDay: string, deltaDays: number): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
 
-function parseMeasurementValue(value: unknown): number | null {
-  if (typeof value === 'number' && Number.isFinite(value)) return value;
-  if (typeof value !== 'string') return null;
-  const parsed = Number(value.replace(',', '.').trim());
-  return Number.isFinite(parsed) ? parsed : null;
-}
-
 function getMeasurementValue(row: MeasurementHistory, metricKey: MeasurementMetricKey): number | null {
   const item = row.measurements.find((measurement) => measurement.id === metricKey);
-  return parseMeasurementValue(item?.value);
+  return parseRecordedMeasurement(item?.value);
 }
 
 function formatMeasurementNumber(value: number): string {
-  return Number.isInteger(value) ? value.toFixed(0) : value.toFixed(1);
+  return new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 }).format(value);
 }
 
 function formatMetricResult(metric: MeasurementSummaryMetric): string {
   if (metric.current === null) return `${metric.label}: —`;
   if (metric.delta === null) return `${metric.label}: ${formatMeasurementNumber(metric.current)} ${metric.unit}.`;
 
-  const normalizedDelta = Math.abs(metric.delta) < 0.05 ? 0 : metric.delta;
+  const normalizedDelta = Math.abs(metric.delta) < 0.005 ? 0 : metric.delta;
   const absDelta = formatMeasurementNumber(Math.abs(normalizedDelta));
 
   if (normalizedDelta === 0) {
@@ -315,7 +309,7 @@ const ProgressMeasurements: FC = () => {
 
     devPerfStart('pm:getMeasurementHistory:start');
     const historyResult = await Promise.allSettled([
-      measurementsService.getMeasurementHistory(user.id).finally(() => {
+      measurementsService.getMeasurementHistory(user.id, true).finally(() => {
         devPerfEnd(
           'pm:getMeasurementHistory:start',
           'pm:getMeasurementHistory:end',
@@ -358,9 +352,7 @@ const ProgressMeasurements: FC = () => {
       }
     } else {
       setHistoryStatus('success');
-      if (!opts?.silent) {
-        setHistoryWarning('Показываем последние сохраненные данные.');
-      }
+      setHistoryWarning('Не удалось обновить замеры. Показываем последние загруженные данные.');
     }
 
     if (startedRefresh && reqId === historyReqIdRef.current) {
@@ -474,13 +466,12 @@ const ProgressMeasurements: FC = () => {
       const day = detail?.day ?? '-';
       const phase = detail?.phase ?? 'unknown';
       const eventKey = `${detail?.userId ?? user.id}:${day}:${phase}`;
-      if (lastSavedEventKeyRef.current === eventKey) return;
-      lastSavedEventKeyRef.current = eventKey;
-
       if (phase === 'history_saved') {
         void loadHistory({ silent: true });
         return;
       }
+      if (lastSavedEventKeyRef.current === eventKey) return;
+      lastSavedEventKeyRef.current = eventKey;
       if (phase === 'photos_pending' || phase === 'photos_finalized') {
         void loadPhotos({ silent: true });
         return;
@@ -659,39 +650,52 @@ const ProgressMeasurements: FC = () => {
     return rows;
   }, [historyRows, columns]);
 
+  const [pendingProjection, setPendingProjection] = useState<{ userId: string; fields: Measurement[] } | null>(null);
+  const [isRefreshingProjection, setIsRefreshingProjection] = useState(false);
+  const refreshProjection = useCallback(async (owner: string, fields: Measurement[]) => {
+    const allFields = Array.from(new Map([
+      ...(pendingProjection?.userId === owner ? pendingProjection.fields : []),
+      ...fields,
+    ].map((item) => [item.id, item])).values());
+    setIsRefreshingProjection(true);
+    try {
+      await measurementsService.refreshCurrentMeasurementValues(owner, allFields);
+      setPendingProjection(null);
+    } catch {
+      setPendingProjection({ userId: owner, fields: allFields });
+    } finally {
+      setIsRefreshingProjection(false);
+    }
+  }, [pendingProjection]);
+
   const handleDayDelete = useCallback(async () => {
-    if (!isAuthReady || !user?.id || !historyDeletePopover?.day || deletingHistoryDay) return;
+    if (!isAuthReady || !user?.id || !historyDeletePopover?.day || deletingHistoryDay || isRefreshingProjection) return;
     const targetDay = historyDeletePopover.day;
 
     setDeleteError(null);
     setActionInfo(null);
     setDeletingHistoryDay(targetDay);
-    const prevHistory = historyRows;
-    const nextHistory = prevHistory.filter((row) => row.date !== targetDay);
-
-    setHistoryRows(nextHistory);
-    measurementsService.setMeasurementHistoryCache(user.id, nextHistory);
-
     try {
+      const row = historyRows.find((entry) => entry.date === targetDay);
+      if (!row) throw new Error('measurement_day_missing');
       await measurementsService.deleteMeasurementHistoryDay(user.id, targetDay);
+      setHistoryRows((current) => current.filter((entry) => entry.date !== targetDay));
       setHistoryDeletePopover(null);
-      window.dispatchEvent(
-        new CustomEvent('potok:measurements:history:deleted', {
-          detail: { day: targetDay, type: 'history' },
-        })
-      );
       setActionInfo('Замеры удалены');
+      window.dispatchEvent(new CustomEvent('potok:measurements:saved', {
+        detail: { userId: user.id, day: targetDay, phase: 'history_saved' },
+      }));
+      await refreshProjection(user.id, row.measurements);
     } catch {
-      setHistoryRows(prevHistory);
-      measurementsService.setMeasurementHistoryCache(user.id, prevHistory);
-      setDeleteError('Не удалось удалить запись. Проверьте интернет и попробуйте ещё раз.');
+      setDeleteError('Не удалось подтвердить удаление записи. Проверьте интернет и попробуйте ещё раз.');
+      void loadHistory({ silent: true });
     } finally {
       setDeletingHistoryDay(null);
     }
-  }, [deletingHistoryDay, historyDeletePopover?.day, historyRows, isAuthReady, user?.id]);
+  }, [deletingHistoryDay, historyDeletePopover?.day, historyRows, isAuthReady, isRefreshingProjection, loadHistory, refreshProjection, user?.id]);
 
   const handleHistoryEdit = useCallback(async () => {
-    if (!isAuthReady || !user?.id || !editingHistoryRow || isSavingHistoryEdit) return;
+    if (!isAuthReady || !user?.id || !editingHistoryRow || isSavingHistoryEdit || isRefreshingProjection) return;
     const changed = editingHistoryRow.measurements.map((item) => ({
       ...item,
       value: (editValues[item.id] ?? item.value).replace(',', '.').trim(),
@@ -724,14 +728,12 @@ const ProgressMeasurements: FC = () => {
       const next = freshHistory.map((row) => row.date === updatedRow.date ? updatedRow : row);
       setHistoryRows(next);
       measurementsService.setMeasurementHistoryCache(user.id, next);
-      setEditingHistoryRow(updatedRow);
-      const currentPatch = latestEditedMeasurements(updatedRow, freshHistory);
-      if (currentPatch.length > 0) {
-        await measurementsService.saveCurrentMeasurementsValues(user.id, currentPatch);
-      }
-      if (requestId !== historyReqIdRef.current) return;
       setEditingHistoryRow(null);
       setActionInfo('Запись исправлена');
+      window.dispatchEvent(new CustomEvent('potok:measurements:saved', {
+        detail: { userId: user.id, day: updatedRow.date, phase: 'history_saved' },
+      }));
+      await refreshProjection(user.id, updatedRow.measurements);
     } catch {
       if (requestId === historyReqIdRef.current) {
         setDeleteError(historySaved
@@ -742,7 +744,7 @@ const ProgressMeasurements: FC = () => {
     } finally {
       setIsSavingHistoryEdit(false);
     }
-  }, [editValues, editingHistoryRow, isAuthReady, isSavingHistoryEdit, loadHistory, user?.id]);
+  }, [editValues, editingHistoryRow, isAuthReady, isSavingHistoryEdit, isRefreshingProjection, loadHistory, refreshProjection, user?.id]);
 
   const handlePhotoDayDelete = useCallback(async () => {
     if (!isAuthReady || !user?.id || !photoDeleteDay || deletingPhotoDay) return;
@@ -813,7 +815,11 @@ const ProgressMeasurements: FC = () => {
           </p>
         </div>
 
-        {!hasPeriodRows ? (
+        {historyStatus === 'error' ? (
+          <p className="py-3 text-sm text-gray-500">Результат недоступен: не удалось загрузить замеры.</p>
+        ) : historyStatus !== 'success' ? (
+          <p role="status" className="py-3 text-sm text-gray-500">Загружаем результат за период…</p>
+        ) : !hasPeriodRows ? (
           <div className="rounded-lg bg-gray-50 px-3 py-4 text-sm text-gray-500">
             Нет данных за выбранный период.
           </div>
@@ -847,6 +853,15 @@ const ProgressMeasurements: FC = () => {
         {deleteError && (
           <div className="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-center text-xs text-red-700">
             {deleteError}
+          </div>
+        )}
+        {pendingProjection?.userId === user?.id && pendingProjection && (
+          <div role="alert" className="mb-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-center text-xs text-amber-700">
+            История обновлена, но не удалось обновить текущие замеры.
+            <button type="button" className="ml-2 underline" disabled={isRefreshingProjection}
+              onClick={() => void refreshProjection(pendingProjection.userId, pendingProjection.fields)}>
+              Повторить
+            </button>
           </div>
         )}
         {actionInfo && (
@@ -885,7 +900,7 @@ const ProgressMeasurements: FC = () => {
         )}
         {isAuthReady && historyWarning && historyStatus === 'success' && (
           <div className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-center text-xs text-amber-700">
-            {historyWarning}
+            {historyWarning} <button type="button" className="ml-2 underline" onClick={() => void loadHistory()}>Повторить</button>
           </div>
         )}
         {isAuthReady && historyStatus === 'success' && (
@@ -967,7 +982,7 @@ const ProgressMeasurements: FC = () => {
                     <button
                       type="button"
                       onClick={() => void handleDayDelete()}
-                      disabled={Boolean(deletingHistoryDay)}
+                      disabled={Boolean(deletingHistoryDay) || isRefreshingProjection}
                       className={styles.deletePopoverButton}
                     >
                       {deletingHistoryDay === historyDeletePopover.day ? 'Удаляем...' : 'Удалить'}
@@ -999,7 +1014,7 @@ const ProgressMeasurements: FC = () => {
             ))}
             <div className="flex gap-2">
               <button type="button" disabled={isSavingHistoryEdit} onClick={() => setEditingHistoryRow(null)} className="flex-1 rounded-lg border p-3">Отмена</button>
-              <button type="submit" disabled={isSavingHistoryEdit} className="flex-1 rounded-lg bg-gray-900 p-3 text-white disabled:opacity-50">
+              <button type="submit" disabled={isSavingHistoryEdit || isRefreshingProjection} className="flex-1 rounded-lg bg-gray-900 p-3 text-white disabled:opacity-50">
                 {isSavingHistoryEdit ? 'Сохраняем…' : 'Сохранить'}
               </button>
             </div>
