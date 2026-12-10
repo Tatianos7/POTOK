@@ -552,7 +552,8 @@ test('media read path for progress respects workout_entry binding and does not m
   ];
   const service = new UserExerciseMediaService(gateway);
 
-  const items = await service.listWorkoutExerciseMediaForEntries(['entry-1', 'entry-2']);
+  const { status, items } = await service.listWorkoutExerciseMediaForEntries(['entry-1', 'entry-2']);
+  assert.equal(status, 'complete');
 
   assert.equal(items.length, 2);
   assert.deepEqual(items.map((item) => item.workout_entry_id), ['entry-1', 'entry-2']);
@@ -611,7 +612,9 @@ test('a broken photo link does not hide healthy photos or roll back an attachmen
   gateway.rows = [broken, old];
   gateway.signedPathsToFail.add(broken.file_path);
   const service = new UserExerciseMediaService(gateway);
-  assert.deepEqual((await service.listWorkoutExerciseMediaForEntries(['entry-1'])).map((item) => item.id), [old.id]);
+  const album = await service.listWorkoutExerciseMediaForEntries(['entry-1']);
+  assert.equal(album.status, 'partial');
+  assert.deepEqual(album.items.map((item) => item.id), [old.id]);
   assert.deepEqual((await service.listWorkoutExerciseMedia('entry-1')).map((item) => item.id), [old.id]);
   const saved = await service.saveWorkoutExerciseMediaDrafts({
     exerciseId: 'exercise-1', workoutEntryId: 'entry-1',
@@ -672,4 +675,32 @@ test('same file does not share the upload or attachment between exercises, entri
   const [fourth] = await service.saveWorkoutExerciseMediaDrafts(input);
   assert.equal(new Set([first.id, second.id, third.id, fourth.id]).size, 4);
   assert.equal(new Set([first.file_path, second.file_path, third.file_path, fourth.file_path]).size, 4);
+});
+
+test('album fallback is explicitly partial and a fresh retry can confirm the whole album', async () => {
+  const gateway = new FakeUserExerciseMediaGateway();
+  const row: UserExerciseMedia = {
+    id: 'media-a', user_id: 'user-1', exercise_id: 'exercise-1', workout_entry_id: 'entry-1',
+    workout_date: '2026-04-13', file_path: 'user-1/exercise-1/a.jpg', file_type: 'image',
+    created_at: '2026-04-13T10:00:00Z',
+  };
+  gateway.rows = [row, { ...row, id: 'media-b', workout_entry_id: 'entry-2', file_path: 'user-1/exercise-1/b.jpg' }];
+  const service = new UserExerciseMediaService(gateway);
+  await service.listWorkoutExerciseMedia('entry-1');
+  gateway.listShouldFail = true;
+  const fallback = await service.listWorkoutExerciseMediaForEntries(['entry-1', 'entry-2']);
+  assert.equal(fallback.status, 'partial');
+  assert.deepEqual(fallback.items.map((item) => item.id), ['media-a']);
+  gateway.listShouldFail = false;
+  const refreshed = await service.listWorkoutExerciseMediaForEntries(['entry-1', 'entry-2']);
+  assert.equal(refreshed.status, 'complete');
+  assert.deepEqual(refreshed.items.map((item) => item.id).sort(), ['media-a', 'media-b']);
+});
+
+test('a successful empty album is complete, unlike a failed fetch with no cached pictures', async () => {
+  const gateway = new FakeUserExerciseMediaGateway();
+  const service = new UserExerciseMediaService(gateway);
+  assert.deepEqual(await service.listWorkoutExerciseMediaForEntries(['entry-1']), { status: 'complete', items: [] });
+  gateway.listShouldFail = true;
+  await assert.rejects(() => service.listWorkoutExerciseMediaForEntries(['entry-1']), /Не удалось загрузить/);
 });
