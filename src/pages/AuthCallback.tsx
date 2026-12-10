@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabaseClient';
-import { getPostLoginRoute } from '../services/pinLockService';
 
 const CALLBACK_TIMEOUT_MS = 15000;
 
@@ -50,7 +49,7 @@ const AuthCallback = () => {
         const hasSession = await completeAuthCallback(client, window.location.href);
         if (!hasSession || isFinishedRef.current) return;
         isFinishedRef.current = true;
-        navigate(getPostLoginRoute(), { replace: true });
+        navigate('/', { replace: true });
       } catch {
         if (isFinishedRef.current) return;
         setCallbackError('Не удалось подтвердить ссылку. Попробуйте запросить новую ссылку для входа.');
@@ -69,7 +68,7 @@ const AuthCallback = () => {
       if (!session || isFinishedRef.current) return;
       isFinishedRef.current = true;
       window.clearTimeout(timeoutId);
-      navigate(getPostLoginRoute(), { replace: true });
+      navigate('/', { replace: true });
     });
 
     return () => {

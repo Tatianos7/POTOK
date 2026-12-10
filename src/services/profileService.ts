@@ -1,3 +1,4 @@
+import { validateProfileFieldPatch } from '../utils/profileFieldValidation';
 import { supabase } from '../lib/supabaseClient';
 import { ProfileDetails } from '../types';
 import type { CoachSettings, CoachVoiceSettings } from '../types/coachSettings';
@@ -602,6 +603,7 @@ class ProfileService {
   }
 
   private async saveProfilePatch(userId: string, profile: ProfileDetailsPatch): Promise<ProfileSaveState> {
+    validateProfileFieldPatch(profile);
     const patch = buildProfileDetailsPatch(profile);
     if (!Object.keys(patch).length) return this.readPendingProfile(userId) ? 'pending' : 'synced';
     const queue = () => {

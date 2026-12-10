@@ -46,7 +46,7 @@ import MuscleMapDemo from './pages/MuscleMapDemo';
 import { shouldShowBottomNavigation } from './components/AppBottomNavigation';
 import AppBottomDock from './components/AppBottomDock';
 import { hasEffectivePremiumAccess } from './utils/premiumAccess';
-import { getPostLoginRoute, isPinLockEnabled, isPinOfferSkipped, isPinSessionUnlocked } from './services/pinLockService';
+import { getPinRequirement, getPostLoginRoute, isPinOfferSkipped, isPinSessionUnlocked } from './services/pinLockService';
 
 function AppRoutes() {
   const { authStatus, user } = useAuth();
@@ -75,15 +75,15 @@ function AppRoutes() {
     );
   }
 
-  const pinEnabled = isPinLockEnabled();
-  const pinUnlocked = isPinSessionUnlocked();
+  const pinRequirement = getPinRequirement(user?.id);
+  const pinUnlocked = isPinSessionUnlocked(user?.id);
   const isPinUnlockRoute = location.pathname === '/pin/unlock';
   const isPinOfferRoute = location.pathname === '/pin/offer';
   const isPinSetupRoute = location.pathname === '/pin/setup';
   const isAuthCallbackRoute = location.pathname === '/auth/callback';
-  const shouldShowPinOffer = !pinEnabled && !isPinOfferSkipped();
+  const shouldShowPinOffer = pinRequirement === 'none' && !isPinOfferSkipped(user?.id);
 
-  if (authStatus === 'authenticated' && pinEnabled && !pinUnlocked && !isPinUnlockRoute) {
+  if (authStatus === 'authenticated' && pinRequirement !== 'none' && !pinUnlocked && !isPinUnlockRoute) {
     return <Navigate to="/pin/unlock" replace />;
   }
 
@@ -94,7 +94,7 @@ function AppRoutes() {
     !isPinSetupRoute &&
     !isAuthCallbackRoute
   ) {
-    return <Navigate to={getPostLoginRoute()} replace />;
+    return <Navigate to={getPostLoginRoute(user?.id)} replace />;
   }
 
   return (
@@ -109,7 +109,7 @@ function AppRoutes() {
       />
       <Route
         path="/pin/unlock"
-        element={<PinUnlock />}
+        element={<PinUnlock key={user?.id ?? 'signed-out'} />}
       />
       <Route
         path="/pin/offer"
@@ -423,7 +423,7 @@ function AppRoutes() {
         path="/pin/setup"
         element={
           <ProtectedRoute>
-            <PinSetup />
+            <PinSetup key={user?.id ?? 'signed-out'} />
           </ProtectedRoute>
         }
       />

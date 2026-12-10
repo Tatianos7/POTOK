@@ -1,3 +1,4 @@
+import ProfileDialog from '../ui/components/ProfileDialog';
 import { X } from 'lucide-react';
 
 interface PrivacyPolicyModalProps {
@@ -9,17 +10,18 @@ const PrivacyPolicyModal = ({ isOpen, onClose }: PrivacyPolicyModalProps) => {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 p-4">
-      <div className="bg-white dark:bg-gray-900 rounded-lg max-w-4xl w-full max-h-[90vh] overflow-hidden flex flex-col">
+    <ProfileDialog titleId="profile-policy-title" onClose={onClose} className="max-w-4xl rounded-lg bg-white dark:bg-gray-900">
+      <div className="flex max-h-[90dvh] flex-col">
         {/* Header */}
         <div className="px-6 py-4 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between">
-          <h2 className="text-xl font-semibold text-gray-900 dark:text-white">
+          <h2 id="profile-policy-title" className="text-xl font-semibold text-gray-900 dark:text-white">
             Политика конфиденциальности
           </h2>
           <button
             onClick={onClose}
             className="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors"
             aria-label="Закрыть"
+            data-dialog-initial-focus
           >
             <X className="w-6 h-6 text-gray-700 dark:text-gray-300" />
           </button>
@@ -238,7 +240,7 @@ const PrivacyPolicyModal = ({ isOpen, onClose }: PrivacyPolicyModalProps) => {
           </button>
         </div>
       </div>
-    </div>
+    </ProfileDialog>
   );
 };
 

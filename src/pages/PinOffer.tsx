@@ -5,20 +5,21 @@ import { isPinLockEnabled, isPinOfferSkipped, markPinOfferSkipped } from '../ser
 
 const PinOffer = () => {
   const navigate = useNavigate();
-  const { authStatus } = useAuth();
+  const { authStatus, user } = useAuth();
 
   useEffect(() => {
     if (authStatus === 'unauthenticated') {
       navigate('/auth', { replace: true });
       return;
     }
-    if (isPinLockEnabled() || isPinOfferSkipped()) {
+    if (isPinLockEnabled(user?.id) || isPinOfferSkipped(user?.id)) {
       navigate('/', { replace: true });
     }
-  }, [authStatus, navigate]);
+  }, [authStatus, navigate, user?.id]);
 
   const handleSkip = () => {
-    markPinOfferSkipped();
+    if (!user?.id) return;
+    markPinOfferSkipped(user.id);
     navigate('/', { replace: true });
   };
 

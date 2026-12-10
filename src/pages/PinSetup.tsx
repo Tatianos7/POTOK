@@ -1,16 +1,21 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import OtpCodeInput from '../components/OtpCodeInput';
-import { markPinOfferSkipped, setupPinLock } from '../services/pinLockService';
+import { useAuth } from '../context/AuthContext';
+import { setupPinLock } from '../services/pinLockService';
 
 const PinSetup = () => {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const mounted = useRef(false);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const [pin, setPin] = useState('');
   const [confirmPin, setConfirmPin] = useState('');
   const [error, setError] = useState('');
   const [isSaving, setIsSaving] = useState(false);
 
   const handleSavePin = async () => {
+    if (!user?.id || isSaving) return;
     setError('');
     if (!/^\d{4}$/.test(pin) || !/^\d{4}$/.test(confirmPin)) {
       setError('PIN должен состоять из 4 цифр');
@@ -22,13 +27,12 @@ const PinSetup = () => {
     }
     setIsSaving(true);
     try {
-      await setupPinLock(pin);
-      markPinOfferSkipped();
-      navigate('/', { replace: true });
+      await setupPinLock(user.id, pin, () => mounted.current);
+      if (mounted.current) navigate('/', { replace: true });
     } catch {
-      setError('Не удалось сохранить PIN. Попробуйте снова.');
+      if (mounted.current) setError('Не удалось сохранить PIN. Попробуйте снова.');
     } finally {
-      setIsSaving(false);
+      if (mounted.current) setIsSaving(false);
     }
   };
 
@@ -51,6 +55,7 @@ const PinSetup = () => {
           disabled={isSaving}
           label="PIN"
           placeholder="Введите 4 цифры"
+          secret
           minLength={4}
           maxLength={4}
           autoFocus
@@ -63,6 +68,7 @@ const PinSetup = () => {
           disabled={isSaving}
           label="Подтвердите PIN"
           placeholder="Повторите PIN"
+          secret
           minLength={4}
           maxLength={4}
         />

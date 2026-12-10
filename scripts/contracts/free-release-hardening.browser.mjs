@@ -86,7 +86,7 @@ try {
   `});
   const button = name => page.getByRole('button',{name,exact:typeof name==='string'});
   const otp = () => page.locator('#otpCodeEmail');
-  const pin = () => page.evaluate(() => localStorage.getItem('pin_lock_v1'));
+  const pin = () => page.evaluate(() => localStorage.getItem('pin_lock_v2_0bdf0804-0bdf-4080-a0bf-08040bdf0804'));
   const cooldown = () => page.evaluate(() => sessionStorage.getItem('otp_cooldown_until_v1'));
   await page.goto(origin + '/auth');
   assert.equal(await button('Войти через Google').count(),0);
@@ -115,7 +115,7 @@ try {
   const originalPin=await pin();
   assert.ok(originalPin);
   await page.evaluate(()=>{
-    sessionStorage.removeItem('pin_lock_unlocked_v1');
+    sessionStorage.removeItem('pin_lock_unlocked_v2');
     sessionStorage.setItem('otp_cooldown_until_v1', String(Date.now()-1000));
   });
   await page.goto(origin + '/');

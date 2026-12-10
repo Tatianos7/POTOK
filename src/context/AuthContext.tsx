@@ -10,7 +10,7 @@ import { getSessionCached, invalidateSessionCache, supabase } from '../lib/supab
 import { activityService } from '../services/activityService';
 import { profileService, type UserProfile, type ProfileDetailsPatch, type ProfileSaveState } from '../services/profileService';
 import { bindCoachPreferencesAccount } from '../services/accountCoachPreferences';
-import { clearPinSessionUnlocked } from '../services/pinLockService';
+import { acknowledgeLegacyPinAfterEmail, clearPinSessionUnlocked } from '../services/pinLockService';
 import { getAuthCallbackRedirectUrl } from '../utils/authRedirect';
 import { useTheme } from './ThemeContext';
 import { createAuthRequestGuard } from '../utils/authRequestGuard';
@@ -480,7 +480,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     const token = params.token.trim();
     const isEmail = identifier.includes('@');
 
-    const { error } = await supabase.auth.verifyOtp(
+    const { data, error } = await supabase.auth.verifyOtp(
       isEmail
         ? { email: identifier, token, type: 'email' }
         : { phone: identifier, token, type: 'sms' }
@@ -489,6 +489,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     if (error) {
       throw new Error(error.message || 'Ошибка проверки кода');
     }
+    if (isEmail && data.session?.user.id) acknowledgeLegacyPinAfterEmail(data.session.user.id);
   };
 
   const updateProfile = async (data: ProfileDetailsPatch): Promise<ProfileSaveState> => {

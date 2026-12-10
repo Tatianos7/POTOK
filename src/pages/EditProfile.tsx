@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { X } from 'lucide-react';
+import { PROFILE_MAX_AGE, validateProfileFieldPatch } from '../utils/profileFieldValidation';
 import { currentProfileDate, parseProfileBirthDate } from '../utils/profileBirthDate';
 import type { ProfileDetailsPatch } from '../services/profileService';
 
@@ -20,7 +21,7 @@ const EditProfileScreen = () => {
     lastName: user?.profile.lastName || '',
     middleName: user?.profile.middleName || '',
     birthDate: user?.profile.birthDate || '',
-    age: user?.profile.age?.toString() || '',
+    age: user?.profile.birthDate ? calculateAge(user.profile.birthDate) : user?.profile.age?.toString() ?? '',
     goal: user?.profile.goal || '',
     email: user?.profile.email || '',
     phone: user?.profile.phone || user?.phone || '',
@@ -52,8 +53,7 @@ const EditProfileScreen = () => {
     if (editedFields.current.size) return;
     // Инициализируем форму с данными пользователя
     if (user.profile) {
-      const initialAge = user.profile.age?.toString() || 
-        (user.profile.birthDate ? calculateAge(user.profile.birthDate) : '');
+      const initialAge = user.profile.birthDate ? calculateAge(user.profile.birthDate) : user.profile.age?.toString() ?? '';
       
       setForm({
         firstName: user.profile.firstName || '',
@@ -68,10 +68,10 @@ const EditProfileScreen = () => {
     }
   }, [user, navigate]);
 
-  const calculateAge = (birthDate: string) => {
+  function calculateAge(birthDate: string) {
     const parsed = parseProfileBirthDate(birthDate);
-    return parsed && parsed.age > 0 ? String(parsed.age) : '';
-  };
+    return parsed ? String(parsed.age) : '';
+  }
 
   const handleChange =
     (field: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
@@ -101,8 +101,10 @@ const EditProfileScreen = () => {
         else patch[field] = form[field].trim() || null;
       }
       if (!form.firstName.trim()) throw new Error('Укажите имя.');
-      if (editedFields.current.has('birthDate') && form.birthDate && !parseProfileBirthDate(form.birthDate)) {
-        throw new Error('Введите корректную дату рождения. Она не может быть в будущем.');
+      if ('age' in patch && form.birthDate && patch.birthDate === undefined) {
+        validateProfileFieldPatch({ ...patch, birthDate: form.birthDate });
+      } else {
+        validateProfileFieldPatch(patch);
       }
       const result = await updateProfile(patch);
       if (!mounted.current || formOwner.current !== user.id) return;
@@ -225,7 +227,12 @@ const EditProfileScreen = () => {
                     value={form.age}
                     onChange={handleChange('age')}
                     min={0}
+                    max={PROFILE_MAX_AGE}
+                    step={1}
+                    readOnly={Boolean(form.birthDate)}
+                    aria-describedby={form.birthDate ? 'edit-age-help' : undefined}
                   />
+                  {form.birthDate && <p id="edit-age-help" className="mt-1 text-xs text-gray-600 dark:text-gray-400">Рассчитывается по дате рождения.</p>}
                 </div>
               </div>
 
@@ -261,6 +268,7 @@ const EditProfileScreen = () => {
                 <label htmlFor="edit-phone" className="block text-xs font-medium text-gray-600 mb-1">Телефон</label>
                 <input id="edit-phone"
                   type="tel"
+                  autoComplete="tel"
                   className={fieldClasses}
                   value={form.phone}
                   onChange={handleChange('phone')}

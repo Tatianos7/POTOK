@@ -1,8 +1,10 @@
+import ProfileDialog from '../ui/components/ProfileDialog';
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { X, Camera } from 'lucide-react';
 import PrivacyPolicyModal from '../components/PrivacyPolicyModal';
+import { PROFILE_MAX_AGE } from '../utils/profileFieldValidation';
 import { parseProfileBirthDate } from '../utils/profileBirthDate';
 import type { ProfileDetails } from '../types';
 import { profileService } from '../services/profileService';
@@ -147,8 +149,8 @@ const ProfileScreen = () => {
   }, [loadProfileState]);
 
   useEffect(() => {
-    setPinEnabled(isPinLockEnabled());
-  }, []);
+    setPinEnabled(isPinLockEnabled(user?.id));
+  }, [user?.id]);
 
   const profileIsAvailable = profile !== null;
   useEffect(() => {
@@ -194,13 +196,17 @@ const ProfileScreen = () => {
     navigate('/');
   };
 
-  const displayedBirthDate = profile?.birthDate && parseProfileBirthDate(profile.birthDate)
+  const parsedBirthDate = profile?.birthDate ? parseProfileBirthDate(profile.birthDate) : null;
+  const displayedBirthDate = parsedBirthDate && parsedBirthDate.age <= PROFILE_MAX_AGE && profile?.birthDate
     ? new Date(profile.birthDate).toLocaleDateString('ru-RU', { timeZone: 'UTC' }) : null;
+  const ageCandidate = parsedBirthDate?.age ?? profile?.age;
+  const displayedAge = typeof ageCandidate === 'number' && Number.isInteger(ageCandidate)
+    && ageCandidate >= 0 && ageCandidate <= PROFILE_MAX_AGE ? ageCandidate : undefined;
   const visibleTrustMessage =
     trustMessage && trustMessage !== PROFILE_GENERIC_TRUST_MESSAGE ? trustMessage : null;
 
   const formatAge = (value?: number) => {
-    if (!value) return '';
+    if (value === undefined) return '';
     const lastDigit = value % 10;
     const lastTwoDigits = value % 100;
     if (lastTwoDigits >= 11 && lastTwoDigits <= 14) {
@@ -233,7 +239,8 @@ const ProfileScreen = () => {
   };
 
   const handleDisablePin = () => {
-    clearPinLock();
+    if (!user?.id) return;
+    clearPinLock(user.id);
     setPinEnabled(false);
     setPinNotice('PIN отключён');
     window.setTimeout(() => setPinNotice(null), 3000);
@@ -341,9 +348,9 @@ const ProfileScreen = () => {
                           {displayedBirthDate}
                         </span>
                       )}
-                      {profile?.age && (
+                      {displayedAge !== undefined && (
                         <span className="max-w-full break-words rounded-full bg-gray-100 px-2.5 py-1 dark:bg-gray-800 min-[376px]:px-3">
-                          {formatAge(profile.age)}
+                          {formatAge(displayedAge)}
                         </span>
                       )}
                       {profile?.height && (
@@ -543,9 +550,10 @@ const ProfileScreen = () => {
       />
 
       {isAccountDeletionRequestOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
-          <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl dark:bg-gray-900">
-            <h2 className="text-base font-semibold text-gray-900 dark:text-white">
+        <ProfileDialog titleId="profile-deletion-title" onClose={() => setIsAccountDeletionRequestOpen(false)}
+          className="max-w-sm rounded-2xl bg-white shadow-xl dark:bg-gray-900">
+          <div className="max-h-[90dvh] overflow-y-auto p-6">
+            <h2 id="profile-deletion-title" className="text-base font-semibold text-gray-900 dark:text-white">
               Запрос на удаление аккаунта
             </h2>
             <p className="mt-3 text-sm leading-6 text-gray-600 dark:text-gray-300">
@@ -566,6 +574,7 @@ const ProfileScreen = () => {
             <div className="mt-6 flex gap-3">
               <button
                 type="button"
+                data-dialog-initial-focus
                 onClick={() => setIsAccountDeletionRequestOpen(false)}
                 className="flex-1 rounded-xl border border-gray-300 px-4 py-3 text-sm font-semibold uppercase text-gray-700 dark:border-gray-700 dark:text-gray-200"
               >
@@ -579,7 +588,7 @@ const ProfileScreen = () => {
               </a>
             </div>
           </div>
-        </div>
+        </ProfileDialog>
       )}
     </ScreenContainer>
   );

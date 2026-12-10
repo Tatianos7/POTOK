@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { beginPinEmailRecovery, isPinLockEnabled, isPinSessionUnlocked, markPinOfferSkipped, setupPinLock, verifyPinLock } from '../pinLockService';
+import { acknowledgeLegacyPinAfterEmail, beginPinEmailRecovery, clearPinLock, clearPinSessionUnlocked, getPinRequirement, isPinLockEnabled, isPinSessionUnlocked, setupPinLock, unlockPinSession } from '../pinLockService';
 import { getGoalTypeLabel } from '../progressHubService';
 import { EMAIL_OTP_COOLDOWN_KEY, readEmailOtpCooldownUntil, remainingEmailOtpSeconds } from '../../utils/emailOtpCooldown';
 
@@ -17,19 +17,48 @@ test('PIN recovery is one-time, requires the same confirmed account, and cannot 
   Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, value: entries });
   try {
     assert.equal(beginPinEmailRecovery('a'), null);
-    await setupPinLock('2222');
-    markPinOfferSkipped();
+    const current = () => true;
+    await setupPinLock('a','2222',current);
+    assert.equal(isPinSessionUnlocked('a'), true);
+    assert.equal(isPinSessionUnlocked('b'), false);
+    assert.equal(getPinRequirement('b'), 'none');
     const old = beginPinEmailRecovery('a')!;
     assert.equal(old('b'), false);
-    assert.equal(await verifyPinLock('2222'), true);
-    await setupPinLock('3333');
+    assert.equal(await unlockPinSession('a','2222',current), true);
+    await setupPinLock('a','3333',current);
     assert.equal(old('a'), false);
-    assert.equal(await verifyPinLock('3333'), true);
+    assert.equal(await unlockPinSession('a','3333',current), true);
     const recovery = beginPinEmailRecovery('a')!;
     assert.equal(recovery('a'), true);
-    assert.equal(isPinLockEnabled(), false);
-    assert.equal(isPinSessionUnlocked(), false);
+    assert.equal(isPinLockEnabled('a'), false);
+    assert.equal(isPinSessionUnlocked('a'), false);
     assert.equal(recovery('a'), false);
+    await setupPinLock('a','1234', current);
+    await setupPinLock('b','4321', current);
+    clearPinSessionUnlocked();
+    assert.equal(await unlockPinSession('b','1234',current),false);
+    assert.equal(await unlockPinSession('a','1234',() => false),false);
+    clearPinLock('b');
+    assert.equal(getPinRequirement('a'),'pin');
+    assert.equal(getPinRequirement('b'),'none');
+
+    const legacy = values.get('pin_lock_v2_a')!;
+    values.set('pin_lock_v1', legacy);
+    values.delete('pin_lock_v2_a');
+    assert.equal(getPinRequirement('a'),'email');
+    assert.equal(getPinRequirement('b'),'email');
+    assert.equal(await unlockPinSession('a','1234',current),false);
+    const migration = beginPinEmailRecovery('a')!;
+    assert.equal(migration('b'),false);
+    assert.equal(migration('a'),true);
+    assert.equal(getPinRequirement('a'),'none');
+    assert.equal(getPinRequirement('b'),'email');
+    assert.equal(values.get('pin_lock_v1'),legacy);
+    acknowledgeLegacyPinAfterEmail('b');
+    assert.equal(getPinRequirement('b'),'none');
+    values.set('pin_lock_v1', JSON.stringify({ ...JSON.parse(legacy), salt: 'new-legacy-record' }));
+    assert.equal(getPinRequirement('a'),'email');
+    assert.equal(getPinRequirement('b'),'email');
   } finally {
     if (oldLocal) Object.defineProperty(globalThis, 'localStorage', oldLocal);
     else Reflect.deleteProperty(globalThis, 'localStorage');
