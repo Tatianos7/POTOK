@@ -140,11 +140,11 @@ function toFiniteNumber(value: unknown): number | null {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
-function getGoalTypeLabel(goalType: string | undefined): string | null {
-  if (goalType === 'weight-loss') return 'Похудение';
-  if (goalType === 'maintain') return 'Поддержка формы';
-  if (goalType === 'gain') return 'Набор массы';
-  return null;
+export function getGoalTypeLabel(goalType: string | undefined): string | null {
+  const value = goalType?.trim().toLowerCase();
+  if (!value || !/^(?:weight-loss|maintain|gain|похуд.*|поддерж.*|набор.*)$/.test(value)) return null;
+  const mode = normalizeGoalMode(value);
+  return mode === 'weight-loss' ? 'Похудение' : mode === 'gain' ? 'Набор массы' : 'Поддержка формы';
 }
 
 function formatTimesPerWeek(value: number): string {

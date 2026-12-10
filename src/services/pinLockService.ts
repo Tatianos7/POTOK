@@ -85,6 +85,22 @@ export const clearPinLock = (): void => {
   clearPinSessionUnlocked();
 };
 
+/** Capture the current local lock. Call completion only with a fresh server-verified email OTP receipt. */
+export const beginPinEmailRecovery = (ownerId: string): ((verifiedUserId: string) => boolean) | null => {
+  const expected = readStoredPin();
+  if (!ownerId || !expected) return null;
+  let completed = false;
+  return (verifiedUserId) => {
+    const current = readStoredPin();
+    if (completed || verifiedUserId !== ownerId || !current ||
+        current.hash !== expected.hash || current.salt !== expected.salt) return false;
+    clearPinLock();
+    clearPinOfferSkipped();
+    completed = true;
+    return true;
+  };
+};
+
 export const isPinOfferSkipped = (): boolean =>
   localStorage.getItem(PIN_OFFER_SKIPPED_KEY) === 'true';
 

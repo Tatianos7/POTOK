@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
+import { useEmailOtpCooldown } from '../hooks/useEmailOtpCooldown';
+import { EMAIL_OTP_DEFAULT_SECONDS, EMAIL_OTP_RATE_LIMIT_SECONDS } from '../utils/emailOtpCooldown';
 
 const Register = () => {
   const [form, setForm] = useState({
@@ -16,6 +18,7 @@ const Register = () => {
   const [isLoading, setIsLoading] = useState(false);
   const { register, verifyOtp, isAuthenticated } = useAuth();
   const navigate = useNavigate();
+  const { seconds, start: startCooldown } = useEmailOtpCooldown();
   const { setThemeExplicit } = useTheme();
 
   // Принудительно устанавливаем светлую тему для неавторизованных пользователей
@@ -30,7 +33,8 @@ const Register = () => {
   }, [isAuthenticated, navigate]);
 
   const handleChange = (field: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    setForm((prev) => ({ ...prev, [field]: e.target.value }));
+    const value = e.target.value;
+    setForm((prev) => ({ ...prev, [field]: value, ...(field === 'contact' ? { otpCode: '' } : {}) }));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -39,14 +43,16 @@ const Register = () => {
     setStatus('');
     setIsLoading(true);
 
-    if (!form.contact.trim()) {
-      setError('Укажите email или номер телефона');
+    const contactValue = form.contact.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactValue)) {
+      setError('Введите корректный email.');
       setIsLoading(false);
       return;
     }
-
-    const contactValue = form.contact.trim();
-    const isEmail = contactValue.includes('@');
+    if (!form.otpCode && seconds > 0) {
+      setIsLoading(false);
+      return;
+    }
 
     try {
       if (!form.otpCode) {
@@ -56,16 +62,15 @@ const Register = () => {
           middleName: form.middleName || undefined,
           contact: contactValue,
         });
-        if (isEmail) {
-          setStatus('Мы отправили код на email. Введите код из письма.');
-        } else {
-          setStatus('Код подтверждения отправлен по SMS.');
-        }
+        startCooldown(EMAIL_OTP_DEFAULT_SECONDS);
+        setStatus('Мы отправили код на email. Введите код из письма.');
       } else {
         await verifyOtp({ identifier: contactValue, token: form.otpCode });
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Ошибка регистрации');
+      const message = err instanceof Error ? err.message : 'Ошибка регистрации';
+      if (!form.otpCode && /too many|rate limit/i.test(message)) startCooldown(EMAIL_OTP_RATE_LIMIT_SECONDS);
+      setError(message);
     } finally {
       setIsLoading(false);
     }
@@ -138,23 +143,24 @@ const Register = () => {
 
           <div>
               <label htmlFor="contact" className="block text-sm font-medium text-gray-700 mb-1">
-                Email или телефон <span className="text-red-500">*</span>
+                Email <span className="text-red-500">*</span>
             </label>
             <input
                 id="contact"
-                type="text"
+                type="email"
+                autoComplete="email"
                 value={form.contact}
                 onChange={handleChange('contact')}
               required
                 className="input-field text-gray-900"
-                placeholder="your@email.com или +7 999 000 00 00"
+                placeholder="your@email.com"
             />
           </div>
 
           {form.contact.trim().length > 0 && (
             <div>
               <label htmlFor="otpCode" className="block text-sm font-medium text-gray-700 mb-1">
-                {form.contact.includes('@') ? 'Код из письма' : 'Код из SMS'}
+                Код из письма
               </label>
               <input
                 id="otpCode"
@@ -170,10 +176,10 @@ const Register = () => {
 
           <button
             type="submit"
-            disabled={isLoading}
+            disabled={isLoading || (!form.otpCode && seconds > 0)}
             className="btn-primary w-full min-[768px]:button-limited"
           >
-            {isLoading ? 'Отправка...' : form.otpCode ? 'Подтвердить' : 'Получить код'}
+            {isLoading ? 'Отправка...' : form.otpCode ? 'Подтвердить' : seconds > 0 ? `Повтор через ${seconds} с` : 'Получить код'}
           </button>
 
           <div className="text-center text-sm text-gray-600">

@@ -85,18 +85,16 @@ test('email auth uses OTP code UI while keeping redirect fallback configured', (
   assert.match(loginSource, /Получить код повторно через/);
   assert.doesNotMatch(loginSource, /откройте ссылку для входа/);
   assert.match(registerSource, /Мы отправили код на email\. Введите код из письма\./);
-  assert.match(registerSource, /\? 'Код из письма' : 'Код из SMS'/);
+  assert.match(registerSource, /Код из письма/);
+  assert.doesNotMatch(registerSource, /Код из SMS/);
   assert.match(registerSource, /Получить код/);
 });
 
-test('email OTP resend rate limit keeps code entry available', () => {
-  assert.match(loginSource, /EMAIL_OTP_AWAITING_KEY/);
+test('email OTP resend rate limit keeps code entry available without offering disabled methods', () => {
   assert.match(loginSource, /persistEmailOtpAwaiting\(normalizedEmail\);/);
-  assert.match(loginSource, /isEmailOtpAwaiting\(normalizedEmail\) \|\| emailResendIn > 0/);
-  assert.match(loginSource, /setEmailIsCodeStep\(true\);/);
-  assert.match(loginSource, /Если код уже пришёл, введите его ниже\. Повторно запросить код можно через/);
-  assert.match(loginSource, /Подождите немного и запросите код повторно\./);
-  assert.match(loginSource, /disabled=\{emailIsVerifying \|\| !isEmailCodeValid\}/);
-  assert.match(loginSource, /disabled=\{emailResendIn > 0 \|\| emailIsSending\}/);
+  assert.match(loginSource, /codeSentTo === normalizedEmail \|\| isEmailOtpAwaiting\(normalizedEmail\)/);
+  assert.match(loginSource, /Если код уже пришёл, введите его ниже/);
+  assert.match(loginSource, /emailResendIn > 0 \|\| emailIsSending/);
   assert.match(loginSource, /Код неверный или истёк\. Запросите новый код\./);
+  assert.doesNotMatch(loginSource, /signInWithOAuth|otpCodePhone/);
 });

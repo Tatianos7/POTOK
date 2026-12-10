@@ -32,7 +32,14 @@ const Profile = () => {
   const activeProfileRequestIdRef = useRef(0);
   const profileTimeoutRef = useRef<number | null>(null);
   const profileDataRef = useRef<any>(null);
-  const [avatar, setAvatar] = useState<string | null>(null);
+  const [avatarState, setAvatarState] = useState<{ owner: string; url: string | null } | null>(null);
+  const [avatarStatus, setAvatarStatus] = useState<{ owner: string; status: 'saving' | 'error' } | null>(null);
+  const avatarLoadGeneration = useRef(0);
+  const avatarWrite = useRef<string | null>(null);
+  const avatarOwner = useRef(user?.id);
+  avatarOwner.current = user?.id;
+  const avatar = avatarState?.owner === user?.id ? avatarState?.url : null;
+  const visibleAvatarStatus = avatarStatus?.owner === user?.id ? avatarStatus?.status : null;
   const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false);
   const [isPrivacyPolicyOpen, setIsPrivacyPolicyOpen] = useState(false);
   const [isAccountDeletionRequestOpen, setIsAccountDeletionRequestOpen] = useState(false);
@@ -141,21 +148,15 @@ const Profile = () => {
     profileDataRef.current = profileData;
   }, [profileData]);
 
-  // Загружаем аватар из Supabase при монтировании
   useEffect(() => {
-    if (authStatus === 'authenticated' && user?.id) {
-      profileService.getAvatar(user.id).then((avatarUrl) => {
-        if (avatarUrl) {
-          setAvatar(avatarUrl);
-        } else {
-          // Fallback to localStorage
-          const localAvatar = localStorage.getItem(`avatar_${user.id}`);
-          if (localAvatar) {
-            setAvatar(localAvatar);
-          }
-        }
-      });
+    const owner = user?.id;
+    const generation = ++avatarLoadGeneration.current;
+    if (authStatus === 'authenticated' && owner) {
+      void profileService.getAvatar(owner).then((url) => {
+        if (avatarOwner.current === owner && avatarLoadGeneration.current === generation) setAvatarState({ owner, url });
+      }).catch(() => undefined);
     }
+    return () => { avatarLoadGeneration.current += 1; };
   }, [authStatus, user?.id]);
 
   useEffect(() => {
@@ -190,22 +191,37 @@ const Profile = () => {
   }, [authStatus, user?.id]);
 
   const handleAvatarClick = () => {
-    fileInputRef.current?.click();
+    if (visibleAvatarStatus !== 'saving') fileInputRef.current?.click();
   };
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file && user?.id) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        const result = reader.result as string;
-        setAvatar(result);
-        // Сохраняем в localStorage для быстрого доступа
-        localStorage.setItem(`avatar_${user.id}`, result);
-        // Синхронизируем с Supabase
-        void profileService.saveAvatar(user.id, result);
-      };
-      reader.readAsDataURL(file);
+    e.target.value = '';
+    const owner = user?.id;
+    if (!file || !owner || avatarWrite.current) return;
+    if (!file.type.startsWith('image/')) {
+      setAvatarStatus({ owner, status: 'error' });
+      return;
+    }
+    avatarWrite.current = owner;
+    setAvatarStatus({ owner, status: 'saving' });
+    try {
+      const url = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('Invalid image'));
+        reader.onerror = reader.onabort = reject;
+        reader.readAsDataURL(file);
+      });
+      if (avatarOwner.current !== owner) return;
+      await profileService.saveAvatar(owner, url);
+      if (avatarOwner.current !== owner) return;
+      avatarLoadGeneration.current += 1;
+      setAvatarState({ owner, url });
+      setAvatarStatus(null);
+    } catch {
+      if (avatarOwner.current === owner) setAvatarStatus({ owner, status: 'error' });
+    } finally {
+      if (avatarWrite.current === owner) avatarWrite.current = null;
     }
   };
 
@@ -338,12 +354,15 @@ const Profile = () => {
                       onClick={handleAvatarClick}
                       className="absolute -bottom-1 -right-1 w-6 h-6 bg-gray-900 dark:bg-white rounded-full flex items-center justify-center hover:opacity-90"
                       aria-label="Загрузить фото"
+                      disabled={visibleAvatarStatus === 'saving'}
                     >
                       <Camera className="w-3 h-3 text-white dark:text-gray-900" />
                     </button>
                   </div>
 
                   <div className="min-w-0 flex-1">
+                    {visibleAvatarStatus === 'saving' && <p role="status" className="mb-2 text-sm">Сохраняем аватар…</p>}
+                    {visibleAvatarStatus === 'error' && <p role="alert" className="mb-2 text-sm text-red-700">Не удалось сохранить аватар. Выберите фото и попробуйте снова.</p>}
                     <h2 className="mb-2 break-words text-base font-semibold leading-tight text-gray-900 dark:text-white min-[376px]:text-lg">
                       {profile?.lastName && `${profile.lastName} `}
                       {profile?.firstName || user?.name || 'Пользователь'}
