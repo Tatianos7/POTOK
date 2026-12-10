@@ -30,6 +30,20 @@ export function getWorkoutExerciseProgressGroupKey(entry: Pick<WorkoutEntry, 'ca
   return entry.canonical_exercise_id ?? entry.exercise_id;
 }
 
+// A legacy URL can refer to an exercise whose duplicate only appears in another month.
+export async function resolveWorkoutExerciseProgressGroupKey(
+  exerciseId: string,
+  entries: Pick<WorkoutEntry, 'canonical_exercise_id' | 'exercise_id'>[],
+  lookupStandardId: (id: string) => Promise<string | null>,
+): Promise<string> {
+  const historicalEntry = entries.find((entry) => entry.exercise_id === exerciseId);
+  if (historicalEntry) return getWorkoutExerciseProgressGroupKey(historicalEntry);
+  if (!entries.length || entries.some((entry) => getWorkoutExerciseProgressGroupKey(entry) === exerciseId)) {
+    return exerciseId;
+  }
+  return (await lookupStandardId(exerciseId)) ?? exerciseId;
+}
+
 export function buildWorkoutExerciseProgressMetricRows(
   entries: WorkoutEntry[],
   exerciseGroupKey: string,

@@ -15,6 +15,7 @@ import { getDefaultWorkoutHistoryRange } from '../utils/workoutHistoryRange';
 import {
   buildWorkoutExerciseProgressMetricRows,
   getWorkoutExerciseProgressGroupKey,
+  resolveWorkoutExerciseProgressGroupKey,
   groupWorkoutExerciseProgressMediaByDate,
   type WorkoutExerciseProgressMediaGroup,
   type WorkoutExerciseProgressMetricRow,
@@ -77,8 +78,10 @@ const ProgressWorkoutExercise: FC = () => {
       .then(async (entries) => {
         if (cancelled) return;
 
-        const legacyEntry = entries.find((entry) => entry.exercise_id === exerciseGroupKey);
-        const resolvedGroupKey = legacyEntry ? getWorkoutExerciseProgressGroupKey(legacyEntry) : exerciseGroupKey;
+        const resolvedGroupKey = await resolveWorkoutExerciseProgressGroupKey(
+          exerciseGroupKey, entries, (id) => workoutService.getStandardWorkoutProgressGroupId(id),
+        );
+        if (cancelled) return;
         const matchingEntries = entries.filter((entry) => getWorkoutExerciseProgressGroupKey(entry) === resolvedGroupKey);
         const nextMetricRows = buildWorkoutExerciseProgressMetricRows(matchingEntries, resolvedGroupKey);
         const fallbackDatesByWorkoutEntryId = new Map(

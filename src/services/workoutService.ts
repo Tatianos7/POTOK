@@ -1171,6 +1171,25 @@ class WorkoutService {
     return buildWorkoutProgressObservations(rows, dayDateMap);
   }
 
+  async getStandardWorkoutProgressGroupId(exerciseId: string): Promise<string | null> {
+    if (!supabase || !toUuidSnapshot(exerciseId)) return null;
+
+    // Read the original standard row by exact ID, including old duplicate rows.
+    // The catalog's canonical-only view hides those IDs; names and media IDs are not identity.
+    const { data, error } = await supabase.from('exercises')
+      .select('canonical_exercise_id')
+      .eq('id', exerciseId)
+      .eq('is_custom', false)
+      .is('created_by_user_id', null)
+      .maybeSingle();
+    if (error) {
+      // Older compatible schemas have no catalog identity and use the exact URL ID.
+      if ((error.code === '42703' || error.code === 'PGRST204') && /canonical_exercise_id/i.test(error.message)) return null;
+      throw error;
+    }
+    return toUuidSnapshot(data?.canonical_exercise_id);
+  }
+
   async getWorkoutProgressEntryDetails(
     userId: string,
     fromDate: string,
