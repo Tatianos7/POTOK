@@ -29,6 +29,7 @@ export interface UserExerciseMediaGateway {
   listMediaRowsForWorkoutEntries(userId: string, workoutEntryIds: string[]): Promise<UserExerciseMedia[]>;
   uploadFile(path: string, file: File): Promise<void>;
   insertMediaRows(rows: Array<{
+    id: string;
     user_id: string;
     exercise_id: string;
     workout_entry_id?: string | null;
@@ -114,24 +115,62 @@ export function buildUserExerciseMediaStoragePath(userId: string, exerciseId: st
   return `${userId}/${exerciseId}/${crypto.randomUUID()}${safeExtension}`;
 }
 
+const mediaExtensionByMime: Record<string, string> = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+  'video/mp4': 'mp4',
+  'video/quicktime': 'mov',
+};
+
+async function buildMediaSaveItem(userId: string, exerciseId: string, workoutEntryId: string, file: File) {
+  // The same bytes saved to the same entry reuse both identifiers even after a
+  // reload. Different owners, entries and exercises never share an identity.
+  const contentHash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', await file.arrayBuffer())));
+  const scoped = new TextEncoder().encode(JSON.stringify([userId, exerciseId, workoutEntryId, file.type, contentHash]));
+  const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', scoped));
+  bytes[6] = (bytes[6] & 15) | 128; // UUIDv8 (application-defined SHA-256 identity)
+  bytes[8] = (bytes[8] & 63) | 128;
+  const hex = Array.from(bytes.slice(0, 16), (byte) => byte.toString(16).padStart(2, '0')).join('');
+  const id = [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-');
+  return {
+    id,
+    file,
+    path: `${userId}/${exerciseId}/${id}.${mediaExtensionByMime[file.type]}`,
+    fileType: getUserExerciseMediaFileKind(file),
+  };
+}
+
+export function isExistingStorageObject(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const record = error as SupabaseDiagnosticError & { error?: unknown };
+  const duplicateCodes = ['duplicate', 'already_exists', 'resourcealreadyexists', 'keyalreadyexists'];
+  const values = [record.error, record.code, record.statusCode, record.message].map((value) =>
+    String(value ?? '').toLowerCase());
+  const statuses = [record.statusCode, record.status].map(String);
+  return values.some((value) => duplicateCodes.includes(value))
+    || (statuses.some((status) => status === '409' || status === '400')
+      && /^(?:the )?(?:asset|object|resource|key) already exists\.?$/i.test(String(record.message ?? '')));
+}
+
 export async function mapPersistedWorkoutExerciseMediaItems(
   rows: UserExerciseMedia[],
   createSignedUrl: (path: string) => Promise<string>,
 ): Promise<PersistedWorkoutExerciseMediaItem[]> {
-  const signed = await Promise.all(
-    rows.map(async (row) => ({
-      row,
-      signedUrl: await createSignedUrl(row.file_path),
-    })),
-  );
-
-  return signed
-    .map(({ row, signedUrl }) => ({
-      ...row,
-      kind: row.file_type,
-      previewUrl: signedUrl,
-    }))
-    .filter((item) => item.previewUrl !== '');
+  const signed = await Promise.all(rows.map(async (row) => {
+    try {
+      const previewUrl = await withTimeout(
+        createSignedUrl(row.file_path),
+        USER_EXERCISE_MEDIA_REQUEST_TIMEOUT_MS,
+        'user media signed url timeout',
+      );
+      return previewUrl ? { ...row, kind: row.file_type, previewUrl } : null;
+    } catch {
+      // A broken object is not proof that the rest of the album is empty.
+      return null;
+    }
+  }));
+  return signed.filter((item): item is PersistedWorkoutExerciseMediaItem => item !== null);
 }
 
 export function toUserExerciseMediaErrorMessage(mode: 'save' | 'load'): string {
@@ -211,14 +250,6 @@ function sortPersistedItems(items: PersistedWorkoutExerciseMediaItem[]): Persist
   });
 }
 
-function mergePersistedItems(
-  existing: PersistedWorkoutExerciseMediaItem[],
-  added: PersistedWorkoutExerciseMediaItem[],
-): PersistedWorkoutExerciseMediaItem[] {
-  const byPath = new Map<string, PersistedWorkoutExerciseMediaItem>();
-  [...existing, ...added].forEach((item) => byPath.set(item.file_path, item));
-  return sortPersistedItems(Array.from(byPath.values()));
-}
 
 class SupabaseUserExerciseMediaGateway implements UserExerciseMediaGateway {
   async getSessionUserId(): Promise<string> {
@@ -369,6 +400,9 @@ class SupabaseUserExerciseMediaGateway implements UserExerciseMediaGateway {
       .upload(path, file, uploadOptions);
 
     if (error) {
+      // Uploads are non-overwriting. A duplicate on this content-addressed path
+      // is a committed upload whose previous reply may have been lost.
+      if (isExistingStorageObject(error)) return;
       const diagnostics = getUserExerciseMediaErrorDiagnostics(error);
       console.error('[userExerciseMediaService] storage upload error', {
         bucket: USER_EXERCISE_MEDIA_BUCKET,
@@ -405,6 +439,7 @@ class SupabaseUserExerciseMediaGateway implements UserExerciseMediaGateway {
   }
 
   async insertMediaRows(rows: Array<{
+    id: string;
     user_id: string;
     exercise_id: string;
     workout_entry_id?: string | null;
@@ -418,7 +453,7 @@ class SupabaseUserExerciseMediaGateway implements UserExerciseMediaGateway {
 
     const { data, error } = await supabase
       .from('user_exercise_media')
-      .insert(rows)
+      .upsert(rows, { onConflict: 'id', ignoreDuplicates: true })
       .select('id, user_id, exercise_id, workout_entry_id, workout_date, file_path, file_type, created_at');
     if (error) {
       console.error('[userExerciseMediaService] media row insert error', {
@@ -531,95 +566,83 @@ export class UserExerciseMediaService {
     this.videoUploadTimeoutMs = options.videoUploadTimeoutMs ?? USER_EXERCISE_MEDIA_VIDEO_UPLOAD_TIMEOUT_MS;
   }
 
-  getCachedWorkoutExerciseMedia(workoutEntryId: string): PersistedWorkoutExerciseMediaItem[] {
-    return this.getCachedItems(workoutEntryId);
+  private mediaCacheKey(userId: string, workoutEntryId: string): string {
+    return JSON.stringify([userId, workoutEntryId]);
   }
 
-  private getCachedItems(workoutEntryId: string): PersistedWorkoutExerciseMediaItem[] {
-    return this.persistedCache.get(workoutEntryId) ?? [];
+  private getCachedItems(userId: string, workoutEntryId: string): PersistedWorkoutExerciseMediaItem[] {
+    return this.persistedCache.get(this.mediaCacheKey(userId, workoutEntryId)) ?? [];
   }
 
-  private setCachedItems(workoutEntryId: string, items: PersistedWorkoutExerciseMediaItem[]): PersistedWorkoutExerciseMediaItem[] {
-    const merged = mergePersistedItems(this.getCachedItems(workoutEntryId), items);
-    this.persistedCache.set(workoutEntryId, merged);
-    return merged;
+  private setCachedItems(
+    userId: string,
+    workoutEntryId: string,
+    items: PersistedWorkoutExerciseMediaItem[],
+  ): PersistedWorkoutExerciseMediaItem[] {
+    const sorted = sortPersistedItems(items);
+    this.persistedCache.set(this.mediaCacheKey(userId, workoutEntryId), sorted);
+    return sorted;
+  }
+
+  private getSessionUserId(): Promise<string> {
+    return withTimeout(this.gateway.getSessionUserId(), USER_EXERCISE_MEDIA_REQUEST_TIMEOUT_MS, 'user media session timeout');
+  }
+
+  private readEntryRows(userId: string, workoutEntryId: string): Promise<UserExerciseMedia[]> {
+    return withTimeout(this.gateway.listMediaRows(userId, workoutEntryId), USER_EXERCISE_MEDIA_REQUEST_TIMEOUT_MS, 'user media list timeout');
+  }
+
+  private getPreviews(rows: UserExerciseMedia[]): Promise<PersistedWorkoutExerciseMediaItem[]> {
+    return mapPersistedWorkoutExerciseMediaItems(
+      rows,
+      (path) => this.gateway.createSignedUrl(path, USER_EXERCISE_MEDIA_SIGNED_URL_TTL_SECONDS),
+    );
   }
 
   async listWorkoutExerciseMedia(workoutEntryId: string): Promise<PersistedWorkoutExerciseMediaItem[]> {
+    let userId: string | null = null;
     try {
-      const userId = await withTimeout(
-        this.gateway.getSessionUserId(),
-        USER_EXERCISE_MEDIA_REQUEST_TIMEOUT_MS,
-        'user media session timeout',
-      );
-      const rows = await withTimeout(
-        this.gateway.listMediaRows(userId, workoutEntryId),
-        USER_EXERCISE_MEDIA_REQUEST_TIMEOUT_MS,
-        'user media list timeout',
-      );
-      const mapped = await withTimeout(
-        mapPersistedWorkoutExerciseMediaItems(
-          rows,
-          (path) => this.gateway.createSignedUrl(path, USER_EXERCISE_MEDIA_SIGNED_URL_TTL_SECONDS),
-        ),
-        USER_EXERCISE_MEDIA_REQUEST_TIMEOUT_MS,
-        'user media signed urls timeout',
-      );
-      if (mapped.length === 0) {
-        return this.getCachedItems(workoutEntryId);
-      }
-      return this.setCachedItems(workoutEntryId, sortPersistedItems(mapped));
+      userId = await this.getSessionUserId();
+      const rows = await this.readEntryRows(userId, workoutEntryId);
+      const mapped = await this.getPreviews(rows);
+      if (rows.length > 0 && mapped.length === 0) throw new Error('no media previews available');
+      return this.setCachedItems(userId, workoutEntryId, mapped);
     } catch {
-      const cached = this.getCachedItems(workoutEntryId);
-      if (cached.length > 0) {
-        return cached;
-      }
+      const cached = userId ? this.getCachedItems(userId, workoutEntryId) : [];
+      if (cached.length > 0) return cached;
       throw new Error(toUserExerciseMediaErrorMessage('load'));
     }
   }
 
   async listWorkoutExerciseMediaForEntries(workoutEntryIds: string[]): Promise<PersistedWorkoutExerciseMediaItem[]> {
-    if (workoutEntryIds.length === 0) {
-      return [];
-    }
+    if (workoutEntryIds.length === 0) return [];
 
+    let userId: string | null = null;
     try {
-      const userId = await withTimeout(
-        this.gateway.getSessionUserId(),
-        USER_EXERCISE_MEDIA_REQUEST_TIMEOUT_MS,
-        'user media session timeout',
-      );
+      userId = await this.getSessionUserId();
       const rows = await withTimeout(
         this.gateway.listMediaRowsForWorkoutEntries(userId, workoutEntryIds),
         USER_EXERCISE_MEDIA_REQUEST_TIMEOUT_MS,
         'user media multi list timeout',
       );
-      const mapped = await withTimeout(
-        mapPersistedWorkoutExerciseMediaItems(
-          rows,
-          (path) => this.gateway.createSignedUrl(path, USER_EXERCISE_MEDIA_SIGNED_URL_TTL_SECONDS),
-        ),
-        USER_EXERCISE_MEDIA_REQUEST_TIMEOUT_MS,
-        'user media signed urls timeout',
-      );
-
-      const sorted = sortPersistedItems(mapped);
-      sorted.forEach((item) => {
-        const cacheKey = item.workout_entry_id;
-        if (!cacheKey) return;
-        this.setCachedItems(cacheKey, [item]);
-      });
-      return sorted;
-    } catch {
-      const cached = workoutEntryIds.flatMap((entryId) => this.getCachedItems(entryId));
-      if (cached.length > 0) {
-        return sortPersistedItems(cached);
+      const mapped = await this.getPreviews(rows);
+      if (rows.length > 0 && mapped.length === 0) throw new Error('no media previews available');
+      const byEntry = new Map<string, PersistedWorkoutExerciseMediaItem[]>();
+      for (const item of mapped) {
+        if (!item.workout_entry_id) continue;
+        const items = byEntry.get(item.workout_entry_id) ?? [];
+        items.push(item);
+        byEntry.set(item.workout_entry_id, items);
       }
+      for (const entryId of workoutEntryIds) this.setCachedItems(userId, entryId, byEntry.get(entryId) ?? []);
+      return sortPersistedItems(mapped);
+    } catch {
+      const owner = userId;
+      const cached = owner ? workoutEntryIds.flatMap((entryId) => this.getCachedItems(owner, entryId)) : [];
+      if (cached.length > 0) return sortPersistedItems(cached);
       throw new Error(toUserExerciseMediaErrorMessage('load'));
     }
   }
-
-
 
   async deleteWorkoutExerciseMedia(
     item: Pick<UserExerciseMedia, 'id' | 'user_id' | 'exercise_id' | 'workout_entry_id' | 'workout_date' | 'file_path' | 'file_type' | 'created_at'>,
@@ -652,180 +675,69 @@ export class UserExerciseMediaService {
       }
 
       const cacheKey = item.workout_entry_id ?? item.exercise_id;
-      const next = this.getCachedItems(cacheKey).filter((current) => current.id !== item.id);
-      this.persistedCache.set(cacheKey, next);
-      return next;
+      const next = this.getCachedItems(item.user_id, cacheKey).filter((current) => current.id !== item.id);
+      return this.setCachedItems(item.user_id, cacheKey, next);
     } catch {
       throw new Error('Не удалось удалить файл');
     }
   }
 
   async saveWorkoutExerciseMediaDrafts(input: SaveWorkoutExerciseMediaDraftsInput): Promise<PersistedWorkoutExerciseMediaItem[]> {
-    if (!input.workoutEntryId) {
-      throw new Error(toUserExerciseMediaErrorMessage('save'));
-    }
-
-    if (input.files.length === 0) {
-      return this.listWorkoutExerciseMedia(input.workoutEntryId);
-    }
-
-    let userId = '';
-    let existing: UserExerciseMedia[] = [];
+    const workoutEntryId = input.workoutEntryId;
+    if (!workoutEntryId) throw new Error(toUserExerciseMediaErrorMessage('save'));
+    if (input.files.length === 0) return this.listWorkoutExerciseMedia(workoutEntryId);
 
     try {
-      userId = await withTimeout(
-        this.gateway.getSessionUserId(),
-        USER_EXERCISE_MEDIA_REQUEST_TIMEOUT_MS,
-        'user media session timeout',
-      );
-      existing = await withTimeout(
-        this.gateway.listMediaRows(userId, input.workoutEntryId),
-        USER_EXERCISE_MEDIA_REQUEST_TIMEOUT_MS,
-        'user media list timeout',
-      );
-
-      if (existing.length + input.files.length > 9) {
-        throw new Error('Можно сохранить не более 9 фото/видео для одного упражнения');
+      input.files.forEach(validateMediaFile);
+      const userId = await this.getSessionUserId();
+      const existing = await this.readEntryRows(userId, workoutEntryId);
+      const plan = new Map<string, Awaited<ReturnType<typeof buildMediaSaveItem>>>();
+      // Hash one file at a time; the existing size cap also bounds memory use.
+      for (const file of input.files) {
+        const item = await buildMediaSaveItem(userId, input.exerciseId, workoutEntryId, file);
+        plan.set(item.id, item);
       }
 
-      const uploadPlan = input.files.map((file) => ({
-        file,
-        path: buildUserExerciseMediaStoragePath(userId, input.exerciseId, file),
-        file_type: getUserExerciseMediaFileKind(file),
-      }));
+      const alreadySaved = new Map(existing.map((row) => [row.id, row.file_path]));
+      const pending = [...plan.values()].filter((item) => alreadySaved.get(item.id) !== item.path);
+      if (existing.length + pending.length > 9) {
+        throw new Error('Можно сохранить не более 9 фото/видео для одного упражнения');
+      }
+      if (pending.length === 0) return this.setCachedItems(userId, workoutEntryId, await this.getPreviews(existing));
 
-      uploadPlan.forEach((item) => validateMediaFile(item.file));
+      for (const item of pending) {
+        const timeout = item.fileType === 'video' ? this.videoUploadTimeoutMs : this.imageUploadTimeoutMs;
+        await withTimeout(this.gateway.uploadFile(item.path, item.file), timeout, 'user media upload timeout');
+      }
 
-      const uploadedPaths: string[] = [];
-      let insertedRowsForCleanup: UserExerciseMedia[] = [];
       try {
-        for (const item of uploadPlan) {
-          const timeoutMs = item.file.type.startsWith('video/')
-            ? this.videoUploadTimeoutMs
-            : this.imageUploadTimeoutMs;
-          try {
-            await withTimeout(
-              this.gateway.uploadFile(item.path, item.file),
-              timeoutMs,
-              'user media upload timeout',
-            );
-          } catch (error) {
-            const diagnostics = getUserExerciseMediaErrorDiagnostics(error);
-            console.error('[userExerciseMediaService] upload failed', {
-              bucket: USER_EXERCISE_MEDIA_BUCKET,
-              exerciseId: input.exerciseId,
-              userId,
-              pathUserId: item.path.split('/')[0] ?? null,
-              path: item.path,
-              fileType: item.file.type,
-              fileKind: item.file_type,
-              fileSize: item.file.size,
-              timeoutMs,
-              code: diagnostics.code,
-              message: diagnostics.message,
-              details: diagnostics.details,
-              hint: diagnostics.hint,
-              status: diagnostics.status,
-              name: diagnostics.name,
-              cause: diagnostics.cause,
-              error: diagnostics,
-            });
-            throw error;
-          }
-          uploadedPaths.push(item.path);
-        }
-
-        const insertedRows = await withTimeout(
-          this.gateway.insertMediaRows(
-            uploadPlan.map((item) => ({
-              user_id: userId,
-              exercise_id: input.exerciseId,
-              workout_entry_id: input.workoutEntryId ?? null,
-              workout_date: input.workoutDate ?? null,
-              file_path: item.path,
-              file_type: item.file_type,
-            })),
-          ),
+        await withTimeout(
+          this.gateway.insertMediaRows(pending.map((item) => ({
+            id: item.id,
+            user_id: userId,
+            exercise_id: input.exerciseId,
+            workout_entry_id: workoutEntryId,
+            workout_date: input.workoutDate ?? null,
+            file_path: item.path,
+            file_type: item.fileType,
+          }))),
           USER_EXERCISE_MEDIA_REQUEST_TIMEOUT_MS,
           'user media insert timeout',
         );
-        insertedRowsForCleanup = insertedRows;
-
-        const insertedPathSet = new Set(insertedRows.map((row) => row.file_path));
-        const missingInsertedPaths = uploadedPaths.filter((path) => !insertedPathSet.has(path));
-        if (missingInsertedPaths.length > 0) {
-          console.error('[userExerciseMediaService] media row insert did not return uploaded paths', {
-            workoutEntryId: input.workoutEntryId,
-            uploadedPaths,
-            insertedPaths: insertedRows.map((row) => row.file_path),
-            missingInsertedPaths,
-          });
-          throw new Error('user media insert verification failed');
-        }
-
-        const remoteRows = await withTimeout(
-          this.gateway.listMediaRows(userId, input.workoutEntryId),
-          USER_EXERCISE_MEDIA_REQUEST_TIMEOUT_MS,
-          'user media read-after-write timeout',
-        );
-        const remotePathSet = new Set(remoteRows.map((row) => row.file_path));
-        const missingRemotePaths = uploadedPaths.filter((path) => !remotePathSet.has(path));
-        console.info('[userExerciseMediaService] media read-after-write result', {
-          workoutEntryId: input.workoutEntryId,
-          exerciseId: input.exerciseId,
-          uploadedPaths,
-          insertedPaths: insertedRows.map((row) => row.file_path),
-          remoteRowCount: remoteRows.length,
-          remotePaths: remoteRows.map((row) => row.file_path),
-          missingRemotePaths,
-        });
-
-        if (missingRemotePaths.length > 0) {
-          throw new Error('user media read-after-write verification failed');
-        }
-
-        const remoteItems = await withTimeout(
-          mapPersistedWorkoutExerciseMediaItems(
-            remoteRows,
-            (path) => this.gateway.createSignedUrl(path, USER_EXERCISE_MEDIA_SIGNED_URL_TTL_SECONDS),
-          ),
-          USER_EXERCISE_MEDIA_REQUEST_TIMEOUT_MS,
-          'user media signed urls timeout',
-        );
-
-        return this.setCachedItems(input.workoutEntryId, sortPersistedItems(remoteItems));
-      } catch (error) {
-        for (const row of insertedRowsForCleanup) {
-          try {
-            await withTimeout(
-              this.gateway.deleteMediaRow(row.id),
-              USER_EXERCISE_MEDIA_REQUEST_TIMEOUT_MS,
-              'user media cleanup row timeout',
-            );
-          } catch (cleanupRowError) {
-            console.error('[userExerciseMediaService] media row cleanup failed after save verification error', {
-              mediaId: row.id,
-              filePath: row.file_path,
-              error: getUserExerciseMediaErrorDiagnostics(cleanupRowError),
-            });
-          }
-        }
-
-        try {
-          await withTimeout(
-            this.gateway.removeFiles(uploadedPaths),
-            USER_EXERCISE_MEDIA_REQUEST_TIMEOUT_MS,
-            'user media cleanup timeout',
-          );
-        } catch {
-          // cleanup best-effort only
-        }
-        throw error;
+      } catch {
+        // A timeout or transport failure does not tell us if the transaction
+        // committed. Never delete its files as a response to an unknown outcome.
       }
+
+      const confirmed = await this.readEntryRows(userId, workoutEntryId);
+      const confirmedById = new Map(confirmed.map((row) => [row.id, row.file_path]));
+      if ([...plan.values()].some((item) => confirmedById.get(item.id) !== item.path)) {
+        throw new Error('user media save not confirmed');
+      }
+      // Preview availability is independent of persistence; keep every saved file.
+      return this.setCachedItems(userId, workoutEntryId, await this.getPreviews(confirmed));
     } catch (error) {
-      if (error instanceof Error && isPreservedUserExerciseMediaErrorMessage(error.message)) {
-        throw error;
-      }
+      if (error instanceof Error && isPreservedUserExerciseMediaErrorMessage(error.message)) throw error;
       throw new Error(toUserExerciseMediaErrorMessage('save'));
     }
   }

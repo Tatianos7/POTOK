@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FC } from 'react';
+import { useEffect, useMemo, useRef, useState, type FC } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ChevronDown, Target, X } from 'lucide-react';
 import MuscleMap from '../components/muscle-map/MuscleMap';
@@ -24,8 +24,6 @@ import { getLocalDayKey } from '../utils/dayKey';
 import ScreenContainer from '../ui/components/ScreenContainer';
 import { spacing } from '../ui/theme/tokens';
 import { WORKOUT_SCREEN_BACKGROUND } from '../utils/workoutLayout';
-
-let progressObservationsCache: WorkoutProgressObservationCache | null = null;
 
 const PERIOD_OPTIONS: Array<{ key: WorkoutProgressQuickPeriod; label: string }> = [
   { key: 'day', label: 'День' },
@@ -307,6 +305,9 @@ const ProgressWorkouts: FC = () => {
   const locationSelectedMonthDate = locationState?.selectedMonthDate;
   const [anchorDate] = useState(locationSelectedMonthDate ?? getLocalDayKey());
   const [selectedPeriod, setSelectedPeriod] = useState<WorkoutProgressQuickPeriod>('month');
+  // The cache belongs to the mounted screen. Navigating away (e.g. to edit the diary)
+  // must not reuse observations from before that change when the user returns.
+  const progressObservationsCache = useRef<WorkoutProgressObservationCache | null>(null);
   const [observations, setObservations] = useState<WorkoutProgressObservation[]>([]);
   const [isExerciseProgressLoading, setIsExerciseProgressLoading] = useState(false);
   const [exerciseProgressErrorMessage, setExerciseProgressErrorMessage] = useState<string | null>(null);
@@ -335,7 +336,7 @@ const ProgressWorkouts: FC = () => {
     return getWorkoutPeriodResultFromSummary(summary, period);
   }, [period, summary]);
   const isExerciseProgressLoadedForPeriod = useMemo(
-    () => cacheCoversWorkoutProgressPeriod(progressObservationsCache, user?.id ?? '', period.to),
+    () => cacheCoversWorkoutProgressPeriod(progressObservationsCache.current, user?.id ?? '', period.to),
     [period.to, user?.id, observations],
   );
   const workoutRecommendation = useMemo(() => buildWorkoutProgressRecommendation({
@@ -359,7 +360,7 @@ const ProgressWorkouts: FC = () => {
   useEffect(() => {
     const handleWorkoutsSynced = (event: Event) => {
       if ((event as CustomEvent).detail?.userId !== user?.id) return;
-      progressObservationsCache = null;
+      progressObservationsCache.current = null;
       setObservations([]);
       setWorkoutSyncVersion((version) => version + 1);
     };
@@ -380,8 +381,8 @@ const ProgressWorkouts: FC = () => {
     let isMounted = true;
     setExerciseProgressErrorMessage(null);
 
-    if (cacheCoversWorkoutProgressPeriod(progressObservationsCache, user.id, period.to)) {
-      setObservations(progressObservationsCache!.observations);
+    if (cacheCoversWorkoutProgressPeriod(progressObservationsCache.current, user.id, period.to)) {
+      setObservations(progressObservationsCache.current!.observations);
       setIsExerciseProgressLoading(false);
       return () => {
         isMounted = false;
@@ -389,7 +390,7 @@ const ProgressWorkouts: FC = () => {
     }
 
     const fetchRange = getWorkoutProgressHistoryFetchRange(
-      progressObservationsCache,
+      progressObservationsCache.current,
       user.id,
       period.to,
       trendHistoryStart,
@@ -408,18 +409,18 @@ const ProgressWorkouts: FC = () => {
       .getWorkoutProgressObservations(user.id, fetchRange.from, fetchRange.to)
       .then((nextObservations) => {
         if (!isMounted) return;
-        progressObservationsCache = mergeWorkoutProgressObservationCache(
-          progressObservationsCache,
+        progressObservationsCache.current = mergeWorkoutProgressObservationCache(
+          progressObservationsCache.current,
           user.id,
           period.to,
           nextObservations,
         );
-        setObservations(progressObservationsCache.observations);
+        setObservations(progressObservationsCache.current.observations);
       })
       .catch((error: any) => {
         if (!isMounted) return;
         console.error('[ProgressWorkouts] load failed', error);
-        if (!progressObservationsCache || progressObservationsCache.userId !== user.id) {
+        if (!progressObservationsCache.current || progressObservationsCache.current.userId !== user.id) {
           setObservations([]);
         }
         setExerciseProgressErrorMessage('Не удалось загрузить прогресс упражнений.');
