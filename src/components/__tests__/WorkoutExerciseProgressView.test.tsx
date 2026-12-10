@@ -11,8 +11,10 @@ const baseProps = {
   minDate: '2026-01-01',
   maxDate: '2026-12-31',
   isCalendarOpen: false,
-  isLoading: false,
-  errorMessage: null,
+  historyStatus: 'ready' as const,
+  albumStatus: 'ready' as const,
+  onRetryHistory: () => {},
+  onRetryAlbum: () => {},
   metricRows: [
     {
       date: '2026-04-12',
@@ -88,4 +90,46 @@ test('tapping media can open viewer and closing returns to progress exercise scr
   assert.match(html, /aria-label="Открыть фото прогресса упражнения"/);
   assert.match(html, /aria-label="Закрыть просмотр медиа"/);
   assert.match(html, /Полноэкранный просмотр медиа упражнения/);
+});
+
+test('history read error offers retry and never states there are no records or photos', () => {
+  const html = renderToStaticMarkup(
+    <WorkoutExerciseProgressView {...baseProps} historyStatus="error" albumStatus="waiting" metricRows={[]} mediaGroups={[]} />,
+  );
+  assert.match(html, /Не удалось загрузить прогресс упражнения/);
+  assert.match(html, /Повторить загрузку прогресса/);
+  assert.doesNotMatch(html, /нет данных|нет фото или видео|85 кг/);
+});
+
+test('partial album preserves the available photos and metrics and offers its own retry', () => {
+  const html = renderToStaticMarkup(<WorkoutExerciseProgressView {...baseProps} albumStatus="partial" />);
+  assert.match(html, /Показаны не все фото и видео/);
+  assert.match(html, /Повторить загрузку фото и видео/);
+  assert.match(html, /progress-exercise-media-group/);
+  assert.match(html, /85 кг/);
+  assert.doesNotMatch(html, /нет фото или видео|Повторить загрузку прогресса/);
+});
+
+test('album read error does not masquerade as an empty result or hide the metrics', () => {
+  const html = renderToStaticMarkup(
+    <WorkoutExerciseProgressView {...baseProps} albumStatus="error" mediaGroups={[]} />,
+  );
+  assert.match(html, /Не удалось загрузить фото и видео/);
+  assert.match(html, /Повторить загрузку фото и видео/);
+  assert.match(html, /85 кг/);
+  assert.doesNotMatch(html, /нет фото или видео/);
+});
+
+test('pending album and confirmed empty album have distinct messages', () => {
+  const loading = renderToStaticMarkup(
+    <WorkoutExerciseProgressView {...baseProps} albumStatus="loading" mediaGroups={[]} />,
+  );
+  assert.match(loading, /Загружаем фото и видео/);
+  assert.doesNotMatch(loading, /нет фото или видео/);
+  const empty = renderToStaticMarkup(
+    <WorkoutExerciseProgressView {...baseProps} metricRows={[]} mediaGroups={[]} />,
+  );
+  assert.match(empty, /нет данных/);
+  assert.match(empty, /нет фото или видео/);
+  assert.doesNotMatch(empty, /Повторить/);
 });

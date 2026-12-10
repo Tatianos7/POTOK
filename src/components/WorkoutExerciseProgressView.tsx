@@ -16,8 +16,10 @@ interface WorkoutExerciseProgressViewProps {
   minDate: string;
   maxDate: string;
   isCalendarOpen: boolean;
-  isLoading: boolean;
-  errorMessage: string | null;
+  historyStatus: 'loading' | 'ready' | 'error';
+  albumStatus: 'waiting' | 'loading' | 'ready' | 'partial' | 'error';
+  onRetryHistory: () => void;
+  onRetryAlbum: () => void;
   metricRows: WorkoutExerciseProgressMetricRow[];
   mediaGroups: WorkoutExerciseProgressMediaGroup[];
   viewerItem: ExerciseMediaViewerItem | null;
@@ -71,8 +73,10 @@ const WorkoutExerciseProgressView = ({
   minDate,
   maxDate,
   isCalendarOpen,
-  isLoading,
-  errorMessage,
+  historyStatus,
+  albumStatus,
+  onRetryHistory,
+  onRetryAlbum,
   metricRows,
   mediaGroups,
   viewerItem,
@@ -131,12 +135,6 @@ const WorkoutExerciseProgressView = ({
         <div className="text-lg font-semibold text-gray-900">{exerciseName}</div>
       </section>
 
-      {errorMessage ? (
-        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
-          {errorMessage}
-        </div>
-      ) : null}
-
       <section className="bg-white px-1">
         <div className="mb-2 grid grid-cols-[84px_56px_56px_minmax(0,1fr)] gap-0 text-[12px] italic text-gray-700">
           <div className="pr-3 font-medium">Дата</div>
@@ -145,8 +143,13 @@ const WorkoutExerciseProgressView = ({
           <div className="flex items-center justify-center text-center font-medium">Метрика</div>
         </div>
 
-        {isLoading ? (
-          <div className="py-6 text-sm text-gray-500">Загружаем прогресс упражнения...</div>
+        {historyStatus === 'loading' ? (
+          <div role="status" className="py-6 text-sm text-gray-500">Загружаем прогресс упражнения...</div>
+        ) : historyStatus === 'error' ? (
+          <div className="space-y-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+            <p role="alert">Не удалось загрузить прогресс упражнения.</p>
+            <Button size="sm" variant="outline" onClick={onRetryHistory}>Повторить загрузку прогресса</Button>
+          </div>
         ) : metricRows.length === 0 ? (
           <div className="py-6 text-sm text-gray-500">За выбранный месяц нет данных по этому упражнению</div>
         ) : (
@@ -169,26 +172,40 @@ const WorkoutExerciseProgressView = ({
         )}
       </section>
 
-      <section className="space-y-3 bg-white px-1 py-1">
-        <div className="text-sm font-semibold uppercase text-gray-900">Фото/видео</div>
+      {albumStatus !== 'waiting' ? (
+        <section className="space-y-3 bg-white px-1 py-1">
+          <div className="text-sm font-semibold uppercase text-gray-900">Фото/видео</div>
 
-        {mediaGroups.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-gray-300 bg-gray-50 px-4 py-8 text-center text-sm text-gray-500">
-            За выбранный месяц для этого упражнения нет фото или видео.
-          </div>
-        ) : (
-          <div className="space-y-4">
-            {mediaGroups.map((group) => (
-              <div key={group.date} className="space-y-2">
-                <div className="text-[13px] font-semibold text-gray-700">{formatProgressDateLabel(group.date)}</div>
-                <div className="grid grid-cols-3 gap-3" data-testid={`progress-exercise-media-group-${group.date}`}>
-                  {group.items.map((item) => renderProgressMediaTile(item, onOpenMedia))}
+          {albumStatus === 'loading' ? (
+            <p role="status" className="py-4 text-sm text-gray-500">Загружаем фото и видео...</p>
+          ) : null}
+          {albumStatus === 'error' || albumStatus === 'partial' ? (
+            <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+              <p role="alert">
+                {albumStatus === 'partial' ? 'Показаны не все фото и видео.' : 'Не удалось загрузить фото и видео.'}
+              </p>
+              <Button size="sm" variant="outline" onClick={onRetryAlbum}>Повторить загрузку фото и видео</Button>
+            </div>
+          ) : null}
+          {albumStatus === 'ready' && mediaGroups.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-gray-300 bg-gray-50 px-4 py-8 text-center text-sm text-gray-500">
+              За выбранный месяц для этого упражнения нет фото или видео.
+            </div>
+          ) : null}
+          {(albumStatus === 'ready' || albumStatus === 'partial') && mediaGroups.length > 0 ? (
+            <div className="space-y-4">
+              {mediaGroups.map((group) => (
+                <div key={group.date} className="space-y-2">
+                  <div className="text-[13px] font-semibold text-gray-700">{formatProgressDateLabel(group.date)}</div>
+                  <div className="grid grid-cols-3 gap-3" data-testid={`progress-exercise-media-group-${group.date}`}>
+                    {group.items.map((item) => renderProgressMediaTile(item, onOpenMedia))}
+                  </div>
                 </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
+              ))}
+            </div>
+          ) : null}
+        </section>
+      ) : null}
     </main>
 
     <ExerciseMediaViewerOverlay item={viewerItem} onClose={onCloseViewer} />

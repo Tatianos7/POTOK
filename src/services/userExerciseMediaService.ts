@@ -16,6 +16,11 @@ export interface PersistedWorkoutExerciseMediaItem extends UserExerciseMedia {
   previewUrl: string;
 }
 
+export interface WorkoutExerciseMediaReadResult {
+  status: 'complete' | 'partial';
+  items: PersistedWorkoutExerciseMediaItem[];
+}
+
 export interface SaveWorkoutExerciseMediaDraftsInput {
   exerciseId: string;
   workoutEntryId?: string | null;
@@ -614,8 +619,8 @@ export class UserExerciseMediaService {
     }
   }
 
-  async listWorkoutExerciseMediaForEntries(workoutEntryIds: string[]): Promise<PersistedWorkoutExerciseMediaItem[]> {
-    if (workoutEntryIds.length === 0) return [];
+  async listWorkoutExerciseMediaForEntries(workoutEntryIds: string[]): Promise<WorkoutExerciseMediaReadResult> {
+    if (workoutEntryIds.length === 0) return { status: 'complete', items: [] };
 
     let userId: string | null = null;
     try {
@@ -635,11 +640,17 @@ export class UserExerciseMediaService {
         byEntry.set(item.workout_entry_id, items);
       }
       for (const entryId of workoutEntryIds) this.setCachedItems(userId, entryId, byEntry.get(entryId) ?? []);
-      return sortPersistedItems(mapped);
+      return {
+        status: mapped.length === rows.length ? 'complete' : 'partial',
+        items: sortPersistedItems(mapped),
+      };
     } catch {
       const owner = userId;
       const cached = owner ? workoutEntryIds.flatMap((entryId) => this.getCachedItems(owner, entryId)) : [];
-      if (cached.length > 0) return sortPersistedItems(cached);
+      if (cached.length > 0) {
+        // Cached previews cannot confirm the requested album is complete.
+        return { status: 'partial', items: sortPersistedItems(cached) };
+      }
       throw new Error(toUserExerciseMediaErrorMessage('load'));
     }
   }

@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import WorkoutExerciseProgressView from '../components/WorkoutExerciseProgressView';
 import type { ExerciseMediaViewerItem } from '../components/ExerciseMediaViewerOverlay';
 import { userExerciseMediaService, type PersistedWorkoutExerciseMediaItem } from '../services/userExerciseMediaService';
+import type { WorkoutEntry } from '../types/workout';
 import { workoutService } from '../services/workoutService';
 import {
   applyWorkoutProgressMonthSelection,
@@ -26,6 +27,17 @@ interface ProgressWorkoutExerciseLocationState {
   selectedMonthDate?: string;
 }
 
+type HistoryResult =
+  | { key: string; status: 'error' }
+  | { key: string; status: 'ready'; entries: WorkoutEntry[]; rows: WorkoutExerciseProgressMetricRow[] };
+
+type AlbumResult = {
+  source: HistoryResult;
+  attempt: number;
+  status: 'ready' | 'partial' | 'error';
+  groups: WorkoutExerciseProgressMediaGroup[];
+};
+
 const ProgressWorkoutExercise: FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
@@ -36,16 +48,20 @@ const ProgressWorkoutExercise: FC = () => {
   const range = useMemo(() => getDefaultWorkoutHistoryRange(), []);
   const pickerRef = useRef<HTMLDivElement>(null);
   const [selectedMonthDate, setSelectedMonthDate] = useState(locationState.selectedMonthDate ?? defaultDate);
-  const [exerciseName, setExerciseName] = useState(locationState.exerciseName ?? 'Упражнение');
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
-  const [metricRows, setMetricRows] = useState<WorkoutExerciseProgressMetricRow[]>([]);
-  const [mediaGroups, setMediaGroups] = useState<WorkoutExerciseProgressMediaGroup[]>([]);
-  const [viewerItem, setViewerItem] = useState<ExerciseMediaViewerItem | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [historyAttempt, setHistoryAttempt] = useState(0);
+  const [albumAttempt, setAlbumAttempt] = useState(0);
+  const [historyResult, setHistoryResult] = useState<HistoryResult | null>(null);
+  const [albumResult, setAlbumResult] = useState<AlbumResult | null>(null);
+  const [viewer, setViewer] = useState<{ album: AlbumResult | null; item: ExerciseMediaViewerItem } | null>(null);
 
   const period = useMemo(() => getWorkoutProgressMonthPeriod(selectedMonthDate), [selectedMonthDate]);
   const periodLabel = useMemo(() => formatWorkoutProgressMonthLabel(selectedMonthDate), [selectedMonthDate]);
+  const userId = user?.id;
+  // Do not display another month, exercise or owner's data while a request is pending.
+  const historyKey = JSON.stringify([userId, exerciseGroupKey, period.from, period.to, historyAttempt]);
+  const history = historyResult?.key === historyKey ? historyResult : null;
+  const album = albumResult?.source === history && albumResult.attempt === albumAttempt ? albumResult : null;
 
   useEffect(() => {
     if (!isCalendarOpen) return;
@@ -67,84 +83,80 @@ const ProgressWorkoutExercise: FC = () => {
   }, [exerciseGroupKey, navigate]);
 
   useEffect(() => {
-    if (!user?.id || !exerciseGroupKey) return;
+    if (!userId || !exerciseGroupKey) return;
 
     let cancelled = false;
-    setIsLoading(true);
-    setErrorMessage(null);
-
     void workoutService
-      .getWorkoutProgressEntryDetails(user.id, period.from, period.to)
+      .getWorkoutProgressEntryDetails(userId, period.from, period.to)
       .then(async (entries) => {
         if (cancelled) return;
-
         const resolvedGroupKey = await resolveWorkoutExerciseProgressGroupKey(
           exerciseGroupKey, entries, (id) => workoutService.getStandardWorkoutProgressGroupId(id),
         );
         if (cancelled) return;
-        const matchingEntries = entries.filter((entry) => getWorkoutExerciseProgressGroupKey(entry) === resolvedGroupKey);
-        const nextMetricRows = buildWorkoutExerciseProgressMetricRows(matchingEntries, resolvedGroupKey);
-        const fallbackDatesByWorkoutEntryId = new Map(
-          matchingEntries
-            .filter((entry): entry is typeof entry & { workout_day: { date: string } } => Boolean(entry.workout_day?.date))
-            .map((entry) => [entry.id, entry.workout_day.date]),
-        );
-
-        setMetricRows(nextMetricRows);
-        if (nextMetricRows[0]?.exerciseName) {
-          setExerciseName(nextMetricRows[0].exerciseName);
-        }
-
-        if (matchingEntries.length === 0) {
-          setMediaGroups([]);
-          return;
-        }
-
-        try {
-          const items = await userExerciseMediaService.listWorkoutExerciseMediaForEntries(
-            matchingEntries.map((entry) => entry.id),
-          );
-          if (cancelled) return;
-
-          setMediaGroups(groupWorkoutExerciseProgressMediaByDate(items, fallbackDatesByWorkoutEntryId));
-        } catch {
-          if (!cancelled) {
-            setMediaGroups([]);
-            setErrorMessage('Не удалось загрузить медиа упражнения');
-          }
-        }
+        const matching = entries.filter((entry) => getWorkoutExerciseProgressGroupKey(entry) === resolvedGroupKey);
+        setHistoryResult({
+          key: historyKey,
+          status: 'ready',
+          entries: matching,
+          rows: buildWorkoutExerciseProgressMetricRows(matching, resolvedGroupKey),
+        });
       })
       .catch((error: unknown) => {
         if (cancelled) return;
         console.error('[ProgressWorkoutExercise] load failed', error);
-        setMetricRows([]);
-        setMediaGroups([]);
-        setErrorMessage('Не удалось загрузить прогресс упражнения');
-      })
-      .finally(() => {
-        if (!cancelled) {
-          setIsLoading(false);
-        }
+        setHistoryResult({ key: historyKey, status: 'error' });
       });
 
-    return () => {
-      cancelled = true;
-    };
-  }, [exerciseGroupKey, period.from, period.to, user?.id]);
+    return () => { cancelled = true; };
+  }, [exerciseGroupKey, historyKey, period.from, period.to, userId]);
+
+  useEffect(() => {
+    if (!history || history.status !== 'ready' || history.entries.length === 0) return;
+
+    let cancelled = false;
+    const dates = new Map(
+      history.entries.flatMap((entry) => entry.workout_day?.date ? [[entry.id, entry.workout_day.date] as const] : []),
+    );
+
+    void userExerciseMediaService.listWorkoutExerciseMediaForEntries(history.entries.map((entry) => entry.id))
+      .then((result) => {
+        if (cancelled) return;
+        setAlbumResult({
+          source: history,
+          attempt: albumAttempt,
+          status: result.status === 'partial' ? 'partial' : 'ready',
+          groups: groupWorkoutExerciseProgressMediaByDate(result.items, dates),
+        });
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setAlbumResult({ source: history, attempt: albumAttempt, status: 'error', groups: [] });
+      });
+
+    return () => { cancelled = true; };
+  }, [history, albumAttempt]);
+
+  const metricRows = history?.status === 'ready' ? history.rows : [];
+  const albumStatus = history?.status !== 'ready' ? 'waiting'
+    : history.entries.length === 0 ? 'ready'
+    : album?.status ?? 'loading';
 
   return (
     <WorkoutExerciseProgressView
-      exerciseName={exerciseName}
+      exerciseName={metricRows[0]?.exerciseName ?? locationState.exerciseName ?? 'Упражнение'}
       periodLabel={periodLabel}
       selectedMonthDate={selectedMonthDate}
       minDate={range.from}
       maxDate={range.to}
       isCalendarOpen={isCalendarOpen}
-      isLoading={isLoading}
-      errorMessage={errorMessage}
+      historyStatus={history?.status ?? 'loading'}
+      albumStatus={albumStatus}
+      onRetryHistory={() => setHistoryAttempt((attempt) => attempt + 1)}
+      onRetryAlbum={() => setAlbumAttempt((attempt) => attempt + 1)}
       metricRows={metricRows}
-      mediaGroups={mediaGroups}
-      viewerItem={viewerItem}
+      mediaGroups={album?.groups ?? []}
+      viewerItem={viewer?.album === album ? viewer.item : null}
       onClose={() => navigate('/progress/workouts', { state: { selectedMonthDate } })}
       onToggleCalendar={() => setIsCalendarOpen((current) => !current)}
       onMonthSelect={(date) => {
@@ -153,8 +165,8 @@ const ProgressWorkoutExercise: FC = () => {
         setIsCalendarOpen(next.isCalendarOpen);
       }}
       pickerRef={pickerRef}
-      onOpenMedia={(item: PersistedWorkoutExerciseMediaItem) => setViewerItem(item)}
-      onCloseViewer={() => setViewerItem(null)}
+      onOpenMedia={(item: PersistedWorkoutExerciseMediaItem) => setViewer({ album, item })}
+      onCloseViewer={() => setViewer(null)}
     />
   );
 };
