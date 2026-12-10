@@ -31,6 +31,9 @@ const legacyExercise = { ...exercise, id: '60ad7806-7cc2-4c62-8cb9-14532e46a137'
   canonical_exercise_id: exercise.id };
 const separateExercise = { ...exercise, id: '1c406b2c-08df-4e31-befe-4f686c654522',
   canonical_exercise_id: null };
+const pageReads = [];
+const uploadedMedia = new Set();
+const photoBytes = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aTJkAAAAASUVORK5CYII=', 'base64');
 const days = new Map(), entries = [], planned = [], dayNotes = [], writes = [], media = [];
 let next = 500, mode = '', slowDayStarted, slowDayFinished;
 const uuid = () => `d3a40000-35ae-4aeb-a821-${String(++next).padStart(12, '0')}`;
@@ -57,7 +60,7 @@ await context.route('**/*', (route) => {
   if (url.hostname === host && url.pathname === '/storage/v1/object/sign/qa-image' &&
       url.searchParams.get('token') === 'fixture-only') {
     return route.fulfill({ contentType: 'image/png',
-      body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aTJkAAAAASUVORK5CYII=', 'base64') });
+      body: photoBytes });
   }
   return route.abort();
 });
@@ -65,6 +68,7 @@ await context.exposeFunction('__workoutBackend', async ({ url, method, data, sin
   const { pathname, searchParams } = new URL(url);
   const table = pathname.split('/').at(-1);
   const match = (row, key) => searchParams.getAll(key).every((filter) => {
+    if (filter.startsWith('gt.')) return row[key] > filter.slice(3);
     if (filter.startsWith('gte.')) return row[key] >= filter.slice(4);
     if (filter.startsWith('lte.')) return row[key] <= filter.slice(4);
     if (filter.startsWith('eq.')) return row[key] === filter.slice(3);
@@ -82,15 +86,25 @@ await context.exposeFunction('__workoutBackend', async ({ url, method, data, sin
   }];
   if (table === 'exercises') rows = searchParams.has('id')
     ? [exercise, legacyExercise, separateExercise].filter((row) => match(row, 'id')) : [];
-  if (table === 'user_exercise_media') rows = media.filter((row) =>
-    match(row, 'user_id') && match(row, 'workout_entry_id'));
-  if (pathname.startsWith('/storage/v1/object/sign/')) return {
-    status: 200, body: { signedURL: '/object/sign/qa-image?token=fixture-only' },
-  };
+  if (table === 'user_exercise_media') {
+    if (method === 'POST') {
+      rows = data.filter((item) => !media.some((existing) => existing.id === item.id))
+        .map((item) => ({...item, created_at: today + 'T12:00:00Z' }));
+      media.push(...rows);
+      if (mode === 'media-commit-lost-reply') return fail();
+    } else rows = media.filter((row) => match(row, 'user_id') && match(row, 'workout_entry_id'));
+  }
+  if (pathname.startsWith('/storage/v1/object/sign/')) return pathname.endsWith('/missing.png')
+    ? { status: 404, body: { message: 'Test fixture missing object' } }
+    : { status: 200, body: { signedURL: '/object/sign/qa-image?token=fixture-only' } };
+  if (pathname.startsWith('/storage/v1/object/user-exercise-media/') && method === 'POST') {
+    uploadedMedia.add(pathname);
+    return { status: 200, body: { Key: pathname } };
+  }
   if (table === 'workout_days') {
     if (mode === 'read-fail' && method === 'GET') return fail();
     if (mode === 'day-write-fail' && method === 'POST') return fail();
-    rows = method === 'POST' ? [createDay(data.date)] : [...days.values()].filter((row) => match(row, 'date'));
+    rows = method === 'POST' ? [createDay(data.date)] : [...days.values()].filter((row) => match(row, 'date') && match(row, 'id'));
   }
   if (table === 'workout_day_notes') {
     if (mode === 'note-read-fail' && method === 'GET') return fail();
@@ -145,6 +159,11 @@ await context.exposeFunction('__workoutBackend', async ({ url, method, data, sin
       }
     }
   }
+  if (method === 'GET' && ['workout_days', 'workout_entries'].includes(table)) {
+    if (searchParams.get('order') === 'id.asc') rows.sort((a, b) => a.id.localeCompare(b.id));
+    if (table === 'workout_entries' && searchParams.has('limit')) pageReads.push(String(searchParams));
+    rows = rows.slice(0, Math.min(1000, Number(searchParams.get('limit') ?? 1000)));
+  }
   return { status: 200, body: single ? rows[0] ?? null : rows };
 });
 
@@ -163,7 +182,7 @@ await context.addInitScript(`(${installGoalWeightFixture.toString()})(${JSON.str
     const request = new Request(input, init);
     const url = new URL(request.url);
     if (url.host !== host || !/\/(rest\/v1|storage\/v1)\//.test(url.pathname)) return boundFetch(input, init);
-    const raw = ['GET', 'DELETE', 'HEAD'].includes(request.method) ? null : await request.text();
+    const raw = ['GET', 'DELETE', 'HEAD'].includes(request.method) || request.headers.get('content-type')?.includes('multipart/form-data') ? null : await request.text();
     const result = await window.__workoutBackend({
       url: request.url, method: request.method, data: raw ? JSON.parse(raw) : null,
       single: request.headers.get('accept')?.includes('vnd.pgrst.object') ?? false,
@@ -217,6 +236,42 @@ try {
   await visible('41 кг');
   console.log('PASS empty Free workout journal -> first save -> muscle map, reload, history and progress detail');
 
+  // Navigate without reloading: Progress must not retain its previous mount's data.
+  await page.goBack();
+  await page.goBack();
+  await visible('41 кг');
+  await button('⋮').last().click();
+  await button('РЕДАКТИРОВАТЬ').click();
+  await page.waitForFunction(() => document.querySelector('input[inputmode=decimal]')?.value === '41');
+  await weight().fill('55');
+  assert.equal(await weight().inputValue(), '55');
+  await button('Сохранить').click();
+  await visible('55 кг');
+  await button('ПРОГРЕСС').click();
+  await button(/Прогресс по упражнениям/).click();
+  await visible('55 кг');
+  assert.equal(await text('41 кг').count(), 0);
+  console.log('PASS same-tab rehearsal: Progress list reloads the edited 55 kg without refreshing the site');
+
+  entries.length = 0;
+  days.clear();
+  pageReads.length = 0;
+  separateExercise.name = 'Контрольное упражнение после лимита';
+  const baseDay = new Date('2026-01-02T12:00:00Z').getTime();
+  for (let week=0; week<42; week++) for (const weekday of [0,2,4]) {
+    const next = new Date(baseDay + (week*7+weekday)*86400000).toISOString().slice(0,10);
+    for(let i=0;i<9;i++) addRow(next,25);
+  }
+  addRow(today,43,separateExercise.id);
+  await go('progress/workouts');
+  await button('Год').click();
+  await button(/Прогресс по упражнениям/).click();
+  await button(/Контрольное упражнение после лимита/).waitFor();
+  assert.ok(pageReads.some((query) => query.includes('id=gt.')));
+  console.log('PASS year includes an exercise beyond the 1000-row API cap via bounded batches and cursor pages');
+  separateExercise.name = exercise.name;
+
+
   entries.length = 0;
   days.clear();
   addRow('2026-11-09', 38, legacyExercise.id);
@@ -245,6 +300,46 @@ try {
   await visible('42 кг');
   await button('Открыть фото прогресса упражнения').waitFor();
   console.log('PASS direct old/canonical links, month changes, media associations and same-name isolation');
+
+  // A metadata write can commit even though the client receives an error.
+  const mediaEntry = getRows(today).find((row) => row.exercise_id === exercise.id);
+  media.push({
+    id: uuid(), user_id: userId, workout_entry_id: mediaEntry.id, exercise_id: exercise.id,
+    workout_date: today, file_type: 'image', file_path: userId + '/exercise/missing.png',
+    created_at: today + 'T12:00:00Z',
+  });
+  const healthyTiles = () => page.getByTestId('workout-exercise-card-persisted-grid')
+    .getByRole('button', { name: 'Открыть фото упражнения' });
+  const openPhotoCard = () => button('Открыть карточку тренировки для Жим проверочный').first().click();
+  const selectTestPhoto = () => page.locator('input[type=file]').setInputFiles({
+    name: 'recovery.png', mimeType: 'image/png', buffer: photoBytes,
+  });
+  await go('workouts');
+  await visible('42 кг');
+  await openPhotoCard();
+  await healthyTiles().first().waitFor();
+  assert.equal(await healthyTiles().count(), 1);
+  mode = 'media-commit-lost-reply';
+  await selectTestPhoto();
+  await button('Сохранить').click();
+  await healthyTiles().nth(1).waitFor();
+  assert.equal(await healthyTiles().count(), 2);
+  assert.equal(media.filter((row) => row.workout_entry_id === mediaEntry.id).length, 3);
+  assert.equal(uploadedMedia.size, 1);
+  await page.reload();
+  await visible('42 кг');
+  await openPhotoCard();
+  await healthyTiles().nth(1).waitFor();
+  mode = '';
+  await selectTestPhoto();
+  await button('Сохранить').click();
+  await page.getByText('Сохранено', { exact: true }).last().waitFor();
+  await page.getByTestId('workout-exercise-card-draft-grid').waitFor({ state: 'hidden' });
+  assert.equal(await healthyTiles().count(), 2);
+  assert.equal(media.filter((row) => row.workout_entry_id === mediaEntry.id).length, 3);
+  assert.equal(uploadedMedia.size, 1);
+  console.log('PASS lost reply and reselect after reload keep a single new photo and show healthy files despite missing media');
+
 
   entries.length = 0;
   days.clear();

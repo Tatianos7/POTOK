@@ -13,6 +13,7 @@ import {
   buildUserExerciseMediaStoragePath,
   getUserExerciseMediaErrorDiagnostics,
   getUserExerciseMediaFileKind,
+  isExistingStorageObject,
   mapPersistedWorkoutExerciseMediaItems,
   toUserExerciseMediaErrorMessage,
   validateMediaFile,
@@ -27,6 +28,9 @@ class FakeUserExerciseMediaGateway implements UserExerciseMediaGateway {
   uploadShouldHang = false;
   uploadShouldFail = false;
   insertShouldFail = false;
+  loseInsertReply = false;
+  signedPathsToFail = new Set<string>();
+  owner = 'user-1';
   listShouldFail = false;
   failReloadOnly = false;
   hideRowsAfterInsert = false;
@@ -36,7 +40,7 @@ class FakeUserExerciseMediaGateway implements UserExerciseMediaGateway {
   listCalls = 0;
 
   async getSessionUserId(): Promise<string> {
-    return 'user-1';
+    return this.owner;
   }
 
   async listMediaRows(userId: string, workoutEntryId: string): Promise<UserExerciseMedia[]> {
@@ -70,14 +74,14 @@ class FakeUserExerciseMediaGateway implements UserExerciseMediaGateway {
     this.uploadedPaths.push(path);
   }
 
-  async insertMediaRows(rows: Array<{ user_id: string; exercise_id: string; workout_entry_id?: string | null; workout_date?: string | null; file_path: string; file_type: 'image' | 'video' }>): Promise<UserExerciseMedia[]> {
+  async insertMediaRows(rows: Array<{ id: string; user_id: string; exercise_id: string; workout_entry_id?: string | null; workout_date?: string | null; file_path: string; file_type: 'image' | 'video' }>): Promise<UserExerciseMedia[]> {
     if (this.insertShouldFail) {
       throw new Error('raw insert error');
     }
     this.insertedRows.push(...rows);
     const now = '2026-04-13T10:00:00.000Z';
-    const insertedRows = rows.map((row, index) => ({
-      id: `media-${this.insertedRows.length}-${index}`,
+    const insertedRows = rows.filter((row) => !this.rows.some((old) => old.id === row.id)).map((row) => ({
+      id: row.id,
         user_id: row.user_id,
         exercise_id: row.exercise_id,
         workout_entry_id: row.workout_entry_id ?? null,
@@ -87,6 +91,7 @@ class FakeUserExerciseMediaGateway implements UserExerciseMediaGateway {
         created_at: now,
     }));
     this.rows.unshift(...insertedRows);
+    if (this.loseInsertReply) throw new Error('test server committed, then connection dropped');
     return insertedRows;
   }
 
@@ -100,6 +105,7 @@ class FakeUserExerciseMediaGateway implements UserExerciseMediaGateway {
   }
 
   async createSignedUrl(path: string): Promise<string> {
+    if (this.signedPathsToFail.has(path)) throw new Error('missing object');
     return `https://signed.example/${path}`;
   }
 
@@ -274,8 +280,8 @@ test('save fails when remote read-after-write cannot verify inserted media', asy
     new Error(toUserExerciseMediaErrorMessage('save')),
   );
 
-  assert.equal(gateway.rows.length, 0);
-  assert.equal(gateway.removedPaths.length, 1);
+  assert.equal(gateway.rows.length, 1);
+  assert.equal(gateway.removedPaths.length, 0);
 });
 
 test('save fails when read-after-write returns no rows for the workout entry', async () => {
@@ -293,8 +299,8 @@ test('save fails when read-after-write returns no rows for the workout entry', a
     new Error(toUserExerciseMediaErrorMessage('save')),
   );
 
-  assert.equal(gateway.rows.length, 0);
-  assert.equal(gateway.removedPaths.length, 1);
+  assert.equal(gateway.rows.length, 1);
+  assert.equal(gateway.removedPaths.length, 0);
 });
 
 test('user exercise media helpers keep storage and signed mapping contract stable', async () => {
@@ -550,4 +556,120 @@ test('media read path for progress respects workout_entry binding and does not m
 
   assert.equal(items.length, 2);
   assert.deepEqual(items.map((item) => item.workout_entry_id), ['entry-1', 'entry-2']);
+});
+
+test('committed insert with a lost reply preserves files and a reselected retry is idempotent', async () => {
+  const gateway = new FakeUserExerciseMediaGateway();
+  const input = {
+    exerciseId: 'exercise-1',
+    workoutEntryId: 'entry-1',
+    workoutDate: '2026-04-13',
+    files: [new File(['same-image-bytes'], 'photo.jpg', { type: 'image/jpeg' })],
+  };
+  gateway.loseInsertReply = true;
+  const first = await new UserExerciseMediaService(gateway).saveWorkoutExerciseMediaDrafts(input);
+  assert.equal(first.length, 1);
+  assert.equal(gateway.removedPaths.length, 0);
+  assert.equal(gateway.rows.length, 1);
+  // A fresh service (e.g. after full reload) and newly selected File confirm
+  // exactly the same attachment without an additional upload or insert.
+  const second = await new UserExerciseMediaService(gateway).saveWorkoutExerciseMediaDrafts({
+    ...input, files: [new File(['same-image-bytes'], 'reselected.jpeg', { type: 'image/jpeg' })],
+  });
+  assert.equal(second[0].id, first[0].id);
+  assert.equal(second[0].file_path, first[0].file_path);
+  assert.equal(gateway.uploadedPaths.length, 1);
+  assert.equal(gateway.insertedRows.length, 1);
+});
+
+test('retry after metadata verification is unavailable reconciles without changing saved files', async () => {
+  const gateway = new FakeUserExerciseMediaGateway();
+  gateway.failReloadOnly = true;
+  gateway.loseInsertReply = true;
+  const input = {
+    exerciseId: 'exercise-1', workoutEntryId: 'entry-1',
+    files: [new File(['test'], 'photo.png', { type: 'image/png' })],
+  };
+  await assert.rejects(() => new UserExerciseMediaService(gateway).saveWorkoutExerciseMediaDrafts(input));
+  assert.equal(gateway.rows.length, 1);
+  assert.deepEqual(gateway.removedPaths, []);
+  gateway.failReloadOnly = false;
+  const items = await new UserExerciseMediaService(gateway).saveWorkoutExerciseMediaDrafts(input);
+  assert.equal(items.length, 1);
+  assert.equal(gateway.rows.length, 1);
+  assert.equal(gateway.uploadedPaths.length, 1);
+});
+
+test('a broken photo link does not hide healthy photos or roll back an attachment save', async () => {
+  const gateway = new FakeUserExerciseMediaGateway();
+  const broken: UserExerciseMedia = {
+    id: 'legacy-broken', user_id: 'user-1', exercise_id: 'exercise-1',
+    workout_entry_id: 'entry-1', workout_date: '2026-04-13',
+    file_path: 'user-1/exercise-1/broken.jpg', file_type: 'image', created_at: '2026-04-13T10:00:00Z',
+  };
+  const old = { ...broken, id: 'legacy-healthy', file_path: 'user-1/exercise-1/healthy.jpg' };
+  gateway.rows = [broken, old];
+  gateway.signedPathsToFail.add(broken.file_path);
+  const service = new UserExerciseMediaService(gateway);
+  assert.deepEqual((await service.listWorkoutExerciseMediaForEntries(['entry-1'])).map((item) => item.id), [old.id]);
+  assert.deepEqual((await service.listWorkoutExerciseMedia('entry-1')).map((item) => item.id), [old.id]);
+  const saved = await service.saveWorkoutExerciseMediaDrafts({
+    exerciseId: 'exercise-1', workoutEntryId: 'entry-1',
+    files: [new File(['new-image'], 'photo.png', { type: 'image/png' })],
+  });
+  assert.equal(saved.length, 2);
+  assert.equal(gateway.rows.length, 3);
+  assert.deepEqual(gateway.removedPaths, []);
+});
+
+test('preview-signing failure after confirmed save does not delete the file or metadata', async () => {
+  const gateway = new FakeUserExerciseMediaGateway();
+  const sign = gateway.createSignedUrl.bind(gateway);
+  gateway.createSignedUrl = async () => { throw new Error('test preview failure'); };
+  const service = new UserExerciseMediaService(gateway);
+  const input = { exerciseId: 'exercise-1', workoutEntryId: 'entry-1', files: [new File(['photo'], 'a.png', { type: 'image/png' })] };
+  assert.deepEqual(await service.saveWorkoutExerciseMediaDrafts(input), []);
+  assert.equal(gateway.rows.length, 1);
+  assert.deepEqual(gateway.removedPaths, []);
+  gateway.createSignedUrl = sign;
+  assert.equal((await service.listWorkoutExerciseMedia('entry-1')).length, 1);
+});
+
+test('failed file-list does not show another account cached signed URLs', async () => {
+  const gateway = new FakeUserExerciseMediaGateway();
+  const service = new UserExerciseMediaService(gateway);
+  await service.saveWorkoutExerciseMediaDrafts({
+    exerciseId: 'exercise-1', workoutEntryId: 'entry-1',
+    files: [new File(['a'], 'photo.png', { type: 'image/png' })],
+  });
+  gateway.owner = 'user-2';
+  gateway.listShouldFail = true;
+  await assert.rejects(() => service.listWorkoutExerciseMedia('entry-1'));
+  await assert.rejects(() => service.listWorkoutExerciseMediaForEntries(['entry-1']));
+});
+
+
+test('storage replay recognises documented duplicate errors, not permissions or other conflicts', () => {
+  assert.ok(isExistingStorageObject({ code: 'ResourceAlreadyExists', status: 409 }));
+  assert.ok(isExistingStorageObject({ status: 409, statusCode: 'Duplicate', message: 'Asset already exists' }));
+  assert.ok(isExistingStorageObject({ status: 400, statusCode: '409', message: 'The resource already exists.' }));
+  assert.equal(isExistingStorageObject({ status: 409, message: 'storage is in a conflicting state' }), false);
+  assert.equal(isExistingStorageObject({ status: 403, message: 'new row violates row-level security policy' }), false);
+});
+
+test('same file does not share the upload or attachment between exercises, entries, or owners', async () => {
+  const gateway = new FakeUserExerciseMediaGateway();
+  const service = new UserExerciseMediaService(gateway);
+  const input = {
+    exerciseId: 'exercise-1', workoutEntryId: 'entry-1',
+    files: [new File(['test'], 'photo.png', { type: 'image/png' })],
+  };
+  const [first] = await service.saveWorkoutExerciseMediaDrafts(input);
+  const [second] = await service.saveWorkoutExerciseMediaDrafts({ ...input, workoutEntryId: 'entry-2' });
+  const third = (await service.saveWorkoutExerciseMediaDrafts({ ...input, exerciseId: 'exercise-2' }))
+    .find((item) => item.exercise_id === 'exercise-2')!;
+  gateway.owner = 'user-2';
+  const [fourth] = await service.saveWorkoutExerciseMediaDrafts(input);
+  assert.equal(new Set([first.id, second.id, third.id, fourth.id]).size, 4);
+  assert.equal(new Set([first.file_path, second.file_path, third.file_path, fourth.file_path]).size, 4);
 });

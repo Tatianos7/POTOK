@@ -29,6 +29,7 @@ import { normalizeMuscleKeys, type MuscleKey } from '../data/muscles/types';
 import { resolveWorkoutMuscleKeys } from '../utils/workoutMuscleKeyResolver';
 import { exceedsWorkoutMetricLimit } from '../utils/workoutInputValidation';
 import type { WorkoutWriteKind } from '../utils/workoutPlanDate';
+import { readWorkoutHistoryEntryBatches, readWorkoutHistoryPages, WORKOUT_HISTORY_PAGE_SIZE } from '../utils/workoutHistoryPagination';
 
 const WORKOUT_DAY_ENTRIES_SELECT = `*, exercise:exercises(
   *, category:exercise_categories(*), exercise_muscles(muscle:muscles(*))
@@ -1057,6 +1058,23 @@ class WorkoutService {
     return this.getWorkoutEntriesFromSupabase(userId, date);
   }
 
+  private async getWorkoutHistoryDaysPaginated(userId: string, fromDate: string, toDate: string) {
+    if (!supabase) return [];
+    const client = supabase;
+    const { data, error } = await readWorkoutHistoryPages<{ id: string; date: string }>((afterId) => {
+      const query = client.from('workout_days')
+        .select('id, date')
+        .eq('user_id', userId)
+        .gte('date', fromDate)
+        .lte('date', toDate)
+        .order('id', { ascending: true })
+        .limit(WORKOUT_HISTORY_PAGE_SIZE);
+      return afterId === null ? query : query.gt('id', afterId);
+    });
+    if (error) throw error;
+    return data ?? [];
+  }
+
   async getWorkoutHistoryDays(
     userId: string,
     fromDate: string,
@@ -1069,15 +1087,7 @@ class WorkoutService {
 
     const sessionUserId = await this.getSessionUserId(userId);
 
-    const { data: workoutDays, error: workoutDaysError } = await supabase
-      .from('workout_days')
-      .select('id, date')
-      .eq('user_id', sessionUserId)
-      .gte('date', fromDate)
-      .lte('date', toDate)
-      .order('date', { ascending: false });
-
-    if (workoutDaysError) throw workoutDaysError;
+    const workoutDays = await this.getWorkoutHistoryDaysPaginated(sessionUserId, fromDate, toDate);
 
     const dayIds = (workoutDays || []).map((day) => day.id).filter(Boolean);
     if (dayIds.length === 0) {
@@ -1090,11 +1100,18 @@ class WorkoutService {
         .map((day) => [day.id, day.date]),
     );
 
-    const { data: entryRows, error: entriesError } = await supabase
-      .from('workout_entries')
-      .select('workout_day_id, exercise_id, sets, reps, weight')
-      .in('workout_day_id', dayIds)
-      .is('deleted_at', null);
+    const client = supabase;
+    const { data: entryRows, error: entriesError } = await readWorkoutHistoryEntryBatches<{
+      id: string; workout_day_id: string; exercise_id: string | null; sets: number; reps: number; weight: number;
+    }>(dayIds, (batch, afterId) => {
+      const query = client.from('workout_entries')
+        .select('id, workout_day_id, exercise_id, sets, reps, weight')
+        .in('workout_day_id', batch)
+        .is('deleted_at', null)
+        .order('id', { ascending: true })
+        .limit(WORKOUT_HISTORY_PAGE_SIZE);
+      return afterId === null ? query : query.gt('id', afterId);
+    });
 
     if (entriesError) throw entriesError;
 
@@ -1125,15 +1142,7 @@ class WorkoutService {
 
     const sessionUserId = await this.getSessionUserId(userId);
 
-    const { data: workoutDays, error: workoutDaysError } = await supabase
-      .from('workout_days')
-      .select('id, date')
-      .eq('user_id', sessionUserId)
-      .gte('date', fromDate)
-      .lte('date', toDate)
-      .order('date', { ascending: true });
-
-    if (workoutDaysError) throw workoutDaysError;
+    const workoutDays = await this.getWorkoutHistoryDaysPaginated(sessionUserId, fromDate, toDate);
 
     const dayIds = (workoutDays || []).map((day) => day.id).filter(Boolean);
     if (dayIds.length === 0) {
@@ -1146,13 +1155,17 @@ class WorkoutService {
         .map((day) => [day.id, day.date]),
     );
 
-    const attempt = async (metricSchemaAvailable: boolean) =>
-      await supabaseClient
-        .from('workout_entries')
-        .select(getWorkoutProgressObservationsSelectClause(metricSchemaAvailable))
-        .in('workout_day_id', dayIds)
-        .is('deleted_at', null)
-        .order('created_at', { ascending: true });
+    const attempt = (metricSchemaAvailable: boolean) =>
+      readWorkoutHistoryEntryBatches<WorkoutProgressObservationRow>(dayIds, (batch, afterId) => {
+        const query = supabaseClient.from('workout_entries')
+          .select(getWorkoutProgressObservationsSelectClause(metricSchemaAvailable))
+          .in('workout_day_id', batch)
+          .is('deleted_at', null)
+          .order('id', { ascending: true })
+          .limit(WORKOUT_HISTORY_PAGE_SIZE);
+        return (afterId === null ? query : query.gt('id', afterId))
+          .overrideTypes<WorkoutProgressObservationRow[], { merge: false }>();
+      });
 
     const usesLegacyRead = this.getCachedMetricTypeSchemaCapability() === false;
     let result = await attempt(!usesLegacyRead);
@@ -1203,28 +1216,24 @@ class WorkoutService {
 
     const sessionUserId = await this.getSessionUserId(userId);
 
-    const { data: workoutDays, error: workoutDaysError } = await supabase
-      .from('workout_days')
-      .select('id, date')
-      .eq('user_id', sessionUserId)
-      .gte('date', fromDate)
-      .lte('date', toDate)
-      .order('date', { ascending: true });
-
-    if (workoutDaysError) throw workoutDaysError;
+    const workoutDays = await this.getWorkoutHistoryDaysPaginated(sessionUserId, fromDate, toDate);
 
     const dayIds = (workoutDays || []).map((day) => day.id).filter(Boolean);
     if (dayIds.length === 0) {
       return [];
     }
 
-    const attempt = async (metricSchemaAvailable: boolean) =>
-      await supabaseClient
-        .from('workout_entries')
-        .select(getWorkoutProgressEntryDetailsSelectClause(metricSchemaAvailable))
-        .in('workout_day_id', dayIds)
-        .is('deleted_at', null)
-        .order('created_at', { ascending: true });
+    const attempt = (metricSchemaAvailable: boolean) =>
+      readWorkoutHistoryEntryBatches<{ id: string; created_at?: string | null }>(dayIds, (batch, afterId) => {
+        const query = supabaseClient.from('workout_entries')
+          .select(getWorkoutProgressEntryDetailsSelectClause(metricSchemaAvailable))
+          .in('workout_day_id', batch)
+          .is('deleted_at', null)
+          .order('id', { ascending: true })
+          .limit(WORKOUT_HISTORY_PAGE_SIZE);
+        return (afterId === null ? query : query.gt('id', afterId))
+          .overrideTypes<{ id: string; created_at?: string | null }[], { merge: false }>();
+      });
 
     const usesLegacyRead = this.getCachedMetricTypeSchemaCapability() === false;
     let result = await attempt(!usesLegacyRead);
@@ -1239,7 +1248,9 @@ class WorkoutService {
 
     if (result.error) throw result.error;
 
-    return (result.data ?? []).map((entry: any) => this.mapWorkoutEntryRow(entry));
+    return (result.data ?? [])
+      .sort((left, right) => (left.created_at ?? '').localeCompare(right.created_at ?? '') || left.id.localeCompare(right.id))
+      .map((entry) => this.mapWorkoutEntryRow(entry));
   }
 
   private async getWorkoutEntriesFromSupabase(userId: string, date: string): Promise<WorkoutEntry[]> {
