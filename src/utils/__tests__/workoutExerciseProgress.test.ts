@@ -5,6 +5,7 @@ import type { WorkoutEntry } from '../../types/workout';
 import {
   buildWorkoutExerciseProgressMetricRows,
   getWorkoutExerciseProgressGroupKey,
+  resolveWorkoutExerciseProgressGroupKey,
   groupWorkoutExerciseProgressMediaByDate,
 } from '../workoutExerciseProgress';
 
@@ -302,4 +303,34 @@ test('exercise progress grouping keeps canonical key fallback stable', () => {
     getWorkoutExerciseProgressGroupKey(createEntry('entry-2', '2026-04-05', { canonical_exercise_id: null, exercise_id: 'exercise-fallback' })),
     'exercise-fallback',
   );
+});
+
+test('legacy URL resolves from the standard catalog when the month only has canonical rows', async () => {
+  const entries = [
+    createEntry('main-row', '2026-04-04', { exercise_id: 'canonical-1' }),
+    createEntry('similar-name-other-variant', '2026-04-06', { exercise_id: 'variant', canonical_exercise_id: 'variant' }),
+  ];
+  let lookedUp = '';
+  const key = await resolveWorkoutExerciseProgressGroupKey('legacy', entries, async (id) => {
+    lookedUp = id;
+    return 'canonical-1';
+  });
+  assert.equal(lookedUp, 'legacy');
+  assert.deepEqual(buildWorkoutExerciseProgressMetricRows(entries, key).map((row) => row.entryId), ['main-row']);
+});
+
+test('legacy row in the month, canonical route, and empty month avoid an extra lookup', async () => {
+  const entries = [createEntry('row', '2026-04-04', { exercise_id: 'legacy' })];
+  const noLookup = async () => { throw new Error('unexpected catalog lookup'); };
+  assert.equal(await resolveWorkoutExerciseProgressGroupKey('legacy', entries, noLookup), 'canonical-1');
+  assert.equal(await resolveWorkoutExerciseProgressGroupKey('canonical-1', entries, noLookup), 'canonical-1');
+  assert.equal(await resolveWorkoutExerciseProgressGroupKey('legacy', [], noLookup), 'legacy');
+});
+
+test('unknown or custom route is not grouped by name and lookup failures are distinct from empty history', async () => {
+  const entries = [createEntry('row', '2026-04-04')];
+  assert.equal(await resolveWorkoutExerciseProgressGroupKey('custom', entries, async () => null), 'custom');
+  await assert.rejects(() => resolveWorkoutExerciseProgressGroupKey('legacy', entries, async () => {
+    throw new Error('catalog unavailable');
+  }), /catalog unavailable/);
 });

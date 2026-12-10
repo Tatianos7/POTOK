@@ -75,3 +75,18 @@ test('all migrated reference bindings resolve to an existing bundled card', asyn
     assert.equal(getExerciseContentForExercise({ catalog_content_id: id })?.exercise_id, id);
   }
 });
+
+test('reviewed links reuse the matching bundled cards and leave an ambiguous bridge unbound', async () => {
+  const { readFileSync, existsSync } = await import('node:fs');
+  const sql = readFileSync(new URL('../../../supabase/migrations/20261210031354_workout_catalog_reviewed_technique_v1.sql', import.meta.url), 'utf8');
+  const rows = [...sql.matchAll(/^    \('([^']*)', '([^']*)', '([\w-]+)'\)[,]?$/gm)];
+  assert.equal(rows.length, 6);
+  assert.ok(!rows.some(([, , name]) => name === 'Мостик'));
+  for (const [, category, name, id] of rows) {
+    const card = getExerciseContentForExercise({ category, name, catalog_content_id: id });
+    assert.equal(card?.exercise_id, id);
+    assert.ok(card?.start_position && card?.execution && card?.return_phase);
+    if (card.technique_image_url) assert.ok(existsSync(new URL('../../../public' + card.technique_image_url, import.meta.url)));
+  }
+  assert.equal(getExerciseContentForExercise({ name: 'Мостик', category: 'Пресс', catalog_content_id: null }), undefined);
+});

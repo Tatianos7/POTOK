@@ -12,7 +12,7 @@ const browserArgs = process.env.POTOK_CHROMIUM_MODULE
   ? await import(process.env.POTOK_CHROMIUM_MODULE).then(async ({ default: c }) => ({
       executablePath: await c.executablePath(), args: c.args,
     }))
-  : {};
+  : { executablePath: process.env.POTOK_CHROMIUM_PATH || undefined };
 const browser = await chromium.launch({ ...browserArgs, headless: true });
 const context = await browser.newContext({
   viewport: { width: 360, height: 800 }, isMobile: true, timezoneId: 'UTC', serviceWorkers: 'block',
@@ -25,27 +25,42 @@ const category = { id: 'f17c7849-d83f-45c4-96fb-a5b69133c608', name: 'Грудь
 const muscle = { id: '0dacc816-d5e8-4547-a6ac-43960051be8e', name: 'Грудные мышцы', slug: 'chest', key: 'chest' };
 const exercise = {
   id: 'f4700449-7029-4eba-97d9-33430e0640d6',
-  name: 'Жим проверочный', category_id: category.id, category, exercise_muscles: [{ muscle }],
+  name: 'Жим проверочный', is_custom: false, category_id: category.id, category, exercise_muscles: [{ muscle }],
 };
-const days = new Map(), entries = [], planned = [], dayNotes = [], writes = [];
+const legacyExercise = { ...exercise, id: '60ad7806-7cc2-4c62-8cb9-14532e46a137',
+  canonical_exercise_id: exercise.id };
+const separateExercise = { ...exercise, id: '1c406b2c-08df-4e31-befe-4f686c654522',
+  canonical_exercise_id: null };
+const days = new Map(), entries = [], planned = [], dayNotes = [], writes = [], media = [];
 let next = 500, mode = '', slowDayStarted, slowDayFinished;
 const uuid = () => `d3a40000-35ae-4aeb-a821-${String(++next).padStart(12, '0')}`;
 const createDay = (date) => {
   if (!days.has(date)) days.set(date, { id: uuid(), date, user_id: userId });
   return days.get(date);
 };
-const addRow = (date, weight) => entries.push({
-  id: uuid(), workout_day_id: createDay(date).id, exercise_id: exercise.id,
+const addRow = (date, weight, exerciseId = exercise.id) => entries.push({
+  id: uuid(), workout_day_id: createDay(date).id, exercise_id: exerciseId,
   metric_type: 'weight', sets: 3, reps: 12, weight, display_amount: weight, display_unit: 'кг',
   updated_at: `${today}T12:00:00Z`,
 });
 const getRows = (date) => entries.filter((row) => row.workout_day_id === days.get(date)?.id);
 const hydrate = (row) => ({
-  ...row, workout_day: [...days.values()].find((day) => day.id === row.workout_day_id), exercise,
+  ...row, workout_day: [...days.values()].find((day) => day.id === row.workout_day_id),
+  exercise: [exercise, legacyExercise, separateExercise].find((item) => item.id === row.exercise_id),
+  // PostgREST embeds the inner join on the actual source for history aggregation.
+  workout_days: [...days.values()].find((day) => day.id === row.workout_day_id),
 });
 const fail = () => ({ status: 503, body: { message: 'Test network failure' } });
-await context.route('**/*', (route) =>
-  new URL(route.request().url()).origin === app.origin ? route.continue() : route.abort());
+await context.route('**/*', (route) => {
+  const url = new URL(route.request().url());
+  if (url.origin === app.origin) return route.continue();
+  if (url.hostname === host && url.pathname === '/storage/v1/object/sign/qa-image' &&
+      url.searchParams.get('token') === 'fixture-only') {
+    return route.fulfill({ contentType: 'image/png',
+      body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aTJkAAAAASUVORK5CYII=', 'base64') });
+  }
+  return route.abort();
+});
 await context.exposeFunction('__workoutBackend', async ({ url, method, data, single, prefer }) => {
   const { pathname, searchParams } = new URL(url);
   const table = pathname.split('/').at(-1);
@@ -65,7 +80,13 @@ await context.exposeFunction('__workoutBackend', async ({ url, method, data, sin
     id: exercise.id, exercise_id: exercise.id, exercise_name: exercise.name, category: category.name,
     muscle_name: muscle.name, muscles: [muscle],
   }];
-  if (table === 'exercises') rows = searchParams.has('id') ? [exercise] : [];
+  if (table === 'exercises') rows = searchParams.has('id')
+    ? [exercise, legacyExercise, separateExercise].filter((row) => match(row, 'id')) : [];
+  if (table === 'user_exercise_media') rows = media.filter((row) =>
+    match(row, 'user_id') && match(row, 'workout_entry_id'));
+  if (pathname.startsWith('/storage/v1/object/sign/')) return {
+    status: 200, body: { signedURL: '/object/sign/qa-image?token=fixture-only' },
+  };
   if (table === 'workout_days') {
     if (mode === 'read-fail' && method === 'GET') return fail();
     if (mode === 'day-write-fail' && method === 'POST') return fail();
@@ -141,7 +162,7 @@ await context.addInitScript(`(${installGoalWeightFixture.toString()})(${JSON.str
   window.fetch = async (input, init) => {
     const request = new Request(input, init);
     const url = new URL(request.url);
-    if (url.host !== host || !/\/(rest\/v1)\//.test(url.pathname)) return boundFetch(input, init);
+    if (url.host !== host || !/\/(rest\/v1|storage\/v1)\//.test(url.pathname)) return boundFetch(input, init);
     const raw = ['GET', 'DELETE', 'HEAD'].includes(request.method) ? null : await request.text();
     const result = await window.__workoutBackend({
       url: request.url, method: request.method, data: raw ? JSON.parse(raw) : null,
@@ -175,6 +196,60 @@ async function openEditor() {
   await button(/далее/i).click();
 }
 try {
+  await go('workouts');
+  await openEditor();
+  assert.equal(getRows(today).length, 0);
+  await sets().fill('3');
+  await weight().fill('41');
+  await button('СОХРАНИТЬ').click();
+  await visible('41 кг');
+  await visible('Тренируемые мышцы');
+  assert.equal(getRows(today).length, 1);
+  await page.reload();
+  await visible('41 кг');
+  await button('История тренировок').click();
+  await page.getByRole('heading', { name: 'История тренировок' }).waitFor();
+  await visible('41 кг');
+  await button('Закрыть').click();
+  await button('ПРОГРЕСС').click();
+  await button(/Прогресс по упражнениям/).click();
+  await button(/Жим проверочный/).click();
+  await visible('41 кг');
+  console.log('PASS empty Free workout journal -> first save -> muscle map, reload, history and progress detail');
+
+  entries.length = 0;
+  days.clear();
+  addRow('2026-11-09', 38, legacyExercise.id);
+  addRow(today, 42);
+  addRow(today, 99, separateExercise.id);
+  for (const row of entries) media.push({
+    id: uuid(), user_id: userId, workout_entry_id: row.id, exercise_id: row.exercise_id,
+    workout_date: [...days.values()].find((day) => day.id === row.workout_day_id).date,
+    file_type: 'image', file_path: userId + '/exercise/' + row.id + '.png', created_at: row.updated_at,
+  });
+  await go('progress/workouts/' + legacyExercise.id);
+  await visible('42 кг');
+  await button('Открыть фото прогресса упражнения').waitFor();
+  await page.waitForFunction(() => document.querySelector('img[alt="Медиа прогресса упражнения"]')?.naturalWidth > 0);
+  assert.equal(await button('Открыть фото прогресса упражнения').count(), 1);
+  assert.equal(await text('99 кг').count(), 0);
+  await button('Выбрать период прогресса упражнения').click();
+  await button('Выбрать Ноя').click();
+  await visible('38 кг');
+  await button('Открыть фото прогресса упражнения').waitFor();
+  assert.equal(await button('Открыть фото прогресса упражнения').count(), 1);
+  await button('Выбрать период прогресса упражнения').click();
+  await button('Выбрать Дек').click();
+  await visible('42 кг');
+  await go('progress/workouts/' + exercise.id);
+  await visible('42 кг');
+  await button('Открыть фото прогресса упражнения').waitFor();
+  console.log('PASS direct old/canonical links, month changes, media associations and same-name isolation');
+
+  entries.length = 0;
+  days.clear();
+  media.length = 0;
+  writes.length = 0;
   addRow(today, 20);
   addRow(tomorrow, 91);
   mode = 'date-race';
