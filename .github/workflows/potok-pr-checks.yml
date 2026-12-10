@@ -108,8 +108,10 @@ jobs:
           POTOK_TEST_ORIGIN=http://127.0.0.1:4625 node scripts/contracts/diary-optional-reads.browser.mjs
           POTOK_TEST_ORIGIN=http://127.0.0.1:4625 node scripts/contracts/diary-auth-recovery.browser.mjs
           node scripts/contracts/profile-auth-reliability.browser.mjs
+          node scripts/contracts/profile-integrity.browser.mjs
+          POTOK_TEST_PROFILE_ID_COLUMN=id_user node scripts/contracts/profile-integrity.browser.mjs
           node scripts/contracts/free-release-hardening.browser.mjs
-          node --import tsx --test src/services/__tests__/freeReleaseHardening.test.ts src/services/__tests__/profileService.account-scope.test.ts src/pages/__tests__/AuthCallback.test.ts src/utils/__tests__/authRequestGuard.test.ts
+          node --import tsx --test src/services/__tests__/freeReleaseHardening.test.ts src/services/__tests__/profileService.account-scope.test.ts src/services/__tests__/accountCoachPreferences.test.ts src/pages/__tests__/AuthCallback.test.ts src/utils/__tests__/authRequestGuard.test.ts
 
       - name: Diary metadata in two isolated mobile browser sessions
         shell: bash

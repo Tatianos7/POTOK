@@ -29,10 +29,6 @@ const PrivacyPolicyModal = ({ isOpen, onClose }: PrivacyPolicyModalProps) => {
         <div className="px-6 py-4 overflow-y-auto flex-1">
           <div className="prose prose-sm max-w-none dark:prose-invert">
             <div className="text-gray-700 dark:text-gray-300 space-y-4 text-sm leading-relaxed">
-              <p className="text-xs text-gray-500 dark:text-gray-400 mb-4">
-                Дата последнего обновления: {new Date().toLocaleDateString('ru-RU')}
-              </p>
-
               <section>
                 <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
                   1. Общие положения

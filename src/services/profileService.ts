@@ -1,6 +1,14 @@
 import { supabase } from '../lib/supabaseClient';
 import { ProfileDetails } from '../types';
 import type { CoachSettings, CoachVoiceSettings } from '../types/coachSettings';
+import {
+  acknowledgeCoachWrite, cacheConfirmedCoachSettings, DEFAULT_COACH_SETTINGS, getCoachWriteRevision,
+  parseCoachSettings, readConfirmedCoachSettings,
+} from './accountCoachPreferences';
+
+type ProfileReadState = { source: 'server' | 'cache' | 'unavailable'; profile: UserProfile | null; pending: boolean };
+type CoachReadState = { status: 'confirmed' | 'unavailable'; settings: CoachSettings | null };
+
 
 export interface UserProfile {
   id_user: string;
@@ -158,7 +166,6 @@ export class ProfilePrivilegeWriteBlockedError extends Error {
 
 class ProfileService {
   private readonly AVATAR_STORAGE_KEY = 'potok_user_avatar';
-  private readonly COACH_SETTINGS_KEY = 'potok_coach_settings';
   private readonly VOICE_SETTINGS_KEY = 'potok_voice_settings';
   private readonly PROFILE_CACHE_KEY = 'profile_cache_v1';
   private readonly PROFILE_PENDING_KEY = 'profile_pending_v1';
@@ -166,7 +173,7 @@ class ProfileService {
   private userIdColumn: 'id_user' | 'user_id' = 'id_user';
   private isRemoteProfileQueryDisabled = false;
   private readonly unsupportedProfileColumns = new Set<string>();
-  private lastProfileNotice: string | null = null;
+  private readonly profileNotices = new Map<string, string>();
 
   private isDev(): boolean {
     return typeof import.meta !== 'undefined' && Boolean(import.meta.env?.DEV);
@@ -233,7 +240,8 @@ class ProfileService {
       const raw = localStorage.getItem(this.cacheKey(userId));
       if (!raw) return null;
       const parsed = JSON.parse(raw) as Record<string, unknown>;
-      return this.normalizeProfile(parsed, userId);
+      const normalized = this.normalizeProfile(parsed, userId);
+      return normalized.id_user === userId ? normalized : null;
     } catch {
       return null;
     }
@@ -254,7 +262,7 @@ class ProfileService {
       const parsed = JSON.parse(raw) as Record<string, unknown>;
       const decoded = decodePendingProfileWrite(userId, parsed);
       if (decoded.accountMismatch) {
-        this.lastProfileNotice = 'Отложенные изменения относятся к другому аккаунту и не синхронизированы.';
+        this.profileNotices.set(userId, 'Отложенные изменения относятся к другому аккаунту и не синхронизированы.');
         return null;
       }
       if (!decoded.pending) return null;
@@ -267,8 +275,8 @@ class ProfileService {
       }
       if (decoded.quarantine) {
         this.writePrivilegeQuarantine(decoded.quarantine);
-        this.lastProfileNotice =
-          'Обычные поля профиля сохранены отдельно. Старые поля Premium/admin помещены в карантин и не отправлены.';
+        this.profileNotices.set(userId,
+          'Обычные поля профиля сохранены отдельно. Старые поля Premium/admin не отправлены.');
       }
       return decoded.pending;
     } catch {
@@ -352,12 +360,15 @@ class ProfileService {
       }
     }
     if (Object.keys(remaining).length) this.writePendingProfile(userId, remaining);
-    else this.clearPendingProfile(userId);
+    else {
+      this.clearPendingProfile(userId);
+      this.profileNotices.delete(userId);
+    }
   }
 
-  consumeProfileNotice(): string | null {
-    const notice = this.lastProfileNotice;
-    this.lastProfileNotice = null;
+  consumeProfileNotice(userId: string): string | null {
+    const notice = this.profileNotices.get(userId) ?? null;
+    this.profileNotices.delete(userId);
     return notice;
   }
 
@@ -438,26 +449,33 @@ class ProfileService {
     return data.user.id;
   }
 
-  // Получить профиль пользователя
+  // Keep the legacy read contract for existing domain callers. The profile screen
+  // uses readProfileState so an unconfirmed default can never look like a real row.
   async getProfile(userId: string): Promise<UserProfile | null> {
-    if (!supabase) {
-      const fallback = this.readCachedProfile(userId) ?? this.buildDefaultProfile(userId);
-      this.devLog('fallback used: default (supabase unavailable)');
-      return this.withPending(fallback);
-    }
+    const state = await this.readProfileState(userId, false);
+    return state.profile;
+  }
+
+  async readProfileState(userId: string, strict = true): Promise<ProfileReadState> {
+    const result = (source: ProfileReadState['source'], profile: UserProfile | null): ProfileReadState => ({
+      source, profile, pending: Boolean(this.readPendingProfile(userId)),
+    });
+    const fallback = () => {
+      const cached = this.readCachedProfile(userId);
+      if (cached) return result('cache', this.withPending(cached));
+      return result('unavailable', strict ? null : this.withPending(this.buildDefaultProfile(userId)));
+    };
+    if (!supabase) return fallback();
 
     let sessionUserId = userId;
     try {
       sessionUserId = await this.getSessionUserId(userId);
     } catch (error) {
-      if (error instanceof ProfileUserScopeError) return null;
-      const fallback = this.readCachedProfile(userId) ?? this.buildDefaultProfile(userId);
-      this.devLog('fallback used: cache/default (session unavailable)');
-      return this.withPending(fallback);
+      if (error instanceof ProfileUserScopeError) return { source: 'unavailable', profile: null, pending: false };
+      return fallback();
     }
     const primaryUserIdColumn = this.userIdColumn;
     const client = supabase;
-    const defaultProfile = this.buildDefaultProfile(sessionUserId);
 
     const syncPendingProfile = () => this.runProfileWrite(sessionUserId, async () => {
       const pending = this.readPendingProfile(sessionUserId);
@@ -494,6 +512,7 @@ class ProfileService {
           .eq(column, sessionUserId)
           .maybeSingle();
 
+      const coachRevision = getCoachWriteRevision(sessionUserId);
       let { data, error } = await fetchByColumn(primaryUserIdColumn);
       if (error && this.isProfileSchemaError(error)) {
         const fallbackColumn = this.getAlternateUserIdColumn(primaryUserIdColumn);
@@ -512,7 +531,10 @@ class ProfileService {
       }
 
       if (data) {
-        const profile = this.normalizeProfile(data as Record<string, unknown>, sessionUserId);
+        const row = data as Record<string, unknown>;
+        const profile = this.normalizeProfile(row, sessionUserId);
+        if (profile.id_user !== sessionUserId) return null;
+        if (getCoachWriteRevision(sessionUserId) === coachRevision) this.rememberCoachFromProfileRow(sessionUserId, row);
         this.writeCachedProfile(profile);
         this.devLog('remote load success');
         return this.withPending(profile);
@@ -532,21 +554,24 @@ class ProfileService {
           insertError = retried.error;
           if (!insertError) this.rememberWorkingUserIdColumn(fallbackColumn);
         }
-        if (insertError) {
+        if (insertError && insertError.code !== '23505') {
           const message = insertError.message || '';
           const isRls =
             insertError.code === '42501' ||
             message.toLowerCase().includes('row-level security') ||
             message.toLowerCase().includes('permission denied');
           if (isRls) {
-            this.lastProfileNotice = 'Не удалось создать профиль. Проверьте права (RLS).';
+            this.profileNotices.set(sessionUserId, 'Не удалось создать профиль. Попробуйте ещё раз.');
           }
           this.devLog('remote ensure profile failed', { code: insertError.code, message: insertError.message });
           return null;
         }
         const reread = await fetchByColumn(this.userIdColumn);
         if (reread.data) {
-          const profile = this.normalizeProfile(reread.data as Record<string, unknown>, sessionUserId);
+          const row = reread.data as Record<string, unknown>;
+          const profile = this.normalizeProfile(row, sessionUserId);
+          if (profile.id_user !== sessionUserId) return null;
+          if (getCoachWriteRevision(sessionUserId) === coachRevision) this.rememberCoachFromProfileRow(sessionUserId, row);
           this.writeCachedProfile(profile);
           return this.withPending(profile);
         }
@@ -562,19 +587,13 @@ class ProfileService {
       try {
         await syncPendingProfile();
         const remoteProfile = await tryEnsureRemoteProfile();
-        if (remoteProfile) return remoteProfile;
+        if (remoteProfile) return result('server', remoteProfile);
       } catch (err: unknown) {
         this.handleProfileReadError('getProfile connection', err);
       }
     }
 
-    const cached = this.readCachedProfile(sessionUserId);
-    if (cached) {
-      this.devLog('fallback used: cache');
-      return this.withPending(cached);
-    }
-    this.devLog('fallback used: default');
-    return this.withPending(defaultProfile);
+    return fallback();
   }
 
   // Send only changed fields. A queued write is not a server confirmation.
@@ -591,7 +610,7 @@ class ProfileService {
     };
     const pendingNotice = (stored: boolean): ProfileSaveState => {
       if (!stored) throw new Error('Не удалось сохранить изменения. Повторите попытку, не закрывая форму.');
-      this.lastProfileNotice = 'Изменения сохранены на устройстве, но ещё не синхронизированы.';
+      this.profileNotices.set(userId, 'Изменения сохранены на устройстве, но ещё не синхронизированы.');
       return 'pending';
     };
     let sessionUserId: string;
@@ -623,7 +642,7 @@ class ProfileService {
     const previous = this.readCachedProfile(userId) ?? this.buildDefaultProfile(userId);
     this.writeCachedProfile(this.normalizeProfile({ ...previous, ...ordinary }, userId));
     this.clearConfirmedPending(userId, ordinary);
-    this.lastProfileNotice = null;
+    this.profileNotices.delete(userId);
     return 'synced';
   }
 
@@ -756,72 +775,72 @@ class ProfileService {
     };
   }
 
-  async getCoachSettings(userId: string): Promise<CoachSettings> {
-    const sessionUserId = await this.getSessionUserId(userId);
-    const primaryUserIdColumn = this.userIdColumn;
-    const fallback: CoachSettings = { coach_enabled: true, coach_mode: 'support' };
-    if (this.unsupportedProfileColumns.has('coach_settings')) {
-      return this.readCoachSettingsCache(sessionUserId) ?? fallback;
-    }
-
-    if (supabase && !this.isRemoteProfileQueryDisabled) {
-      const client = supabase;
-      try {
-        const fetchCoachByColumn = async (column: 'id_user' | 'user_id') => {
-          return await client
-            .from('user_profiles')
-            .select('coach_settings')
-            .eq(column, sessionUserId)
-            .maybeSingle();
-        };
-        let { data, error } = await fetchCoachByColumn(primaryUserIdColumn);
-        if (error && this.isProfileSchemaError(error)) {
-          const fallbackColumn = this.getAlternateUserIdColumn(primaryUserIdColumn);
-          const retried = await fetchCoachByColumn(fallbackColumn);
-          data = retried.data;
-          error = retried.error;
-          if (!error) {
-            this.rememberWorkingUserIdColumn(fallbackColumn);
-          }
-        }
-        if (!error && data?.coach_settings) {
-          const settings = data.coach_settings as CoachSettings;
-          this.writeCoachSettingsCache(sessionUserId, settings);
-          return settings;
-        }
-        if (error && this.isMissingColumnError(error, 'coach_settings')) {
-          this.unsupportedProfileColumns.add('coach_settings');
-          return this.readCoachSettingsCache(sessionUserId) ?? fallback;
-        }
-      } catch (err: unknown) {
-        this.handleProfileReadError('getCoachSettings', err);
-      }
-    }
-
-    return this.readCoachSettingsCache(sessionUserId) ?? fallback;
+  private rememberCoachFromProfileRow(userId: string, row: Record<string, unknown>) {
+    if (!Object.prototype.hasOwnProperty.call(row, 'coach_settings')) return;
+    const settings = row.coach_settings === null ? DEFAULT_COACH_SETTINGS : parseCoachSettings(row.coach_settings);
+    if (settings) cacheConfirmedCoachSettings(userId, settings);
   }
 
-  async saveCoachSettings(userId: string, settings: CoachSettings): Promise<void> {
-    const sessionUserId = await this.getSessionUserId(userId);
-    const userIdColumn = this.userIdColumn;
-    this.writeCoachSettingsCache(sessionUserId, settings);
-
-    if (!supabase || this.isRemoteProfileQueryDisabled || this.unsupportedProfileColumns.has('coach_settings')) return;
+  async getCoachSettingsState(userId: string, signal?: AbortSignal): Promise<CoachReadState> {
+    const fallback = (): CoachReadState => ({ status: 'unavailable', settings: readConfirmedCoachSettings(userId) });
     try {
-      const { error } = await supabase
-        .from('user_profiles')
-        .update({ coach_settings: settings })
-        .eq(userIdColumn, sessionUserId);
-      if (error) {
-        if (this.isMissingColumnError(error, 'coach_settings')) {
-          this.unsupportedProfileColumns.add('coach_settings');
-          return;
-        }
-        console.warn('[profileService] coach settings save error', error);
+      const sessionUserId = await this.getSessionUserId(userId);
+      if (!supabase || signal?.aborted || this.unsupportedProfileColumns.has('coach_settings')) return fallback();
+      const client = supabase;
+      const fetchCoach = (column: 'id_user' | 'user_id') => {
+        const query = client.from('user_profiles').select('coach_settings').eq(column, sessionUserId);
+        return (signal ? query.abortSignal(signal) : query).maybeSingle();
+      };
+      const revision = getCoachWriteRevision(sessionUserId);
+      const primary = this.userIdColumn;
+      let { data, error } = await fetchCoach(primary);
+      if (error && this.isProfileSchemaError(error)) {
+        const alternate = this.getAlternateUserIdColumn(primary);
+        ({ data, error } = await fetchCoach(alternate));
+        if (!error) this.rememberWorkingUserIdColumn(alternate);
       }
-    } catch (err) {
-      console.warn('[profileService] coach settings save connection error', err);
+      if (error && this.isMissingColumnError(error, 'coach_settings')) this.unsupportedProfileColumns.add('coach_settings');
+      if (signal?.aborted || error || !data) return fallback();
+      if (getCoachWriteRevision(sessionUserId) !== revision) {
+        return { status: 'confirmed', settings: readConfirmedCoachSettings(sessionUserId) };
+      }
+      const settings = data.coach_settings == null ? DEFAULT_COACH_SETTINGS : parseCoachSettings(data.coach_settings);
+      if (!settings) return fallback();
+      cacheConfirmedCoachSettings(sessionUserId, settings);
+      return { status: 'confirmed', settings };
+    } catch (error) {
+      return error instanceof ProfileUserScopeError ? { status: 'unavailable', settings: null } : fallback();
     }
+  }
+
+  async saveCoachSettings(userId: string, settings: CoachSettings): Promise<CoachSettings> {
+    return this.runProfileWrite(userId, async () => {
+      const sessionUserId = await this.getSessionUserId(userId);
+      const client = supabase;
+      if (!client || this.unsupportedProfileColumns.has('coach_settings')) throw new Error('Coach settings unavailable');
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 12000);
+      try {
+        const updateCoach = (column: 'id_user' | 'user_id') => client.from('user_profiles')
+          .update({ coach_settings: settings }).eq(column, sessionUserId)
+          .select('coach_settings').abortSignal(controller.signal).maybeSingle();
+        const primary = this.userIdColumn;
+        let { data, error } = await updateCoach(primary);
+        if (!controller.signal.aborted && error && this.isProfileSchemaError(error)) {
+          const alternate = this.getAlternateUserIdColumn(primary);
+          ({ data, error } = await updateCoach(alternate));
+          if (!error && data) this.rememberWorkingUserIdColumn(alternate);
+        }
+        const confirmed = !error && data ? parseCoachSettings(data.coach_settings) : null;
+        if (!confirmed || confirmed.coach_enabled !== settings.coach_enabled || confirmed.coach_mode !== settings.coach_mode) {
+          throw new Error('Coach settings were not confirmed');
+        }
+        acknowledgeCoachWrite(sessionUserId, confirmed);
+        return confirmed;
+      } finally {
+        clearTimeout(timeout);
+      }
+    });
   }
 
   async getVoiceSettings(userId: string): Promise<CoachVoiceSettings> {
@@ -897,31 +916,9 @@ class ProfileService {
     }
   }
 
-  private writeCoachSettingsCache(userId: string, settings: CoachSettings) {
-    try {
-      localStorage.setItem(`${this.COACH_SETTINGS_KEY}_${userId}`, JSON.stringify(settings));
-      localStorage.setItem(this.COACH_SETTINGS_KEY, JSON.stringify(settings));
-    } catch (error) {
-      console.warn('[profileService] Error saving coach settings to localStorage', error);
-    }
-  }
-
-  private readCoachSettingsCache(userId: string): CoachSettings | null {
-    try {
-      const raw = localStorage.getItem(`${this.COACH_SETTINGS_KEY}_${userId}`) ?? localStorage.getItem(this.COACH_SETTINGS_KEY);
-      if (!raw) return null;
-      const parsed = JSON.parse(raw);
-      return parsed && typeof parsed === 'object' ? (parsed as CoachSettings) : null;
-    } catch (error) {
-      console.warn('[profileService] Error reading coach settings from localStorage', error);
-      return null;
-    }
-  }
-
   private writeVoiceSettingsCache(userId: string, settings: CoachVoiceSettings) {
     try {
       localStorage.setItem(`${this.VOICE_SETTINGS_KEY}_${userId}`, JSON.stringify(settings));
-      localStorage.setItem(this.VOICE_SETTINGS_KEY, JSON.stringify(settings));
     } catch (error) {
       console.warn('[profileService] Error saving voice settings to localStorage', error);
     }
@@ -929,9 +926,7 @@ class ProfileService {
 
   private readVoiceSettingsCache(userId: string): CoachVoiceSettings | null {
     try {
-      const raw =
-        localStorage.getItem(`${this.VOICE_SETTINGS_KEY}_${userId}`) ??
-        localStorage.getItem(this.VOICE_SETTINGS_KEY);
+      const raw = localStorage.getItem(`${this.VOICE_SETTINGS_KEY}_${userId}`);
       if (!raw) return null;
       const parsed = JSON.parse(raw);
       return parsed && typeof parsed === 'object' ? (parsed as CoachVoiceSettings) : null;

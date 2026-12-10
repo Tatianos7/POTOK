@@ -9,6 +9,7 @@ import {
 import { getSessionCached, invalidateSessionCache, supabase } from '../lib/supabaseClient';
 import { activityService } from '../services/activityService';
 import { profileService, type UserProfile, type ProfileDetailsPatch, type ProfileSaveState } from '../services/profileService';
+import { bindCoachPreferencesAccount } from '../services/accountCoachPreferences';
 import { clearPinSessionUnlocked } from '../services/pinLockService';
 import { getAuthCallbackRedirectUrl } from '../utils/authRedirect';
 import { useTheme } from './ThemeContext';
@@ -132,7 +133,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         age: supabaseProfile?.age ?? undefined,
         height: supabaseProfile?.height ?? undefined,
         goal: supabaseProfile?.goal ?? undefined,
-        email: supabaseProfile?.email ?? email,
+        email: supabaseProfile?.email,
         phone: supabaseProfile?.phone ?? phone,
       },
       isAdmin: verifiedCapabilities?.admin === true,
@@ -142,6 +143,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   };
 
   const clearSessionState = () => {
+    bindCoachPreferencesAccount(null);
     authRequests.current.invalidate();
     invalidateSessionCache();
     resetMealSyncState();
@@ -164,6 +166,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     let isMounted = true;
     let lastAuthUserId: string | null = null;
     const resetSyncIfUserChanged = (nextUserId: string | null) => {
+      bindCoachPreferencesAccount(nextUserId);
       if (lastAuthUserId !== nextUserId) {
         resetMealSyncState();
         if (lastAuthUserId !== null) clearPinSessionUnlocked();
@@ -234,7 +237,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                 age: undefined,
                 height: undefined,
                 goal: undefined,
-                email: currentSession.user.email ?? undefined,
+                email: undefined,
                 phone: currentSession.user.phone ?? undefined,
               },
               isAdmin: false,
@@ -273,7 +276,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
               age: undefined,
               height: undefined,
               goal: undefined,
-              email: currentSession.user.email ?? undefined,
+              email: undefined,
               phone: currentSession.user.phone ?? undefined,
             },
             isAdmin: false,
@@ -338,7 +341,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                   age: undefined,
                   height: undefined,
                   goal: undefined,
-                  email: newSession.user.email ?? undefined,
+                  email: undefined,
                   phone: newSession.user.phone ?? undefined,
                 },
                 isAdmin: false,
@@ -377,7 +380,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                 age: undefined,
                 height: undefined,
                 goal: undefined,
-                email: newSession.user.email ?? undefined,
+                email: undefined,
                 phone: newSession.user.phone ?? undefined,
               },
               isAdmin: false,
@@ -510,7 +513,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                 age: updatedProfile.age,
                 height: updatedProfile.height,
                 goal: updatedProfile.goal,
-                email: updatedProfile.email ?? prev.email,
+                email: updatedProfile.email,
                 phone: updatedProfile.phone ?? prev.phone,
               },
             }

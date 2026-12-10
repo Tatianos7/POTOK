@@ -28,7 +28,7 @@ import { progressDashboardService } from './progressDashboardService';
 import { entitlementService } from './entitlementService';
 import { goalService } from './goalService';
 import { profileService, UserProfile } from './profileService';
-import type { CoachSettings } from '../types/coachSettings';
+import { getActiveCoachSettings } from './accountCoachPreferences';
 import { measurementsService } from './measurementsService';
 import { mealService } from './mealService';
 import type { MealSyncStatus } from './mealService';
@@ -650,27 +650,29 @@ class UiRuntimeAdapter {
 
   async getProfileState(userId: string): Promise<ProfileState> {
     try {
-      const profile = await this.runWithTimeout(
+      const state = await this.runWithTimeout(
         'Profile',
         ['user_profiles'],
-        () => profileService.getProfile(userId).catch(() => null),
+        () => profileService.readProfileState(userId),
         'authenticated'
       );
-
-      const isPartial = !profile;
+      const isPartial = state.source !== 'server' || state.pending;
       const explainability = this.buildBaseExplainability({
         decisionRef: isPartial ? 'profile:partial' : 'profile:loaded',
         dataSources: ['user_profiles'],
         confidence: isPartial ? 0.5 : 0.9,
         safetyNotes: isPartial ? ['Часть данных профиля недоступна.'] : [],
       });
-      const trust = classifyTrustDecision(undefined, { confidence: explainability.confidence });
-
       return {
-        status: isPartial ? 'partial' : 'active',
-        profile,
+        status: !state.profile ? 'error' : 'active',
+        profile: state.profile,
+        message: state.pending
+          ? 'Изменения ещё не синхронизированы. Повторите попытку, когда появится связь.'
+          : state.source === 'cache'
+            ? 'Не удалось обновить профиль. Показываем последние сохранённые данные.'
+            : state.source === 'unavailable' ? 'Не удалось загрузить профиль.' : undefined,
         explainability,
-        trust,
+        trust: classifyTrustDecision(undefined, { confidence: explainability.confidence }),
       };
     } catch (error) {
       return {
@@ -726,19 +728,6 @@ class UiRuntimeAdapter {
     };
   }
 
-  private readCoachSettings(): CoachSettings {
-    try {
-      const raw = localStorage.getItem('potok_coach_settings');
-      if (!raw) return { coach_enabled: true, coach_mode: 'support' };
-      const parsed = JSON.parse(raw);
-      return parsed && typeof parsed === 'object'
-        ? (parsed as CoachSettings)
-        : { coach_enabled: true, coach_mode: 'support' };
-    } catch {
-      return { coach_enabled: true, coach_mode: 'support' };
-    }
-  }
-
   private isCoachAvailable(): boolean {
     if (isCoachKillSwitchEnabled()) return false;
     const flags = getFeatureFlags();
@@ -750,7 +739,7 @@ class UiRuntimeAdapter {
     context: Partial<CoachScreenContext> = {}
   ): Promise<CoachResponse | null> {
     if (!this.isCoachAvailable()) return null;
-    const settings = this.readCoachSettings();
+    const settings = getActiveCoachSettings();
     const mode = settings.coach_enabled ? settings.coach_mode : 'off';
     if (mode === 'off' || mode === 'on_request') return null;
     if (mode === 'risk_only') {
@@ -765,7 +754,7 @@ class UiRuntimeAdapter {
   }
 
   getCoachNudge(type: 'morning' | 'evening' | 'recovery' | 'motivation'): CoachResponse | null {
-    if (!this.isCoachAvailable()) return null;
+    if (!this.isCoachAvailable() || getActiveCoachSettings().coach_mode !== 'support') return null;
     return coachRuntime.getCoachNudge(type);
   }
 

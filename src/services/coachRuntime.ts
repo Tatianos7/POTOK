@@ -3,6 +3,7 @@ import type { CoachMode, CoachVoiceSettings } from '../types/coachSettings';
 import { createCoachMemoryFacade, type CoachMemoryFacade } from './coachMemoryFacade';
 import { CircuitBreaker } from './coachCircuitBreaker';
 import { coachTelemetry } from './coachTelemetry';
+import { getActiveCoachSettings, getActiveVoiceSettings } from './accountCoachPreferences';
 import { getFeatureFlags, isCoachKillSwitchEnabled } from './featureFlags';
 
 export type CoachScreen = 'Today' | 'Progress' | 'Habits' | 'Program' | 'Paywall' | 'Profile' | 'GoalResult';
@@ -1284,7 +1285,7 @@ class CoachRuntime {
   }
 
   private getInterventionPolicy(): CoachInterventionPolicy {
-    const settings = this.readCoachSettings();
+    const settings = getActiveCoachSettings();
     const flags = this.getFlags();
     const globallyEnabled = this.isCoachGloballyEnabled();
     return {
@@ -1298,7 +1299,7 @@ class CoachRuntime {
   }
 
   private getVoicePolicy(subscriptionState: CoachScreenContext['subscriptionState']): VoiceInterventionPolicy {
-    const settings = this.readVoiceSettings();
+    const settings = getActiveVoiceSettings();
     const isPremium = this.hasPremiumAccess(subscriptionState);
     return {
       mode: isPremium ? settings.mode : 'risk_only',
@@ -1314,7 +1315,7 @@ class CoachRuntime {
     context: CoachScreenContext
   ): CoachResponse {
     if (!this.getFlags().coach_voice_enabled) return response;
-    const settings = this.readVoiceSettings();
+    const settings = getActiveVoiceSettings();
     if (!settings.enabled || settings.mode === 'off') return response;
     const policy = this.getVoicePolicy(context.subscriptionState);
     const decision = this.resolveVoiceDecision(settings, policy, event, context, response.emotional_state);
@@ -1440,21 +1441,6 @@ class CoachRuntime {
     }
   }
 
-  private readVoiceSettings(): CoachVoiceSettings {
-    try {
-      const raw = localStorage.getItem('potok_voice_settings');
-      if (!raw) {
-        return { enabled: false, mode: 'off', style: 'calm', intensity: 'soft' };
-      }
-      const parsed = JSON.parse(raw);
-      return parsed && typeof parsed === 'object'
-        ? (parsed as CoachVoiceSettings)
-        : { enabled: false, mode: 'off', style: 'calm', intensity: 'soft' };
-    } catch {
-      return { enabled: false, mode: 'off', style: 'calm', intensity: 'soft' };
-    }
-  }
-
   private isVoiceDemoAvailable(): boolean {
     const now = new Date();
     const weekKey = `${now.getUTCFullYear()}-W${Math.floor((now.getTime() - Date.UTC(now.getUTCFullYear(), 0, 1)) / 604800000)}`;
@@ -1529,19 +1515,6 @@ class CoachRuntime {
         localStorage.setItem('coach_silence_until', until);
         coachTelemetry.increment('coach_user_ignored', 1, { ignoreCount });
       }
-    }
-  }
-
-  private readCoachSettings(): { coach_enabled: boolean; coach_mode: CoachMode } {
-    try {
-      const raw = localStorage.getItem('potok_coach_settings');
-      if (!raw) return { coach_enabled: true, coach_mode: 'support' };
-      const parsed = JSON.parse(raw);
-      return parsed && typeof parsed === 'object'
-        ? (parsed as { coach_enabled: boolean; coach_mode: CoachMode })
-        : { coach_enabled: true, coach_mode: 'support' };
-    } catch {
-      return { coach_enabled: true, coach_mode: 'support' };
     }
   }
 
