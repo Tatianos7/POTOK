@@ -1,3 +1,4 @@
+import { collectMeasurementHistory, MEASUREMENT_HISTORY_PAGE_SIZE } from '../utils/measurementHistoryPaging';
 import { supabase } from '../lib/supabaseClient';
 import { parseRecordedMeasurement } from '../utils/measurementValues';
 import { parseLegacyDay, toIsoDay } from '../utils/dateKey';
@@ -917,13 +918,18 @@ class MeasurementsService {
     const failedSlots = uploadResults.filter((result): result is Extract<(typeof uploadResults)[number], { ok: false }> => !result.ok).map((result) => result.slot);
 
     if (uploaded.length > 0) {
-      const { error: upsertError } = await supabase
+      const { data: confirmed, error: upsertError } = await supabase
         .from('measurement_photo_assets')
-        .upsert(uploaded, { onConflict: 'user_id,day,slot' });
+        .upsert(uploaded, { onConflict: 'user_id,day,slot' })
+        .select('slot, storage_path, thumb_path');
       if (upsertError) throw upsertError;
+      if (!uploaded.every((row) => confirmed?.some((receipt) =>
+        receipt.slot === row.slot && receipt.storage_path === row.storage_path && receipt.thumb_path === row.thumb_path
+      ))) throw new Error('measurement_photo_write_unconfirmed');
     }
 
     const keepSlots = uploaded.map((row) => row.slot);
+    if (failedSlots.length > 0) return { uploadedSlots: new Set(keepSlots), failedSlots };
     const { data: existingRows, error: existingError } = await supabase
       .from('measurement_photo_assets')
       .select('id, slot')
@@ -1178,13 +1184,6 @@ class MeasurementsService {
     }
   }
 
-  async refreshCurrentMeasurementValues(userId: string, affected: Measurement[]): Promise<void> {
-    if (!affected.length) return;
-    const history = await this.getMeasurementHistory(userId, true);
-    const current = projectCurrentMeasurementValues(affected, history, toIsoDay(new Date()));
-    await this.saveCurrentMeasurementsValues(userId, current, { replaceEmptyValues: true });
-  }
-
   async getCurrentPhotos(userId: string): Promise<{ photos: string[]; additionalPhotos: string[] }> {
     const sessionUserId = await this.getSessionUserId(userId);
     if (!sessionUserId) {
@@ -1217,8 +1216,22 @@ class MeasurementsService {
     return this.currentPhotosCache.get(sessionUserId) ?? { photos: ['', '', ''], additionalPhotos: [] };
   }
 
+  private async fetchCompleteMeasurementHistory(userId: string, canonical = true) {
+    const client = supabase;
+    if (!client) throw new Error('measurements_unavailable');
+    const columns = canonical ? 'id,day,date,measurements' : 'id,date,measurements';
+    return collectMeasurementHistory<Record<string, unknown>, { code?: string; message?: string }>(
+      async (cursor) => {
+        let query = client.from('measurement_history').select(columns).eq('user_id', userId)
+          .order('id', { ascending: true }).limit(MEASUREMENT_HISTORY_PAGE_SIZE);
+        if (cursor !== null) query = query.gt('id', cursor);
+        const result = await query;
+        return { data: result.data as unknown as Record<string, unknown>[] | null, error: result.error };
+      },
+    );
+  }
+
   async getMeasurementHistory(userId: string, requireRemote = false): Promise<MeasurementHistory[]> {
-    const limit = 365;
     const sessionUserId = requireRemote
       ? await this.requireAuthenticatedUserId(userId)
       : await this.getSessionUserId(userId);
@@ -1228,7 +1241,15 @@ class MeasurementsService {
 
     if (supabase) {
       try {
-        const { data, error } = await this.fetchHistoryRows('measurement_history', sessionUserId, limit);
+        const daySupport = this.readDaySupport('measurement_history', sessionUserId);
+        let result = await this.fetchCompleteMeasurementHistory(sessionUserId, daySupport !== false);
+        if (daySupport !== false && result.error && this.isDaySchemaError(result.error)) {
+          result = await this.fetchCompleteMeasurementHistory(sessionUserId, false);
+          if (!result.error) this.writeDaySupport('measurement_history', sessionUserId, false);
+        } else if (daySupport !== false && !result.error) {
+          this.writeDaySupport('measurement_history', sessionUserId, true);
+        }
+        const { data, error } = result;
 
         if (error) {
           if (requireRemote) throw error;
@@ -1242,7 +1263,8 @@ class MeasurementsService {
               photos: (entry.photos as string[]) || [],
               additionalPhotos: (entry.additional_photos as string[]) || [],
             }))
-            .filter((entry) => entry.date.length > 0);
+            .filter((entry) => entry.date.length > 0)
+            .sort((a, b) => b.date.localeCompare(a.date));
 
           this.saveHistoryToLocalStorage(sessionUserId, history);
           this.setMeasurementHistoryCache(sessionUserId, history);
@@ -1277,75 +1299,47 @@ class MeasurementsService {
     return this.getMeasurementHistoryCache(userId) ?? [];
   }
 
-  async saveMeasurementHistory(userId: string, entry: MeasurementHistory): Promise<void> {
-    const isoDay = this.getEntryIsoDay(entry);
-    const normalizedId = this.makeUuid(entry.id);
+  async mutateMeasurementDay(
+    userId: string,
+    day: string,
+    mode: 'patch' | 'edit' | 'delete',
+    values: Measurement[],
+    expected?: MeasurementHistory,
+  ): Promise<MeasurementHistory> {
     const sessionUserId = await this.requireAuthenticatedUserId(userId);
-
-    if (supabase) {
-      try {
-        const dayPayload = {
-          id: normalizedId,
-          user_id: sessionUserId,
-          day: isoDay,
-          date: isoDay,
-          measurements: entry.measurements,
-          photos: entry.photos,
-          additional_photos: entry.additionalPhotos,
-        };
-        const legacyPayload = {
-          id: normalizedId,
-          user_id: sessionUserId,
-          date: isoDay,
-          measurements: entry.measurements,
-          photos: entry.photos,
-          additional_photos: entry.additionalPhotos,
-        };
-
-        const daySupport = this.readDaySupport('measurement_history', sessionUserId);
-        let error: unknown = null;
-
-        if (daySupport !== false) {
-          const dayUpsert = await supabase
-            .from('measurement_history')
-            .upsert(dayPayload, { onConflict: 'id' })
-            .select('user_id').maybeSingle();
-          error = dayUpsert.error ?? (dayUpsert.data?.user_id === sessionUserId ? null : new Error('history_write_unconfirmed'));
-          if (!error) {
-            this.writeDaySupport('measurement_history', sessionUserId, true);
-          } else if (this.isDaySchemaError(error)) {
-            this.writeDaySupport('measurement_history', sessionUserId, false);
-          }
-        }
-
-        if (daySupport === false || (error && this.isDaySchemaError(error))) {
-          const legacyUpsert = await supabase
-            .from('measurement_history')
-            .upsert(legacyPayload, { onConflict: 'id' })
-            .select('user_id').maybeSingle();
-          error = legacyUpsert.error ?? (legacyUpsert.data?.user_id === sessionUserId ? null : new Error('history_write_unconfirmed'));
-        }
-
-        if (error) {
-          throw error;
-        }
-      } catch (err) {
-        this.logError('[measurementsService] Supabase history save connection error', err);
-        throw new Error('measurements_history_save_failed');
-      }
-    } else {
-      throw new Error('measurements_unavailable');
+    if (!supabase) throw new Error('measurements_unavailable');
+    const isoDay = this.getEntryIsoDay({ date: day });
+    const { data, error } = await supabase.rpc('mutate_measurement_day_v1', {
+      p_day: isoDay,
+      p_as_of: toIsoDay(new Date()),
+      p_mode: mode,
+      p_values: values,
+      p_expected_id: expected?.id ?? null,
+      p_expected_values: expected?.measurements ?? null,
+    });
+    if (error) {
+      if (error.code === '40001') throw new Error('measurement_history_changed');
+      this.logError('[measurementsService] Confirmed measurement write failed', error);
+      throw new Error('measurements_write_failed');
     }
-
-    const normalizedEntry: MeasurementHistory = {
-      ...entry,
-      id: normalizedId,
-      date: isoDay,
+    if (!data || data.user_id !== sessionUserId || data.day !== isoDay ||
+        data.deleted !== (mode === 'delete') || typeof data.id !== 'string' ||
+        !Array.isArray(data.measurements) || !Array.isArray(data.current)) {
+      throw new Error('measurements_write_unconfirmed');
+    }
+    const entry: MeasurementHistory = {
+      id: data.id, date: isoDay, measurements: data.measurements, photos: [], additionalPhotos: [],
     };
-    const cachedHistory = this.getMeasurementHistoryCache(userId) ?? [];
-    const updatedHistory = [normalizedEntry, ...cachedHistory.filter((h) => h.date !== isoDay)];
-    this.saveHistoryToLocalStorage(sessionUserId, updatedHistory);
-    this.setMeasurementHistoryCache(sessionUserId, updatedHistory);
+    this.saveMeasurementsToLocalStorage(sessionUserId, data.current);
+    const cached = this.getMeasurementHistoryCache(sessionUserId);
+    if (cached) {
+      const next = cached.filter((row) => row.date !== isoDay);
+      if (mode !== 'delete') next.push(entry);
+      next.sort((a, b) => b.date.localeCompare(a.date));
+      this.saveHistoryToLocalStorage(sessionUserId, next);
+      this.setMeasurementHistoryCache(sessionUserId, next);
+    }
+    return entry;
   }
 
   async getPhotoHistory(userId: string): Promise<PhotoHistory[]> {
@@ -1933,48 +1927,6 @@ class MeasurementsService {
     ]);
   }
 
-  async deleteMeasurementHistoryDay(userId: string, day: string): Promise<void> {
-    const isoDay = this.normalizeHistoryDay(day) || day;
-    const sessionUserId = await this.requireAuthenticatedUserId(userId);
-
-    if (supabase) {
-      let error: unknown = null;
-      const daySupport = this.readDaySupport('measurement_history', sessionUserId);
-
-      if (daySupport !== false) {
-        const byDay = await supabase
-          .from('measurement_history')
-          .delete()
-          .eq('user_id', sessionUserId)
-          .eq('day', isoDay).select('id');
-        error = byDay.error ?? (byDay.data?.length ? null : new Error('measurement_delete_unconfirmed'));
-        if (!error) {
-          this.writeDaySupport('measurement_history', sessionUserId, true);
-        } else if (this.isDaySchemaError(error)) {
-          this.writeDaySupport('measurement_history', sessionUserId, false);
-        }
-      }
-
-      if (daySupport === false || (error && this.isDaySchemaError(error))) {
-        const byLegacyDate = await supabase
-          .from('measurement_history')
-          .delete()
-          .eq('user_id', sessionUserId)
-          .eq('date', isoDay).select('id');
-        error = byLegacyDate.error ?? (byLegacyDate.data?.length ? null : new Error('measurement_delete_unconfirmed'));
-      }
-
-      if (error) {
-        throw error;
-      }
-    }
-
-    const current = this.getMeasurementHistoryCache(sessionUserId) ?? [];
-    const updated = current.filter((row) => (this.normalizeHistoryDay(row.date) || row.date) !== isoDay);
-    this.setMeasurementHistoryCache(sessionUserId, updated);
-    this.saveHistoryToLocalStorage(sessionUserId, updated);
-  }
-
   async deletePhotoAssetsDay(userId: string, day: string): Promise<void> {
     if (!supabase) return;
     const isoDay = this.normalizeHistoryDay(day) || day;
@@ -2017,28 +1969,6 @@ class MeasurementsService {
     const updated = current.filter((row) => (this.normalizeHistoryDay(row.date) || row.date) !== isoDay);
     this.setPhotoHistoryCache(sessionUserId, updated);
     this.invalidatePhotoReadCaches(sessionUserId);
-  }
-
-  async deleteMeasurementHistory(userId: string, entryId: string): Promise<void> {
-    const sessionUserId = await this.getSessionUserId(userId);
-    if (!sessionUserId) return;
-
-    const history = this.getMeasurementHistoryCache(userId) ?? [];
-    const updatedHistory = history.filter((h) => h.id !== entryId);
-    this.saveHistoryToLocalStorage(sessionUserId, updatedHistory);
-    this.setMeasurementHistoryCache(sessionUserId, updatedHistory);
-
-    if (supabase) {
-      try {
-        const { error } = await supabase.from('measurement_history').delete().eq('id', entryId);
-
-        if (error) {
-          this.logError('[measurementsService] Supabase delete error', error);
-        }
-      } catch (err) {
-        this.logError('[measurementsService] Supabase delete connection error', err);
-      }
-    }
   }
 
   async deletePhotoHistory(userId: string, entryId: string): Promise<void> {

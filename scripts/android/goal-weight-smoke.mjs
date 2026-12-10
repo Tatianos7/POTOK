@@ -154,10 +154,12 @@ try {
   await waitFor('measurement save confirmation', () => text('Сохранено. Смотри в «Прогресс»'));
   assert.equal(await evaluate(`(() => {
     const s = window.__potokAndroidGoalFixture;
-    const weight = (rows) => Number(rows?.find((row) => row.id === 'weight')?.value);
-    return s.currentWrites === 1 && s.historyWrites === 1 && s.goalWrites === 0 &&
-      weight(s.current) === 74 && weight(s.history[0]?.measurements) === 74;
-  })()`), true, 'Both measurement writes must succeed without modifying the goal');
+    const metric = (rows, key) => Number(rows?.find((row) => row.id === key)?.value);
+    const history = s.history[0]?.measurements;
+    return s.rpcWrites === 1 && s.currentWrites === 1 && s.historyWrites === 1 && s.goalWrites === 0 &&
+      metric(s.current, 'weight') === 74 && metric(history, 'weight') === 74 &&
+      metric(s.current, 'waist') === 81.25 && metric(history, 'waist') === 81.25;
+  })()`), true, 'One atomic patch must update weight without rewriting waist or the goal');
 
   await go('/goals');
   await waitFor('updated weight and distance', async () => await text('74 кг') && await text('4.0 кг'));
