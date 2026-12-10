@@ -83,6 +83,24 @@ export const buildOrdinaryProfileWritePayload = (
   return payload;
 };
 
+export type ProfileDetailsPatch = { [K in keyof ProfileDetails]?: ProfileDetails[K] | null };
+export type ProfileSaveState = 'synced' | 'pending';
+
+const DETAIL_COLUMNS = {
+  firstName: 'first_name', lastName: 'last_name', middleName: 'middle_name',
+  birthDate: 'birth_date', age: 'age', height: 'height', goal: 'goal',
+  email: 'email', phone: 'phone',
+} as const;
+
+export const buildProfileDetailsPatch = (details: ProfileDetailsPatch): OrdinaryProfileWritePayload => {
+  const ordinary: OrdinaryProfileWritePayload = {};
+  for (const field of Object.keys(DETAIL_COLUMNS) as (keyof ProfileDetails)[]) {
+    const value = details[field];
+    if (value !== undefined) ordinary[DETAIL_COLUMNS[field]] = value;
+  }
+  return ordinary;
+};
+
 export const decodePendingProfileWrite = (
   accountId: string,
   raw: Record<string, unknown>,
@@ -148,7 +166,6 @@ class ProfileService {
   private userIdColumn: 'id_user' | 'user_id' = 'id_user';
   private isRemoteProfileQueryDisabled = false;
   private readonly unsupportedProfileColumns = new Set<string>();
-  private hasRemoteProfileReadFailed = false;
   private lastProfileNotice: string | null = null;
 
   private isDev(): boolean {
@@ -259,12 +276,14 @@ class ProfileService {
     }
   }
 
-  private writePendingProfile(userId: string, ordinary: OrdinaryProfileWritePayload): void {
+  private writePendingProfile(userId: string, ordinary: OrdinaryProfileWritePayload): boolean {
     try {
       const pending: PendingProfileWriteV2 = { version: 2, account_id: userId, ordinary };
       localStorage.setItem(this.pendingKey(userId), JSON.stringify(pending));
+      return true;
     } catch (error) {
       console.warn('[profileService] Error writing pending profile:', error);
+      return false;
     }
   }
 
@@ -308,20 +327,32 @@ class ProfileService {
     }
   }
 
-  private mergeProfileWithDetails(base: UserProfile, patch: Partial<ProfileDetails>): UserProfile {
-    return {
-      ...base,
-      first_name: patch.firstName ?? base.first_name,
-      last_name: patch.lastName ?? base.last_name,
-      middle_name: patch.middleName ?? base.middle_name,
-      birth_date: patch.birthDate ?? base.birth_date,
-      age: patch.age ?? base.age,
-      height: patch.height ?? base.height,
-      goal: patch.goal ?? base.goal,
-      email: patch.email ?? base.email,
-      phone: patch.phone ?? base.phone,
-      updated_at: new Date().toISOString(),
-    };
+  private readonly profileWrites = new Map<string, Promise<unknown>>();
+
+  private runProfileWrite<T>(userId: string, operation: () => Promise<T>): Promise<T> {
+    const next = (this.profileWrites.get(userId) ?? Promise.resolve()).catch(() => undefined).then(operation);
+    this.profileWrites.set(userId, next);
+    return next.finally(() => {
+      if (this.profileWrites.get(userId) === next) this.profileWrites.delete(userId);
+    });
+  }
+
+  private withPending(profile: UserProfile): UserProfile {
+    const pending = this.readPendingProfile(profile.id_user);
+    return pending ? this.normalizeProfile({ ...profile, ...pending.ordinary }, profile.id_user) : profile;
+  }
+
+  private clearConfirmedPending(userId: string, ordinary: OrdinaryProfileWritePayload): void {
+    const current = this.readPendingProfile(userId);
+    if (!current) return;
+    const remaining = { ...current.ordinary };
+    for (const key of ORDINARY_PROFILE_WRITE_FIELDS) {
+      if (Object.prototype.hasOwnProperty.call(ordinary, key) && Object.is(remaining[key], ordinary[key])) {
+        delete remaining[key];
+      }
+    }
+    if (Object.keys(remaining).length) this.writePendingProfile(userId, remaining);
+    else this.clearPendingProfile(userId);
   }
 
   consumeProfileNotice(): string | null {
@@ -331,7 +362,8 @@ class ProfileService {
   }
 
   getCachedProfile(userId: string): UserProfile | null {
-    return this.readCachedProfile(userId);
+    const cached = this.readCachedProfile(userId);
+    return cached ? this.withPending(cached) : null;
   }
 
   private isProfileSchemaError(error: unknown): boolean {
@@ -377,7 +409,6 @@ class ProfileService {
   private handleProfileReadError(context: string, error: unknown): void {
     if (this.isProfileSchemaError(error)) {
       this.isRemoteProfileQueryDisabled = true;
-      this.hasRemoteProfileReadFailed = true;
       return;
     }
     const message = error && typeof error === 'object' ? (error as { message?: string }).message : '';
@@ -385,9 +416,6 @@ class ProfileService {
       message?.includes('Failed to fetch') ||
       message?.includes('ERR_NAME_NOT_RESOLVED') ||
       message?.includes('NetworkError');
-    if (!isNetworkError) {
-      this.hasRemoteProfileReadFailed = true;
-    }
     if (!isNetworkError) {
       console.warn(`[profileService] ${context}:`, message || error);
     }
@@ -415,7 +443,7 @@ class ProfileService {
     if (!supabase) {
       const fallback = this.readCachedProfile(userId) ?? this.buildDefaultProfile(userId);
       this.devLog('fallback used: default (supabase unavailable)');
-      return fallback;
+      return this.withPending(fallback);
     }
 
     let sessionUserId = userId;
@@ -425,16 +453,17 @@ class ProfileService {
       if (error instanceof ProfileUserScopeError) return null;
       const fallback = this.readCachedProfile(userId) ?? this.buildDefaultProfile(userId);
       this.devLog('fallback used: cache/default (session unavailable)');
-      return fallback;
+      return this.withPending(fallback);
     }
     const primaryUserIdColumn = this.userIdColumn;
     const client = supabase;
     const defaultProfile = this.buildDefaultProfile(sessionUserId);
 
-    const syncPendingProfile = async (): Promise<void> => {
+    const syncPendingProfile = () => this.runProfileWrite(sessionUserId, async () => {
       const pending = this.readPendingProfile(sessionUserId);
       if (!pending) return;
       try {
+        await this.getSessionUserId(sessionUserId);
         const upsertByColumn = async (column: 'id_user' | 'user_id') =>
           await client
             .from('user_profiles')
@@ -447,7 +476,7 @@ class ProfileService {
           if (!error) this.rememberWorkingUserIdColumn(fallbackColumn);
         }
         if (!error) {
-          this.clearPendingProfile(sessionUserId);
+          this.clearConfirmedPending(sessionUserId, pending.ordinary);
           this.devLog('pending sync success');
         } else {
           this.devLog('pending sync failed', { code: error.code, message: error.message });
@@ -455,7 +484,7 @@ class ProfileService {
       } catch (error) {
         this.devLog('pending sync failed', error);
       }
-    };
+    });
 
     const tryEnsureRemoteProfile = async (): Promise<UserProfile | null> => {
       const fetchByColumn = async (column: 'id_user' | 'user_id') =>
@@ -486,7 +515,7 @@ class ProfileService {
         const profile = this.normalizeProfile(data as Record<string, unknown>, sessionUserId);
         this.writeCachedProfile(profile);
         this.devLog('remote load success');
-        return profile;
+        return this.withPending(profile);
       }
 
       // Профиль отсутствует: создаём дефолтную строку и перечитываем.
@@ -519,7 +548,7 @@ class ProfileService {
         if (reread.data) {
           const profile = this.normalizeProfile(reread.data as Record<string, unknown>, sessionUserId);
           this.writeCachedProfile(profile);
-          return profile;
+          return this.withPending(profile);
         }
       } catch (error) {
         this.devLog('remote ensure profile failed', error);
@@ -529,7 +558,7 @@ class ProfileService {
     };
 
     // Try Supabase first
-    if (supabase && !this.isRemoteProfileQueryDisabled && !this.hasRemoteProfileReadFailed) {
+    if (supabase && !this.isRemoteProfileQueryDisabled) {
       try {
         await syncPendingProfile();
         const remoteProfile = await tryEnsureRemoteProfile();
@@ -542,75 +571,60 @@ class ProfileService {
     const cached = this.readCachedProfile(sessionUserId);
     if (cached) {
       this.devLog('fallback used: cache');
-      return cached;
+      return this.withPending(cached);
     }
     this.devLog('fallback used: default');
-    return defaultProfile;
+    return this.withPending(defaultProfile);
   }
 
-  // Сохранить/обновить профиль пользователя
-  async saveProfile(userId: string, profile: Partial<ProfileDetails>): Promise<void> {
-    let sessionUserId = userId;
+  // Send only changed fields. A queued write is not a server confirmation.
+  saveProfile(userId: string, profile: ProfileDetailsPatch): Promise<ProfileSaveState> {
+    return this.runProfileWrite(userId, () => this.saveProfilePatch(userId, profile));
+  }
+
+  private async saveProfilePatch(userId: string, profile: ProfileDetailsPatch): Promise<ProfileSaveState> {
+    const patch = buildProfileDetailsPatch(profile);
+    if (!Object.keys(patch).length) return this.readPendingProfile(userId) ? 'pending' : 'synced';
+    const queue = () => {
+      const ordinary = { ...this.readPendingProfile(userId)?.ordinary, ...patch };
+      return { ordinary, stored: this.writePendingProfile(userId, ordinary) };
+    };
+    const pendingNotice = (stored: boolean): ProfileSaveState => {
+      if (!stored) throw new Error('Не удалось сохранить изменения. Повторите попытку, не закрывая форму.');
+      this.lastProfileNotice = 'Изменения сохранены на устройстве, но ещё не синхронизированы.';
+      return 'pending';
+    };
+    let sessionUserId: string;
     try {
       sessionUserId = await this.getSessionUserId(userId);
     } catch (error) {
       if (error instanceof ProfileUserScopeError) throw error;
-      const base = this.readCachedProfile(userId) ?? this.buildDefaultProfile(userId);
-      const optimistic = this.mergeProfileWithDetails(base, profile);
-      this.writeCachedProfile(optimistic);
-      this.writePendingProfile(
-        userId,
-        buildOrdinaryProfileWritePayload(optimistic as unknown as Record<string, unknown>),
-      );
-      return;
+      return pendingNotice(queue().stored);
     }
-    const primaryUserIdColumn = this.userIdColumn;
-    const existingProfile = this.readCachedProfile(sessionUserId) ?? this.buildDefaultProfile(sessionUserId);
-    const updatedProfile = this.mergeProfileWithDetails(existingProfile, profile);
-    this.writeCachedProfile(updatedProfile);
-    const ordinaryPayload = buildOrdinaryProfileWritePayload(
-      updatedProfile as unknown as Record<string, unknown>,
-    );
-    this.writePendingProfile(sessionUserId, ordinaryPayload);
 
-    // Try to save to Supabase
-    if (supabase) {
-      const client = supabase;
-      try {
-        const upsertByColumn = async (column: 'id_user' | 'user_id') => {
-          return await client
-            .from('user_profiles')
-            .upsert({
-              [column]: sessionUserId,
-              ...ordinaryPayload,
-            }, {
-              onConflict: column,
-            });
-        };
-        let { error } = await upsertByColumn(primaryUserIdColumn);
-        if (error && this.isProfileSchemaError(error)) {
-          const fallbackColumn = this.getAlternateUserIdColumn(primaryUserIdColumn);
-          const retried = await upsertByColumn(fallbackColumn);
-          error = retried.error;
-          if (!error) {
-            this.rememberWorkingUserIdColumn(fallbackColumn);
-          }
-        }
-
-        if (error) {
-          this.devLog('pending sync failed', { code: error.code, message: error.message });
-          this.lastProfileNotice = 'Изменения сохранены на устройстве. Синхронизируем при появлении сети.';
-          return;
-        }
-        this.clearPendingProfile(sessionUserId);
-        this.hasRemoteProfileReadFailed = false;
-        this.lastProfileNotice = null;
-        this.devLog('pending sync success');
-      } catch (err) {
-        this.devLog('pending sync failed', err);
-        this.lastProfileNotice = 'Изменения сохранены на устройстве. Синхронизируем при появлении сети.';
+    const { ordinary, stored } = queue();
+    const client = supabase!;
+    const upsertByColumn = async (column: 'id_user' | 'user_id') =>
+      await client.from('user_profiles').upsert({ [column]: sessionUserId, ...ordinary }, { onConflict: column });
+    let error;
+    try {
+      const primary = this.userIdColumn;
+      ({ error } = await upsertByColumn(primary));
+      if (error && this.isProfileSchemaError(error)) {
+        const alternate = this.getAlternateUserIdColumn(primary);
+        ({ error } = await upsertByColumn(alternate));
+        if (!error) this.rememberWorkingUserIdColumn(alternate);
       }
+    } catch {
+      return pendingNotice(stored);
     }
+    if (error) return pendingNotice(stored);
+
+    const previous = this.readCachedProfile(userId) ?? this.buildDefaultProfile(userId);
+    this.writeCachedProfile(this.normalizeProfile({ ...previous, ...ordinary }, userId));
+    this.clearConfirmedPending(userId, ordinary);
+    this.lastProfileNotice = null;
+    return 'synced';
   }
 
   // Обновить админ статус
@@ -633,7 +647,7 @@ class ProfileService {
     const userIdColumn = this.userIdColumn;
 
     // Try to save to Supabase
-    if (supabase && !this.isRemoteProfileQueryDisabled && !this.hasRemoteProfileReadFailed) {
+    if (supabase && !this.isRemoteProfileQueryDisabled) {
       try {
         // Если это base64, сохраняем как avatar_url
         // В будущем можно загрузить в Supabase Storage и сохранить URL
@@ -693,7 +707,7 @@ class ProfileService {
     }
 
     // Try Supabase first
-    if (supabase && !this.isRemoteProfileQueryDisabled && !this.hasRemoteProfileReadFailed) {
+    if (supabase && !this.isRemoteProfileQueryDisabled) {
       const client = supabase;
       try {
         const fetchAvatarByColumn = async (column: 'id_user' | 'user_id') => {
@@ -775,7 +789,7 @@ class ProfileService {
       return this.readCoachSettingsCache(sessionUserId) ?? fallback;
     }
 
-    if (supabase && !this.isRemoteProfileQueryDisabled && !this.hasRemoteProfileReadFailed) {
+    if (supabase && !this.isRemoteProfileQueryDisabled) {
       const client = supabase;
       try {
         const fetchCoachByColumn = async (column: 'id_user' | 'user_id') => {

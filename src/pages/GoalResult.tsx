@@ -205,7 +205,7 @@ const GoalResult = () => {
         age: Number(formData.age),
         height: Number(formData.height),
         goal: goalTypeMap[formData.goal] || formData.goal,
-      });
+      }).catch(() => undefined);
     } catch (error) {
       setSaveNotice({ type: 'error', text: 'Не удалось сохранить цель.' });
     } finally {

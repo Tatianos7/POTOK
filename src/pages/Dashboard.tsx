@@ -84,6 +84,7 @@ const Dashboard = () => {
   const { user, profile, authStatus, logout } = useAuth();
   const navigate = useNavigate();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [logoutError, setLogoutError] = useState<string | null>(null);
   const [progressData, setProgressData] = useState<ProgressHubData | null>(null);
   const [isProgressLoading, setIsProgressLoading] = useState(false);
   const [progressErrorMessage, setProgressErrorMessage] = useState<string | null>(null);
@@ -151,9 +152,15 @@ const Dashboard = () => {
     };
   }, [authStatus, user?.id]);
 
-  const handleLogout = () => {
-    logout();
-    navigate('/login');
+  const handleLogout = async () => {
+    setLogoutError(null);
+    try {
+      await logout();
+      navigate('/login', { replace: true });
+    } catch {
+      setIsMenuOpen(false);
+      setLogoutError('Не удалось выйти. Проверьте соединение и повторите.');
+    }
   };
 
   const displayName = user?.profile?.firstName || user?.name || 'Пользователь';
@@ -205,6 +212,8 @@ const Dashboard = () => {
             <MenuIcon className="w-5 h-5 mobile-lg:w-6 mobile-lg:h-6 text-gray-700" />
           </button>
         </header>
+
+        {logoutError && <p role="alert" className="my-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{logoutError}</p>}
 
         {/* Menu Popup */}
         <Menu

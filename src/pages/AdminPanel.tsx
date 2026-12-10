@@ -17,6 +17,7 @@ const AdminPanel = () => {
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
   const [responseText, setResponseText] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [logoutError, setLogoutError] = useState(false);
   const [usersStats, setUsersStats] = useState({ total: 0, withPremium: 0, withoutPremium: 0, online: 0 });
   const [messagesStats, setMessagesStats] = useState({ total: 0, new: 0, inProgress: 0, resolved: 0 });
   const [allUsers, setAllUsers] = useState<User[]>([]);
@@ -321,9 +322,14 @@ const AdminPanel = () => {
               Missing Food
             </button>
             <button
-              onClick={() => {
-                logout();
-                navigate('/login');
+              onClick={async () => {
+                setLogoutError(false);
+                try {
+                  await logout();
+                  navigate('/login', { replace: true });
+                } catch {
+                  setLogoutError(true);
+                }
               }}
               className="px-2.5 py-1.5 text-xs bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors"
             >
@@ -331,6 +337,8 @@ const AdminPanel = () => {
             </button>
           </div>
         </header>
+
+        {logoutError && <p role="alert" className="my-3 text-sm text-red-700">Не удалось выйти. Проверьте соединение и повторите.</p>}
 
         {/* Tabs */}
         <div className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 px-3 overflow-x-auto">
