@@ -4,12 +4,11 @@ import {
   User,
   LoginCredentials,
   RegisterCredentials,
-  ProfileUpdatePayload,
   ResetPasswordPayload,
 } from '../types';
 import { getSessionCached, invalidateSessionCache, supabase } from '../lib/supabaseClient';
 import { activityService } from '../services/activityService';
-import { profileService, type UserProfile } from '../services/profileService';
+import { profileService, type UserProfile, type ProfileDetailsPatch, type ProfileSaveState } from '../services/profileService';
 import { clearPinSessionUnlocked } from '../services/pinLockService';
 import { getAuthCallbackRedirectUrl } from '../utils/authRedirect';
 import { useTheme } from './ThemeContext';
@@ -26,11 +25,11 @@ interface AuthContextType {
   login: (credentials: LoginCredentials) => Promise<void>;
   register: (credentials: RegisterCredentials) => Promise<void>;
   verifyOtp: (params: { identifier: string; token: string }) => Promise<void>;
-  updateProfile: (data: ProfileUpdatePayload) => Promise<void>;
+  updateProfile: (data: ProfileDetailsPatch) => Promise<ProfileSaveState>;
   requestPasswordReset: (payload: ResetPasswordPayload) => Promise<void>;
   updatePassword: (newPassword: string) => Promise<void>;
   deleteAccount: () => void;
-  logout: () => void;
+  logout: () => Promise<void>;
   isAuthenticated: boolean;
   entitlements: Record<string, boolean> | null;
   trustScore: number | null;
@@ -133,8 +132,8 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         age: supabaseProfile?.age ?? undefined,
         height: supabaseProfile?.height ?? undefined,
         goal: supabaseProfile?.goal ?? undefined,
-        email,
-        phone,
+        email: supabaseProfile?.email ?? email,
+        phone: supabaseProfile?.phone ?? phone,
       },
       isAdmin: verifiedCapabilities?.admin === true,
       adminAccessVerified: verifiedCapabilities?.adminVerified === true,
@@ -308,7 +307,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       if (newSession?.user) {
         // Return synchronously to Supabase before starting profile requests.
         // Awaiting its client from the auth callback can hold the auth lock.
-        void Promise.resolve().then(async () => {
+        window.setTimeout(async () => {
           if (!isMounted || !isCurrent()) return;
           try {
             const built = await withTimeout(buildUser(newSession.user), 8000);
@@ -489,38 +488,36 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     }
   };
 
-  const updateProfile = async (data: ProfileUpdatePayload) => {
-    if (!user) return;
+  const updateProfile = async (data: ProfileDetailsPatch): Promise<ProfileSaveState> => {
+    if (!user) throw new Error('Войдите снова, чтобы сохранить профиль.');
     const userId = user.id;
     const isCurrent = authRequests.current.capture();
-    await profileService.saveProfile(userId, data);
-    if (!isCurrent()) return;
-    const updatedProfile = await profileService.getProfile(userId);
-    if (!isCurrent()) return;
+    const saveState = await profileService.saveProfile(userId, data);
+    if (!isCurrent()) return saveState;
+    const updatedProfile = profileService.getCachedProfile(userId);
     if (updatedProfile?.id_user === userId) {
+      setProfile(updatedProfile);
       setUser((prev) =>
         prev?.id === userId && isCurrent()
           ? {
               ...prev,
               name: updatedProfile.first_name || prev.name,
-              email: updatedProfile.email || prev.email,
-              phone: updatedProfile.phone || prev.phone,
               profile: {
-                ...prev.profile,
-                firstName: updatedProfile.first_name || prev.profile.firstName,
-                lastName: updatedProfile.last_name || prev.profile.lastName,
-                middleName: updatedProfile.middle_name || prev.profile.middleName,
-                birthDate: updatedProfile.birth_date || prev.profile.birthDate,
-                age: updatedProfile.age ?? prev.profile.age,
-                height: updatedProfile.height ?? prev.profile.height,
-                goal: updatedProfile.goal || prev.profile.goal,
-                email: updatedProfile.email || prev.profile.email,
-                phone: updatedProfile.phone || prev.profile.phone,
+                firstName: updatedProfile.first_name ?? prev.profile.firstName,
+                lastName: updatedProfile.last_name,
+                middleName: updatedProfile.middle_name,
+                birthDate: updatedProfile.birth_date,
+                age: updatedProfile.age,
+                height: updatedProfile.height,
+                goal: updatedProfile.goal,
+                email: updatedProfile.email ?? prev.email,
+                phone: updatedProfile.phone ?? prev.phone,
               },
             }
           : prev
       );
     }
+    return saveState;
   };
 
   const requestPasswordReset = async (payload: ResetPasswordPayload) => {
@@ -550,12 +547,13 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     }
   };
 
-  const logout = () => {
-    if (!supabase) {
-      clearSessionState();
-      return;
+  const logout = async () => {
+    if (supabase) {
+      const { error } = await supabase.auth.signOut();
+      if (error && error.name !== 'AuthSessionMissingError') {
+        throw new Error('Не удалось выйти. Проверьте соединение и повторите.');
+      }
     }
-    void supabase.auth.signOut();
     clearSessionState();
   };
 

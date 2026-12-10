@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { X } from 'lucide-react';
+import type { ProfileDetailsPatch } from '../services/profileService';
 
 const EditProfile = () => {
   const { user, updateProfile } = useAuth();
@@ -19,6 +20,9 @@ const EditProfile = () => {
     phone: user?.profile.phone || user?.phone || '',
   });
   const [status, setStatus] = useState('');
+  const editedFields = useRef(new Set<keyof typeof form>());
+  const formOwner = useRef(user?.id);
+  const saving = useRef(false);
   const [error, setError] = useState('');
   const [isSaving, setIsSaving] = useState(false);
   const [deleteRequestNotice, setDeleteRequestNotice] = useState('');
@@ -30,6 +34,11 @@ const EditProfile = () => {
       return;
     }
     
+    if (formOwner.current !== user.id) {
+      editedFields.current.clear();
+      formOwner.current = user.id;
+    }
+    if (editedFields.current.size) return;
     // Инициализируем форму с данными пользователя
     if (user.profile) {
       const initialAge = user.profile.age?.toString() || 
@@ -78,6 +87,8 @@ const EditProfile = () => {
   const handleChange =
     (field: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
       const value = e.target.value;
+      editedFields.current.add(field);
+      if (field === 'birthDate') editedFields.current.add('age');
       setForm((prev) => {
         if (field === 'birthDate') {
           const calculatedAge = calculateAge(value);
@@ -89,26 +100,29 @@ const EditProfile = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user) return;
+    if (!user || saving.current) return;
+    saving.current = true;
     setStatus('');
     setError('');
     setIsSaving(true);
     try {
-      await updateProfile({
-        firstName: form.firstName,
-        lastName: form.lastName || undefined,
-        middleName: form.middleName || undefined,
-        birthDate: form.birthDate || undefined,
-        age: form.age ? Number(form.age) : undefined,
-        goal: form.goal || undefined,
-        email: form.email || undefined,
-        phone: form.phone || undefined,
-      });
-      setStatus('Изменения сохранены');
-      navigate('/profile');
+      const patch: ProfileDetailsPatch = {};
+      for (const field of editedFields.current) {
+        if (field === 'age') patch.age = form.age ? Number(form.age) : null;
+        else patch[field] = form[field].trim() || null;
+      }
+      if (!form.firstName.trim()) throw new Error('Укажите имя.');
+      const result = await updateProfile(patch);
+      if (formOwner.current !== user.id) return;
+      if (result === 'pending') {
+        setStatus('Изменения сохранены на устройстве, но ещё не синхронизированы. Можно повторить сохранение.');
+      } else {
+        navigate('/profile');
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Не удалось сохранить изменения');
     } finally {
+      saving.current = false;
       setIsSaving(false);
     }
   };
@@ -139,151 +153,153 @@ const EditProfile = () => {
         <main className="px-3 py-5 min-[376px]:px-4 min-[376px]:py-6">
           <form onSubmit={handleSubmit} className="space-y-4">
             {error && (
-              <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
+              <div role="alert" className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
                 {error}
               </div>
             )}
             {status && (
-              <div className="bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-lg text-sm">
+              <div role="status" className="bg-amber-50 border border-amber-200 text-amber-800 px-4 py-3 rounded-lg text-sm">
                 {status}
               </div>
             )}
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <label className="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Имя</label>
-                <input
-                  type="text"
-                  className={fieldClasses}
-                  value={form.firstName}
-                  onChange={handleChange('firstName')}
-                  required
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1">Фамилия</label>
-                <input
-                  type="text"
-                  className={fieldClasses}
-                  value={form.lastName}
-                  onChange={handleChange('lastName')}
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1">Отчество</label>
-              <input
-                type="text"
-                className={fieldClasses}
-                value={form.middleName}
-                onChange={handleChange('middleName')}
-              />
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1">Дата рождения</label>
-                <div className="relative">
-                  <input
-                    type="date"
-                    ref={birthInputRef}
-                    className={`${fieldClasses} pr-12 w-full date-input`}
-                    value={form.birthDate}
-                    onChange={handleChange('birthDate')}
+            <fieldset disabled={isSaving} className="space-y-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="edit-firstName" className="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Имя</label>
+                  <input id="edit-firstName"
+                    type="text"
+                    className={fieldClasses}
+                    value={form.firstName}
+                    onChange={handleChange('firstName')}
+                    required
                   />
-                  <button
-                    type="button"
-                    onClick={() => birthInputRef.current?.showPicker?.()}
-                    className="absolute inset-y-0 right-3 flex items-center text-gray-500 dark:text-gray-100"
-                  >
-                    <svg
-                      className="w-5 h-5"
-                      fill="currentColor"
-                      viewBox="0 0 20 20"
-                      aria-hidden="true"
-                    >
-                      <path d="M6 2a1 1 0 0 0-1 1v1H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-1V3a1 1 0 1 0-2 0v1H7V3a1 1 0 0 0-1-1Zm9 6H5v7h10V8Z" />
-                    </svg>
-                  </button>
+                </div>
+                <div>
+                  <label htmlFor="edit-lastName" className="block text-xs font-medium text-gray-600 mb-1">Фамилия</label>
+                  <input id="edit-lastName"
+                    type="text"
+                    className={fieldClasses}
+                    value={form.lastName}
+                    onChange={handleChange('lastName')}
+                  />
                 </div>
               </div>
+
               <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1">Лет</label>
-                <input
-                  type="number"
-                  className={`${fieldClasses} text-center`}
-                  value={form.age}
-                  onChange={handleChange('age')}
-                  min={0}
+                <label htmlFor="edit-middleName" className="block text-xs font-medium text-gray-600 mb-1">Отчество</label>
+                <input id="edit-middleName"
+                  type="text"
+                  className={fieldClasses}
+                  value={form.middleName}
+                  onChange={handleChange('middleName')}
                 />
               </div>
-            </div>
 
-            <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1">Цель</label>
-              <select
-                className={fieldClasses}
-                value={form.goal}
-                onChange={handleChange('goal')}
-              >
-                <option value="">Выберите цель</option>
-                <option value="Похудение">Похудение</option>
-                <option value="Поддержка">Поддержание формы</option>
-                <option value="Набор массы">Набор массы</option>
-              </select>
-            </div>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="edit-birthDate" className="block text-xs font-medium text-gray-600 mb-1">Дата рождения</label>
+                  <div className="relative">
+                    <input id="edit-birthDate"
+                      type="date"
+                      ref={birthInputRef}
+                      className={`${fieldClasses} pr-12 w-full date-input`}
+                      value={form.birthDate}
+                      onChange={handleChange('birthDate')}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => birthInputRef.current?.showPicker?.()}
+                      className="absolute inset-y-0 right-3 flex items-center text-gray-500 dark:text-gray-100"
+                    >
+                      <svg
+                        className="w-5 h-5"
+                        fill="currentColor"
+                        viewBox="0 0 20 20"
+                        aria-hidden="true"
+                      >
+                        <path d="M6 2a1 1 0 0 0-1 1v1H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-1V3a1 1 0 1 0-2 0v1H7V3a1 1 0 0 0-1-1Zm9 6H5v7h10V8Z" />
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+                <div>
+                  <label htmlFor="edit-age" className="block text-xs font-medium text-gray-600 mb-1">Лет</label>
+                  <input id="edit-age"
+                    type="number"
+                    className={`${fieldClasses} text-center`}
+                    value={form.age}
+                    onChange={handleChange('age')}
+                    min={0}
+                  />
+                </div>
+              </div>
 
-            <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1">E-mail</label>
-              <input
-                type="email"
-                className={fieldClasses}
-                value={form.email}
-                onChange={handleChange('email')}
-              />
-            </div>
+              <div>
+                <label htmlFor="edit-goal" className="block text-xs font-medium text-gray-600 mb-1">Цель</label>
+                <select id="edit-goal"
+                  className={fieldClasses}
+                  value={form.goal}
+                  onChange={handleChange('goal')}
+                >
+                  <option value="">Выберите цель</option>
+                  <option value="Похудение">Похудение</option>
+                  <option value="Поддержка">Поддержание формы</option>
+                  <option value="Набор массы">Набор массы</option>
+                </select>
+              </div>
 
-            <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1">Телефон</label>
-              <input
-                type="tel"
-                className={fieldClasses}
-                value={form.phone}
-                onChange={handleChange('phone')}
-                placeholder="+79775067847"
-              />
-            </div>
+              <div>
+                <label htmlFor="edit-email" className="block text-xs font-medium text-gray-600 mb-1">E-mail</label>
+                <input id="edit-email"
+                  type="email"
+                  className={fieldClasses}
+                  value={form.email}
+                  onChange={handleChange('email')}
+                />
+              </div>
 
-            <div className="pt-4 space-y-3">
-              <button
-                type="submit"
-                className={`w-full max-w-full min-[768px]:button-limited px-4 py-3 min-[376px]:px-6 rounded-[13px] font-semibold transition-colors disabled:opacity-60 ${
-                  theme === 'dark'
-                    ? 'bg-white text-black hover:bg-gray-100'
-                    : 'bg-gray-900 text-white hover:bg-gray-800'
-                }`}
-                disabled={isSaving}
-              >
-                {isSaving ? 'Сохранение...' : 'Подтвердить изменения'}
-              </button>
-              <button
-                type="button"
-                onClick={() => setDeleteRequestNotice('Удаление аккаунта сейчас выполняется через поддержку. Пожалуйста, напишите нам через раздел «Поддержка» в профиле.')}
-                className={`w-full max-w-full min-[768px]:button-limited px-4 py-3 min-[376px]:px-6 rounded-[13px] font-semibold transition-colors ${
-                  theme === 'dark'
-                    ? 'bg-transparent text-white border-2 border-gray-300 hover:bg-gray-800'
-                    : 'bg-white border-2 border-gray-900 text-gray-900 hover:bg-gray-50'
-                }`}
-              >
-                Запросить удаление аккаунта
-              </button>
-              {deleteRequestNotice && (
-                <p className="rounded-xl bg-gray-100 px-4 py-3 text-sm leading-5 text-gray-700 dark:bg-gray-800 dark:text-gray-200">
-                  {deleteRequestNotice}
-                </p>
-              )}
-            </div>
+              <div>
+                <label htmlFor="edit-phone" className="block text-xs font-medium text-gray-600 mb-1">Телефон</label>
+                <input id="edit-phone"
+                  type="tel"
+                  className={fieldClasses}
+                  value={form.phone}
+                  onChange={handleChange('phone')}
+                  placeholder="+7 999 123-45-67"
+                />
+              </div>
+
+              <div className="pt-4 space-y-3">
+                <button
+                  type="submit"
+                  className={`w-full max-w-full min-[768px]:button-limited px-4 py-3 min-[376px]:px-6 rounded-[13px] font-semibold transition-colors disabled:opacity-60 ${
+                    theme === 'dark'
+                      ? 'bg-white text-black hover:bg-gray-100'
+                      : 'bg-gray-900 text-white hover:bg-gray-800'
+                  }`}
+                  disabled={isSaving}
+                >
+                  {isSaving ? 'Сохранение...' : 'Подтвердить изменения'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDeleteRequestNotice('Удаление аккаунта сейчас выполняется через поддержку. Пожалуйста, напишите нам через раздел «Поддержка» в профиле.')}
+                  className={`w-full max-w-full min-[768px]:button-limited px-4 py-3 min-[376px]:px-6 rounded-[13px] font-semibold transition-colors ${
+                    theme === 'dark'
+                      ? 'bg-transparent text-white border-2 border-gray-300 hover:bg-gray-800'
+                      : 'bg-white border-2 border-gray-900 text-gray-900 hover:bg-gray-50'
+                  }`}
+                >
+                  Запросить удаление аккаунта
+                </button>
+                {deleteRequestNotice && (
+                  <p className="rounded-xl bg-gray-100 px-4 py-3 text-sm leading-5 text-gray-700 dark:bg-gray-800 dark:text-gray-200">
+                    {deleteRequestNotice}
+                  </p>
+                )}
+              </div>
+            </fieldset>
           </form>
         </main>
       </div>

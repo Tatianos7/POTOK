@@ -269,7 +269,7 @@ const Login = () => {
     const requestId = ++emailVerifyRequestIdRef.current;
     setEmailIsVerifying(true);
     try {
-      const { error: verifyError } = await supabase.auth.verifyOtp({
+      const { data: verified, error: verifyError } = await supabase.auth.verifyOtp({
         email: normalizedEmail,
         token: emailCode,
         type: 'email',
@@ -284,14 +284,7 @@ const Login = () => {
         setEmailError(mapOtpError(verifyError.message || ''));
         return;
       }
-      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-      if (requestId !== emailVerifyRequestIdRef.current) return;
-      if (sessionError || !sessionData?.session) {
-        if (isSessionExpiredError(sessionError)) {
-          await supabase.auth.signOut();
-          navigate('/auth?reason=session-expired', { replace: true });
-          return;
-        }
+      if (!verified.session) {
         setEmailError('Не удалось завершить вход. Повторите попытку.');
         return;
       }
@@ -375,7 +368,7 @@ const Login = () => {
     const requestId = ++phoneVerifyRequestIdRef.current;
     setPhoneIsVerifying(true);
     try {
-      const { error: verifyError } = await supabase.auth.verifyOtp({
+      const { data: verified, error: verifyError } = await supabase.auth.verifyOtp({
         phone: normalizedPhone,
         token: phoneCode,
         type: 'sms',
@@ -390,14 +383,7 @@ const Login = () => {
         setPhoneError(mapOtpError(verifyError.message || ''));
         return;
       }
-      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-      if (requestId !== phoneVerifyRequestIdRef.current) return;
-      if (sessionError || !sessionData?.session) {
-        if (isSessionExpiredError(sessionError)) {
-          await supabase.auth.signOut();
-          navigate('/auth?reason=session-expired', { replace: true });
-          return;
-        }
+      if (!verified.session) {
         setPhoneError('Не удалось завершить вход. Повторите попытку.');
         return;
       }

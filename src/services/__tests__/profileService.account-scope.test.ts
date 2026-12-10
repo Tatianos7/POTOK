@@ -120,3 +120,43 @@ test('protected profile setters fail explicitly without issuing an ordinary prof
     ProfilePrivilegeWriteBlockedError,
   );
 });
+
+test('profile edits keep clear operations distinct from untouched fields', async () => {
+  const { buildProfileDetailsPatch } = await import('../profileService');
+  assert.deepEqual(buildProfileDetailsPatch({
+    firstName: 'Анна', lastName: null, birthDate: null, phone: undefined,
+  }), { first_name: 'Анна', last_name: null, birth_date: null });
+});
+
+test('queued profile edits stay scoped, combine changed fields and survive an offline read', async () => {
+  const storage = new Map<string, string>();
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true, value: {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => storage.set(key, value),
+      removeItem: (key: string) => storage.delete(key),
+    },
+  });
+  const service = profileService as unknown as { getSessionUserId(userId: string): Promise<string> };
+  const original = service.getSessionUserId;
+  service.getSessionUserId = async () => { throw new Error('Connection lost'); };
+  try {
+    assert.equal(await profileService.saveProfile('offline-a', { lastName: null }), 'pending');
+    assert.equal(await profileService.saveProfile('offline-a', { firstName: 'Анна' }), 'pending');
+    assert.deepEqual(JSON.parse(storage.get('profile_pending_v1_offline-a')!).ordinary, {
+      first_name: 'Анна', last_name: null,
+    });
+    assert.equal((await profileService.getProfile('offline-a'))?.first_name, 'Анна');
+    assert.equal((await profileService.getProfile('offline-b'))?.first_name, undefined);
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      value: { getItem: () => null, setItem: () => { throw new Error('Storage unavailable'); } },
+    });
+    await assert.rejects(profileService.saveProfile('offline-a', { firstName: 'Ирина' }), /Не удалось сохранить/);
+  } finally {
+    service.getSessionUserId = original;
+    if (previous) Object.defineProperty(globalThis, 'localStorage', previous);
+    else Reflect.deleteProperty(globalThis, 'localStorage');
+  }
+});
