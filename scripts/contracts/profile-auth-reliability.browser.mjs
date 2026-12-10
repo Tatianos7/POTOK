@@ -74,7 +74,7 @@ try {
     };
   `});
   await page.goto(origin + '/auth');
-  await page.getByRole('button', { name: 'Email', exact: true }).click();
+  await page.locator('#email').waitFor();
   await page.locator('#email').fill('android-ci@example.invalid');
   await page.getByRole('button', { name: 'Получить код', exact: true }).click();
   await page.locator('#otpCodeEmail').fill('123456');
@@ -116,6 +116,8 @@ try {
   await page.goto(origin + '/profile/edit');
   await page.waitForURL(/\/auth$/);
   console.log('PASS failed logout is explicit; confirmed logout survives refresh');
+  // Simulate waiting out the existing resend interval in the isolated browser.
+  await page.evaluate(() => sessionStorage.setItem('otp_cooldown_until_v1', String(Date.now() - 1000)));
   await page.goto(origin + '/register');
   await page.locator('#firstName').fill('Новый пользователь');
   await page.locator('#contact').fill('new-ci@example.invalid');

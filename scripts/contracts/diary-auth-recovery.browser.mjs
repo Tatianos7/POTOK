@@ -57,7 +57,7 @@ async function scenario(mode) {
     const diary = page.getByLabel('Итого за день');
     if (mode === 'otp-success') {
       await page.waitForURL(/\/auth$/, { timeout: 10000 });
-      await page.getByRole('button', { name: 'Email', exact: true }).click();
+      await page.locator('#email').waitFor();
       await page.locator('#email').fill('android-ci@example.invalid');
       await page.getByRole('button', { name: 'Получить код', exact: true }).click();
       await page.locator('#otpCodeEmail').fill('123456');

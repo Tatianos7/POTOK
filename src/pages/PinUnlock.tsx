@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import OtpCodeInput from '../components/OtpCodeInput';
 import { useAuth } from '../context/AuthContext';
-import { supabase } from '../lib/supabaseClient';
+import Login, { type PinEmailRecovery } from './Login';
 import {
-  clearPinSessionUnlocked,
+  beginPinEmailRecovery,
   isPinLockEnabled,
   isPinSessionUnlocked,
   markPinSessionUnlocked,
@@ -13,10 +13,12 @@ import {
 
 const PinUnlock = () => {
   const navigate = useNavigate();
-  const { authStatus } = useAuth();
+  const { authStatus, user, logout } = useAuth();
   const [pin, setPin] = useState('');
   const [error, setError] = useState('');
   const [isChecking, setIsChecking] = useState(false);
+  const [recovery, setRecovery] = useState<PinEmailRecovery | null>(null);
+  const [isSigningOut, setIsSigningOut] = useState(false);
 
   useEffect(() => {
     if (authStatus === 'unauthenticated') {
@@ -50,18 +52,32 @@ const PinUnlock = () => {
     }
   };
 
-  const handleOtherSignIn = async () => {
-    clearPinSessionUnlocked();
-    navigate('/auth?reason=pin-bypass', { replace: true });
+  const handleOtherSignIn = () => {
+    setError('');
+    if (authStatus !== 'authenticated' || !user?.email) {
+      setError('Не найден email для восстановления этого аккаунта. Обратитесь в поддержку.');
+      return;
+    }
+    const finish = beginPinEmailRecovery(user.id);
+    if (!finish) return;
+    setRecovery({ email: user.email, complete: finish, cancel: () => setRecovery(null) });
   };
 
   const handleSignOut = async () => {
-    clearPinSessionUnlocked();
-    if (supabase) {
-      await supabase.auth.signOut();
+    if (isSigningOut) return;
+    setIsSigningOut(true);
+    setError('');
+    try {
+      await logout();
+      navigate('/auth', { replace: true });
+    } catch {
+      setError('Не удалось выйти. Проверьте соединение и повторите.');
+    } finally {
+      setIsSigningOut(false);
     }
-    navigate('/auth', { replace: true });
   };
+
+  if (recovery) return <Login recovery={recovery} />;
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-white px-4">
@@ -100,17 +116,18 @@ const PinUnlock = () => {
             onClick={handleOtherSignIn}
             className="w-full border border-gray-300 text-gray-800 px-6 py-3 rounded-lg font-semibold hover:bg-gray-50 transition-colors"
           >
-            Войти другим способом
+            Восстановить через email
           </button>
           <button
             type="button"
             onClick={handleSignOut}
+            disabled={isSigningOut}
             className="w-full border border-red-300 text-red-700 px-6 py-3 rounded-lg font-semibold hover:bg-red-50 transition-colors"
           >
             Выйти из аккаунта
           </button>
           <p className="text-center text-xs leading-5 text-gray-500">
-            Забыли PIN? Выйдите из аккаунта и войдите снова по email-коду.
+            Забыли PIN? Подтвердите аккаунт кодом из письма.
           </p>
         </div>
       </div>

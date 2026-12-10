@@ -641,57 +641,32 @@ class ProfileService {
     throw new ProfilePrivilegeWriteBlockedError();
   }
 
-  // Сохранить аватар (base64 или URL)
-  async saveAvatar(userId: string, avatarData: string): Promise<void> {
-    const sessionUserId = await this.getSessionUserId(userId);
-    const userIdColumn = this.userIdColumn;
-
-    // Try to save to Supabase
-    if (supabase && !this.isRemoteProfileQueryDisabled) {
-      try {
-        // Если это base64, сохраняем как avatar_url
-        // В будущем можно загрузить в Supabase Storage и сохранить URL
-        const { error } = await supabase
-          .from('user_profiles')
-          .update({ avatar_url: avatarData })
-          .eq(userIdColumn, sessionUserId);
-
-        if (error) {
-          if (this.isMissingColumnError(error, 'avatar_url')) {
-            this.unsupportedProfileColumns.add('avatar_url');
-            return;
-          }
-          if (this.isProfileSchemaError(error)) {
-            this.isRemoteProfileQueryDisabled = true;
-          }
-          // Если профиля еще нет, создаем его
-          if (error.code === 'PGRST116' || error.message?.includes('No rows')) {
-            const { error: insertError } = await supabase
-              .from('user_profiles')
-              .insert({
-                [userIdColumn]: sessionUserId,
-                avatar_url: avatarData,
-              });
-
-            if (insertError) {
-              console.error('[profileService] Supabase avatar insert error:', insertError);
-              return;
-            }
-          } else {
-            console.error('[profileService] Supabase avatar update error:', error);
-            return;
-          }
-        }
-
-        try {
-          localStorage.setItem(`${this.AVATAR_STORAGE_KEY}_${sessionUserId}`, avatarData);
-        } catch (storageError) {
-          console.error('[profileService] Error saving avatar to localStorage:', storageError);
-        }
-      } catch (err) {
-        console.error('[profileService] Supabase avatar save connection error:', err);
+  // Do not publish a local preview as the saved avatar until the server confirms the exact value.
+  saveAvatar(userId: string, avatarData: string): Promise<void> {
+    return this.runProfileWrite(userId, async () => {
+      const sessionUserId = await this.getSessionUserId(userId);
+      if (!supabase) throw new Error('Сохранение аватара недоступно.');
+      const client = supabase;
+      const saveBy = async (column: 'id_user' | 'user_id') => client.from('user_profiles')
+        .upsert({ [column]: sessionUserId, avatar_url: avatarData }, { onConflict: column })
+        .select(`${column}, avatar_url`).maybeSingle();
+      let column = this.userIdColumn;
+      let result = await saveBy(column);
+      if (result.error && this.isProfileSchemaError(result.error)) {
+        column = this.getAlternateUserIdColumn(column);
+        result = await saveBy(column);
       }
-    }
+      const saved = result.data as Record<string, unknown> | null;
+      if (result.error || saved?.[column] !== sessionUserId || saved.avatar_url !== avatarData) {
+        throw new Error('Сервер не подтвердил сохранение аватара.');
+      }
+      this.rememberWorkingUserIdColumn(column);
+      try {
+        localStorage.setItem(`${this.AVATAR_STORAGE_KEY}_${sessionUserId}`, avatarData);
+      } catch {
+        // Server confirmation is authoritative; browser storage is optional.
+      }
+    });
   }
 
   // Получить аватар
