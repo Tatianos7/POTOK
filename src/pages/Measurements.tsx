@@ -5,7 +5,6 @@ import { X, Plus, Minus, ArrowRight, TrendingUp } from 'lucide-react';
 import {
   measurementsService,
   type Measurement,
-  type MeasurementHistory,
 } from '../services/measurementsService';
 import { toIsoDay } from '../utils/dateKey';
 
@@ -181,26 +180,10 @@ function devPerfEnd(
   performance.clearMeasures(measureName);
 }
 
-function toMeasurementMap(entries: Measurement[]): Map<string, Measurement> {
-  return new Map(
-    entries
-      .filter((entry) => Boolean(entry?.id))
-      .map((entry) => [entry.id, { ...entry }])
-  );
-}
-
 function buildNonEmptyPatch(entries: Measurement[]): Measurement[] {
   return entries
     .map((entry) => ({ ...entry, value: (entry.value ?? '').trim() }))
     .filter((entry) => entry.value !== '');
-}
-
-function mergeMeasurementsForDay(existing: Measurement[], patch: Measurement[]): Measurement[] {
-  const merged = toMeasurementMap(existing);
-  for (const next of patch) {
-    merged.set(next.id, { ...next });
-  }
-  return Array.from(merged.values());
 }
 
 const Measurements = () => {
@@ -580,81 +563,22 @@ const Measurements = () => {
         .map((photo, index) => (photo !== '' ? additionalPhotoUploadFilesRef.current[index] ?? photo : null))
         .filter((source): source is File | string => source !== null);
       const currentDate = toIsoDay(new Date());
-      if (import.meta.env.DEV) {
-        console.debug('[measurements] save:remote:start');
-      }
-      devPerfStart('m:getMeasurementHistory:start');
-      const history = await runWithTimeout(measurementsService.getMeasurementHistory(user.id, true), SAVE_TIMEOUT_MS);
-      devPerfEnd(
-        'm:getMeasurementHistory:start',
-        'm:getMeasurementHistory:end',
-        'Measurements:getMeasurementHistory',
-        { rows: history.length }
-      );
-      if (import.meta.env.DEV) {
-        console.debug('[measurements] save:remote:done');
-      }
-      const existingTodayEntry = history.find((entry) => entry.date === currentDate);
-
-      const mergedMeasurements = mergeMeasurementsForDay(existingTodayEntry?.measurements ?? [], measurementPatch);
-      const mergedPhotos = existingTodayEntry?.photos ?? [];
-      const mergedAdditionalPhotos = existingTodayEntry?.additionalPhotos ?? [];
-
-      const shouldSaveHistory =
-        mergedMeasurements.length > 0 || mergedPhotos.length > 0 || mergedAdditionalPhotos.length > 0;
-
-      if (shouldSaveHistory) {
-        if (import.meta.env.DEV) {
-          console.debug('[measurements] save:history:start');
-        }
-        const historyEntry = {
-          id:
-            existingTodayEntry?.id ??
-            (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-              ? crypto.randomUUID()
-              : `history_${Date.now()}`),
-          date: currentDate,
-          measurements: mergedMeasurements,
-          photos: mergedPhotos,
-          additionalPhotos: mergedAdditionalPhotos,
-        };
-        await runWithTimeout(measurementsService.saveMeasurementHistory(user.id, historyEntry), SAVE_TIMEOUT_MS);
-        historyConfirmed = true;
-        const optimisticHistory: MeasurementHistory[] = [
-          {
-            ...historyEntry,
-            date: currentDate,
-          },
-          ...history.filter((entry) => entry.date !== currentDate),
-        ];
-        measurementsService.setMeasurementHistoryCache(user.id, optimisticHistory);
-        if (import.meta.env.DEV) {
-          console.debug('[measurements] save:history:done');
-        }
-        window.dispatchEvent(
-          new CustomEvent('potok:measurements:saved', {
-            detail: { userId: user.id, day: currentDate, phase: 'history_saved' },
-          })
-        );
-      }
-
       if (measurementPatch.length > 0) {
         await runWithTimeout(
-          measurementsService.refreshCurrentMeasurementValues(user.id, measurementPatch),
+          measurementsService.mutateMeasurementDay(user.id, currentDate, 'patch', measurementPatch),
           SAVE_TIMEOUT_MS,
         );
+        historyConfirmed = true;
+        if (reqId !== saveReqIdRef.current) return;
+        // Don't submit confirmed fields again when only a photo needs retrying.
+        setDraftMeasurements(toEmptyDraftMeasurements(sanitizedMeasurements));
+        window.dispatchEvent(new CustomEvent('potok:measurements:saved', {
+          detail: { userId: user.id, day: currentDate, phase: 'history_saved' },
+        }));
       }
 
-      // Очищаем форму для следующего ввода только после успешного сохранения.
-      if (reqId !== saveReqIdRef.current) return;
-      resetDraftAfterSave();
-      setShowSavedPrompt(true);
-      if (import.meta.env.DEV) {
-        console.debug('[measurements] save:done');
-      }
-
-      // Фото сохраняем в фоне, чтобы не блокировать UX.
       if (hasAnyPhoto) {
+        setSaveMessage('Загружаем фото…');
         const cachedPhotoHistory = measurementsService.getPhotoHistoryCache(user.id) ?? [];
         const optimisticPhotoEntryId =
           cachedPhotoHistory.find((entry) => entry.date === currentDate)?.id ??
@@ -680,8 +604,8 @@ const Measurements = () => {
           })
         );
 
-        void measurementsService
-          .enqueuePhotoUpload({
+        try {
+          await measurementsService.enqueuePhotoUpload({
             userId: user.id,
             day: currentDate,
             id: optimisticPhotoEntryId,
@@ -689,22 +613,29 @@ const Measurements = () => {
             additionalPhotos: currentAdditionalPhotos,
             photoUploadSources: currentPhotoUploadSources,
             additionalPhotoUploadSources: currentAdditionalPhotoUploadSources,
-          })
-          .catch((error) => {
-            if (reqId === saveReqIdRef.current) {
-              setSaveError(formatPhotoProcessingError(error));
-            }
           });
+        } catch (error) {
+          if (reqId !== saveReqIdRef.current) return;
+          setSaveMessage(null);
+          setSaveError((historyConfirmed ? 'Замеры сохранены. ' : '') +
+            formatPhotoProcessingError(error) + ' Фото остались в форме. Можно повторить сохранение.');
+          return;
+        }
       }
+      if (reqId !== saveReqIdRef.current) return;
+      setSaveMessage(null);
+      resetDraftAfterSave();
+      setShowSavedPrompt(true);
     } catch (error) {
       if (import.meta.env.DEV) {
         console.debug('[measurements] save:error', {
           reason: error instanceof Error ? error.message : 'unknown',
         });
       }
-      setSaveError(historyConfirmed
-        ? 'Запись в истории сохранена. Не удалось обновить текущие замеры. Нажмите «Сохранить» ещё раз.'
-        : 'Не удалось сохранить. Проверьте интернет и попробуйте ещё раз.');
+      if (reqId === saveReqIdRef.current) {
+        setSaveMessage(null);
+        setSaveError('Не удалось подтвердить сохранение. Проверьте интернет и попробуйте ещё раз.');
+      }
     } finally {
       if (reqId === saveReqIdRef.current) {
         setIsSaving(false);
@@ -876,7 +807,7 @@ const Measurements = () => {
               <p className="mt-2 text-xs text-red-600 dark:text-red-400">{customDataError}</p>
             )}
             {saveMessage && (
-              <p className="mt-2 text-xs text-amber-700 dark:text-amber-400">{saveMessage}</p>
+              <p role="status" className="mt-2 text-xs text-amber-700 dark:text-amber-400">{saveMessage}</p>
             )}
             {saveError && (
               <div className="mt-2 flex items-center gap-2">

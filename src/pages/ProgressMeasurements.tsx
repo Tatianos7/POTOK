@@ -5,7 +5,6 @@ import { X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import {
   measurementsService,
-  type Measurement,
   type MeasurementHistory,
   type PhotoHistory,
 } from '../services/measurementsService';
@@ -650,26 +649,8 @@ const ProgressMeasurements: FC = () => {
     return rows;
   }, [historyRows, columns]);
 
-  const [pendingProjection, setPendingProjection] = useState<{ userId: string; fields: Measurement[] } | null>(null);
-  const [isRefreshingProjection, setIsRefreshingProjection] = useState(false);
-  const refreshProjection = useCallback(async (owner: string, fields: Measurement[]) => {
-    const allFields = Array.from(new Map([
-      ...(pendingProjection?.userId === owner ? pendingProjection.fields : []),
-      ...fields,
-    ].map((item) => [item.id, item])).values());
-    setIsRefreshingProjection(true);
-    try {
-      await measurementsService.refreshCurrentMeasurementValues(owner, allFields);
-      setPendingProjection(null);
-    } catch {
-      setPendingProjection({ userId: owner, fields: allFields });
-    } finally {
-      setIsRefreshingProjection(false);
-    }
-  }, [pendingProjection]);
-
   const handleDayDelete = useCallback(async () => {
-    if (!isAuthReady || !user?.id || !historyDeletePopover?.day || deletingHistoryDay || isRefreshingProjection) return;
+    if (!isAuthReady || !user?.id || !historyDeletePopover?.day || deletingHistoryDay) return;
     const targetDay = historyDeletePopover.day;
 
     setDeleteError(null);
@@ -678,24 +659,25 @@ const ProgressMeasurements: FC = () => {
     try {
       const row = historyRows.find((entry) => entry.date === targetDay);
       if (!row) throw new Error('measurement_day_missing');
-      await measurementsService.deleteMeasurementHistoryDay(user.id, targetDay);
+      await measurementsService.mutateMeasurementDay(user.id, targetDay, 'delete', [], row);
       setHistoryRows((current) => current.filter((entry) => entry.date !== targetDay));
       setHistoryDeletePopover(null);
       setActionInfo('Замеры удалены');
       window.dispatchEvent(new CustomEvent('potok:measurements:saved', {
         detail: { userId: user.id, day: targetDay, phase: 'history_saved' },
       }));
-      await refreshProjection(user.id, row.measurements);
-    } catch {
-      setDeleteError('Не удалось подтвердить удаление записи. Проверьте интернет и попробуйте ещё раз.');
+    } catch (error) {
+      setDeleteError(error instanceof Error && error.message === 'measurement_history_changed'
+        ? 'Запись уже изменилась. Проверьте обновлённые замеры перед удалением.'
+        : 'Не удалось подтвердить удаление записи. Проверьте интернет и попробуйте ещё раз.');
       void loadHistory({ silent: true });
     } finally {
       setDeletingHistoryDay(null);
     }
-  }, [deletingHistoryDay, historyDeletePopover?.day, historyRows, isAuthReady, isRefreshingProjection, loadHistory, refreshProjection, user?.id]);
+  }, [deletingHistoryDay, historyDeletePopover?.day, historyRows, isAuthReady, loadHistory, user?.id]);
 
   const handleHistoryEdit = useCallback(async () => {
-    if (!isAuthReady || !user?.id || !editingHistoryRow || isSavingHistoryEdit || isRefreshingProjection) return;
+    if (!isAuthReady || !user?.id || !editingHistoryRow || isSavingHistoryEdit) return;
     const changed = editingHistoryRow.measurements.map((item) => ({
       ...item,
       value: (editValues[item.id] ?? item.value).replace(',', '.').trim(),
@@ -713,38 +695,30 @@ const ProgressMeasurements: FC = () => {
     setIsSavingHistoryEdit(true);
     setDeleteError(null);
     setActionInfo(null);
-    let historySaved = false;
     try {
-      const freshHistory = await measurementsService.getMeasurementHistory(user.id, true);
-      const freshRow = freshHistory.find((row) => row.date === editingHistoryRow.date);
-      if (!freshRow || freshRow.id !== editingHistoryRow.id ||
-          JSON.stringify(freshRow.measurements) !== JSON.stringify(editingHistoryRow.measurements)) {
-        throw new Error('measurement_history_changed');
-      }
-      const updatedRow = { ...freshRow, measurements: changed };
-      await measurementsService.saveMeasurementHistory(user.id, updatedRow);
-      historySaved = true;
+      const updatedRow = await measurementsService.mutateMeasurementDay(
+        user.id, editingHistoryRow.date, 'edit', changed, editingHistoryRow,
+      );
       if (requestId !== historyReqIdRef.current) return;
-      const next = freshHistory.map((row) => row.date === updatedRow.date ? updatedRow : row);
-      setHistoryRows(next);
-      measurementsService.setMeasurementHistoryCache(user.id, next);
+      setHistoryRows((current) => current.map((row) => row.date === updatedRow.date ? updatedRow : row));
       setEditingHistoryRow(null);
       setActionInfo('Запись исправлена');
       window.dispatchEvent(new CustomEvent('potok:measurements:saved', {
         detail: { userId: user.id, day: updatedRow.date, phase: 'history_saved' },
       }));
-      await refreshProjection(user.id, updatedRow.measurements);
-    } catch {
+    } catch (error) {
       if (requestId === historyReqIdRef.current) {
-        setDeleteError(historySaved
-          ? 'Запись исправлена, но текущие показатели обновить не удалось. Повторите сохранение.'
-          : 'Не удалось исправить запись. Обновите историю и попробуйте ещё раз.');
-        if (!historySaved) void loadHistory({ silent: true });
+        const conflict = error instanceof Error && error.message === 'measurement_history_changed';
+        if (conflict) setEditingHistoryRow(null);
+        setDeleteError(conflict
+          ? 'Замеры уже изменились на другом устройстве. Проверьте обновлённую запись перед правкой.'
+          : 'Не удалось исправить запись. Проверьте интернет и попробуйте ещё раз.');
+        if (conflict) void loadHistory({ silent: true });
       }
     } finally {
       setIsSavingHistoryEdit(false);
     }
-  }, [editValues, editingHistoryRow, isAuthReady, isSavingHistoryEdit, isRefreshingProjection, loadHistory, refreshProjection, user?.id]);
+  }, [editValues, editingHistoryRow, isAuthReady, isSavingHistoryEdit, loadHistory, user?.id]);
 
   const handlePhotoDayDelete = useCallback(async () => {
     if (!isAuthReady || !user?.id || !photoDeleteDay || deletingPhotoDay) return;
@@ -853,15 +827,6 @@ const ProgressMeasurements: FC = () => {
         {deleteError && (
           <div className="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-center text-xs text-red-700">
             {deleteError}
-          </div>
-        )}
-        {pendingProjection?.userId === user?.id && pendingProjection && (
-          <div role="alert" className="mb-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-center text-xs text-amber-700">
-            История обновлена, но не удалось обновить текущие замеры.
-            <button type="button" className="ml-2 underline" disabled={isRefreshingProjection}
-              onClick={() => void refreshProjection(pendingProjection.userId, pendingProjection.fields)}>
-              Повторить
-            </button>
           </div>
         )}
         {actionInfo && (
@@ -982,7 +947,7 @@ const ProgressMeasurements: FC = () => {
                     <button
                       type="button"
                       onClick={() => void handleDayDelete()}
-                      disabled={Boolean(deletingHistoryDay) || isRefreshingProjection}
+                      disabled={Boolean(deletingHistoryDay)}
                       className={styles.deletePopoverButton}
                     >
                       {deletingHistoryDay === historyDeletePopover.day ? 'Удаляем...' : 'Удалить'}
@@ -1014,7 +979,7 @@ const ProgressMeasurements: FC = () => {
             ))}
             <div className="flex gap-2">
               <button type="button" disabled={isSavingHistoryEdit} onClick={() => setEditingHistoryRow(null)} className="flex-1 rounded-lg border p-3">Отмена</button>
-              <button type="submit" disabled={isSavingHistoryEdit || isRefreshingProjection} className="flex-1 rounded-lg bg-gray-900 p-3 text-white disabled:opacity-50">
+              <button type="submit" disabled={isSavingHistoryEdit} className="flex-1 rounded-lg bg-gray-900 p-3 text-white disabled:opacity-50">
                 {isSavingHistoryEdit ? 'Сохраняем…' : 'Сохранить'}
               </button>
             </div>
