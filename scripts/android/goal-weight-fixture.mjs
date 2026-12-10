@@ -10,7 +10,11 @@ export function installGoalWeightFixture(stagingHost, id = '0bdf0804-0bdf-4080-a
   }));
   localStorage.setItem('pin_offer_skipped_v1', 'true');
   const orig = window.fetch.bind(window);
-  const state = { current: [], history: [], currentWrites: 0, historyWrites: 0, goalWrites: 0 };
+  const day = new Date();
+  const dayKey = [day.getFullYear(), String(day.getMonth() + 1).padStart(2, '0'), String(day.getDate()).padStart(2, '0')].join('-');
+  const waist = { id: 'waist', name: 'ТАЛИЯ', value: '81.25' };
+  const existing = { id: 'fa15c091-26b8-4844-a9c5-c3a53381fb44', user_id: id, date: dayKey, day: dayKey, measurements: [waist] };
+  const state = { current: [waist], history: [existing], rpcWrites: 0, currentWrites: 0, historyWrites: 0, goalWrites: 0 };
   window.__potokAndroidGoalFixture = state;
   const goal = {
     user_id: id, goal_type: 'Похудение', current_weight: 80, target_weight: 70, start_date: '2020-01-01',
@@ -32,22 +36,35 @@ export function installGoalWeightFixture(stagingHost, id = '0bdf0804-0bdf-4080-a
     if (req.method === 'GET') {
       if (table === 'user_goals') return reply([goal]);
       if (table === 'user_measurements') return reply([{ user_id: id, measurements: state.current, photos: [], additional_photos: [] }]);
-      if (table === 'measurement_history') return reply(state.history);
+      if (table === 'measurement_history') {
+        const after = url.searchParams.get('id')?.replace(/^gt\./, '');
+        const limit = Number(url.searchParams.get('limit') ?? 200);
+        return reply(state.history.filter((row) => !after || row.id > after)
+          .sort((left, right) => left.id.localeCompare(right.id)).slice(0, limit));
+      }
       return reply([]);
     }
 
     if (table === 'user_goals') state.goalWrites++;
-    if (req.method === 'POST' && ['user_measurements', 'measurement_history'].includes(table)) {
+    if (req.method === 'POST' && table === 'rpc/mutate_measurement_day_v1') {
       const row = await req.json();
-      if (row.user_id !== id || !Array.isArray(row.measurements)) return json({ message: 'Unexpected measurement write' }, 422);
-      if (table === 'user_measurements') {
-        state.current = row.measurements;
-        state.currentWrites++;
-      } else {
-        state.history = [row, ...state.history.filter((previous) => previous.id !== row.id)];
-        state.historyWrites++;
+      if (row.p_mode !== 'patch' || row.p_day !== dayKey || row.p_as_of !== dayKey ||
+          row.p_expected_id !== null || row.p_expected_values !== null ||
+          !Array.isArray(row.p_values) || row.p_values.length !== 1 || row.p_values[0]?.id !== 'weight' ||
+          !Number.isFinite(Number(row.p_values[0]?.value)) || Number(row.p_values[0]?.value) <= 0) {
+        return json({ message: 'Unexpected measurement patch' }, 422);
       }
-      return reply([{ user_id: id }]);
+      const patchIds = new Set(row.p_values.map((item) => item.id));
+      const previous = state.history.find((item) => item.day === row.p_day);
+      if (!previous) return json({ message: 'Expected one existing daily measurement' }, 422);
+      const measurements = [...previous.measurements.filter((item) => !patchIds.has(item.id)), ...row.p_values];
+      const saved = { ...previous, measurements };
+      state.history = [saved, ...state.history.filter((item) => item.id !== saved.id)];
+      state.current = [...state.current.filter((item) => !patchIds.has(item.id)), ...row.p_values];
+      state.rpcWrites++;
+      state.currentWrites++;
+      state.historyWrites++;
+      return json({ ...saved, current: state.current, deleted: false });
     }
     return json({ message: 'No network writes in Android CI' }, 403);
   };
