@@ -38,6 +38,9 @@ jobs:
           VITE_SUPABASE_URL: ''
           VITE_SUPABASE_ANON_KEY: ''
 
+      - name: RF build guard (no app secrets or hosted backend)
+        run: node --test scripts/security/rf-backend-build.test.mjs
+
       - name: Diary contract tests
         run: |
           npm run test:diary
