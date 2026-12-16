@@ -1,7 +1,8 @@
 import { createWorker, OEM, PSM, type Worker } from 'tesseract.js';
 import workerUrl from 'tesseract.js/dist/worker.min.js?url';
 import coreUrl from 'tesseract.js-core/tesseract-core-lstm.wasm.js?url';
-import { parseNutritionLabel } from '../utils/nutritionLabelOcr';
+import { agreeOnNutritionLabel, parseNutritionLabel, type ParsedNutritionLabel } from '../utils/nutritionLabelOcr';
+import { prepareNutritionLabelTable } from './prepareNutritionLabelTable';
 
 export async function recognizeNutritionLabel(file: File, signal: AbortSignal) {
   if (!/^image\/(?:jpeg|png|webp)$/i.test(file.type) || !file.size || file.size > 15 * 1024 * 1024) {
@@ -36,9 +37,24 @@ export async function recognizeNutritionLabel(file: File, signal: AbortSignal) {
     signal.throwIfAborted();
     await worker.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_BLOCK, preserve_interword_spaces: '1' });
     signal.throwIfAborted();
-    const result = await worker.recognize(canvas);
-    signal.throwIfAborted();
-    return result.data.confidence >= 55 ? parseNutritionLabel(result.data.text) : { basis: null, fields: {} };
+    const reader = worker;
+    const read = async (input: HTMLCanvasElement) => {
+      signal.throwIfAborted();
+      const { data } = await reader.recognize(input);
+      signal.throwIfAborted();
+      const parsed: ParsedNutritionLabel = data.confidence >= 55
+        ? parseNutritionLabel(data.text) : { basis: null, fields: {} };
+      return { parsed, text: data.text };
+    };
+    const original = await read(canvas);
+    const tableLayout = /^(?:[ \t]*)(?:белки|белок|жиры|жир|углеводы)[ \t]*,[ \t]*(?:г|g)(?![а-яёa-z])/im.test(original.text);
+    // Keep the original reading for prose. Decorative borders are not table rules.
+    if (!tableLayout && original.parsed.basis && Object.keys(original.parsed.fields).length) return original.parsed;
+    const first = prepareNutritionLabelTable(canvas, 115);
+    if (first.rulings < 2) return original.parsed;
+    const second = prepareNutritionLabelTable(canvas, 120);
+    if (second.rulings < 2) return { basis: null, fields: {} };
+    return agreeOnNutritionLabel((await read(first.mask)).parsed, (await read(second.mask)).parsed);
   } finally {
     signal.removeEventListener('abort', stop);
     bitmap.close();

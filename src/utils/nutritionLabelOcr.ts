@@ -7,8 +7,8 @@ export type ParsedNutritionLabel = { basis: LabelBasis | null; fields: Partial<R
 export function parseNutritionLabel(value: string): ParsedNutritionLabel {
   const clean = value.normalize('NFKC').toLowerCase().replace(/\u00a0/g, ' ').replace(/[–—]/g, '-');
   const patterns: [LabelBasis, RegExp][] = [
-    ['grams', /(?:^\s*|(?:^|\s)(?:на|в|per)\s+|(?:^|[\s.;:])(?:пищевая|энергетическая)\s+ценность\s*[:\-]?\s+)100\s*(?:гр\.?|г(?:рамм(?:ов|а)?)?|g)(?=\s|[,:.)]|$)/im],
-    ['PER_100_ML', /(?:^\s*|(?:^|\s)(?:на|в|per)\s+|(?:^|[\s.;:])(?:пищевая|энергетическая)\s+ценность\s*[:\-]?\s+)100\s*(?:мл|ml)(?=\s|[,:.)]|$)/im],
+    ['grams', /(?:^\s*|(?:^|[\s({])(?:на|в|per)\s+|(?:^|[\s.;:])(?:пищевая|энергетическая)\s+ценность\s*[:\-]?\s+)100\s*(?:гр\.?|г(?:рамм(?:ов|а)?)?|g)(?=\s|[,:.)]|$)/im],
+    ['PER_100_ML', /(?:^\s*|(?:^|[\s({])(?:на|в|per)\s+|(?:^|[\s.;:])(?:пищевая|энергетическая)\s+ценность\s*[:\-]?\s+)100\s*(?:мл|ml)(?=\s|[,:.)]|$)/im],
     ['PER_PORTION', /(?:на\s+(?:(?:1|одну)\s+)?порцию|в\s+одной\s+порции|per\s+(?:1\s+)?serving)/i],
   ];
   const matched = patterns.flatMap(([basis, re]) => {
@@ -40,9 +40,11 @@ export function parseNutritionLabel(value: string): ParsedNutritionLabel {
   const prefix = '(?:^|[;:.]\\s*|,\\s+(?=[а-яёa-z]))';
   const end = '(?![а-яёa-z\\d]|\\s*[/+%\\-–—]|\\s+\\d|[.,]\\d)';
   const kjAfter = '(?:\\s*\\(\\s*\\d{1,5}(?:[.,]\\d{1,2})?\\s*(?:кдж|kj)\\s*\\))?';
-  const collect = (field: LabelField, row: RegExp, inline: RegExp, max: number) => {
+  // Some packaging tables print the units on the left of the numerical column.
+  const tableGap = '(?:[ \\t]{2,}|[ \\t]*[_.-]{2,}[ \\t]*|[ \\t]*[:=][ \\t]*)';
+  const collect = (field: LabelField, rows: RegExp[], inline: RegExp, max: number) => {
     const candidates = [
-      ...lines.flatMap(line => { const m = row.exec(line); return m ? [m[1]] : []; }),
+      ...lines.flatMap(line => rows.flatMap(re => { const m = re.exec(line); return m ? [m[1]] : []; })),
       ...[...prose.matchAll(inline)].map(m => m[1]),
     ];
     const values = [...new Set(candidates.map(x => Number(x.replace(',', '.'))))];
@@ -53,13 +55,26 @@ export function parseNutritionLabel(value: string): ParsedNutritionLabel {
   };
   for (const [field, label] of labels) {
     collect(field,
-      new RegExp(`^${label}${sep}${number}\\s*(?:г|g)?\\s*$`),
+      [new RegExp(`^${label}${sep}${number}\\s*(?:г|g)?\\s*$`),
+       new RegExp(`^${label}\\s*,\\s*(?:г|g)${tableGap}${number}\\s*$`)],
       new RegExp(`${prefix}${label}${sep}${number}\\s*(?:г|g)${end}`, 'g'),
       basis === 'PER_PORTION' ? 1000 : 100);
   }
   collect('calories',
-    new RegExp(`^(?:${energy}${sep})?${kjBefore}${number}\\s*(?:ккал|kcal)\\s*\\)?$`),
+    [new RegExp(`^(?:${energy}${sep})?${kjBefore}${number}\\s*(?:ккал|kcal)\\s*\\)?$`),
+     new RegExp(`^${energy}\\s*,\\s*(?:кдж|kj)\\s*\\(\\s*(?:ккал|kcal)\\s*\\)\\s*[:=]?\\s*\\d{1,5}(?:[.,]\\d{1,2})?\\s*\\(\\s*${number}\\s*\\)\\s*$`)],
     new RegExp(`${prefix}${energy}${sep}${kjBefore}${number}\\s*(?:ккал|kcal)${kjAfter}${end}`, 'g'),
     basis === 'PER_PORTION' ? 9999 : 1000);
   return { basis, fields };
+}
+
+// Keep only the values that agree across two renderings of a ruled table.
+export function agreeOnNutritionLabel(a: ParsedNutritionLabel, b: ParsedNutritionLabel): ParsedNutritionLabel {
+  if (!a.basis || a.basis !== b.basis) return { basis: null, fields: {} };
+  const fields: ParsedNutritionLabel['fields'] = {};
+  for (const field of ['calories', 'protein', 'fat', 'carbs'] as const) {
+    const x = a.fields[field], y = b.fields[field];
+    if (x !== undefined && y !== undefined && Number(x) === Number(y)) fields[field] = x;
+  }
+  return { basis: a.basis, fields };
 }

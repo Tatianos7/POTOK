@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseNutritionLabel } from '../nutritionLabelOcr';
+import { agreeOnNutritionLabel, parseNutritionLabel } from '../nutritionLabelOcr';
 
 test('recognizes all four decimal values on a standard 100 g label', () => {
   assert.deepEqual(parseNutritionLabel('Состав\nПищевая ценность на 100 г\nБелки: 8,25 г\nЖиры - 4,0 г\nУглеводы 11.5 г\nЭнергетическая ценность: 485 кДж / 116 ккал'), {
@@ -60,4 +60,24 @@ test('accepts explicit 100 ml nutrition without treating package volume as the b
   });
   assert.deepEqual(parseNutritionLabel('Масса нетто: 100 г; жир 2 г; белок 3 г.'), { basis: null, fields: {} });
   assert.deepEqual(parseNutritionLabel('Пищевая ценность 100 г и на 100 мл: жир 2 г; белок 3 г.'), { basis: null, fields: {} });
+});
+
+test('reads units before numbers and the kcal in a labeled kJ (kcal) table', () => {
+  const text = 'Пищевая ценность (на 100 мл продукта)\nЭнергетическая ценность, кДж (ккал) 300 (70)\n' +
+    'Белки, г _____ 1\nЖиры, г      3,2\nУглеводы, г      9,5\nСоль, г      0,1\nКальций, мг      120';
+  assert.deepEqual(parseNutritionLabel(text), {
+    basis: 'PER_100_ML', fields: { calories: '70', protein: '1', fat: '3.2', carbs: '9.5' },
+  });
+});
+
+test('rejects uncertain units, extra numerical columns and conflicting table renderings', () => {
+  assert.deepEqual(parseNutritionLabel('Пищевая ценность (на 100 мл)\nБелки, г     1   3\nЖиры, г     2 / 4\nЭнергетическая ценность, кДж (ккал) 300 (70) 600 (140)'), {
+    basis: 'PER_100_ML', fields: {},
+  });
+  assert.deepEqual(agreeOnNutritionLabel(
+    { basis: 'PER_100_ML', fields: { calories: '70', protein: '1.0', fat: '3.2', carbs: '9.5' } },
+    { basis: 'PER_100_ML', fields: { calories: '70', protein: '1', fat: '32' } },
+  ), { basis: 'PER_100_ML', fields: { calories: '70', protein: '1.0' } });
+  assert.deepEqual(agreeOnNutritionLabel({ basis: 'PER_100_ML', fields: { calories: '70' } },
+    { basis: 'grams', fields: { calories: '70' } }), { basis: null, fields: {} });
 });

@@ -253,8 +253,30 @@ test('POTOK reads a label locally, previews it, saves only on confirmation and r
     await page.getByText('Штрихкод: 049000042566').waitFor();
     await attach(await sample('На 100 мл', ['Белки: 3,2 г', '52 ккал']), 'Сфотографировать этикетку');
     await page.getByText('Черновик с фото: на 100 мл', { exact: true }).waitFor({ timeout: 35000 });
-    assert.equal(await button('Подставить в форму').count(), 0);
+    const nativeStagingFixture = process.env.VITE_NATIVE_MANUAL_DIARY_STAGING === 'true';
+    assert.equal(await button('Подставить в форму').count(), nativeStagingFixture ? 1 : 0);
     assert.equal(await page.locator('#manual-protein').inputValue(), '');
+
+    const drinkLabel = process.env.POTOK_TEST_DRINK_TABLE;
+    if (drinkLabel) {
+      await (await choose()).setFiles(drinkLabel);
+      await page.getByText('Черновик с фото: на 100 мл', { exact: true }).waitFor({ timeout: 35000 });
+      const draftText = await page.getByRole('region', { name: 'КБЖУ с этикетки' }).innerText();
+      assert.match(draftText, /Ккал\s+70\b/);
+      assert.match(draftText, /Белки\s+1\b/);
+      assert.match(draftText, /Жиры\s+3\.2\b/);
+      assert.match(draftText, /Углеводы\s+9\.5\b/);
+      assert.equal(await page.locator('#manual-calories').inputValue(), '');
+      if (nativeStagingFixture) {
+        await button('Подставить в форму').click();
+        await page.getByLabel('Объём для дневника (мл)', { exact: true }).waitFor();
+        assert.equal(await page.locator('[name=manual-food-basis][value=PER_100_ML]').isChecked(), true);
+        for (const [field, value] of Object.entries({ calories: '70', protein: '1', fat: '3.2', carbs: '9.5' })) {
+          assert.equal(await page.locator('#manual-' + field).inputValue(), value);
+        }
+        await page.getByText('На 100 г', { exact: true }).click();
+      }
+    }
 
     const realLabel = process.env.POTOK_TEST_ORIGINAL_LABEL;
     if (realLabel) {
