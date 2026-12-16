@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { Camera } from 'lucide-react';
+import { useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { Camera, Image } from 'lucide-react';
 import type { LabelBasis, ParsedNutritionLabel } from '../utils/nutritionLabelOcr';
 
 const units: Record<LabelBasis, string> = { grams: '100 г', PER_100_ML: '100 мл', PER_PORTION: 'порцию' };
@@ -10,7 +10,8 @@ export default function NutritionLabelPhoto({ preferred, supportsNativeBasis, on
   supportsNativeBasis: boolean;
   onApply: (result: ParsedNutritionLabel & { basis: LabelBasis }) => void;
 }) {
-  const input = useRef<HTMLInputElement>(null);
+  const cameraInput = useRef<HTMLInputElement>(null);
+  const galleryInput = useRef<HTMLInputElement>(null);
   const request = useRef<AbortController | null>(null);
   const [busy, setBusy] = useState(false);
   const [draft, setDraft] = useState<ParsedNutritionLabel | null>(null);
@@ -52,16 +53,24 @@ export default function NutritionLabelPhoto({ preferred, supportsNativeBasis, on
     }
   };
 
+  const handlePhotoChoice = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = '';
+    if (file) void analyze(file);
+  };
+
   const basis = draft?.basis;
   return <section aria-label="КБЖУ с этикетки" className="space-y-2 rounded-xl border border-gray-300 p-3 dark:border-gray-700">
-    <input ref={input} hidden type="file" accept="image/jpeg,image/png,image/webp" capture="environment"
-      onChange={event => {
-        const file = event.currentTarget.files?.[0];
-        event.currentTarget.value = '';
-        if (file) void analyze(file);
-      }} />
-    <button type="button" className="flex min-h-11 items-center gap-2 font-semibold underline" disabled={busy}
-      onClick={() => input.current?.click()}><Camera size={18} aria-hidden />Сфотографировать этикетку</button>
+    <input ref={cameraInput} hidden type="file" accept="image/jpeg,image/png,image/webp" capture="environment"
+      onChange={handlePhotoChoice} />
+    <input ref={galleryInput} hidden type="file" accept="image/jpeg,image/png,image/webp"
+      onChange={handlePhotoChoice} />
+    <div className="flex flex-wrap gap-x-4">
+      <button type="button" className="flex min-h-11 items-center gap-2 font-semibold underline" disabled={busy}
+        onClick={() => cameraInput.current?.click()}><Camera size={18} aria-hidden />Сфотографировать этикетку</button>
+      <button type="button" className="flex min-h-11 items-center gap-2 font-semibold underline" disabled={busy}
+        onClick={() => galleryInput.current?.click()}><Image size={18} aria-hidden />Выбрать из галереи</button>
+    </div>
     <p className="text-sm text-gray-600 dark:text-gray-300">{preferred
       ? 'Снимите крупно текст или одну колонку с КБЖУ и единицей. Фото не отправляется с устройства.'
       : 'Фото обработается на устройстве. Проверьте цифры перед сохранением.'}</p>

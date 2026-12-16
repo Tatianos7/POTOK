@@ -238,21 +238,27 @@ test('POTOK reads a label locally, previews it, saves only on confirmation and r
       [basis, ...rows].forEach((line, i) => ctx.fillText(line, 65, 78 + i * 82));
       return canvas.toDataURL('image/png').split(',')[1];
     }, { basis, rows }), 'base64');
-    const attach = async buffer => page.locator('input[type=file]').setInputFiles({ name: 'label.png', mimeType: 'image/png', buffer });
+    const choose = async (choice = 'Выбрать из галереи') => {
+      const [chooser] = await Promise.all([page.waitForEvent('filechooser'), button(choice).click()]);
+      assert.equal(await chooser.element().getAttribute('capture'), choice === 'Выбрать из галереи' ? null : 'environment');
+      assert.equal(chooser.isMultiple(), false);
+      return chooser;
+    };
+    const attach = async (buffer, option) => (await choose(option)).setFiles({ name: 'label.png', mimeType: 'image/png', buffer });
     await page.goto(new URL('tests/bottom-dock.html?barcode-fixture', address).href);
     await button('Сканировать штрих-код').click();
     await button('Сканировать через камеру').click();
     await page.getByText('Продукт не найден', { exact: true }).waitFor();
     await button('Сфотографировать этикетку').click();
     await page.getByText('Штрихкод: 049000042566').waitFor();
-    await attach(await sample('На 100 мл', ['Белки: 3,2 г', '52 ккал']));
+    await attach(await sample('На 100 мл', ['Белки: 3,2 г', '52 ккал']), 'Сфотографировать этикетку');
     await page.getByText('Черновик с фото: на 100 мл', { exact: true }).waitFor({ timeout: 35000 });
     assert.equal(await button('Подставить в форму').count(), 0);
     assert.equal(await page.locator('#manual-protein').inputValue(), '');
 
     const realLabel = process.env.POTOK_TEST_ORIGINAL_LABEL;
     if (realLabel) {
-      await page.locator('input[type=file]').setInputFiles(realLabel);
+      await (await choose()).setFiles(realLabel);
       await page.getByText('Черновик с фото: на 100 г', { exact: true }).waitFor({ timeout: 35000 });
       const draftText = await page.getByRole('region', { name: 'КБЖУ с этикетки' }).innerText();
       assert.match(draftText, /Ккал\s+400/);
