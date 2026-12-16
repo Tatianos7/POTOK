@@ -36,7 +36,7 @@ export default function NutritionLabelPhoto({ preferred, supportsNativeBasis, on
       const result = await recognizeNutritionLabel(file, active.signal);
       if (request.current !== active || active.signal.aborted) return;
       if (!result.basis || !Object.keys(result.fields).length) {
-        setMessage('Не удалось уверенно прочитать цифры и единицу. Снимите одну колонку КБЖУ крупнее или введите данные вручную.');
+        setMessage('Не удалось уверенно прочитать цифры и единицу. Снимите крупнее строку КБЖУ или таблицу вместе с единицей либо введите данные вручную.');
       } else {
         setDraft(result);
       }
@@ -63,7 +63,7 @@ export default function NutritionLabelPhoto({ preferred, supportsNativeBasis, on
     <button type="button" className="flex min-h-11 items-center gap-2 font-semibold underline" disabled={busy}
       onClick={() => input.current?.click()}><Camera size={18} aria-hidden />Сфотографировать этикетку</button>
     <p className="text-sm text-gray-600 dark:text-gray-300">{preferred
-      ? 'Снимите крупно одну колонку КБЖУ вместе с её единицей. Фото не отправляется с устройства.'
+      ? 'Снимите крупно текст или одну колонку с КБЖУ и единицей. Фото не отправляется с устройства.'
       : 'Фото обработается на устройстве. Проверьте цифры перед сохранением.'}</p>
     {busy && <p role="status">Читаем этикетку…</p>}
     {message && <p role="status">{message}</p>}

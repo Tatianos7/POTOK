@@ -250,6 +250,18 @@ test('POTOK reads a label locally, previews it, saves only on confirmation and r
     assert.equal(await button('Подставить в форму').count(), 0);
     assert.equal(await page.locator('#manual-protein').inputValue(), '');
 
+    const realLabel = process.env.POTOK_TEST_ORIGINAL_LABEL;
+    if (realLabel) {
+      await page.locator('input[type=file]').setInputFiles(realLabel);
+      await page.getByText('Черновик с фото: на 100 г', { exact: true }).waitFor({ timeout: 35000 });
+      const draftText = await page.getByRole('region', { name: 'КБЖУ с этикетки' }).innerText();
+      assert.match(draftText, /Ккал\s+400/);
+      assert.match(draftText, /Углеводы\s+100/);
+      assert.match(draftText, /Белки\s+Не прочитано/);
+      assert.match(draftText, /Жиры\s+Не прочитано/);
+      assert.equal(await page.locator('#manual-calories').inputValue(), '');
+    }
+
     await attach(await sample('На 100 г', ['Белки: 8,25 г', 'Жиры: 4 г', 'Углеводы: 11,5 г', '116 ккал']));
     await page.getByText('Черновик с фото: на 100 г', { exact: true }).waitFor({ timeout: 35000 });
     assert.equal(await page.locator('#manual-protein').inputValue(), '');
