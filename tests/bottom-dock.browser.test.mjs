@@ -268,9 +268,22 @@ test('POTOK reads a label locally, previews it, saves only on confirmation and r
       assert.equal(await page.locator('#manual-calories').inputValue(), '');
     }
 
+    const milkLabel = process.env.POTOK_TEST_MILK_LABEL;
+    if (milkLabel) {
+      await (await choose()).setFiles(milkLabel);
+      await page.getByText('Черновик с фото: на 100 г', { exact: true }).waitFor({ timeout: 35000 });
+      assert.equal(await page.locator('#manual-calories').inputValue(), '');
+      await button('Подставить в форму').click();
+      await page.getByLabel('Порция для дневника (г)', { exact: true }).waitFor();
+      assert.equal(await page.locator('#manual-calories').inputValue(), '47');
+      assert.equal(await page.locator('#manual-protein').inputValue(), '3.0');
+      assert.equal(await page.locator('#manual-fat').inputValue(), '1.8');
+      assert.equal(await page.locator('#manual-carbs').inputValue(), '4.7');
+    }
+
     await attach(await sample('На 100 г', ['Белки: 8,25 г', 'Жиры: 4 г', 'Углеводы: 11,5 г', '116 ккал']));
     await page.getByText('Черновик с фото: на 100 г', { exact: true }).waitFor({ timeout: 35000 });
-    assert.equal(await page.locator('#manual-protein').inputValue(), '');
+    assert.equal(await page.locator('#manual-protein').inputValue(), milkLabel ? '3.0' : '');
     await button('Подставить в форму').click();
     assert.equal(await page.locator('#manual-protein').inputValue(), '8.25');
     assert.equal(await page.locator('#manual-fat').inputValue(), '4');

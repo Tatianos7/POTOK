@@ -7,8 +7,8 @@ export type ParsedNutritionLabel = { basis: LabelBasis | null; fields: Partial<R
 export function parseNutritionLabel(value: string): ParsedNutritionLabel {
   const clean = value.normalize('NFKC').toLowerCase().replace(/\u00a0/g, ' ').replace(/[–—]/g, '-');
   const patterns: [LabelBasis, RegExp][] = [
-    ['grams', /(?:^\s*|(?:^|\s)(?:на|в|per)\s+)100\s*(?:гр\.?|г(?:рамм(?:ов|а)?)?|g)(?=\s|[,:.)]|$)/im],
-    ['PER_100_ML', /(?:^\s*|(?:^|\s)(?:на|в|per)\s+)100\s*(?:мл|ml)(?=\s|[,:.)]|$)/im],
+    ['grams', /(?:^\s*|(?:^|\s)(?:на|в|per)\s+|(?:^|[\s.;:])(?:пищевая|энергетическая)\s+ценность\s*[:\-]?\s+)100\s*(?:гр\.?|г(?:рамм(?:ов|а)?)?|g)(?=\s|[,:.)]|$)/im],
+    ['PER_100_ML', /(?:^\s*|(?:^|\s)(?:на|в|per)\s+|(?:^|[\s.;:])(?:пищевая|энергетическая)\s+ценность\s*[:\-]?\s+)100\s*(?:мл|ml)(?=\s|[,:.)]|$)/im],
     ['PER_PORTION', /(?:на\s+(?:(?:1|одну)\s+)?порцию|в\s+одной\s+порции|per\s+(?:1\s+)?serving)/i],
   ];
   const matched = patterns.flatMap(([basis, re]) => {
@@ -19,13 +19,13 @@ export function parseNutritionLabel(value: string): ParsedNutritionLabel {
   const [{ basis, match }] = matched;
   const fields: ParsedNutritionLabel['fields'] = {};
   const labels: [Exclude<LabelField, 'calories'>, string][] = [
-    ['protein', '(?:белки|белков|protein(?:s)?)'],
-    ['fat', '(?:жиры|жиров|fat(?:s)?)'],
+    ['protein', '(?:белок|белки|белков|protein(?:s)?)'],
+    ['fat', '(?:жир|жиры|жиров|fat(?:s)?)'],
     ['carbs', '(?:углеводы|углеводов|carbohydrates?|carbs)'],
   ];
   const number = '(\\d{1,4}(?:[.,]\\d{1,2})?)';
   const sep = '\\s*(?:[:=]\\s*|-\\s+)?';
-  const energy = '(?:энергетическая\\s+ценность|калорийность|энергия|energy|calories)';
+  const energy = '(?:энергетическая\\s+ценность(?:\\s*\\(\\s*калорийность\\s*\\))?|калорийность|энергия|energy|calories)';
   const kjBefore = '(?:\\d{1,5}(?:[.,]\\d{1,2})?\\s*(?:кдж|kj)\\s*[/;()]?\\s*)?';
   // Packaging data is not a continuation of the nutrition paragraph.
   const sectionsEnd = /(?:^|[\s.,;:])(?:состав\s*[:.]|срок\s+годности|условия\s+хранения|хранить|изготовител[ьия]|производител[ьия]|масса\s+нетто|упакован|прессован\s+и|гост\s*\d|ту\s*\d)/i;

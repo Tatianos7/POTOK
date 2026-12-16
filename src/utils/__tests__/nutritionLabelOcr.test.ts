@@ -43,3 +43,21 @@ test('ignores a stray border mark at a wrapped value without dropping letters or
   });
   assert.deepEqual(parseNutritionLabel('Содержание в 100 г продукта: углеводы - с\n100 г.'), { basis: 'grams', fields: {} });
 });
+
+test('reads wrapped milk nutrition on 100 g without a preposition, ignoring lactose and kJ', () => {
+  const text = 'Состав: молоко нормализованное\nПищевая ценность 100 г продукта: жир - 1,8 г; белок - 3,0 г;\n' +
+    'углеводы - 4,7 г, из которых лактозы - 0,01 г. Энергетическая\nценность (калорийность) - 197 кДж / 47 ккал.';
+  assert.deepEqual(parseNutritionLabel(text), {
+    basis: 'grams',
+    fields: { protein: '3.0', fat: '1.8', carbs: '4.7', calories: '47' },
+  });
+});
+
+test('accepts explicit 100 ml nutrition without treating package volume as the basis', () => {
+  assert.deepEqual(parseNutritionLabel('Объём 500 мл. Пищевая ценность 100 мл продукта: белок 2 г; жир 1 г; углеводы 7 г. Энергетическая ценность (калорийность): 188 кДж / 45 ккал.'), {
+    basis: 'PER_100_ML',
+    fields: { protein: '2', fat: '1', carbs: '7', calories: '45' },
+  });
+  assert.deepEqual(parseNutritionLabel('Масса нетто: 100 г; жир 2 г; белок 3 г.'), { basis: null, fields: {} });
+  assert.deepEqual(parseNutritionLabel('Пищевая ценность 100 г и на 100 мл: жир 2 г; белок 3 г.'), { basis: null, fields: {} });
+});
