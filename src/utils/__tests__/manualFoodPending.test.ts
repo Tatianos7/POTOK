@@ -56,3 +56,11 @@ test('native label and unit survive reload; corrupt intent and expired replay do
   values.set(key, '{');
   assert.equal(readManualFoodPending(storage, scope, epoch + 500), null);
 });
+
+test('barcode survives a same-owner retry of the manually entered product', () => {
+  const { storage } = backend();
+  const fromScanner = { ...gram, input: { ...gram.input, foodData: { ...gram.input.foodData, barcode: '049000042566' } } };
+  writeManualFoodPending(storage, scope, fromScanner, epoch);
+  assert.deepEqual(readManualFoodPending(storage, scope, epoch + 10), fromScanner);
+  assert.equal(readManualFoodPending(storage, { ...scope, owner: requestId }, epoch + 10), null);
+});

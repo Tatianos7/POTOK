@@ -8,6 +8,30 @@ import CreateCustomProductPage from '../src/pages/CreateCustomProductPage';
 import CreateBrandProductPage from '../src/pages/CreateBrandProductPage';
 import { uiRuntimeAdapter } from '../src/services/uiRuntimeAdapter';
 import '../src/index.css';
+import type { UserCustomFood } from '../src/types';
+import { mealService } from '../src/services/mealService';
+import { foodService } from '../src/services/foodService';
+import { Html5Qrcode } from 'html5-qrcode';
+
+if (new URLSearchParams(location.search).has('barcode-fixture')) {
+  let saved: UserCustomFood | null = null;
+  foodService.createCustomFood = async (owner, data, requestId) => {
+    saved = { ...data, id: requestId!, userId: owner, created_by_user_id: owner, source: 'user',
+      canonical_food_id: requestId!, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
+    return saved;
+  };
+  mealService.addMealEntry = async () => {};
+  foodService.findByBarcode = async (code, owner) => {
+    if (code === '0000000000000') throw new Error('test network error');
+    return saved?.barcode === code && saved?.userId === owner ? saved : null;
+  };
+  Html5Qrcode.prototype.start = async function (_camera, _config, decoded) {
+    if (decoded) setTimeout(() => decoded('049000042566', {} as never), 0);
+    return null;
+  };
+  Html5Qrcode.prototype.stop = async () => {};
+  Html5Qrcode.prototype.clear = () => {};
+}
 
 // The real pages receive one synthetic diary. No auth provider or database is mounted.
 uiRuntimeAdapter.getFoodDiaryState = async (_userId, date) => ({

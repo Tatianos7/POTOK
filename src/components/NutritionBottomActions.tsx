@@ -39,7 +39,7 @@ export function FoodSearchBottomActions({ onBarcode, onCart, onVoice, count, tot
     <div className="bg-white dark:bg-gray-900 border-t border-gray-200 dark:border-gray-700 py-3">
       <div className="container-responsive">
         <div className="flex items-center justify-between gap-3">
-          <button onClick={onBarcode} className="p-3 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800">
+          <button type="button" aria-label="Сканировать штрих-код" onClick={onBarcode} className="p-3 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800">
             <ScanLine className="w-6 h-6 text-gray-700 dark:text-gray-300" />
           </button>
           <FoodMultiAddCartButton count={count} totals={totals} onClick={onCart} />

@@ -582,3 +582,21 @@ test('чай disambiguation keeps drink, dry leaves, and sweetened tea separate'
 
   assert.deepEqual(results.map((food) => food.id), ['green-drink', 'sweet-tea', 'dry-green']);
 });
+
+test('barcode lookup does not expose a different account’s local private product', async () => {
+  const { foodService } = await import('../foodService.ts');
+  const key = 'potok_products_russia_v1';
+  const original = localStorageMock.getItem(key);
+  const barcode = '049000042566';
+  try {
+    localStorageMock.setItem(key, JSON.stringify([
+      buildFood({ id: 'foreign-private-food', barcode, source: 'user', created_by_user_id: 'other-owner' }),
+      buildFood({ id: 'public-catalog-food', barcode, source: 'core' }),
+    ]));
+    assert.equal((await foodService.findByBarcode(barcode, 'current-owner'))?.id, 'public-catalog-food');
+    assert.equal((await foodService.findByBarcode(barcode))?.id, 'public-catalog-food');
+  } finally {
+    if (original === null) localStorageMock.removeItem(key);
+    else localStorageMock.setItem(key, original);
+  }
+});

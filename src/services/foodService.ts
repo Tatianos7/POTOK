@@ -589,9 +589,9 @@ class FoodService {
     return filtered.sort((a, b) => (b.popularity ?? 0) - (a.popularity ?? 0));
   }
 
-  private findLocalByBarcode(barcode: string): Food | null {
+  private findLocalByBarcode(barcode: string, userId?: string): Food | null {
     const all = this.loadAll();
-    return all.find((f) => f.barcode === barcode) || null;
+    return filterVisibleFoods(all, userId).find((f) => f.barcode === barcode) || null;
   }
 
   async findByBarcode(barcode: string, _userId?: string): Promise<Food | null> {
@@ -606,10 +606,23 @@ class FoodService {
     }
 
     // 2) локальный поиск по полю barcode
-    const local = this.findLocalByBarcode(cleaned);
+    const local = this.findLocalByBarcode(cleaned, _userId);
     if (local) return local;
 
-    // 3) not found — вернуть null (UI может показать форму добавления)
+    // A manually added barcode stays private and can be found on another device.
+    if (_userId && supabase) {
+      const sessionUserId = await this.getSessionUserId(_userId);
+      if (sessionUserId !== _userId) throw new Error('manual_food_scope_mismatch');
+      const { data, error } = await supabase.from('foods').select('*')
+        .eq('source', 'user').eq('created_by_user_id', sessionUserId).eq('barcode', cleaned)
+        .limit(2);
+      if (error) throw error;
+      const owned = (data ?? []).filter(row => row.source === 'user' && row.created_by_user_id === sessionUserId);
+      if (owned.length > 1) throw new Error('manual_barcode_ambiguous');
+      if (owned.length === 1) return this.mapSupabaseRowToFood(owned[0]);
+    }
+
+    // Only a completed lookup may be shown as a miss.
     return null;
   }
 
@@ -1225,7 +1238,7 @@ class FoodService {
         if (existing.error || !row || row.id !== requestId || row.canonical_food_id !== requestId ||
           row.source !== 'user' || row.created_by_user_id !== sessionUserId ||
           row.name !== pending.name || (row.brand ?? null) !== (pending.brand ?? null) ||
-          row.unit !== pending.unit || (row.fiber === null ? null : Number(row.fiber)) !== pending.fiber ||
+          (row.barcode ?? null) !== (pending.barcode ?? null) || row.unit !== pending.unit || (row.fiber === null ? null : Number(row.fiber)) !== pending.fiber ||
           !(['calories', 'protein', 'fat', 'carbs'] as const).every((field) => Number(row[field]) === pending[field])) {
           throw writeError;
         }

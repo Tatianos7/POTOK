@@ -1,51 +1,78 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Food } from '../types';
 import { foodService } from '../services/foodService';
+import CameraBarcodeScanner from './CameraBarcodeScanner';
 import ProductCard from './ProductCard';
 import { ScanLine, Loader2, X, Camera } from 'lucide-react';
 
 interface BarcodeScannerProps {
-  onSelect: (food: Food) => void;
+  onSelect: (food: Food, source: 'manual' | 'camera') => void;
   userId?: string;
   onClose?: () => void;
-  onOpenCamera?: () => void;
+  onCreateCustom: (barcode: string, method?: 'photo') => void;
 }
 
-const BarcodeScanner = ({ onSelect, userId, onClose, onOpenCamera }: BarcodeScannerProps) => {
+const BarcodeScanner = ({ onSelect, userId, onClose, onCreateCustom }: BarcodeScannerProps) => {
   const [barcode, setBarcode] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [foundFood, setFoundFood] = useState<Food | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const handleScan = async () => {
-    if (!barcode.trim()) {
-      setError('Введите штрих-код');
+  const [camera, setCamera] = useState(false);
+  const [miss, setMiss] = useState<string | null>(null);
+  const inFlight = useRef(false);
+  const mounted = useRef(true);
+  const selectRef = useRef(onSelect);
+  selectRef.current = onSelect;
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+  const lookup = useCallback(async (input: string, source: 'manual' | 'camera') => {
+    const code = input.trim();
+    if (inFlight.current) return;
+    setMiss(null);
+    setFoundFood(null);
+    if (!/^\d{8,14}$/.test(code)) {
+      setError('Введите от 8 до 14 цифр штрихкода');
       return;
     }
 
+    inFlight.current = true;
     setIsLoading(true);
     setError(null);
     setFoundFood(null);
 
     try {
-      const food = await foodService.findByBarcode(barcode.trim(), userId);
-      
+      const food = await foodService.findByBarcode(code, userId);
+
+      if (!mounted.current) return;
       if (food) {
-        setFoundFood(food);
+        if (source === 'camera') selectRef.current(food, source);
+        else setFoundFood(food);
       } else {
-        setError('Продукт не найден');
+        setMiss(code);
       }
     } catch (err) {
       console.error('Error scanning barcode:', err);
-      setError('Ошибка при поиске продукта');
+      if (mounted.current) setError('Ошибка при поиске продукта');
     } finally {
-      setIsLoading(false);
+      inFlight.current = false;
+      if (mounted.current) setIsLoading(false);
     }
-  };
+  }, [userId]);
+
+  const onCameraScan = useCallback((code: string) => {
+    setCamera(false);
+    setBarcode(code);
+    void lookup(code, 'camera');
+  }, [lookup]);
+
+  if (camera) return <CameraBarcodeScanner onScan={onCameraScan} onClose={() => setCamera(false)} />;
 
   const handleSelect = () => {
     if (foundFood) {
-      onSelect(foundFood);
+      onSelect(foundFood, 'manual');
       setBarcode('');
       setFoundFood(null);
       setError(null);
@@ -76,14 +103,17 @@ const BarcodeScanner = ({ onSelect, userId, onClose, onOpenCamera }: BarcodeScan
             <input
               type="text"
               value={barcode}
+              disabled={isLoading}
+              inputMode="numeric"
               onChange={(e) => {
                 setBarcode(e.target.value);
                 setError(null);
+                setMiss(null);
                 setFoundFood(null);
               }}
               onKeyPress={(e) => {
                 if (e.key === 'Enter') {
-                  handleScan();
+                  void lookup(barcode, 'manual');
                 }
               }}
               placeholder="Введите штрих-код"
@@ -91,7 +121,7 @@ const BarcodeScanner = ({ onSelect, userId, onClose, onOpenCamera }: BarcodeScan
             />
           </div>
           <button
-            onClick={handleScan}
+            onClick={() => void lookup(barcode, 'manual')}
             disabled={isLoading || !barcode.trim()}
             className="px-4 py-3 rounded-lg bg-gray-900 dark:bg-white text-white dark:text-gray-900 font-semibold hover:bg-gray-800 dark:hover:bg-gray-100 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
           >
@@ -110,23 +140,36 @@ const BarcodeScanner = ({ onSelect, userId, onClose, onOpenCamera }: BarcodeScan
         </div>
         
         {/* Camera Button */}
-        {onOpenCamera && (
-          <div className="mt-3">
+        <div className="mt-3">
             <button
-              onClick={onOpenCamera}
+              onClick={() => setCamera(true)}
+              disabled={isLoading}
               className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-lg border-2 border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-white font-semibold hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
             >
               <Camera className="w-5 h-5" />
               <span>Сканировать через камеру</span>
             </button>
-          </div>
-        )}
+        </div>
       </div>
 
       {/* Error */}
       {error && (
         <div className="mb-4 p-3 rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800">
           <p className="text-sm text-red-700 dark:text-red-300">{error}</p>
+        </div>
+      )}
+
+      {miss && (
+        <div className="mb-4 space-y-3">
+          <p role="status">Продукт не найден</p>
+          <button type="button" onClick={() => onCreateCustom(miss)}
+            className="min-h-11 w-full rounded-lg bg-gray-900 px-4 font-semibold text-white dark:bg-white dark:text-gray-900">
+            Добавить свой продукт
+          </button>
+          <button type="button" onClick={() => onCreateCustom(miss, 'photo')}
+            className="min-h-11 w-full rounded-lg border px-4 font-semibold dark:border-gray-600">
+            Сфотографировать этикетку
+          </button>
         </div>
       )}
 
@@ -144,11 +187,11 @@ const BarcodeScanner = ({ onSelect, userId, onClose, onOpenCamera }: BarcodeScan
       )}
 
       {/* Info */}
-      {!foundFood && !error && !isLoading && (
+      {!foundFood && !error && !miss && !isLoading && (
         <div className="text-center py-8 text-gray-500 dark:text-gray-400">
           <ScanLine className="w-12 h-12 mx-auto mb-3 text-gray-400" />
           <p className="text-sm">Введите штрих-код продукта</p>
-          <p className="text-xs mt-2">Продукт будет найден в базе или загружен из OpenFoodFacts</p>
+          <p className="text-xs mt-2">Поиск по штрихкоду в базе POTOK</p>
         </div>
       )}
     </div>

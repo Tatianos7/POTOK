@@ -10,7 +10,6 @@ import { foodService, isSuspiciousAllZeroCatalogFood } from '../services/foodSer
 import { getFoodDisplayName } from '../utils/foodDisplayName';
 import ProductSearch from '../components/ProductSearch';
 import BarcodeScanner from '../components/BarcodeScanner';
-import CameraBarcodeScanner from '../components/CameraBarcodeScanner';
 import AddFoodToMealModal from '../components/AddFoodToMealModal';
 import CreateCustomFoodModal from '../components/CreateCustomFoodModal';
 import ScanConfirmBottomSheet from '../components/ScanConfirmBottomSheet';
@@ -149,7 +148,6 @@ const FoodDiaryForAccount = () => {
   // Modal states
   const [isSearchModalOpen, setIsSearchModalOpen] = useState(false);
   const [isBarcodeModalOpen, setIsBarcodeModalOpen] = useState(false);
-  const [isCameraModalOpen, setIsCameraModalOpen] = useState(false);
   const [isAddFoodModalOpen, setIsAddFoodModalOpen] = useState(false);
   const [isCreateCustomFoodModalOpen, setIsCreateCustomFoodModalOpen] = useState(false);
   const [isConfirmScannedFoodModalOpen, setIsConfirmScannedFoodModalOpen] = useState(false);
@@ -665,30 +663,16 @@ const FoodDiaryForAccount = () => {
     setIsAddFoodModalOpen(true);
   };
 
-  const handleCameraScan = async (barcode: string) => {
-    if (!user?.id) return;
-
-    const scope = diaryScope;
-    setIsCameraModalOpen(false);
-
-    try {
-      const food = await foodService.findByBarcode(barcode, user.id);
-      if (activeNativeScope.current !== scope) return;
-
-      if (food && isSuspiciousAllZeroCatalogFood(food)) {
-        alert('Этот продукт временно скрыт: в каталоге повреждены КБЖУ. Выберите другой продукт.');
-      } else if (food) {
-        setScannedFood(food);
-        setIsConfirmScannedFoodModalOpen(true);
-      } else {
-        // Если продукт не найден, можно показать ошибку или открыть модальное окно создания
-        alert('Продукт не найден');
-      }
-    } catch (error) {
-      if (activeNativeScope.current !== scope) return;
-      console.error('Error finding food by barcode:', error);
-      alert('Ошибка при поиске продукта');
+  const handleScannedBarcodeFood = (food: Food, source: 'manual' | 'camera') => {
+    if (activeNativeScope.current !== diaryScope) return;
+    if (source === 'manual') { void handleFoodSelect(food); return; }
+    if (isSuspiciousAllZeroCatalogFood(food)) {
+      alert('Этот продукт временно скрыт: в каталоге повреждены КБЖУ. Выберите другой продукт.');
+      return;
     }
+    setIsBarcodeModalOpen(false);
+    setScannedFood(food);
+    setIsConfirmScannedFoodModalOpen(true);
   };
 
   const handleConfirmScannedFood = async (
@@ -1661,23 +1645,16 @@ const FoodDiaryForAccount = () => {
             onClick={(e) => e.stopPropagation()}
           >
             <BarcodeScanner
-              onSelect={handleFoodSelect}
+              key={`${user.id}:${selectedDate}`}
+              onSelect={handleScannedBarcodeFood}
               userId={user.id}
               onClose={() => setIsBarcodeModalOpen(false)}
-              onOpenCamera={() => {
-                setIsBarcodeModalOpen(false);
-                setIsCameraModalOpen(true);
-              }}
+              onCreateCustom={(barcode, method) => navigate('/nutrition/create-custom-product', {
+                state: { selectedDate, barcode, barcodeOwner: user.id, labelPhoto: method === 'photo' },
+              })}
             />
           </div>
         </div>
-      )}
-
-      {isCameraModalOpen && (
-        <CameraBarcodeScanner
-          onScan={handleCameraScan}
-          onClose={() => setIsCameraModalOpen(false)}
-        />
       )}
 
       <ScanConfirmBottomSheet

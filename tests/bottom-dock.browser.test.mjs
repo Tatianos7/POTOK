@@ -155,3 +155,122 @@ test('real nutrition pages share one measured dock across routes and viewport co
     await server.close();
   }
 });
+
+test('both food scanner entry points offer a private product after a miss', async () => {
+  const server = await createServer({
+    root, configFile: false, envDir: path.join(root, 'tests'), plugins: [react()],
+    resolve: { alias: [{ find: /^(?:\.\.\/)+context\/AuthContext$/, replacement: path.join(root, 'tests/bottom-dock-auth.ts') }] },
+    server: { host: '127.0.0.1', port: 0 },
+  });
+  let browser;
+  try {
+    await server.listen();
+    browser = await chromium.launch({ executablePath: chromePath, headless: true, args: ['--no-sandbox'] });
+    const address = server.resolvedUrls.local[0];
+    const page = await browser.newPage({ viewport: { width: 390, height: 760 } });
+    await page.route('**/*', route => new URL(route.request().url()).origin === new URL(address).origin
+      ? route.continue() : route.abort());
+    const button = name => page.getByRole('button', { name, exact: true });
+    const ownProduct = button('Добавить свой продукт');
+    for (const screen of ['diary', 'search']) {
+      for (const source of ['manual', 'camera']) {
+        await page.goto(new URL('tests/bottom-dock.html?barcode-fixture', address).href);
+        await page.locator('[data-test-route-links]').getByRole('link', { name: screen }).click();
+        await button('Сканировать штрих-код').click();
+        const code = page.getByPlaceholder('Введите штрих-код');
+        if (source === 'manual') {
+          await code.fill('0000000000000');
+          await button('Найти').click();
+          await page.getByText('Ошибка при поиске продукта', { exact: true }).waitFor();
+          assert.equal(await ownProduct.count(), 0);
+          await code.fill('049000042566');
+          await button('Найти').click();
+        } else {
+          await button('Сканировать через камеру').click();
+        }
+        await page.getByText('Продукт не найден', { exact: true }).waitFor();
+        await ownProduct.click();
+        await page.getByText('Штрихкод: 049000042566').waitFor();
+        assert.equal(await page.locator('[data-path]').textContent(), '/nutrition/create-custom-product');
+        assert.equal(await page.getByPlaceholder('Введите название продукта').inputValue(), '');
+      }
+    }
+  } finally {
+    await browser?.close();
+    await server.close();
+  }
+});
+
+test('POTOK reads a label locally, previews it, saves only on confirmation and reuses the barcode', async () => {
+  await import('../scripts/prepare-label-ocr.mjs');
+  const server = await createServer({
+    root, configFile: false, envDir: path.join(root, 'tests'), plugins: [react()],
+    resolve: { alias: [{ find: /^(?:\.\.\/)+context\/AuthContext$/, replacement: path.join(root, 'tests/bottom-dock-auth.ts') }] },
+    server: { host: '127.0.0.1', port: 0 },
+  });
+  let browser, page;
+  try {
+    await server.listen();
+    browser = await chromium.launch({ executablePath: chromePath, headless: true, args: ['--no-sandbox'] });
+    const address = server.resolvedUrls.local[0];
+    page = await browser.newPage({ viewport: { width: 390, height: 760 } });
+    const requestsOutsideOrigin = [];
+    if (process.env.POTOK_TEST_DEBUG) {
+      page.on('console', msg => console.log(msg.type(), msg.text().slice(0, 500)));
+      page.on('pageerror', err => console.log(err.message.slice(0, 500)));
+      page.on('requestfailed', req => console.log(req.url(), req.failure()));
+    }
+    await page.route('**/*', route => {
+      if (new URL(route.request().url()).origin === new URL(address).origin) return route.continue();
+      requestsOutsideOrigin.push(route.request().url());
+      return route.abort();
+    });
+    const button = name => page.getByRole('button', { name, exact: true });
+    const sample = async (basis, rows) => Buffer.from(await page.evaluate(({ basis, rows }) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1000;
+      canvas.height = 520;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = '#000';
+      ctx.font = '48px sans-serif';
+      [basis, ...rows].forEach((line, i) => ctx.fillText(line, 65, 78 + i * 82));
+      return canvas.toDataURL('image/png').split(',')[1];
+    }, { basis, rows }), 'base64');
+    const attach = async buffer => page.locator('input[type=file]').setInputFiles({ name: 'label.png', mimeType: 'image/png', buffer });
+    await page.goto(new URL('tests/bottom-dock.html?barcode-fixture', address).href);
+    await button('Сканировать штрих-код').click();
+    await button('Сканировать через камеру').click();
+    await page.getByText('Продукт не найден', { exact: true }).waitFor();
+    await button('Сфотографировать этикетку').click();
+    await page.getByText('Штрихкод: 049000042566').waitFor();
+    await attach(await sample('На 100 мл', ['Белки: 3,2 г', '52 ккал']));
+    await page.getByText('Черновик с фото: на 100 мл', { exact: true }).waitFor({ timeout: 35000 });
+    assert.equal(await button('Подставить в форму').count(), 0);
+    assert.equal(await page.locator('#manual-protein').inputValue(), '');
+
+    await attach(await sample('На 100 г', ['Белки: 8,25 г', 'Жиры: 4 г', 'Углеводы: 11,5 г', '116 ккал']));
+    await page.getByText('Черновик с фото: на 100 г', { exact: true }).waitFor({ timeout: 35000 });
+    assert.equal(await page.locator('#manual-protein').inputValue(), '');
+    await button('Подставить в форму').click();
+    assert.equal(await page.locator('#manual-protein').inputValue(), '8.25');
+    assert.equal(await page.locator('#manual-fat').inputValue(), '4');
+    assert.equal(await page.locator('#manual-carbs').inputValue(), '11.5');
+    assert.equal(await page.locator('#manual-calories').inputValue(), '116');
+    await page.getByPlaceholder('Введите название продукта').fill('Синтетическая этикетка');
+    await button('СОХРАНИТЬ').click();
+    await page.getByRole('heading', { name: 'Дневник питания' }).waitFor();
+    await button('Сканировать штрих-код').click();
+    await page.getByPlaceholder('Введите штрих-код').fill('049000042566');
+    await button('Найти').click();
+    await page.getByText('Синтетическая этикетка', { exact: true }).waitFor();
+    assert.deepEqual(requestsOutsideOrigin, []);
+  } catch (error) {
+    if (process.env.POTOK_TEST_DEBUG && page) console.log(await page.locator('body').innerText());
+    throw error;
+  } finally {
+    await browser?.close();
+    await server.close();
+  }
+});

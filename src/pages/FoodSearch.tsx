@@ -108,6 +108,7 @@ const FoodSearch = ({ initialTab = 'search' }: { initialTab?: 'search' | 'favori
     setResolvedKeys({});
     setMultiAddDrafts([]);
     setIsCartSheetOpen(false);
+    setIsBarcodeModalOpen(false);
     setSelectedFood(null);
     setIsAddFoodModalOpen(false);
     setDefaultWeight(undefined);
@@ -877,13 +878,16 @@ const FoodSearch = ({ initialTab = 'search' }: { initialTab?: 'search' | 'favori
             onClick={(e) => e.stopPropagation()}
           >
             <BarcodeScanner
+              key={user.id}
               onSelect={(food) => {
                 handleSelect(food);
                 setIsBarcodeModalOpen(false);
               }}
               userId={user.id}
               onClose={() => setIsBarcodeModalOpen(false)}
-              onOpenCamera={() => setIsBarcodeModalOpen(false)}
+              onCreateCustom={(barcode, method) => navigate('/nutrition/create-custom-product', {
+                state: { selectedDate, mealType: selectedMealType, barcode, barcodeOwner: user.id, labelPhoto: method === 'photo' },
+              })}
             />
           </div>
         </div>

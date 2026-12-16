@@ -27,16 +27,17 @@ export function readManualFoodPending(storage: PendingStorage, scope: Scope, now
       now - createdAt > maxAge || pending.input.date !== scope.date || !meals.has(pending.input.mealType)) return null;
     if (pending.kind === 'grams') {
       const { input, favorite } = pending;
-      const { name, brand, calories, protein, fat, carbs } = input.foodData;
+      const { name, brand, calories, protein, fat, carbs, barcode } = input.foodData;
       const macros = { calories, protein, fat, carbs };
       if (input.userId !== scope.owner || typeof favorite !== 'boolean' || typeof input.requestId !== 'string' ||
           !id.test(input.requestId) || typeof input.grams !== 'number' || parseManualPortionGrams(String(input.grams)) !== input.grams ||
+          (barcode != null && (typeof barcode !== 'string' || !/^\d{8,14}$/.test(barcode))) ||
           !validText(name, 1, 200) || (brand !== null && !validText(brand, 0, 120)) ||
           Object.values(macros).some(n => typeof n !== 'number' || !Number.isFinite(n) ||
             n < 0 || n > 999999.99 || !/^\d+(?:\.\d{1,2})?$/.test(String(n))) ||
           getInvalidFoodMacroReason(macros, Object.fromEntries(Object.entries(macros).map(([k, v]) => [k, String(v)])))) return null;
       return { kind: 'grams', favorite, input: { ...input, foodData: {
-        name, brand, ...macros, unit: 'g', barcode: null, photo: null, fiber: null,
+        name, brand, ...macros, unit: 'g', barcode: barcode ?? null, photo: null, fiber: null,
       } } };
     }
     if (pending.kind === 'native') {

@@ -63,3 +63,8 @@ test('custom product save payload stores whitespace-only optional brand as null'
 
   assert.equal(payload.brand, null);
 });
+
+test('barcode handed off by the scanner reaches the private product payload with leading zeroes', () => {
+  const barcode = '049000042566';
+  assert.equal(buildCustomProductCreateData({ ...baseInput, brandName: '', barcode }).barcode, barcode);
+});
