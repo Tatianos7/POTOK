@@ -80,3 +80,26 @@ export function agreeOnNutritionLabel(a: ParsedNutritionLabel, b: ParsedNutritio
   }
   return { basis: a.basis, fields };
 }
+
+type Macronutrient = Exclude<LabelField, 'calories'>;
+const rowNames: Record<string, Macronutrient> = { белки: 'protein', белок: 'protein', жиры: 'fat', жир: 'fat', углеводы: 'carbs' };
+
+export function parseIsolatedNutritionRow(text: string): { field: Macronutrient; value: string } | null {
+  const match = /^(белки|белок|жиры|жир|углеводы)[,.]\s*(?:г|g)\.?[ \t]+([‚]?[ \t]*\d{1,3}(?:[.,]\d{1,2})?)$/i
+    .exec(text.normalize('NFKC').trim().toLowerCase());
+  if (!match) return null;
+  const raw = match[2].trim();
+  // A stray OCR opening quote is only accepted before a visible decimal, never
+  // as a substitute for one or as evidence that "32" means "3.2".
+  const numeric = raw.replace(/^‚[ \t]*/, '').replace(',', '.');
+  if (raw.startsWith('‚') && !numeric.includes('.')) return null;
+  if (Number(numeric) > 100) return null;
+  return { field: rowNames[match[1]], value: numeric };
+}
+
+export function isClearlyInconsistentLabelFat(value: string, calories: string): boolean {
+  const energy = Number(calories);
+  // Very conservative OCR sanity check, not a way to calculate missing macros.
+  // Eight kcal/g plus tolerance accommodates rounding and lower-energy oils.
+  return Number(value) * 8 > energy + Math.max(12, energy * 0.25);
+}

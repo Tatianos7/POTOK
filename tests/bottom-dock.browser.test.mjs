@@ -285,6 +285,18 @@ test('POTOK reads a label locally, previews it, saves only on confirmation and r
       }
     }
 
+    const lowContrastDrink = process.env.POTOK_TEST_DRINK_TABLE_LOW_CONTRAST;
+    if (lowContrastDrink) {
+      await (await choose()).setFiles(lowContrastDrink);
+      await page.getByText('Черновик с фото: на 100 мл', { exact: true }).waitFor({ timeout: 35000 });
+      const draftText = await page.getByRole('region', { name: 'КБЖУ с этикетки' }).innerText();
+      assert.match(draftText, /Ккал\s+70\b/);
+      assert.match(draftText, /Белки\s+1\b/);
+      assert.match(draftText, /Жиры\s+3\.2\b/);
+      assert.match(draftText, /Углеводы\s+9\.5\b/);
+      assert.equal(await page.locator('#manual-fat').inputValue(), '');
+    }
+
     const realLabel = process.env.POTOK_TEST_ORIGINAL_LABEL;
     if (realLabel) {
       await (await choose()).setFiles(realLabel);

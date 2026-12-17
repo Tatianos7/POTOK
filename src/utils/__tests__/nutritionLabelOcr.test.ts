@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { agreeOnNutritionLabel, parseNutritionLabel } from '../nutritionLabelOcr';
+import { agreeOnNutritionLabel, isClearlyInconsistentLabelFat, parseIsolatedNutritionRow, parseNutritionLabel } from '../nutritionLabelOcr';
 
 test('recognizes all four decimal values on a standard 100 g label', () => {
   assert.deepEqual(parseNutritionLabel('Состав\nПищевая ценность на 100 г\nБелки: 8,25 г\nЖиры - 4,0 г\nУглеводы 11.5 г\nЭнергетическая ценность: 485 кДж / 116 ккал'), {
@@ -99,4 +99,15 @@ test('retry corroborates a missed fat row but never outvotes a contradictory rea
   assert.deepEqual(agreeOnNutritionLabel(a, { ...b, fields: { ...b.fields, fat: '8.2' } }, retry), b);
   assert.deepEqual(agreeOnNutritionLabel(a, b, { basis: 'grams', fields: { fat: '3.2' } }), { basis: null, fields: {} });
   assert.deepEqual(agreeOnNutritionLabel(b, b, retry), b);
+});
+
+test('an isolated row requires a named nutrient, grams, and exactly one value', () => {
+  assert.deepEqual(parseIsolatedNutritionRow('Жиры, г.     3,2\n'), { field: 'fat', value: '3.2' });
+  assert.deepEqual(parseIsolatedNutritionRow('Жиры. г    ‚3,2'), { field: 'fat', value: '3.2' });
+  for (const text of ['3,2', 'Жиры, г 3,2 32', 'Жиры, г 3,2–4,5', 'Жиры, г ‚32', 'Жиры, % 3,2', 'Жиры, г -3,2', 'Жиры, г 3,2 мг', 'Соль, г 3,2']) {
+    assert.equal(parseIsolatedNutritionRow(text), null, text);
+  }
+  assert.equal(isClearlyInconsistentLabelFat('32', '70'), true);
+  assert.equal(isClearlyInconsistentLabelFat('3.2', '70'), false);
+  assert.equal(isClearlyInconsistentLabelFat('100', '884'), false);
 });
