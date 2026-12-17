@@ -491,7 +491,7 @@ test('switching test accounts clears private UI and photo encoding never returns
   }
 });
 
-test('saved private products send no proposal until a separate confirm tap', async () => {
+test('saved private products offer a one-step optional submission before opening the diary', async () => {
   const values = {
     VITE_POTOK_CATALOG_PROPOSAL: 'true',
     VITE_SUPABASE_URL: 'https://potok-offer-fixture.supabase.co',
@@ -524,7 +524,9 @@ test('saved private products send no proposal until a separate confirm tap', asy
       if (url.origin === new URL(address).origin && req.method() === 'GET') return route.continue();
       if (url.hostname !== 'potok-offer-fixture.supabase.co') return route.abort();
       if (url.pathname === '/rest/v1/rpc/submit_catalog_product_offer_v1' && req.method() === 'POST') {
-        submissions.push(req.postDataJSON());
+        const request = req.postDataJSON();
+        submissions.push(request);
+        if (request.p_product.name === 'Неудачная отправка') return route.fulfill({ status: 503, json: { message: 'Unavailable' } });
         return route.fulfill({ status: 204 });
       }
       if (!['GET','HEAD','OPTIONS'].includes(req.method())) otherWrites.push(url.pathname);
@@ -536,19 +538,34 @@ test('saved private products send no proposal until a separate confirm tap', asy
       await page.getByPlaceholder('Введите название продукта').fill(name);
       for (const [k,v] of [['protein','1'],['fat','2'],['carbs','3'],['calories','34']]) await page.locator('#manual-'+k).fill(v);
       await page.getByRole('button',{name:'СОХРАНИТЬ',exact:true}).click();
-      await page.getByText('Продукт сохранён в твоей личной базе.',{exact:true}).waitFor();
+      const dialog = page.getByRole('dialog',{name:'Продукт сохранён'});
+      await dialog.waitFor();
+      assert.equal(await page.locator('[data-path]').textContent(),paths.custom);
+      assert.equal(await dialog.getByRole('button').count(),2);
+      return dialog;
     };
-    await save('Не отправлять');
+    let dialog = await save('Не отправлять');
     assert.deepEqual(submissions, []);
-    await page.getByRole('button',{name:'Не сейчас',exact:true}).click();
+    await dialog.getByRole('button',{name:'Потом',exact:true}).click();
+    await page.waitForFunction(path => document.querySelector('[data-path]')?.textContent === path, paths.diary);
     assert.deepEqual(submissions, []);
-    await save('Тестовое предложение');
-    await page.getByRole('button',{name:'Сообщить о продукте',exact:true}).click();
-    await page.getByText('Название: Тестовое предложение',{exact:true}).waitFor();
+    dialog = await save('Закрыть окно');
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(path => document.querySelector('[data-path]')?.textContent === path, paths.diary);
     assert.deepEqual(submissions, []);
-    await page.getByRole('button',{name:'Отправить на проверку',exact:true}).click();
-    await page.getByText('Отправлено на проверку. Твой продукт остался в личной базе.',{exact:true}).waitFor();
+    dialog = await save('Тестовое предложение');
+    assert.deepEqual(submissions, []);
+    await dialog.getByRole('button',{name:'Передать в базу',exact:true}).click();
+    await page.getByText('Продукт отправлен на проверку.',{exact:true}).waitFor();
+    assert.equal(await page.locator('[data-path]').textContent(),paths.diary);
     assert.deepEqual(submissions, [{p_product:{name:'Тестовое предложение',brand:null,barcode:null,basis:'grams',calories:34,protein:1,fat:2,carbs:3}}]);
+    dialog = await save('Неудачная отправка');
+    await dialog.getByRole('button',{name:'Передать в базу',exact:true}).click();
+    await dialog.getByRole('alert').getByText(/Отправка не подтверждена/).waitFor();
+    assert.equal(await page.locator('[data-path]').textContent(),paths.custom);
+    await dialog.getByRole('button',{name:'Потом',exact:true}).click();
+    await page.waitForFunction(path => document.querySelector('[data-path]')?.textContent === path, paths.diary);
+    assert.equal(submissions.length,2);
     assert.deepEqual(otherWrites, []);
   } finally {
     await browser?.close();

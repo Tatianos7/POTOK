@@ -58,7 +58,13 @@ export async function submitCatalogProductOffer(offer: PendingCatalogProduct): P
   const { data, error: sessionError } = await client.auth.getSession();
   if (sessionError || data.session?.user.id !== offer.owner ||
       readCatalogProductOffer(offer.owner, offer.key) !== offer) throw new Error('offer_unavailable');
-  const { error } = await client.rpc('submit_catalog_product_offer_v1', { p_product: offer.product });
-  if (error) throw new Error('offer_not_confirmed');
-  if (readCatalogProductOffer(offer.owner, offer.key) === offer) clearCatalogProductOffer();
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 12_000);
+  try {
+    const { error } = await client.rpc('submit_catalog_product_offer_v1', { p_product: offer.product }).abortSignal(controller.signal);
+    if (error) throw new Error('offer_not_confirmed');
+    if (readCatalogProductOffer(offer.owner, offer.key) === offer) clearCatalogProductOffer();
+  } finally {
+    window.clearTimeout(timeout);
+  }
 }

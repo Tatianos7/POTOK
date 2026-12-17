@@ -1,55 +1,55 @@
-import { useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { clearCatalogProductOffer, readCatalogProductOffer, submitCatalogProductOffer } from '../services/catalogProductOffer';
 
-export default function CatalogProductOffer({ owner, offerKey }: { owner: string; offerKey: unknown }) {
-  const offer = readCatalogProductOffer(owner, offerKey);
-  const [expanded, setExpanded] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
-  const [dismissed, setDismissed] = useState(false);
+export default function CatalogProductOffer({ owner, offerKey, onFinish }: {
+  owner: string; offerKey: string; onFinish: (submitted: boolean) => void;
+}) {
+  const title = useId();
+  const description = useId();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const inFlight = useRef(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState(false);
-  const inFlight = useRef(false);
-  if (dismissed) return null;
-  if (submitted) return <p role="status" className="mb-3 text-sm">Отправлено на проверку. Твой продукт остался в личной базе.</p>;
-  if (!offer) return null;
-  const { product } = offer;
-  const units = { grams: '100 г', PER_100_ML: '100 мл', PER_PORTION: 'порцию' };
+  useEffect(() => {
+    const element = dialog.current;
+    element?.showModal();
+    return () => { if (element?.open) element.close(); };
+  }, []);
+  const later = () => {
+    if (inFlight.current) return;
+    if (readCatalogProductOffer(owner, offerKey)) clearCatalogProductOffer();
+    onFinish(false);
+  };
   const submit = async () => {
-    if (!expanded || inFlight.current) return;
+    if (inFlight.current) return;
+    const offer = readCatalogProductOffer(owner, offerKey);
+    if (!offer) { setError(true); return; }
     inFlight.current = true;
     setSending(true);
     setError(false);
     try {
       await submitCatalogProductOffer(offer);
-      setSubmitted(true);
     } catch {
-      setError(true);
-    } finally {
       inFlight.current = false;
       setSending(false);
+      setError(true);
+      return;
     }
+    onFinish(true);
   };
-  return <section aria-label="Предложение для каталога" className="mb-3 rounded-lg border border-gray-200 px-3 py-2 text-sm dark:border-gray-700">
-    <p>Продукт сохранён в твоей личной базе.</p>
-    {!expanded ? <div className="flex flex-wrap gap-x-4">
-      <button type="button" className="min-h-11 font-medium underline" onClick={() => setExpanded(true)}>Сообщить о продукте</button>
-      <button type="button" className="min-h-11" onClick={() => { clearCatalogProductOffer(); setDismissed(true); }}>Не сейчас</button>
-    </div> : <>
-      <p>На проверку отправятся только эти данные. Фото, дневник и данные аккаунта не попадут в предложение.</p>
-      <ul className="mt-2 list-inside list-disc">
-        <li>Название: {product.name}</li>
-        {product.brand && <li>Бренд: {product.brand}</li>}
-        {product.barcode && <li>Штрихкод: {product.barcode}</li>}
-        <li>На {units[product.basis]}: {product.calories} ккал, белки {product.protein} г, жиры {product.fat} г, углеводы {product.carbs} г</li>
-      </ul>
-      <p className="mt-2">Карточка не появится в общем каталоге без проверки.</p>
-      {error && <p role="alert">Отправка не подтверждена. Твой продукт уже сохранён.</p>}
-      <div className="flex flex-wrap gap-x-4">
-        <button type="button" disabled={sending} className="min-h-11 font-medium underline" onClick={() => void submit()}>
-          {sending ? 'Отправляем…' : 'Отправить на проверку'}
-        </button>
-        <button type="button" disabled={sending} className="min-h-11" onClick={() => { clearCatalogProductOffer(); setDismissed(true); }}>Отмена</button>
-      </div>
-    </>}
-  </section>;
+  return <dialog ref={dialog} aria-labelledby={title} aria-describedby={description}
+    onCancel={(event) => { event.preventDefault(); later(); }}
+    className="fixed inset-0 m-auto max-h-[85dvh] w-[calc(100%-2rem)] max-w-sm overflow-y-auto rounded-2xl bg-white p-5 text-gray-900 shadow-xl backdrop:bg-black/50 dark:bg-gray-800 dark:text-white">
+    <h2 id={title} className="text-lg font-semibold">Продукт сохранён</h2>
+    <p id={description} className="mt-2 text-sm leading-relaxed">
+      Передать название, бренд, штрихкод и КБЖУ на проверку для общего каталога? Фото и данные аккаунта не отправляются.
+    </p>
+    {error && <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-300">Отправка не подтверждена. Твой продукт уже сохранён.</p>}
+    <div className="mt-4 flex flex-wrap justify-end gap-2">
+      <button type="button" autoFocus disabled={sending} className="min-h-11 rounded-lg px-4 font-medium disabled:opacity-60" onClick={later}>Потом</button>
+      <button type="button" disabled={sending} className="min-h-11 rounded-lg bg-blue-700 px-4 font-medium text-white disabled:opacity-60" onClick={() => void submit()}>
+        {sending ? 'Отправляем…' : 'Передать в базу'}
+      </button>
+    </div>
+  </dialog>;
 }
