@@ -204,7 +204,7 @@ test('both food scanner entry points offer a private product after a miss', asyn
 test('POTOK reads a label locally, previews it, saves only on confirmation and reuses the barcode', async () => {
   await import('../scripts/prepare-label-ocr.mjs');
   const server = await createServer({
-    root, configFile: false, envDir: path.join(root, 'tests'), plugins: [react()],
+    root, configFile: false, mode: 'staging-preview', envDir: path.join(root, 'tests'), plugins: [react()],
     resolve: { alias: [{ find: /^(?:\.\.\/)+context\/AuthContext$/, replacement: path.join(root, 'tests/bottom-dock-auth.ts') }] },
     server: { host: '127.0.0.1', port: 0 },
   });
@@ -215,6 +215,10 @@ test('POTOK reads a label locally, previews it, saves only on confirmation and r
     const address = server.resolvedUrls.local[0];
     page = await browser.newPage({ viewport: { width: 390, height: 760 } });
     const requestsOutsideOrigin = [];
+    const writes = [];
+    page.on('request', req => {
+      if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method())) writes.push(req.method());
+    });
     if (process.env.POTOK_TEST_DEBUG) {
       page.on('console', msg => console.log(msg.type(), msg.text().slice(0, 500)));
       page.on('pageerror', err => console.log(err.message.slice(0, 500)));
@@ -245,14 +249,35 @@ test('POTOK reads a label locally, previews it, saves only on confirmation and r
       return chooser;
     };
     const attach = async (buffer, option) => (await choose(option)).setFiles({ name: 'label.png', mimeType: 'image/png', buffer });
-    await page.goto(new URL('tests/bottom-dock.html?barcode-fixture', address).href);
+    const diagEnabled = process.env.VITE_POTOK_STAGING_PREVIEW === 'true';
+    await page.goto(new URL(`tests/bottom-dock.html?barcode-fixture${diagEnabled ? '&ocrDiag=1' : ''}`, address).href);
     await button('Сканировать штрих-код').click();
     await button('Сканировать через камеру').click();
     await page.getByText('Продукт не найден', { exact: true }).waitFor();
     await button('Сфотографировать этикетку').click();
     await page.getByText('Штрихкод: 049000042566').waitFor();
+    const diagnostics = page.getByLabel('Диагностика этикетки');
+    assert.equal(await diagnostics.count(), diagEnabled ? 1 : 0);
+    if (diagEnabled) {
+      await attach(await sample('Пример без единицы', ['Белки: 8,25 г', '113 ккал']));
+      await page.getByText('Не подтверждена единица', { exact: true }).waitFor({ timeout: 35000 });
+      const report = await diagnostics.innerText();
+      assert.match(report, /OCR-D1/);
+      assert.match(report, /ORIGINAL .*NO_BASIS/);
+      assert.doesNotMatch(report, /Пример|8[,]25|113|label[.]png/);
+      assert.equal(await page.locator('#manual-calories').inputValue(), '');
+      assert.deepEqual(writes, []);
+      assert.deepEqual(requestsOutsideOrigin, []);
+    }
     await attach(await sample('На 100 мл', ['Белки: 3,2 г', '52 ккал']), 'Сфотографировать этикетку');
     await page.getByText('Черновик с фото: на 100 мл', { exact: true }).waitFor({ timeout: 35000 });
+    if (diagEnabled) {
+      const report = await diagnostics.innerText();
+      assert.match(report, /PARTIAL/);
+      assert.match(report, /Не прочитано: Жиры, Углеводы/);
+      assert.doesNotMatch(report, /NO_BASIS|52|3[.]2/);
+      assert.deepEqual(writes, []);
+    }
     const nativeStagingFixture = process.env.VITE_NATIVE_MANUAL_DIARY_STAGING === 'true';
     assert.equal(await button('Подставить в форму').count(), nativeStagingFixture ? 1 : 0);
     assert.equal(await page.locator('#manual-protein').inputValue(), '');

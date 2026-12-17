@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { Camera, Image } from 'lucide-react';
 import type { LabelBasis, ParsedNutritionLabel } from '../utils/nutritionLabelOcr';
+import { labelDiagnosticCodes, labelDiagnosticEnabled, labelDiagnosticSummary, type LabelDiagnosticCode, type LabelTrace } from '../services/nutritionLabelDiagnostics';
+
+declare const __LABEL_DIAGNOSTIC_BUILD__: string;
+const diagnosticsBuild = typeof __LABEL_DIAGNOSTIC_BUILD__ === 'string' ? __LABEL_DIAGNOSTIC_BUILD__ : 'OCR-D1';
 
 const units: Record<LabelBasis, string> = { grams: '100 г', PER_100_ML: '100 мл', PER_PORTION: 'порцию' };
 const labels = { calories: 'Ккал', protein: 'Белки', fat: 'Жиры', carbs: 'Углеводы' } as const;
@@ -16,6 +20,8 @@ export default function NutritionLabelPhoto({ preferred, supportsNativeBasis, on
   const [busy, setBusy] = useState(false);
   const [draft, setDraft] = useState<ParsedNutritionLabel | null>(null);
   const [message, setMessage] = useState('');
+  const [diagnostics, setDiagnostics] = useState<{ stages: LabelDiagnosticCode[]; missing: string[] } | null>(null);
+  const diagnosticsEnabled = labelDiagnosticEnabled(import.meta.env.MODE, import.meta.env.VITE_POTOK_STAGING_PREVIEW, window.location.search);
   useEffect(() => () => { request.current?.abort(); request.current = null; }, []);
 
   const analyze = async (file: File) => {
@@ -25,17 +31,31 @@ export default function NutritionLabelPhoto({ preferred, supportsNativeBasis, on
     setBusy(true);
     setDraft(null);
     setMessage('');
+    setDiagnostics(null);
+    const stages: LabelDiagnosticCode[] = [];
+    const trace: LabelTrace | undefined = diagnosticsEnabled ? code => {
+      if (!active.signal.aborted && request.current === active) stages.push(code);
+    } : undefined;
+    const finishTrace = (outcome: LabelDiagnosticCode, missing: string[] = []) => {
+      if (diagnosticsEnabled) setDiagnostics({ stages: [...stages, outcome], missing });
+    };
+    trace?.('LOAD');
     const timeout = window.setTimeout(() => {
       active.abort();
       if (request.current !== active) return;
       request.current = null;
       setBusy(false);
+      finishTrace('TIMEOUT');
       setMessage('Не успели прочитать этикетку. Попробуйте другое фото или введите КБЖУ вручную.');
     }, 40_000);
     try {
       const { recognizeNutritionLabel } = await import('../services/recognizeNutritionLabel');
-      const result = await recognizeNutritionLabel(file, active.signal);
+      const result = await recognizeNutritionLabel(file, active.signal, trace);
       if (request.current !== active || active.signal.aborted) return;
+      if (diagnosticsEnabled) {
+        const { outcome, missing } = labelDiagnosticSummary(result);
+        finishTrace(outcome, missing);
+      }
       if (!result.basis || !Object.keys(result.fields).length) {
         setMessage('Не удалось уверенно прочитать цифры и единицу. Снимите крупнее строку КБЖУ или таблицу вместе с единицей либо введите данные вручную.');
       } else {
@@ -43,7 +63,9 @@ export default function NutritionLabelPhoto({ preferred, supportsNativeBasis, on
       }
     } catch (error) {
       if (request.current === active && !active.signal.aborted) {
-        setMessage(error instanceof Error && error.message === 'label_file_invalid'
+        const invalid = error instanceof Error && error.message === 'label_file_invalid';
+        finishTrace(invalid ? 'INVALID_FILE' : 'ERROR');
+        setMessage(invalid
           ? 'Выберите фото JPG, PNG или WebP размером до 15 МБ.'
           : 'Фото не удалось прочитать. Можно повторить или ввести данные вручную.');
       }
@@ -76,6 +98,15 @@ export default function NutritionLabelPhoto({ preferred, supportsNativeBasis, on
       : 'Фото обработается на устройстве. Проверьте цифры перед сохранением.'}</p>
     {busy && <p role="status">Читаем этикетку…</p>}
     {message && <p role="status">{message}</p>}
+    {diagnosticsEnabled && <div aria-label="Диагностика этикетки" className="space-y-1 rounded-lg border border-gray-300 p-2 text-sm dark:border-gray-700">
+      <p className="font-semibold">Диагностика этикетки · {diagnosticsBuild}</p>
+      {diagnostics && <>
+        <p>Код проверки: <span className="break-all">{diagnostics.stages.join(' / ')}</span></p>
+        <p>{labelDiagnosticCodes[diagnostics.stages[diagnostics.stages.length - 1]]}</p>
+        {diagnostics.missing.length > 0 && <p>Не прочитано: {diagnostics.missing.join(', ')}</p>}
+      </>}
+      <p>Фото и текст этикетки остаются на устройстве.</p>
+    </div>}
     {draft && basis && <>
       <p className="font-medium">Черновик с фото: на {units[basis]}</p>
       <dl className="grid grid-cols-2 gap-1">{Object.entries(labels).map(([field, label]) => (

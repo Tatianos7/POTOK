@@ -1,6 +1,8 @@
 import { PSM, type Worker } from 'tesseract.js';
 import { isClearlyInconsistentLabelFat, type LabelBasis, type LabelField, type ParsedNutritionLabel } from '../utils/nutritionLabelOcr';
 
+import type { LabelDiagnosticCode, LabelTrace } from './nutritionLabelDiagnostics';
+
 export type LabelWord = { text: string; confidence: number; bbox: { x0: number; x1: number; y0: number; y1: number } };
 type Macro = Exclude<LabelField, 'calories'>;
 type Box = LabelWord['bbox'];
@@ -94,9 +96,11 @@ export function parseColumnMacroNumber(text: string) {
   return { digits: m[1].replace(',', '.'), grams: Boolean(m[2]) };
 }
 
-export async function readNutritionColumns(canvas: HTMLCanvasElement, worker: Worker, original: LabelWord[], signal: AbortSignal): Promise<ParsedNutritionLabel | null> {
+export async function readNutritionColumns(canvas: HTMLCanvasElement, worker: Worker, original: LabelWord[], signal: AbortSignal, trace?: LabelTrace): Promise<ParsedNutritionLabel | null> {
+  const stop = (code: LabelDiagnosticCode) => { trace?.(code); return null; };
   const aUnits = unitMarkers(original), aEnergy = kcalMarkers(original);
-  if (aUnits.length !== 1 || aEnergy.length !== 1) return null;
+  if (aUnits.length !== 1) return stop('COLUMN_HEADER_UNIT');
+  if (aEnergy.length !== 1) return stop('COLUMN_HEADER_ENERGY');
   const deadline = performance.now() + 10_000;
   const read = async (input: HTMLCanvasElement, mode: PSM) => {
     signal.throwIfAborted();
@@ -106,42 +110,45 @@ export async function readNutritionColumns(canvas: HTMLCanvasElement, worker: Wo
     signal.throwIfAborted();
     return { text: data.text, confidence: data.confidence, words: labelWords(data) };
   };
+  trace?.('COLUMN_RECHECK');
   const sparse = await read(canvas, PSM.SPARSE_TEXT_OSD);
   if (!sparse) return null;
   const units = unitMarkers(sparse.words), energy = kcalMarkers(sparse.words);
   if (units.length !== 1 || energy.length !== 1 || units[0].basis !== aUnits[0].basis ||
-    Number(energy[0].number) !== Number(aEnergy[0].number) || energy[0].separate !== aEnergy[0].separate) return null;
+    Number(energy[0].number) !== Number(aEnergy[0].number) || energy[0].separate !== aEnergy[0].separate) return stop('COLUMN_MISMATCH');
   const k = energy[0], axis = height(k.value), base = units[0];
   if (Math.abs(y(k.value) - y(aEnergy[0].value)) > axis * 0.6 ||
     Math.abs(x(k.value) - x(aEnergy[0].value)) > axis || Math.abs(base.center - aUnits[0].center) > axis ||
     base.bottom >= k.value.bbox.y0 || axis < 10 ||
     sparse.words.some(w => /порци|serving/i.test(w.text) &&
-      y(w) > base.center - axis * 2 && y(w) < y(k.value))) return null;
+      y(w) > base.center - axis * 2 && y(w) < y(k.value))) return stop('COLUMN_LAYOUT');
 
   // Anchor the crop using explicit nutrient names, not an assumed row order.
   const markers = sparse.words.filter(w => macro(w.text) && w.confidence >= 60 && w.bbox.y0 > base.bottom &&
     w.bbox.y1 < k.value.bbox.y0 && w.bbox.x1 < k.value.bbox.x0 - axis * 0.6);
-  if (markers.length < 2 || new Set(markers.map(w => macro(w.text))).size !== markers.length) return null;
+  if (markers.length < 2 || new Set(markers.map(w => macro(w.text))).size !== markers.length) return stop('COLUMN_LAYOUT');
   const leftEdge = Math.min(...markers.map(w => w.bbox.x0));
-  if (markers.some(w => w.bbox.x0 > leftEdge + axis * 0.7)) return null;
+  if (markers.some(w => w.bbox.x0 > leftEdge + axis * 0.7)) return stop('COLUMN_LAYOUT');
   const names = crop(canvas, {
     x0: leftEdge - axis * 0.32,
     x1: Math.min(k.value.bbox.x0 - axis * 0.6, Math.max(...markers.map(w => w.bbox.x1)) + axis * 1.8),
     y0: base.bottom + axis * 0.65,
     y1: k.value.bbox.y0 - axis * 0.55,
   }, 2);
-  if (!names) return null;
+  if (!names) return stop('COLUMN_LAYOUT');
+  trace?.('COLUMN_NAMES');
   const readNames = await read(names.canvas, PSM.SINGLE_BLOCK);
   const rows = readNames?.words.flatMap(w => {
     const field = macro(w.text);
     return field && w.confidence >= 70 ? [{ field, row: names.projectY(y(w)) }] : [];
   }).sort((u, v) => u.row - v.row);
   if (!rows || rows.length !== 3 || new Set(rows.map(r => r.field)).size !== 3 ||
-    markers.some(m => !rows.some(r => r.field === macro(m.text) && Math.abs(r.row - y(m)) <= axis * 0.6))) return null;
+    markers.some(m => !rows.some(r => r.field === macro(m.text) && Math.abs(r.row - y(m)) <= axis * 0.6))) return stop('COLUMN_NAME_MISMATCH');
   const pitch = Math.min(rows[1].row - rows[0].row, rows[2].row - rows[1].row);
-  if (pitch < axis || Math.max(rows[1].row - rows[0].row, rows[2].row - rows[1].row) > pitch * 1.45) return null;
+  if (pitch < axis || Math.max(rows[1].row - rows[0].row, rows[2].row - rows[1].row) > pitch * 1.45) return stop('COLUMN_LAYOUT');
   const shift = k.separate ? y(k.value) - y(k.mark) : 0;
   const fields: ParsedNutritionLabel['fields'] = { calories: k.number };
+  trace?.('COLUMN_CELLS');
   for (const { field, row } of rows) {
     const middle = row + shift;
     const box = {
