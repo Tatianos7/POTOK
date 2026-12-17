@@ -297,6 +297,20 @@ test('POTOK reads a label locally, previews it, saves only on confirmation and r
       assert.equal(await page.locator('#manual-fat').inputValue(), '');
     }
 
+    for (const [file, expected] of [
+      [process.env.POTOK_TEST_COLUMN_FLAKES, ['325', '12.4', '4.2', '58.6']],
+      [process.env.POTOK_TEST_COLUMN_DIXY, ['80', '2.5', '1', '15.4']],
+    ]) {
+      if (!file) continue;
+      await (await choose()).setFiles(file);
+      await page.getByText('Черновик с фото: на 100 г', { exact: true }).waitFor({ timeout: 35000 });
+      const draft = page.getByRole('region', { name: 'КБЖУ с этикетки' });
+      for (const [i, label] of ['Ккал', 'Белки', 'Жиры', 'Углеводы'].entries()) {
+        assert.equal(await draft.locator('dl > div').filter({ hasText: label }).locator('dd').innerText(), expected[i]);
+      }
+      assert.equal(await page.locator('#manual-calories').inputValue(), '');
+    }
+
     const realLabel = process.env.POTOK_TEST_ORIGINAL_LABEL;
     if (realLabel) {
       await (await choose()).setFiles(realLabel);

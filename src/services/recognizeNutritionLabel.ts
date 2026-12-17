@@ -4,6 +4,7 @@ import coreUrl from 'tesseract.js-core/tesseract-core-lstm.wasm.js?url';
 import { agreeOnNutritionLabel, isClearlyInconsistentLabelFat, parseIsolatedNutritionRow, parseNutritionLabel, type LabelField, type ParsedNutritionLabel } from '../utils/nutritionLabelOcr';
 import { prepareNutritionLabelTable } from './prepareNutritionLabelTable';
 import { findNutritionRows, prepareNutritionRow } from './nutritionLabelRows';
+import { labelWords, readNutritionColumns } from './nutritionLabelColumns';
 
 export async function recognizeNutritionLabel(file: File, signal: AbortSignal) {
   if (!/^image\/(?:jpeg|png|webp)$/i.test(file.type) || !file.size || file.size > 15 * 1024 * 1024) {
@@ -39,20 +40,29 @@ export async function recognizeNutritionLabel(file: File, signal: AbortSignal) {
     await worker.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_BLOCK, preserve_interword_spaces: '1' });
     signal.throwIfAborted();
     const reader = worker;
-    const read = async (input: HTMLCanvasElement) => {
+    const read = async (input: HTMLCanvasElement, blocks = false) => {
       signal.throwIfAborted();
-      const { data } = await reader.recognize(input);
+      const { data } = await reader.recognize(input, {}, { blocks });
       signal.throwIfAborted();
       const parsed: ParsedNutritionLabel = data.confidence >= 55
         ? parseNutritionLabel(data.text) : { basis: null, fields: {} };
-      return { parsed, text: data.text };
+      return { parsed, text: data.text, words: labelWords(data) };
     };
     const reliable = (result: ParsedNutritionLabel) => {
       const fields = { ...result.fields };
       if (fields.fat && fields.calories && isClearlyInconsistentLabelFat(fields.fat, fields.calories)) delete fields.fat;
       return { ...result, fields };
     };
-    const original = await read(canvas);
+    const original = await read(canvas, true);
+    // In a detached column, plain OCR can lose the connection between a name
+    // and its value. The positioned reader requires explicit basis and kcal
+    // anchors before making another pass; complete prose uses the existing path.
+    if (/ккал/i.test(original.text) &&
+      (Object.keys(original.parsed.fields).length < 4 || /ккал[ \t]*\//i.test(original.text))) {
+      const column = await readNutritionColumns(canvas, reader, original.words, signal);
+      if (column && (!original.parsed.basis || column.basis === original.parsed.basis)) return column;
+      await reader.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_BLOCK, preserve_interword_spaces: '1' });
+    }
     const tableLayout = /^(?:[ \t]*)(?:белки|белок|жиры|жир|углеводы)[ \t]*[,.][ \t]*(?:г|g)(?![а-яёa-z])/im.test(original.text);
     // Keep the original reading for prose. Decorative borders are not table rules.
     if (!tableLayout && original.parsed.basis && Object.keys(original.parsed.fields).length) return original.parsed;
