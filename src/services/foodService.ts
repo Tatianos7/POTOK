@@ -602,12 +602,18 @@ class FoodService {
     const eanEntry = barcodeLookupService.findProductId(cleaned);
     if (eanEntry?.productId) {
       const product = await this.getFoodByIdFresh(eanEntry.productId, _userId);
-      if (product) return product;
+      if (product) {
+        void searchAnalyticsService.recordOutcome('barcode', true);
+        return product;
+      }
     }
 
     // 2) локальный поиск по полю barcode
     const local = this.findLocalByBarcode(cleaned, _userId);
-    if (local) return local;
+    if (local) {
+      void searchAnalyticsService.recordOutcome('barcode', true);
+      return local;
+    }
 
     // A manually added barcode stays private and can be found on another device.
     if (_userId && supabase) {
@@ -619,10 +625,15 @@ class FoodService {
       if (error) throw error;
       const owned = (data ?? []).filter(row => row.source === 'user' && row.created_by_user_id === sessionUserId);
       if (owned.length > 1) throw new Error('manual_barcode_ambiguous');
-      if (owned.length === 1) return this.mapSupabaseRowToFood(owned[0]);
+      if (owned.length === 1) {
+        const product = this.mapSupabaseRowToFood(owned[0]);
+        void searchAnalyticsService.recordOutcome('barcode', true);
+        return product;
+      }
     }
 
     // Only a completed lookup may be shown as a miss.
+    void searchAnalyticsService.recordOutcome('barcode', false);
     return null;
   }
 
@@ -800,16 +811,9 @@ class FoodService {
       // Apply visibility after combining every source, including alias lookups,
       // before deduplication/ranking can let a private row replace a public row.
       const finalResults = finalizeFoodSearchResults(filterVisibleFoods(allResults, userId), q, limit);
-      const normalizedQuery = normalizeFoodText(query);
-      if (!incomplete && !cancel?.aborted) void searchAnalyticsService.logSearchResult({
-        query,
-        context: options?.searchContext ?? 'other',
-        userId,
-        resultCount: finalResults.length,
-        results: finalResults,
-        ambiguous: getFoodSearchDisambiguationPhrases(normalizedQuery).length > 0 && finalResults.length > 1,
-        metadata: { source_surface: options?.searchContext ? `${options.searchContext}_search` : 'food_search' },
-      });
+      if (!incomplete && !cancel?.aborted) {
+        void searchAnalyticsService.recordOutcome(options?.searchContext === 'barcode' ? 'barcode' : 'text', finalResults.length > 0);
+      }
 
       return { foods: finalResults, incomplete };
     } finally {

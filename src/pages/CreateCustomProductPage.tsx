@@ -1,3 +1,4 @@
+import { rememberCatalogProductOffer } from '../services/catalogProductOffer';
 import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { X } from 'lucide-react';
@@ -139,7 +140,10 @@ const CreateCustomProductForm = ({ owner, currentUserId, variant, barcode, prefe
         await nativeManualFoodStagingClient(userId, pilot).save(pending.input);
         clearPending(pending.input.entryId);
         if (mounted.current && currentUserId.current === userId) {
-          navigate('/nutrition', { replace: true, state: { selectedDate: pending.input.date, mealType: pending.input.mealType } });
+          const catalogOfferKey = rememberCatalogProductOffer(userId, {
+            name: pending.input.name, brand: pending.input.brand, basis: pending.input.basis, ...pending.input.perBasis,
+          });
+          navigate('/nutrition', { replace: true, state: { selectedDate: pending.input.date, mealType: pending.input.mealType, catalogOfferKey } });
         }
       } catch (failure) {
         const code = (failure as { code?: string } | null)?.code;
@@ -214,8 +218,9 @@ const CreateCustomProductForm = ({ owner, currentUserId, variant, barcode, prefe
         ]));
       } catch { /* Optional history must not change the result of either write. */ }
       if (!mounted.current || currentUserId.current !== submission.userId) return;
+      const catalogOfferKey = rememberCatalogProductOffer(userId, { ...submission.foodData, basis: 'grams' });
       navigate('/nutrition', { replace: true, state: {
-        selectedDate: submission.date, mealType: submission.mealType,
+        selectedDate: submission.date, mealType: submission.mealType, catalogOfferKey,
         ...(favoriteSaveFailed ? { favoriteUnconfirmedFor: submission.userId } : {}),
       } });
     } catch (failure) {

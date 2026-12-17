@@ -1,3 +1,4 @@
+import CatalogProductOffer from '../components/CatalogProductOffer';
 import { saveWithDiaryAddIntent } from '../utils/diaryAddIntent';
 import LowGoalCaloriesWarning from '../components/LowGoalCaloriesWarning';
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
@@ -1323,11 +1324,13 @@ const FoodDiaryForAccount = () => {
       : errorMessage || undefined;
   const favoriteUnconfirmed = Boolean(user?.id &&
     (location.state as { favoriteUnconfirmedFor?: string } | null)?.favoriteUnconfirmedFor === user.id);
+  const catalogOfferKey = (location.state as { catalogOfferKey?: string } | null)?.catalogOfferKey;
   const containerStatus = runtimeStatus === 'loading' ? 'loading' : 'active';
 
   return (
     <>
     <ScreenContainer backgroundColor="#FFFFFF">
+        {user?.id && catalogOfferKey && <CatalogProductOffer key={catalogOfferKey} owner={user.id} offerKey={catalogOfferKey} />}
         {favoriteUnconfirmed && (
           <p role="status" className="mb-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
             Продукт записан в дневник. Добавление в избранное не подтверждено: его можно повторить через поиск.

@@ -7,16 +7,13 @@ import { fileURLToPath } from 'node:url';
 const currentDir = dirname(fileURLToPath(import.meta.url));
 const source = readFileSync(resolve(currentDir, '../ProductSearch.tsx'), 'utf8');
 
-test('ProductSearch waits for selection analytics before invoking selection callback', () => {
-  assert.match(source, /const handleSelect = async \(food: Food\) => \{/);
-  assert.match(source, /await searchAnalyticsService\.logSelection\(\{/);
-  assert.doesNotMatch(source, /void searchAnalyticsService\.logSelection\(\{/);
-  assert.match(source, /onSelect\(food\);/);
+test('selecting or adding products does not wait for or send selection telemetry', () => {
+  assert.match(source, /const handleSelect = \(food: Food\) => onSelect\(food\)/);
+  assert.match(source, /const handleAddToBasket = \(food: Food\) => onAddToBasket\?\.\(food\)/);
+  assert.doesNotMatch(source, /logSelection|recordOutcome|food_search_events/);
 });
 
-test('ProductSearch passes analytics context through search and selection paths', () => {
-  assert.match(source, /foodService\.search\(t, \{ userId, searchContext \}\)/);
-  assert.match(source, /context: searchContext/);
-  assert.match(source, /source_surface: `\$\{searchContext\}_search`/);
-  assert.match(source, /\[query, userId, forceTrigger, searchContext\]/);
+test('ProductSearch preserves the existing search and its context', () => {
+  assert.match(source, /foodService\.searchWithAvailability\(term, \{ userId, searchContext \}, abort.signal\)/);
+  assert.match(source, /\[key, query, userId, searchContext\]/);
 });
