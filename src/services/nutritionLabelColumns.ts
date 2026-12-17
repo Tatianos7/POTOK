@@ -22,7 +22,7 @@ export function labelWords(data: Awaited<ReturnType<Worker['recognize']>>['data'
   return data.blocks?.flatMap(block => block.paragraphs.flatMap(p => p.lines.flatMap(line => line.words))) ?? [];
 }
 
-function unitMarkers(words: LabelWord[]): { basis: LabelBasis; bbox: Box; bottom: number; center: number }[] {
+function unitMarkers(words: LabelWord[], cropOverlap = false): { basis: LabelBasis; bbox: Box; bottom: number; center: number }[] {
   return words.flatMap(n => {
     const m = /^(100)(г|мл|g|ml)?$/.exec(token(n.text));
     if (!m || n.confidence < 65) return [];
@@ -34,7 +34,8 @@ function unitMarkers(words: LabelWord[]): { basis: LabelBasis; bbox: Box; bottom
        (y(n) - y(p) > h * 0.5 && y(n) - y(p) < h * 1.85 && Math.abs(p.bbox.x0 - n.bbox.x0) < h * 0.8)));
     if (!preposition) return [];
     const u = m[2] ? n : words.find(w => /^(?:г|мл|g|ml)$/.test(token(w.text)) &&
-      Math.abs(y(w) - y(n)) < h * 0.72 && w.bbox.x0 - n.bbox.x1 > -h * 0.45 && w.bbox.x0 - n.bbox.x1 <= h * 1.6);
+      Math.abs(y(w) - y(n)) < h * 0.72 && w.bbox.x0 - n.bbox.x1 <= h * 1.6 &&
+      (w.bbox.x0 - n.bbox.x1 > -h * 0.45 || (cropOverlap && w.bbox.x0 > x(n) && w.bbox.x0 - n.bbox.x1 > -h)));
     if (!u) return [];
     const bbox = {
       x0: Math.min(preposition.bbox.x0, n.bbox.x0),
@@ -98,7 +99,7 @@ function crop(canvas: HTMLCanvasElement, box: Box, scale: number, threshold?: nu
     }
     ctx.putImageData(pixels, 0, 0);
   }
-  return { canvas: result, projectY: (v: number) => y0 + (v - pad) * h / Math.ceil(h * scale) };
+  return { canvas: result, projectX: (v: number) => x0 + (v - pad) * w / Math.ceil(w * scale), projectY: (v: number) => y0 + (v - pad) * h / Math.ceil(h * scale) };
 }
 
 export function parseColumnMacroNumber(text: string) {
@@ -125,12 +126,54 @@ export async function readNutritionColumns(canvas: HTMLCanvasElement, worker: Wo
   trace?.('COLUMN_RECHECK');
   const sparse = await read(canvas, PSM.SPARSE_TEXT_OSD);
   if (!sparse) return null;
-  const units = unitMarkers(sparse.words), energy = kcalMarkers(sparse.words);
-  if (units.length !== 1 || energy.length !== 1 ||
+  let units = unitMarkers(sparse.words);
+  const energy = kcalMarkers(sparse.words);
+  if (units.length > 1 || (aUnits.length > 0 && units.length === 0) || energy.length !== 1 ||
     (sparse.confidence >= 55 && hasConflictingNutritionBases(sparse.text)) ||
     (aUnits[0] && units[0].basis !== aUnits[0].basis) ||
     (aEnergy[0] && (Number(energy[0].number) !== Number(aEnergy[0].number) || energy[0].separate !== aEnergy[0].separate))) return stop('COLUMN_MISMATCH');
-  const k = energy[0], axis = height(k.value), base = units[0];
+  const k = energy[0], axis = height(k.value);
+  if (!units.length && axis >= 10) {
+    // When both full-image passes missed the heading, look only above a
+    // coherent set of named rows, in the same value column as exact kcal.
+    const above = sparse.words.filter(w => macro(w.text) && w.confidence >= 60 &&
+      w.bbox.y1 < k.value.bbox.y0 && w.bbox.x1 < k.value.bbox.x0 - axis * 0.6 &&
+      w.bbox.y0 > k.value.bbox.y0 - axis * 14).sort((a, b) => y(a) - y(b));
+    const first = above[0];
+    if (above.length < 2 || new Set(above.map(w => macro(w.text))).size !== above.length ||
+      above.some(w => Math.abs(w.bbox.x0 - first.bbox.x0) > axis * 0.7)) return stop('COLUMN_LAYOUT');
+    const bounds = {
+      x0: k.value.bbox.x0 - axis * 0.65,
+      x1: k.value.bbox.x1 + axis * 1.35,
+      y0: first.bbox.y0 - axis * 7.5,
+      y1: first.bbox.y0 - axis * 0.22,
+    };
+    trace?.('COLUMN_UNIT_SEARCH');
+    if (sparse.words.some(w => /^(?:нетто|упаковки|бутылки)$/.test(token(w.text)) &&
+      w.bbox.y0 < bounds.y1 && w.bbox.y1 > bounds.y0 && w.bbox.x0 < bounds.x1 &&
+      w.bbox.x1 > Math.min(bounds.x0 - axis * 10, first.bbox.x0 - axis))) return stop('COLUMN_UNIT_RECHECK_FAILED');
+    const headings = [];
+    for (const [mode, threshold] of [[PSM.SPARSE_TEXT, undefined], [PSM.SPARSE_TEXT, 150]] as const) {
+      const area = crop(canvas, bounds, 2, threshold);
+      if (!area) return stop('COLUMN_UNIT_RECHECK_FAILED');
+      const result = await read(area.canvas, mode);
+      if (!result || hasConflictingNutritionBases(result.text)) return stop('COLUMN_UNIT_RECHECK_FAILED');
+      const candidates = unitMarkers(result.words, true);
+      if (candidates.length !== 1) return stop('COLUMN_UNIT_RECHECK_FAILED');
+      const heading = candidates[0], box = heading.bbox;
+      headings.push({
+        ...heading, bottom: area.projectY(heading.bottom), center: area.projectY(heading.center),
+        bbox: { x0: area.projectX(box.x0), x1: area.projectX(box.x1), y0: area.projectY(box.y0), y1: area.projectY(box.y1) },
+      });
+    }
+    const [left, right] = headings;
+    if (left.basis !== right.basis || Math.abs(left.center - right.center) > axis * 0.55 ||
+      Math.abs(left.bbox.x0 - right.bbox.x0) > axis * 0.8 ||
+      Math.abs(left.bbox.x1 - right.bbox.x1) > axis * 0.8) return stop('COLUMN_UNIT_RECHECK_FAILED');
+    units = [left];
+  }
+  if (!units.length) return stop('COLUMN_MISMATCH');
+  const base = units[0];
   if ((aEnergy[0] && (Math.abs(y(k.value) - y(aEnergy[0].value)) > axis * 0.6 ||
     Math.abs(x(k.value) - x(aEnergy[0].value)) > axis)) || (aUnits[0] && Math.abs(base.center - aUnits[0].center) > axis) ||
     base.bottom >= k.value.bbox.y0 || axis < 10 ||
@@ -162,7 +205,7 @@ export async function readNutritionColumns(canvas: HTMLCanvasElement, worker: Wo
   if (pitch < axis || Math.max(rows[1].row - rows[0].row, rows[2].row - rows[1].row) > pitch * 1.45) return stop('COLUMN_LAYOUT');
   // Only retry a missing (not contradictory) heading. Keep it tied to the
   // column located between the independently matched kcal and named rows.
-  if (!aUnits.length) {
+  if (!aUnits.length && unitMarkers(sparse.words).length > 0) {
     trace?.('COLUMN_UNIT_RECHECK');
     const box = base.bbox;
     const bounds = {

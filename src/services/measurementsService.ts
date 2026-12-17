@@ -1,3 +1,4 @@
+import { privateOperationDiagnostics } from '../utils/privateOperationDiagnostics';
 import { collectMeasurementHistory, MEASUREMENT_HISTORY_PAGE_SIZE } from '../utils/measurementHistoryPaging';
 import { supabase } from '../lib/supabaseClient';
 import { parseRecordedMeasurement } from '../utils/measurementValues';
@@ -138,26 +139,12 @@ class MeasurementsService {
   private deletionsFeatureUnsupported = false;
   private deletionsFeatureWarned = false;
 
-  private toSafeError(error: unknown): { code: string; name: string; message: string } {
-    if (!error || typeof error !== 'object') {
-      return {
-        code: '',
-        name: '',
-        message: String(error ?? 'unknown_error').slice(0, 180),
-      };
-    }
-    const code = String((error as { code?: unknown }).code ?? '').slice(0, 40);
-    const name = String((error as { name?: unknown }).name ?? '').slice(0, 40);
-    const message = String((error as { message?: unknown }).message ?? '').slice(0, 180);
-    return { code, name, message };
-  }
-
   private logWarn(message: string, error?: unknown): void {
     if (error === undefined) {
       console.warn(message);
       return;
     }
-    console.warn(message, this.toSafeError(error));
+    console.warn(message, privateOperationDiagnostics(error));
   }
 
   private logError(message: string, error?: unknown): void {
@@ -165,7 +152,7 @@ class MeasurementsService {
       console.error(message);
       return;
     }
-    console.error(message, this.toSafeError(error));
+    console.error(message, privateOperationDiagnostics(error));
   }
 
   private async getSessionUserId(userId?: string): Promise<string | null> {
@@ -408,7 +395,7 @@ class MeasurementsService {
         });
         if (import.meta.env.DEV) {
           this.logWarn('[measurementsService] legacy cleanup retry deferred', {
-            ...this.toSafeError(error),
+            ...privateOperationDiagnostics(error),
             attempts,
             nextInMs: delayMs,
             day: item.day,
@@ -641,8 +628,7 @@ class MeasurementsService {
     quality: number
   ): Promise<Blob | null> {
     const blob = await this.photoCanvasToBlob(renderResult.canvas, quality);
-    if (blob) this.validatePhotoBlob(blob);
-    return blob;
+    return blob && blob.type === 'image/jpeg' && blob.size >= 512 ? blob : null;
   }
 
   private async tryCreateImageBitmapFallback(params: {
@@ -755,7 +741,7 @@ class MeasurementsService {
     }
   ): Promise<Blob> {
     this.validatePhotoBlob(source);
-    if (typeof document === 'undefined') return source;
+    if (typeof document === 'undefined') throw new Error('photo_processing_failed:canvas_unavailable');
 
     const objectUrl = URL.createObjectURL(source);
     try {
@@ -777,37 +763,23 @@ class MeasurementsService {
         targetHeight,
         strategy: 'html-image-resized-canvas',
       });
-      if (!primaryRender) return source;
-
-      if (!primaryRender.validation.valid) {
-        this.logInvalidPhotoDiagnostics({
-          source,
-          context,
-          renderResult: primaryRender,
-        });
-
-        if (primaryRender.validation.reason === 'black_placeholder') {
-          const bitmapFallback = await this.tryCreateImageBitmapFallback({
-            source,
-            maxSide,
-            quality,
-            context,
-          });
-          if (bitmapFallback) return bitmapFallback;
-
-          const naturalFallback = await this.tryNaturalSizeFallback({
-            source,
-            image,
-            quality,
-            context,
-          });
-          if (naturalFallback) return naturalFallback;
+      if (primaryRender?.validation.valid) {
+        const encoded = await this.buildValidatedPhotoBlobFromCanvas(primaryRender, quality);
+        if (encoded) return encoded;
+      } else if (primaryRender) {
+        this.logInvalidPhotoDiagnostics({ source, context, renderResult: primaryRender });
+        if (primaryRender.validation.reason !== 'black_placeholder') {
+          throw new Error('photo_processing_failed:' + (primaryRender.validation.reason ?? 'invalid_image'));
         }
-
-        throw new Error(`photo_processing_failed:${primaryRender.validation.reason ?? 'invalid_image'}`);
       }
 
-      return (await this.buildValidatedPhotoBlobFromCanvas(primaryRender, quality)) ?? source;
+      // Never send the source file when local encoding fails: it can contain
+      // EXIF (including location) and is not guaranteed to be JPEG.
+      const bitmapFallback = await this.tryCreateImageBitmapFallback({ source, maxSide, quality, context });
+      if (bitmapFallback) return bitmapFallback;
+      const naturalFallback = await this.tryNaturalSizeFallback({ source, image, quality, context });
+      if (naturalFallback) return naturalFallback;
+      throw new Error('photo_processing_failed:encode_unavailable');
     } finally {
       URL.revokeObjectURL(objectUrl);
     }

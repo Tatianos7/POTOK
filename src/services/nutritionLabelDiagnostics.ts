@@ -16,6 +16,7 @@ export const labelDiagnosticCodes = {
   COLUMN: 'Чтение отдельных колонок',
   COLUMN_HEADER_UNIT: 'Колонки: не подтверждён заголовок единицы',
   COLUMN_HEADER_ENERGY: 'Колонки: не подтверждена строка калорийности',
+  COLUMN_UNIT_SEARCH: 'Колонки: поиск пропущенного заголовка над строками КБЖУ',
   COLUMN_UNIT_RECHECK: 'Колонки: отдельное чтение заголовка единицы',
   COLUMN_ENERGY_RECHECK: 'Колонки: отдельное чтение строки калорийности',
   COLUMN_ENERGY_RECHECK_FAILED: 'Колонки: повторное чтение не подтвердило калорийность',

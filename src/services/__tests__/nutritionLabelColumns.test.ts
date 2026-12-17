@@ -64,6 +64,17 @@ test('missing heading in first reading triggers an independent crop and rejects 
     assert.equal(mismatch.result, null);
     assert.ok(mismatch.stages.includes('COLUMN_UNIT_RECHECK_FAILED'));
 
+    const noHeading = frame([...names, ...energy]);
+    const headingGrams = frame(units('г', 32));
+    const headingMillilitres = frame(units('мл', 32));
+    const bothMissed = await run(energy, [noHeading, headingGrams, headingGrams, frame(croppedNames), ...cells]);
+    assert.deepEqual(bothMissed.result, expected);
+    assert.ok(bothMissed.stages.includes('COLUMN_UNIT_SEARCH'));
+
+    const cropsDisagree = await run(energy, [noHeading, headingGrams, headingMillilitres]);
+    assert.equal(cropsDisagree.result, null);
+    assert.ok(cropsDisagree.stages.includes('COLUMN_UNIT_RECHECK_FAILED'));
+
     const packageOnly = await run(energy, [frame([
       word('нетто', 1, 10, 33), ...units(), ...names, ...energy,
     ])]);
