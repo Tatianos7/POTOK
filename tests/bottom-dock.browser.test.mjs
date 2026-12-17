@@ -513,6 +513,9 @@ test('saved private products offer a one-step optional submission before opening
     const page = await browser.newPage({ viewport: { width: 390, height: 760 } });
     const submissions = [], otherWrites = [];
     await page.addInitScript(() => {
+      const setTimeoutNative = window.setTimeout.bind(window);
+      window.setTimeout = (handler, ms, ...args) =>
+        setTimeoutNative(handler, ms === 12_000 ? 900 : ms, ...args);
       const fixture = { id: 'bottom-dock-synthetic-user', email: 'fixture@example.invalid', aud: 'authenticated', role: 'authenticated' };
       localStorage.setItem('sb-potok-offer-fixture-auth-token', JSON.stringify({
         access_token: 'fixture-not-a-real-token', refresh_token: 'fixture-refresh', token_type: 'bearer',
@@ -566,6 +569,23 @@ test('saved private products offer a one-step optional submission before opening
     await dialog.getByRole('button',{name:'Потом',exact:true}).click();
     await page.waitForFunction(path => document.querySelector('[data-path]')?.textContent === path, paths.diary);
     assert.equal(submissions.length,2);
+    dialog = await save('Зависшая проверка входа');
+    await page.evaluate(() => window.dispatchEvent(new Event('hold-catalog-session')));
+    await dialog.getByRole('button',{name:'Передать в базу',exact:true}).click();
+    await dialog.getByRole('alert').getByText(/Отправка не подтверждена/).waitFor({timeout:3000});
+    assert.equal(submissions.length,2);
+    await page.evaluate(() => window.dispatchEvent(new Event('resume-catalog-session')));
+    await dialog.getByRole('button',{name:'Потом',exact:true}).click();
+    await page.waitForFunction(path => document.querySelector('[data-path]')?.textContent === path, paths.diary);
+    dialog = await save('Выход при ожидании');
+    await page.evaluate(() => window.dispatchEvent(new Event('hold-catalog-session')));
+    await dialog.getByRole('button',{name:'Передать в базу',exact:true}).click();
+    await dialog.getByRole('button',{name:'В дневник',exact:true}).click();
+    await page.waitForFunction(path => document.querySelector('[data-path]')?.textContent === path, paths.diary);
+    await page.evaluate(() => window.dispatchEvent(new Event('resume-catalog-session')));
+    await save('Проверка после выхода');
+    assert.equal(submissions.length,2);
+    await page.getByRole('button',{name:'Потом',exact:true}).click();
     assert.deepEqual(otherWrites, []);
   } finally {
     await browser?.close();

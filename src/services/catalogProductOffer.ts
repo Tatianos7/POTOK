@@ -52,19 +52,32 @@ export function readCatalogProductOffer(owner: string, key: unknown) {
   return pending?.owner === owner && pending?.key === key ? pending : undefined;
 }
 
-export async function submitCatalogProductOffer(offer: PendingCatalogProduct): Promise<void> {
+export async function submitCatalogProductOffer(offer: PendingCatalogProduct, cancel: AbortSignal): Promise<void> {
   const client = supabase;
-  if (!client || readCatalogProductOffer(offer.owner, offer.key) !== offer) throw new Error('offer_unavailable');
-  const { data, error: sessionError } = await client.auth.getSession();
-  if (sessionError || data.session?.user.id !== offer.owner ||
-      readCatalogProductOffer(offer.owner, offer.key) !== offer) throw new Error('offer_unavailable');
+  const stillOwned = () => readCatalogProductOffer(offer.owner, offer.key) === offer;
+  if (!client || cancel.aborted || !stillOwned()) throw new Error('offer_unavailable');
+
   const controller = new AbortController();
-  const timeout = window.setTimeout(() => controller.abort(), 12_000);
-  try {
+  const abort = () => controller.abort();
+  cancel.addEventListener('abort', abort, { once: true });
+  const timeout = window.setTimeout(abort, 12_000);
+  const stopped = new Promise<never>((_, reject) => {
+    controller.signal.addEventListener('abort', () => reject(new Error('offer_not_confirmed')), { once: true });
+  });
+  const send = async () => {
+    // The auth lock/session refresh can stall before the HTTP request exists.
+    const { data, error: sessionError } = await client.auth.getSession();
+    if (controller.signal.aborted || sessionError || data.session?.user.id !== offer.owner || !stillOwned()) {
+      throw new Error('offer_unavailable');
+    }
     const { error } = await client.rpc('submit_catalog_product_offer_v1', { p_product: offer.product }).abortSignal(controller.signal);
-    if (error) throw new Error('offer_not_confirmed');
-    if (readCatalogProductOffer(offer.owner, offer.key) === offer) clearCatalogProductOffer();
+    if (error || controller.signal.aborted || !stillOwned()) throw new Error('offer_not_confirmed');
+  };
+  try {
+    await Promise.race([stopped, send()]);
+    if (!controller.signal.aborted && stillOwned()) clearCatalogProductOffer();
   } finally {
+    cancel.removeEventListener('abort', abort);
     window.clearTimeout(timeout);
   }
 }
