@@ -2,19 +2,41 @@ export type LabelBasis = 'grams' | 'PER_100_ML' | 'PER_PORTION';
 export type LabelField = 'calories' | 'protein' | 'fat' | 'carbs';
 export type ParsedNutritionLabel = { basis: LabelBasis | null; fields: Partial<Record<LabelField, string>> };
 
+const normalizeLabel = (value: string) => value.normalize('NFKC').toLowerCase().replace(/\u00a0/g, ' ').replace(/[–—]/g, '-');
+
+function nutritionBasisMatches(clean: string) {
+  const patterns: [LabelBasis, RegExp][] = [
+    ['grams', /(?:(?:^|[\s({])(?:на|в|per)\s+|(?:^|[\s.;:])(?:пищевая|энергетическая)\s+ценность\s*[:\-]?\s+)100\s*(?:гр\.?|г(?:рамм(?:ов|а)?)?|g)(?=\s|[,:.)]|$)/im],
+    ['PER_100_ML', /(?:(?:^|[\s({])(?:на|в|per)\s+|(?:^|[\s.;:])(?:пищевая|энергетическая)\s+ценность\s*[:\-]?\s+)100\s*(?:мл|ml)(?=\s|[,:.)]|$)/im],
+    ['PER_PORTION', /(?:на\s+(?:(?:1|одну)\s+)?порцию|в\s+одной\s+порции|per\s+(?:1\s+)?serving)/i],
+  ];
+  return patterns.flatMap(([basis, re]) => {
+    // A package declaration can also wrap or contain "на/в". Ignore it only
+    // up to a new sentence/section, not an actual nutrition header after it.
+    const valid = [...clean.matchAll(new RegExp(re.source, re.flags + 'g'))].find(match => {
+      const prefix = clean.slice(Math.max(0, match.index - 120), match.index);
+      const clause = prefix.split(/[.!?;]|\r?\n[ \t]*\r?\n/).slice(-1)[0] ?? '';
+      const source = clause + match[0];
+      const pack = [...source.matchAll(/(?:масса\s+(?:нетто|упаковки)|вес\s+упаковки|об[ъь][её]м\s+(?:нетто|упаковки|бутылки))/g)].slice(-1)[0];
+      if (!pack) return true;
+      const afterPack = source.slice(pack.index + pack[0].length);
+      return /(?:пищевая|энергетическая)\s+ценность|калорийность|содержание/i.test(afterPack) ||
+        // Net weight is on an earlier completed line, not the heading line.
+        /\d\s*(?:г(?:р)?|мл|кг|g|ml|л)(?=[ \t]*\r?\n)/iu.test(afterPack);
+    });
+    return valid ? [{ basis, match: valid }] : [];
+  });
+}
+
+export function hasConflictingNutritionBases(value: string) {
+  return nutritionBasisMatches(normalizeLabel(value)).length > 1;
+}
+
 // Recognize both rows and one nutrition paragraph. Never convert kJ, infer a portion,
 // use a package's net weight as the basis, or guess between columns.
 export function parseNutritionLabel(value: string): ParsedNutritionLabel {
-  const clean = value.normalize('NFKC').toLowerCase().replace(/\u00a0/g, ' ').replace(/[–—]/g, '-');
-  const patterns: [LabelBasis, RegExp][] = [
-    ['grams', /(?:^\s*|(?:^|[\s({])(?:на|в|per)\s+|(?:^|[\s.;:])(?:пищевая|энергетическая)\s+ценность\s*[:\-]?\s+)100\s*(?:гр\.?|г(?:рамм(?:ов|а)?)?|g)(?=\s|[,:.)]|$)/im],
-    ['PER_100_ML', /(?:^\s*|(?:^|[\s({])(?:на|в|per)\s+|(?:^|[\s.;:])(?:пищевая|энергетическая)\s+ценность\s*[:\-]?\s+)100\s*(?:мл|ml)(?=\s|[,:.)]|$)/im],
-    ['PER_PORTION', /(?:на\s+(?:(?:1|одну)\s+)?порцию|в\s+одной\s+порции|per\s+(?:1\s+)?serving)/i],
-  ];
-  const matched = patterns.flatMap(([basis, re]) => {
-    const match = re.exec(clean);
-    return match ? [{ basis, match }] : [];
-  });
+  const clean = normalizeLabel(value);
+  const matched = nutritionBasisMatches(clean);
   if (matched.length !== 1) return { basis: null, fields: {} };
   const [{ basis, match }] = matched;
   const fields: ParsedNutritionLabel['fields'] = {};

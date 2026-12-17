@@ -336,6 +336,44 @@ test('POTOK reads a label locally, previews it, saves only on confirmation and r
       assert.equal(await page.locator('#manual-calories').inputValue(), '');
     }
 
+    if (diagEnabled && process.env.POTOK_TEST_COLUMN_DIXY) {
+      // Model the Android symptom without changing the saved image or subsequent real OCR passes.
+      await page.evaluate(() => {
+        const proto = Worker.prototype;
+        const descriptor = Object.getOwnPropertyDescriptor(proto, 'onmessage');
+        if (!descriptor?.set) throw new Error('Missing Worker onmessage setter');
+        let masked = false;
+        Object.defineProperty(proto, 'onmessage', {
+          ...descriptor,
+          set(callback) {
+            descriptor.set.call(this, function (event) {
+              const reply = event.data;
+              if (!masked && reply?.action === 'recognize' && reply.status === 'resolve' && reply.data?.blocks) {
+                masked = true;
+                for (const block of reply.data.blocks)
+                  for (const paragraph of block.paragraphs)
+                    for (const line of paragraph.lines)
+                      line.words = line.words.filter(word => !/^100(?:г|g)?$/i.test(word.text.trim()));
+              }
+              callback.call(this, event);
+            });
+          },
+        });
+        window.restoreLabelWorkerHandler = () => Object.defineProperty(proto, 'onmessage', descriptor);
+      });
+      try {
+        await (await choose()).setFiles(process.env.POTOK_TEST_COLUMN_DIXY);
+        await page.getByText('Черновик с фото: на 100 г', { exact: true }).waitFor({ timeout: 35000 });
+        assert.match(await diagnostics.innerText(), /COLUMN_UNIT_RECHECK.*COMPLETE/);
+        const draft = page.getByRole('region', { name: 'КБЖУ с этикетки' });
+        for (const [label, expected] of [['Ккал', '80'], ['Белки', '2.5'], ['Жиры', '1'], ['Углеводы', '15.4']]) {
+          assert.equal(await draft.locator('dl > div').filter({ hasText: label }).locator('dd').innerText(), expected);
+        }
+      } finally {
+        await page.evaluate(() => window.restoreLabelWorkerHandler());
+      }
+    }
+
     const realLabel = process.env.POTOK_TEST_ORIGINAL_LABEL;
     if (realLabel) {
       await (await choose()).setFiles(realLabel);

@@ -111,3 +111,15 @@ test('an isolated row requires a named nutrient, grams, and exactly one value', 
   assert.equal(isClearlyInconsistentLabelFat('3.2', '70'), false);
   assert.equal(isClearlyInconsistentLabelFat('100', '884'), false);
 });
+
+test('nutrition basis ignores net weight, even on a separate line', () => {
+  const values = '\nБелки 1 г\nЖиры 3,2 г\nУглеводы 9,5 г\n70 ккал';
+  const fields = { calories: '70', protein: '1', fat: '3.2', carbs: '9.5' };
+  const noBasis = { basis: null, fields: {} };
+  assert.deepEqual(parseNutritionLabel('Масса нетто:\n100 г\nПищевая ценность' + values), noBasis);
+  assert.deepEqual(parseNutritionLabel('Масса нетто:\n100 г\nПищевая ценность на 100 мл' + values), { basis: 'PER_100_ML', fields });
+  assert.deepEqual(parseNutritionLabel('Масса нетто:\nна 100 г\nПищевая ценность' + values), noBasis);
+  assert.deepEqual(parseNutritionLabel('Масса нетто 100 г. Пищевая ценность на 100 мл' + values), { basis: 'PER_100_ML', fields });
+  assert.deepEqual(parseNutritionLabel('Пищевая ценность\n100 г' + values), { basis: 'grams', fields });
+  assert.deepEqual(parseNutritionLabel('Пищевая ценность на 100 г и на 100 мл' + values), noBasis);
+});

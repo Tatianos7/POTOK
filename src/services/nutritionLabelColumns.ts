@@ -1,5 +1,5 @@
 import { PSM, type Worker } from 'tesseract.js';
-import { isClearlyInconsistentLabelFat, type LabelBasis, type LabelField, type ParsedNutritionLabel } from '../utils/nutritionLabelOcr';
+import { hasConflictingNutritionBases, isClearlyInconsistentLabelFat, type LabelBasis, type LabelField, type ParsedNutritionLabel } from '../utils/nutritionLabelOcr';
 
 import type { LabelDiagnosticCode, LabelTrace } from './nutritionLabelDiagnostics';
 
@@ -22,20 +22,32 @@ export function labelWords(data: Awaited<ReturnType<Worker['recognize']>>['data'
   return data.blocks?.flatMap(block => block.paragraphs.flatMap(p => p.lines.flatMap(line => line.words))) ?? [];
 }
 
-function unitMarkers(words: LabelWord[]): { basis: LabelBasis; bottom: number; center: number }[] {
+function unitMarkers(words: LabelWord[]): { basis: LabelBasis; bbox: Box; bottom: number; center: number }[] {
   return words.flatMap(n => {
     const m = /^(100)(г|мл|g|ml)?$/.exec(token(n.text));
     if (!m || n.confidence < 65) return [];
     const h = height(n);
-    const preposition = words.some(p => /^(?:в|на|per)$/.test(token(p.text)) &&
+    // The comma-shaped OCR ornament is tolerated only on the preposition,
+    // never on numbers where it may mean a missing leading zero.
+    const preposition = words.find(p => /^(?:в|на|per)$/.test(token(p.text).replace(/^‚/, '')) &&
       ((Math.abs(y(p) - y(n)) < h * 0.6 && n.bbox.x0 >= p.bbox.x1 - h * 0.2 && n.bbox.x0 - p.bbox.x1 <= h * 2) ||
        (y(n) - y(p) > h * 0.5 && y(n) - y(p) < h * 1.85 && Math.abs(p.bbox.x0 - n.bbox.x0) < h * 0.8)));
     if (!preposition) return [];
     const u = m[2] ? n : words.find(w => /^(?:г|мл|g|ml)$/.test(token(w.text)) &&
       Math.abs(y(w) - y(n)) < h * 0.72 && w.bbox.x0 - n.bbox.x1 > -h * 0.45 && w.bbox.x0 - n.bbox.x1 <= h * 1.6);
     if (!u) return [];
+    const bbox = {
+      x0: Math.min(preposition.bbox.x0, n.bbox.x0),
+      x1: Math.max(preposition.bbox.x1, n.bbox.x1, u.bbox.x1),
+      y0: Math.min(preposition.bbox.y0, n.bbox.y0, u.bbox.y0),
+      y1: Math.max(preposition.bbox.y1, n.bbox.y1, u.bbox.y1),
+    };
+    const nearbyHeader = words.filter(w => w.bbox.x1 >= bbox.x0 - h * 8 && w.bbox.x0 <= bbox.x1 + h &&
+      y(w) >= bbox.y0 - h * 1.6 && y(w) <= bbox.y1 + h * 0.3);
+    if (nearbyHeader.some(w => /^(?:нетто|упаковки|бутылки)$/.test(token(w.text))) &&
+      !nearbyHeader.some(w => /^(?:пищев[а-яё]*|ценность|калорийность)$/.test(token(w.text)))) return [];
     return [{ basis: /^(?:г|g)$/.test(m[2] ?? token(u.text)) ? 'grams' : 'PER_100_ML',
-      bottom: Math.max(n.bbox.y1, u.bbox.y1), center: y(n) }];
+      bbox, bottom: Math.max(n.bbox.y1, u.bbox.y1), center: y(n) }];
   });
 }
 
@@ -99,8 +111,8 @@ export function parseColumnMacroNumber(text: string) {
 export async function readNutritionColumns(canvas: HTMLCanvasElement, worker: Worker, original: LabelWord[], signal: AbortSignal, trace?: LabelTrace): Promise<ParsedNutritionLabel | null> {
   const stop = (code: LabelDiagnosticCode) => { trace?.(code); return null; };
   const aUnits = unitMarkers(original), aEnergy = kcalMarkers(original);
-  if (aUnits.length !== 1) return stop('COLUMN_HEADER_UNIT');
-  if (aEnergy.length !== 1) return stop('COLUMN_HEADER_ENERGY');
+  if (aUnits.length > 1) return stop('COLUMN_HEADER_UNIT');
+  if (aEnergy.length > 1) return stop('COLUMN_HEADER_ENERGY');
   const deadline = performance.now() + 10_000;
   const read = async (input: HTMLCanvasElement, mode: PSM) => {
     signal.throwIfAborted();
@@ -114,11 +126,13 @@ export async function readNutritionColumns(canvas: HTMLCanvasElement, worker: Wo
   const sparse = await read(canvas, PSM.SPARSE_TEXT_OSD);
   if (!sparse) return null;
   const units = unitMarkers(sparse.words), energy = kcalMarkers(sparse.words);
-  if (units.length !== 1 || energy.length !== 1 || units[0].basis !== aUnits[0].basis ||
-    Number(energy[0].number) !== Number(aEnergy[0].number) || energy[0].separate !== aEnergy[0].separate) return stop('COLUMN_MISMATCH');
+  if (units.length !== 1 || energy.length !== 1 ||
+    (sparse.confidence >= 55 && hasConflictingNutritionBases(sparse.text)) ||
+    (aUnits[0] && units[0].basis !== aUnits[0].basis) ||
+    (aEnergy[0] && (Number(energy[0].number) !== Number(aEnergy[0].number) || energy[0].separate !== aEnergy[0].separate))) return stop('COLUMN_MISMATCH');
   const k = energy[0], axis = height(k.value), base = units[0];
-  if (Math.abs(y(k.value) - y(aEnergy[0].value)) > axis * 0.6 ||
-    Math.abs(x(k.value) - x(aEnergy[0].value)) > axis || Math.abs(base.center - aUnits[0].center) > axis ||
+  if ((aEnergy[0] && (Math.abs(y(k.value) - y(aEnergy[0].value)) > axis * 0.6 ||
+    Math.abs(x(k.value) - x(aEnergy[0].value)) > axis)) || (aUnits[0] && Math.abs(base.center - aUnits[0].center) > axis) ||
     base.bottom >= k.value.bbox.y0 || axis < 10 ||
     sparse.words.some(w => /порци|serving/i.test(w.text) &&
       y(w) > base.center - axis * 2 && y(w) < y(k.value))) return stop('COLUMN_LAYOUT');
@@ -146,6 +160,50 @@ export async function readNutritionColumns(canvas: HTMLCanvasElement, worker: Wo
     markers.some(m => !rows.some(r => r.field === macro(m.text) && Math.abs(r.row - y(m)) <= axis * 0.6))) return stop('COLUMN_NAME_MISMATCH');
   const pitch = Math.min(rows[1].row - rows[0].row, rows[2].row - rows[1].row);
   if (pitch < axis || Math.max(rows[1].row - rows[0].row, rows[2].row - rows[1].row) > pitch * 1.45) return stop('COLUMN_LAYOUT');
+  // Only retry a missing (not contradictory) heading. Keep it tied to the
+  // column located between the independently matched kcal and named rows.
+  if (!aUnits.length) {
+    trace?.('COLUMN_UNIT_RECHECK');
+    const box = base.bbox;
+    const bounds = {
+      x0: box.x0 - axis * 0.6,
+      x1: box.x1 + axis * 0.6,
+      y0: box.y0 - axis * 0.25,
+      y1: Math.min(box.y1 + axis * 0.25, base.bottom + axis * 0.45),
+    };
+    let confirmed = false;
+    for (const [mode, threshold] of [[PSM.SINGLE_BLOCK, undefined], [PSM.SPARSE_TEXT, 150]] as const) {
+      const heading = crop(canvas, bounds, 2, threshold);
+      if (!heading) break;
+      const reread = await read(heading.canvas, mode);
+      if (!reread) break;
+      const candidates = unitMarkers(reread.words);
+      if (candidates.length > 1 || hasConflictingNutritionBases(reread.text) ||
+          candidates.some(candidate => candidate.basis !== base.basis)) break;
+      if (candidates.length === 1 && Math.abs(heading.projectY(candidates[0].center) - base.center) <= axis * 0.6) {
+        confirmed = true;
+        break;
+      }
+    }
+    if (!confirmed) return stop('COLUMN_UNIT_RECHECK_FAILED');
+  }
+  if (!aEnergy.length) {
+    trace?.('COLUMN_ENERGY_RECHECK');
+    const mark = k.mark.bbox, value = k.value.bbox;
+    const line = crop(canvas, {
+      x0: Math.min(mark.x0, value.x0) - axis * (k.separate ? 8 : 0.55),
+      x1: Math.max(mark.x1, value.x1) + axis * 0.55,
+      y0: Math.min(mark.y0, value.y0) - axis * 0.3,
+      y1: Math.max(mark.y1, value.y1) + axis * 0.3,
+    }, 3);
+    if (!line) return stop('COLUMN_ENERGY_RECHECK_FAILED');
+    const reread = await read(line.canvas, PSM.SINGLE_BLOCK);
+    const confirmed = reread ? kcalMarkers(reread.words) : [];
+    if (confirmed.length !== 1 || Number(confirmed[0].number) !== Number(k.number) ||
+        confirmed[0].separate !== k.separate || Math.abs(line.projectY(y(confirmed[0].value)) - y(k.value)) > axis * 0.6) {
+      return stop('COLUMN_ENERGY_RECHECK_FAILED');
+    }
+  }
   const shift = k.separate ? y(k.value) - y(k.mark) : 0;
   const fields: ParsedNutritionLabel['fields'] = { calories: k.number };
   trace?.('COLUMN_CELLS');
