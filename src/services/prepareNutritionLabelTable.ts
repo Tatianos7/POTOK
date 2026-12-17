@@ -1,6 +1,6 @@
 // Separate visible horizontal rules from digits without cropping the photo
 // or removing digit-sized strokes.
-export function prepareNutritionLabelTable(canvas: HTMLCanvasElement, threshold: number) {
+export function prepareNutritionLabelTable(canvas: HTMLCanvasElement, threshold: number, sampling: "smooth" | "nearest" = "smooth") {
   const { width, height } = canvas;
   const mask = document.createElement('canvas');
   mask.width = width;
@@ -48,6 +48,7 @@ export function prepareNutritionLabelTable(canvas: HTMLCanvasElement, threshold:
   enlarged.height = Math.round(height * scale);
   const enlargedContext = enlarged.getContext('2d');
   if (!enlargedContext) return { mask, rulings };
+  enlargedContext.imageSmoothingEnabled = sampling === "smooth";
   enlargedContext.imageSmoothingQuality = 'high';
   enlargedContext.drawImage(mask, 0, 0, enlarged.width, enlarged.height);
   return { mask: enlarged, rulings };

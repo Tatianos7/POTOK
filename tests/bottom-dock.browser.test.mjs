@@ -274,6 +274,13 @@ test('POTOK reads a label locally, previews it, saves only on confirmation and r
         for (const [field, value] of Object.entries({ calories: '70', protein: '1', fat: '3.2', carbs: '9.5' })) {
           assert.equal(await page.locator('#manual-' + field).inputValue(), value);
         }
+        await attach(await sample('На 100 мл', ['Белки: 2 г', 'Углеводы: 8 г', '40 ккал']));
+        await page.getByText('Черновик с фото: на 100 мл', { exact: true }).waitFor({ timeout: 35000 });
+        assert.match(await page.getByRole('region', { name: 'КБЖУ с этикетки' }).innerText(), /Жиры\s+Не прочитано/);
+        assert.equal(await page.locator('#manual-fat').inputValue(), '3.2');
+        await button('Подставить в форму').click();
+        assert.equal(await page.locator('#manual-fat').inputValue(), '');
+        assert.equal(await page.locator('#manual-protein').inputValue(), '2');
         await page.getByText('На 100 г', { exact: true }).click();
       }
     }

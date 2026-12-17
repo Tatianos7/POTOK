@@ -54,7 +54,15 @@ export async function recognizeNutritionLabel(file: File, signal: AbortSignal) {
     if (first.rulings < 2) return original.parsed;
     const second = prepareNutritionLabelTable(canvas, 120);
     if (second.rulings < 2) return { basis: null, fields: {} };
-    return agreeOnNutritionLabel((await read(first.mask)).parsed, (await read(second.mask)).parsed);
+    const a = (await read(first.mask)).parsed;
+    const b = (await read(second.mask)).parsed;
+    const agreed = agreeOnNutritionLabel(a, b);
+    if (!agreed.basis || Object.keys(agreed.fields).length === 4) return agreed;
+    // On low-resolution labels a decimal or glyph may disappear in one pass.
+    // Retry with a stronger threshold and no blending of the digit strokes.
+    const retry = prepareNutritionLabelTable(canvas, 142, "nearest");
+    if (retry.rulings < 2) return agreed;
+    return agreeOnNutritionLabel(a, b, (await read(retry.mask)).parsed);
   } finally {
     signal.removeEventListener('abort', stop);
     bitmap.close();

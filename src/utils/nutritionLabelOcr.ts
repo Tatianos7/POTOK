@@ -41,7 +41,7 @@ export function parseNutritionLabel(value: string): ParsedNutritionLabel {
   const end = '(?![а-яёa-z\\d]|\\s*[/+%\\-–—]|\\s+\\d|[.,]\\d)';
   const kjAfter = '(?:\\s*\\(\\s*\\d{1,5}(?:[.,]\\d{1,2})?\\s*(?:кдж|kj)\\s*\\))?';
   // Some packaging tables print the units on the left of the numerical column.
-  const tableGap = '(?:[ \\t]{2,}|[ \\t]*[_.-]{2,}[ \\t]*|[ \\t]*[:=][ \\t]*)';
+  const tableGap = '(?:[ \\t]+|[ \\t]*[_.-]{2,}[ \\t]*|[ \\t]*[:=][ \\t]*)';
   const collect = (field: LabelField, rows: RegExp[], inline: RegExp, max: number) => {
     const candidates = [
       ...lines.flatMap(line => rows.flatMap(re => { const m = re.exec(line); return m ? [m[1]] : []; })),
@@ -68,13 +68,15 @@ export function parseNutritionLabel(value: string): ParsedNutritionLabel {
   return { basis, fields };
 }
 
-// Keep only the values that agree across two renderings of a ruled table.
-export function agreeOnNutritionLabel(a: ParsedNutritionLabel, b: ParsedNutritionLabel): ParsedNutritionLabel {
-  if (!a.basis || a.basis !== b.basis) return { basis: null, fields: {} };
+// Require two agreeing readings of the same basis. A third pass can fill an
+// omission, but cannot break a tie or override any contradictory number.
+export function agreeOnNutritionLabel(a: ParsedNutritionLabel, b: ParsedNutritionLabel, retry?: ParsedNutritionLabel): ParsedNutritionLabel {
+  if (!a.basis || a.basis !== b.basis || (retry?.basis && retry.basis !== a.basis)) return { basis: null, fields: {} };
   const fields: ParsedNutritionLabel['fields'] = {};
   for (const field of ['calories', 'protein', 'fat', 'carbs'] as const) {
-    const x = a.fields[field], y = b.fields[field];
-    if (x !== undefined && y !== undefined && Number(x) === Number(y)) fields[field] = x;
+    const values = [a.fields[field], b.fields[field], retry?.basis === a.basis ? retry.fields[field] : undefined]
+      .filter((value): value is string => value !== undefined);
+    if (values.length >= 2 && values.every(value => Number(value) === Number(values[0]))) fields[field] = values[0];
   }
   return { basis: a.basis, fields };
 }

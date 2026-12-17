@@ -81,3 +81,22 @@ test('rejects uncertain units, extra numerical columns and conflicting table ren
   assert.deepEqual(agreeOnNutritionLabel({ basis: 'PER_100_ML', fields: { calories: '70' } },
     { basis: 'grams', fields: { calories: '70' } }), { basis: null, fields: {} });
 });
+
+test('reads an anchored table row even when OCR emits one space after the unit', () => {
+  const header = 'Пищевая ценность (на 100 мл продукта)\n';
+  assert.deepEqual(parseNutritionLabel(header + 'Жиры, г 3,2').fields, { fat: '3.2' });
+  assert.deepEqual(parseNutritionLabel(header + 'Жиры, г 3,2 4,2').fields, {});
+  assert.deepEqual(parseNutritionLabel(header + 'Жиры, г 3,2–4,2').fields, {});
+});
+
+test('retry corroborates a missed fat row but never outvotes a contradictory reading or basis', () => {
+  const basis = 'PER_100_ML' as const;
+  const a = { basis, fields: { calories: '70', protein: '1', fat: '3.2', carbs: '9.5' } };
+  const b = { basis, fields: { calories: '70', protein: '1', carbs: '9.5' } };
+  const retry = { basis, fields: { fat: '3.20' } };
+  assert.deepEqual(agreeOnNutritionLabel(a, b, retry), a);
+  assert.deepEqual(agreeOnNutritionLabel(a, b, { basis, fields: { fat: '8.2' } }), b);
+  assert.deepEqual(agreeOnNutritionLabel(a, { ...b, fields: { ...b.fields, fat: '8.2' } }, retry), b);
+  assert.deepEqual(agreeOnNutritionLabel(a, b, { basis: 'grams', fields: { fat: '3.2' } }), { basis: null, fields: {} });
+  assert.deepEqual(agreeOnNutritionLabel(b, b, retry), b);
+});

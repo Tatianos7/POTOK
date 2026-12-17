@@ -301,10 +301,10 @@ const CreateCustomProductForm = ({ owner, currentUserId, variant, barcode, prefe
           onApply={({ basis: next, fields }) => {
             if (next !== 'grams' && !nativeWriteEnabled) return;
             if (next !== basis) { setBasis(next); setNativeAmount(''); }
-            setCalories(previous => fields.calories ?? (next === basis ? previous : ''));
-            setProtein(previous => fields.protein ?? (next === basis ? previous : ''));
-            setFat(previous => fields.fat ?? (next === basis ? previous : ''));
-            setCarbs(previous => fields.carbs ?? (next === basis ? previous : ''));
+            setCalories(fields.calories ?? '');
+            setProtein(fields.protein ?? '');
+            setFat(fields.fat ?? '');
+            setCarbs(fields.carbs ?? '');
             setError(null);
           }} />}
         {/* Пищевая ценность */}
@@ -393,7 +393,7 @@ const CreateCustomProductForm = ({ owner, currentUserId, variant, barcode, prefe
             </div>
           </div>
           <p className="text-[10px] text-gray-500 dark:text-gray-400 mt-1">
-            1 кал = 4,184 кДж
+            1 ккал = 4,184 кДж
           </p>
         </div>
 
