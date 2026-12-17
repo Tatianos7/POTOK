@@ -437,9 +437,12 @@ function AppShell() {
   const location = useLocation();
   const showBottomNavigation = shouldShowBottomNavigation(authStatus, location.pathname);
   const hasPremiumAccess = hasEffectivePremiumAccess(user);
+  // Clear mounted forms, photo previews and navigation action state when account
+  // ownership changes, even when both accounts land on the same route.
+  const sessionScopeKey = authStatus === 'authenticated' && user?.id ? 'owner:' + user.id : authStatus;
 
   return (
-    <AppBottomDock showNavigation={showBottomNavigation} hasPremiumAccess={hasPremiumAccess}>
+    <AppBottomDock key={sessionScopeKey} showNavigation={showBottomNavigation} hasPremiumAccess={hasPremiumAccess}>
       <AppRoutes />
     </AppBottomDock>
   );

@@ -1,3 +1,4 @@
+import { privateOperationDiagnostics } from '../utils/privateOperationDiagnostics';
 import { DIARY_OPTIONAL_WAIT_MS, readDiaryOptional } from '../utils/diaryOptionalRead';
 import { applyDayMetadata, legacyMetadata, metadataFields, parseDayMetadata, parseMetadataCell, type DayMetadata, type MetadataField, type MetadataValue } from './diaryDayMetadata';
 import { DailyMeals, MealEntry, Food } from '../types';
@@ -167,18 +168,10 @@ class MealService {
     return raw.length > 0 ? raw : this.buildIdempotencyKey(date, mealType, foodId);
   }
 
-  private logUpsertErrorOnce(error: any, context: string): void {
+  private logUpsertErrorOnce(error: unknown): void {
     if (this.upsertErrorLogged) return;
     this.upsertErrorLogged = true;
-    const payload = {
-      context,
-      code: error?.code,
-      status: error?.status,
-      message: error?.message,
-      details: error?.details,
-      hint: error?.hint,
-    };
-    console.warn('[mealService] Supabase upsert error:', payload);
+    console.warn('[mealService] Supabase upsert error:', privateOperationDiagnostics(error));
   }
 
   private publishFoodDiaryChanged(payload: { userId: string; date: string }): void {
@@ -665,7 +658,7 @@ class MealService {
     try {
       await aiRecommendationsService.markDayRecommendationOutdated(userId, date);
     } catch (error) {
-      console.error('[mealService] Error marking AI recommendation outdated on reopen:', error);
+      console.error('[mealService] Error marking AI recommendation outdated on reopen:', privateOperationDiagnostics(error));
     }
     return meals;
   }
@@ -694,7 +687,7 @@ class MealService {
 
       if (error) {
         if (options.strict) throw error;
-        console.error('[mealService] Supabase error:', error);
+        console.error('[mealService] Supabase error:', privateOperationDiagnostics(error));
         return meals;
       }
 
@@ -756,7 +749,7 @@ class MealService {
             meals.snack.forEach(assignNote);
           } catch (error) {
             if (options.strict) throw error;
-            console.error('[mealService] Error loading notes:', error);
+            console.error('[mealService] Error loading notes:', privateOperationDiagnostics(error));
             // Продолжаем работу без заметок
           }
         }
@@ -788,7 +781,7 @@ class MealService {
       return meals;
     } catch (err) {
       if (options.strict) throw err;
-      console.error('[mealService] Supabase connection error:', err);
+      console.error('[mealService] Supabase connection error:', privateOperationDiagnostics(err));
       return meals;
     }
   }
@@ -808,7 +801,7 @@ class MealService {
       try {
         return await this.getFoodDiaryByDate(userId, date);
       } catch (err) {
-        console.error('[mealService] Error loading from Supabase:', err);
+        console.error('[mealService] Error loading from Supabase:', privateOperationDiagnostics(err));
       }
     }
 
@@ -863,7 +856,7 @@ class MealService {
           try {
             await aiRecommendationsService.markDayRecommendationOutdated(sessionUserId, meals.date);
           } catch (error) {
-            console.error('[mealService] Error marking AI recommendation outdated:', error);
+            console.error('[mealService] Error marking AI recommendation outdated:', privateOperationDiagnostics(error));
           }
           this.setSyncStatus(userId, meals.date, 'synced');
           return;
@@ -941,7 +934,7 @@ class MealService {
               entry.idempotency_key;
 
             if (!isValid) {
-              console.warn('[mealService] Invalid entry skipped:', entry);
+              console.warn('[mealService] Invalid entry skipped');
             }
             return isValid;
           });
@@ -964,7 +957,7 @@ class MealService {
           );
 
           if (existingError) {
-            console.warn('[mealService] Failed to load existing entries:', existingError.message);
+            console.warn('[mealService] Failed to load existing entries:', privateOperationDiagnostics(existingError));
           }
 
           const staleKeys: string[] = [];
@@ -1015,7 +1008,7 @@ class MealService {
 
           const { error: upsertError } = await upsert(validEntries as Record<string, unknown>[]);
           if (upsertError) {
-            this.logUpsertErrorOnce(upsertError, 'food_diary_entries upsert');
+            this.logUpsertErrorOnce(upsertError);
             const message = String(upsertError.message ?? '').toLowerCase();
             const code = String(upsertError.code ?? '').toUpperCase();
 
@@ -1049,12 +1042,12 @@ class MealService {
               });
               const { error: retryError } = await upsert(stripped);
               if (retryError) {
-                console.warn('[mealService] Failed to upsert after stripping display fields:', retryError.message);
+                console.warn('[mealService] Failed to upsert after stripping display fields:', privateOperationDiagnostics(retryError));
                 this.setSyncStatus(userId, meals.date, localSaved ? 'local_only' : 'failed');
                 return;
               }
             } else {
-              console.warn('[mealService] Failed to upsert to Supabase:', upsertError.message);
+              console.warn('[mealService] Failed to upsert to Supabase:', privateOperationDiagnostics(upsertError));
               this.setSyncStatus(userId, meals.date, localSaved ? 'local_only' : 'failed');
               return;
             }
@@ -1064,7 +1057,7 @@ class MealService {
           try {
             await aiRecommendationsService.markDayRecommendationOutdated(sessionUserId, meals.date);
           } catch (error) {
-            console.error('[mealService] Error marking AI recommendation outdated:', error);
+            console.error('[mealService] Error marking AI recommendation outdated:', privateOperationDiagnostics(error));
           }
           this.setSyncStatus(userId, meals.date, 'synced');
         }
@@ -1073,7 +1066,7 @@ class MealService {
             this.setSyncStatus(userId, meals.date, localSaved ? 'local_only' : 'failed');
             return;
           }
-          console.error('[mealService] Supabase save connection error:', err);
+          console.error('[mealService] Supabase save connection error:', privateOperationDiagnostics(err));
           this.setSyncStatus(userId, meals.date, localSaved ? 'local_only' : 'failed');
         }
       } else {
@@ -1093,7 +1086,7 @@ class MealService {
       localStorage.setItem(`${this.MEALS_STORAGE_KEY}_${userId}`, JSON.stringify(allMeals));
       return true;
     } catch (error) {
-      console.error('[mealService] Error saving meals to localStorage:', error);
+      console.error('[mealService] Error saving meals to localStorage:', privateOperationDiagnostics(error));
       return false;
     }
   }
@@ -1126,7 +1119,7 @@ class MealService {
     results.forEach(({ entry, idempotent_replay }, index) => {
       if (!idempotent_replay) {
         void this.notifyCanonicalFoodAdded(userId, date, mealType, entries[index], entry).catch((error) => {
-          console.warn('[mealService] Post-save basket notification failed:', error);
+          console.warn('[mealService] Post-save basket notification failed:', privateOperationDiagnostics(error));
         });
       }
     });
@@ -1234,7 +1227,7 @@ class MealService {
       this.reconcileLocalDiaryEntry(sessionUserId, date, mealType, request.idempotency_key ?? '', result.entry);
       if (!result.idempotent_replay) {
         void this.notifyCanonicalFoodAdded(userId, date, mealType, entry, result.entry).catch(error => {
-          console.warn('[mealService] Post-save notification failed:', error);
+          console.warn('[mealService] Post-save notification failed:', privateOperationDiagnostics(error));
         });
       }
       return this.mapSupabaseEntryToMealEntry(result.entry);
@@ -1630,7 +1623,7 @@ class MealService {
     results.forEach(({ entry, idempotent_replay }) => {
       if (!idempotent_replay && !entry.planned) {
         void this.notifyCanonicalFoodAdded(userId, targetDate, targetMealType, this.mapSupabaseEntryToMealEntry(entry), entry)
-          .catch((failure) => console.warn('[mealService] Post-copy notification failed:', failure));
+          .catch((failure) => console.warn('[mealService] Post-copy notification failed:', privateOperationDiagnostics(failure)));
       }
     });
   }
@@ -1708,7 +1701,7 @@ class MealService {
         }
       }
     } catch (error) {
-      console.error('[mealService] Error loading meals from localStorage:', error);
+      console.error('[mealService] Error loading meals from localStorage:', privateOperationDiagnostics(error));
     }
     return null;
   }

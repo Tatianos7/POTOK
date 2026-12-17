@@ -155,3 +155,68 @@ test('real nutrition pages share one measured dock across routes and viewport co
     await server.close();
   }
 });
+
+test('switching test accounts clears private UI and photo encoding never returns the raw source', async () => {
+  const server = await createServer({
+    root, configFile: false, envDir: path.join(root, 'tests'), plugins: [react()],
+    resolve: { alias: [{ find: /^(?:\.{1,2}\/)+context\/AuthContext$/, replacement: path.join(root, 'tests/bottom-dock-auth.ts') }] },
+    server: { host: '127.0.0.1', port: 0 },
+  });
+  let browser;
+  try {
+    await server.listen();
+    browser = await chromium.launch({ executablePath: chromePath, headless: true, args: ['--no-sandbox'] });
+    const address = server.resolvedUrls.local[0];
+    const page = await browser.newPage({ viewport: { width: 390, height: 760 } });
+    if (process.env.POTOK_TEST_DEBUG) {
+      page.on('pageerror', error => console.log(error.message));
+      page.on('console', message => console.log(message.type(), message.text().slice(0, 400)));
+    }
+    const writes = [];
+    await page.route('**/*', route => {
+      if (new URL(route.request().url()).origin === new URL(address).origin && route.request().method() === 'GET') return route.continue();
+      writes.push(route.request().method());
+      return route.abort();
+    });
+    await page.goto(new URL('tests/bottom-dock.html?account-switch-fixture', address).href);
+    const input = page.getByPlaceholder('Введите название продукта');
+    try {
+      await input.fill('Черновик первого тестового аккаунта', { timeout: 12000 });
+    } catch (error) {
+      if (process.env.POTOK_TEST_DEBUG) console.log(page.url(), await page.locator('body').innerText());
+      throw error;
+    }
+    const before = await page.locator('[data-app-bottom-dock]').elementHandle();
+    assert.ok(before);
+    await page.evaluate(() => window.dispatchEvent(new Event('switch-fixture-account')));
+    await page.waitForFunction(oldDock => !oldDock.isConnected, before);
+    await input.waitFor();
+    assert.equal(await input.inputValue(), '');
+    assert.equal(new URL(page.url()).pathname, '/nutrition/create-custom-product');
+    const photoProcessing = await page.evaluate(async () => {
+      const { measurementsService } = await import('/src/services/measurementsService.ts');
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 160;
+      const ctx = canvas.getContext('2d');
+      for (let x = 0; x < 160; x += 8) for (let y = 0; y < 160; y += 8) {
+        ctx.fillStyle = 'hsl(' + (x * 3 + y) + ' 90% 50%)';
+        ctx.fillRect(x, y, 8, 8);
+      }
+      const source = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+      const slot = { slot: 'main_1', stage: 'main' };
+      const processed = await measurementsService.compressImageBlob(source, 1280, 0.8, slot);
+      const originalToBlob = HTMLCanvasElement.prototype.toBlob;
+      HTMLCanvasElement.prototype.toBlob = callback => callback(null);
+      let encodeFailure;
+      try { await measurementsService.compressImageBlob(source, 1280, 0.8, slot); }
+      catch (error) { encodeFailure = error.message; }
+      finally { HTMLCanvasElement.prototype.toBlob = originalToBlob; }
+      return { type: processed.type, raw: processed === source, encodeFailure };
+    });
+    assert.deepEqual(photoProcessing, { type: 'image/jpeg', raw: false, encodeFailure: 'photo_processing_failed:encode_unavailable' });
+    assert.deepEqual(writes, []);
+  } finally {
+    await browser?.close();
+    await server.close();
+  }
+});

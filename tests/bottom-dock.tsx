@@ -38,4 +38,15 @@ export function Fixture() {
   );
 }
 
-createRoot(document.getElementById('root')!).render(<MemoryRouter initialEntries={['/nutrition']}><Fixture /></MemoryRouter>);
+const root = createRoot(document.getElementById('root')!);
+if (new URLSearchParams(location.search).has('account-switch-fixture')) {
+  const ownerIds = ['bottom-dock-synthetic-user', 'another-synthetic-account'];
+  for (const ownerId of ownerIds) localStorage.setItem('pin_offer_skipped_v2_' + ownerId, 'true');
+  void Promise.all([import('../src/App'), import('./bottom-dock-auth')]).then(([{ default: App }, { switchFixtureAccount }]) => {
+    history.replaceState(null, '', '/nutrition/create-custom-product');
+    window.addEventListener('switch-fixture-account', () => switchFixtureAccount(ownerIds[1]));
+    root.render(<App />);
+  });
+} else {
+  root.render(<MemoryRouter initialEntries={['/nutrition']}><Fixture /></MemoryRouter>);
+}
