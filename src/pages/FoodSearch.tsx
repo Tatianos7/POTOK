@@ -1,8 +1,9 @@
-import { useMemo, useState, useEffect, useRef } from 'react';
+import { useMemo, useState, useEffect, useRef, useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Trash2, Check, Plus, Star } from 'lucide-react';
 import ProductSearch from '../components/ProductSearch';
 import BarcodeScanner from '../components/BarcodeScanner';
+import CameraBarcodeScanner from '../components/CameraBarcodeScanner';
 import AddFoodToMealModal from '../components/AddFoodToMealModal';
 import { BottomDockActions } from '../components/AppBottomDock';
 import { FoodSearchBottomActions } from '../components/NutritionBottomActions';
@@ -52,6 +53,13 @@ const FoodSearch = ({ initialTab = 'search' }: { initialTab?: 'search' | 'favori
   const [query, setQuery] = useState(initialTab === 'favorites' ? state?.preselectName ?? '' : '');
   const [recent, setRecent] = useState<RecentFood[]>([]);
   const [isBarcodeModalOpen, setIsBarcodeModalOpen] = useState(false);
+  const [isBarcodeCameraOpen, setIsBarcodeCameraOpen] = useState(false);
+  const [scannedBarcode, setScannedBarcode] = useState<string>();
+  const acceptCameraBarcode = useCallback((barcode: string) => {
+    setScannedBarcode(barcode);
+    setIsBarcodeCameraOpen(false);
+    setIsBarcodeModalOpen(true);
+  }, []);
   const [selectedFood, setSelectedFood] = useState<Food | null>(null);
   const [isAddFoodModalOpen, setIsAddFoodModalOpen] = useState(false);
   const [defaultWeight, setDefaultWeight] = useState<number | undefined>(undefined);
@@ -103,6 +111,9 @@ const FoodSearch = ({ initialTab = 'search' }: { initialTab?: 'search' | 'favori
   }, []);
 
   useEffect(() => {
+    setIsBarcodeModalOpen(false);
+    setIsBarcodeCameraOpen(false);
+    setScannedBarcode(undefined);
     pendingRef.current = new Set();
     setPendingRows(new Set());
     setResolvedKeys({});
@@ -842,7 +853,7 @@ const FoodSearch = ({ initialTab = 'search' }: { initialTab?: 'search' | 'favori
       {/* Bottom bar */}
       <BottomDockActions>
         <FoodSearchBottomActions
-          onBarcode={() => setIsBarcodeModalOpen(true)}
+          onBarcode={() => { setScannedBarcode(undefined); setIsBarcodeModalOpen(true); }}
           onCart={() => setIsCartSheetOpen(true)}
           onVoice={handleVoice}
           count={multiAddDrafts.length}
@@ -877,16 +888,25 @@ const FoodSearch = ({ initialTab = 'search' }: { initialTab?: 'search' | 'favori
             onClick={(e) => e.stopPropagation()}
           >
             <BarcodeScanner
+              scannedBarcode={scannedBarcode}
               onSelect={(food) => {
                 handleSelect(food);
                 setIsBarcodeModalOpen(false);
               }}
               userId={user.id}
               onClose={() => setIsBarcodeModalOpen(false)}
-              onOpenCamera={() => setIsBarcodeModalOpen(false)}
+              onOpenCamera={() => { setIsBarcodeModalOpen(false); setIsBarcodeCameraOpen(true); }}
             />
           </div>
         </div>
+      )}
+
+      {isBarcodeCameraOpen && user && (
+        <CameraBarcodeScanner onScan={acceptCameraBarcode} onClose={() => {
+          setScannedBarcode(undefined);
+          setIsBarcodeCameraOpen(false);
+          setIsBarcodeModalOpen(true);
+        }} />
       )}
 
       {/* Add food modal */}

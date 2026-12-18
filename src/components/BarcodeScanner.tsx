@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Food } from '../types';
 import { foodService } from '../services/foodService';
 import ProductCard from './ProductCard';
@@ -7,18 +7,21 @@ import { ScanLine, Loader2, X, Camera } from 'lucide-react';
 interface BarcodeScannerProps {
   onSelect: (food: Food) => void;
   userId?: string;
+  scannedBarcode?: string;
   onClose?: () => void;
   onOpenCamera?: () => void;
 }
 
-const BarcodeScanner = ({ onSelect, userId, onClose, onOpenCamera }: BarcodeScannerProps) => {
-  const [barcode, setBarcode] = useState('');
+const BarcodeScanner = ({ onSelect, userId, scannedBarcode, onClose, onOpenCamera }: BarcodeScannerProps) => {
+  const [barcode, setBarcode] = useState(scannedBarcode ?? '');
   const [isLoading, setIsLoading] = useState(false);
   const [foundFood, setFoundFood] = useState<Food | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const handleScan = async () => {
-    if (!barcode.trim()) {
+  const lookupVersion = useRef(0);
+  const handleScan = useCallback(async (value: string) => {
+    const version = ++lookupVersion.current;
+    if (!value.trim()) {
       setError('Введите штрих-код');
       return;
     }
@@ -28,7 +31,8 @@ const BarcodeScanner = ({ onSelect, userId, onClose, onOpenCamera }: BarcodeScan
     setFoundFood(null);
 
     try {
-      const food = await foodService.findByBarcode(barcode.trim(), userId);
+      const food = await foodService.findByBarcode(value.trim(), userId);
+      if (version !== lookupVersion.current) return;
       
       if (food) {
         setFoundFood(food);
@@ -36,12 +40,19 @@ const BarcodeScanner = ({ onSelect, userId, onClose, onOpenCamera }: BarcodeScan
         setError('Продукт не найден');
       }
     } catch (err) {
-      console.error('Error scanning barcode:', err);
-      setError('Ошибка при поиске продукта');
+      if (version !== lookupVersion.current) return;
+      setError(err instanceof Error && err.message === 'barcode_ambiguous'
+        ? 'Этому штрихкоду соответствуют несколько карточек. Найдите продукт по названию.'
+        : 'Не удалось проверить штрихкод. Попробуйте ещё раз.');
     } finally {
-      setIsLoading(false);
+      if (version === lookupVersion.current) setIsLoading(false);
     }
-  };
+  }, [userId]);
+
+  useEffect(() => {
+    if (scannedBarcode) void handleScan(scannedBarcode);
+    return () => { lookupVersion.current += 1; };
+  }, [handleScan, scannedBarcode]);
 
   const handleSelect = () => {
     if (foundFood) {
@@ -77,13 +88,15 @@ const BarcodeScanner = ({ onSelect, userId, onClose, onOpenCamera }: BarcodeScan
               type="text"
               value={barcode}
               onChange={(e) => {
+                lookupVersion.current += 1;
+                setIsLoading(false);
                 setBarcode(e.target.value);
                 setError(null);
                 setFoundFood(null);
               }}
               onKeyPress={(e) => {
                 if (e.key === 'Enter') {
-                  handleScan();
+                  void handleScan(barcode);
                 }
               }}
               placeholder="Введите штрих-код"
@@ -91,7 +104,7 @@ const BarcodeScanner = ({ onSelect, userId, onClose, onOpenCamera }: BarcodeScan
             />
           </div>
           <button
-            onClick={handleScan}
+            onClick={() => void handleScan(barcode)}
             disabled={isLoading || !barcode.trim()}
             className="px-4 py-3 rounded-lg bg-gray-900 dark:bg-white text-white dark:text-gray-900 font-semibold hover:bg-gray-800 dark:hover:bg-gray-100 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
           >
@@ -148,7 +161,7 @@ const BarcodeScanner = ({ onSelect, userId, onClose, onOpenCamera }: BarcodeScan
         <div className="text-center py-8 text-gray-500 dark:text-gray-400">
           <ScanLine className="w-12 h-12 mx-auto mb-3 text-gray-400" />
           <p className="text-sm">Введите штрих-код продукта</p>
-          <p className="text-xs mt-2">Продукт будет найден в базе или загружен из OpenFoodFacts</p>
+          <p className="text-xs mt-2">POTOK проверит ваши продукты и общий каталог</p>
         </div>
       )}
     </div>

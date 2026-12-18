@@ -1,6 +1,7 @@
 import { Food, UserCustomFood } from '../types';
 import { CATEGORY_DEFAULTS } from '../data/categoryDefaults';
 import { barcodeLookupService } from './barcodeLookupService';
+import { resolveExactBarcode } from './exactBarcodeLookup';
 import { supabase } from '../lib/supabaseClient';
 import {
   assertValidFoodMacros,
@@ -23,8 +24,7 @@ let foodsTableExistsCache: boolean | null = null;
  * Архитектура работы с продуктами (РОССИЙСКАЯ БАЗА):
  * - Источник по умолчанию: Росстат / Скурихин (seed в проекте)
  * - Дополнительно: пользовательские продукты и ручные добавления (moderation)
- * - Полный оффлайн: без внешних запросов, все данные локально
- * - Поиск по штрих-коду: ean_index, при отсутствии — возврат not_found
+ * - Штрихкод: сначала карточка владельца, затем актуальный общий каталог.
  */
 
 // === Конфигурация и ключи ===
@@ -589,28 +589,58 @@ class FoodService {
     return filtered.sort((a, b) => (b.popularity ?? 0) - (a.popularity ?? 0));
   }
 
-  private findLocalByBarcode(barcode: string): Food | null {
-    const all = this.loadAll();
-    return all.find((f) => f.barcode === barcode) || null;
-  }
-
-  async findByBarcode(barcode: string, _userId?: string): Promise<Food | null> {
+  async findByBarcode(barcode: string, userId?: string): Promise<Food | null> {
     const cleaned = barcode?.trim();
     if (!cleaned) return null;
 
-    // 1) прямое попадание в ean_index
-    const eanEntry = barcodeLookupService.findProductId(cleaned);
-    if (eanEntry?.productId) {
-      const product = await this.getFoodByIdFresh(eanEntry.productId, _userId);
-      if (product) return product;
+    let product: Food | null = null;
+    if (supabase) {
+      // Authentication and RLS protect the exact owner lookup. No cached personal
+      // cards or packaged catalog can shadow the current database for a signed-in user.
+      const client = supabase;
+      const controller = new AbortController();
+      let timeout: ReturnType<typeof setTimeout> | undefined;
+      try {
+        product = await Promise.race([
+          resolveExactBarcode(cleaned, userId, {
+            sessionUserId: async () => {
+              const { data, error } = await client.auth.getSession();
+              if (error || !data.session) throw new Error('barcode_session_unavailable');
+              return data.session.user.id;
+            },
+            findOwned: async (code, owner) => {
+              const { data, error } = await client.from('foods').select('*')
+                .eq('source', 'user').eq('created_by_user_id', owner).eq('barcode', code)
+                .limit(2).abortSignal(controller.signal);
+              if (error || !data) throw new Error('barcode_lookup_unavailable');
+              return data;
+            },
+            findShared: async (code) => {
+              const { data, error } = await client.from('foods').select('*')
+                .in('source', ['core', 'brand']).is('created_by_user_id', null).eq('barcode', code)
+                .limit(2).abortSignal(controller.signal);
+              if (error || !data) throw new Error('barcode_lookup_unavailable');
+              return data;
+            },
+          }).then(row => row ? this.mapSupabaseRowToFood(row) : null),
+          new Promise<never>((_, reject) => {
+            timeout = setTimeout(() => {
+              controller.abort();
+              reject(new Error('barcode_lookup_timeout'));
+            }, 5500);
+          }),
+        ]);
+      } finally {
+        clearTimeout(timeout);
+        controller.abort();
+      }
+    } else {
+      // Offline/demo builds may use public packaged data, never another account's cache.
+      const indexedId = barcodeLookupService.findProductId(cleaned)?.productId;
+      product = filterVisibleFoods(this.loadAll()).find(food =>
+        food.id === indexedId || food.barcode === cleaned) ?? null;
     }
-
-    // 2) локальный поиск по полю barcode
-    const local = this.findLocalByBarcode(cleaned);
-    if (local) return local;
-
-    // 3) not found — вернуть null (UI может показать форму добавления)
-    return null;
+    return product;
   }
 
   /**
