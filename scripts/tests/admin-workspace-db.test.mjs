@@ -229,4 +229,65 @@ test('admin workspace: isolated roles, truthful metrics, private presence and du
   await db.exec(job.command);
   assert.equal((await sql("select count(*)::int as c from potok_private_catalog_intake.daily_quota_v1 where token='expired'"))[0].c,0);
 
+  await db.exec(`
+    alter table public.food_diary_entries add column canonical_food_id uuid references public.foods(id),
+      add column product_name text, add column calories numeric;
+    alter table public.food_diary_entries enable row level security;
+    grant select on public.food_diary_entries to authenticated;
+    create policy diary_owner_read on public.food_diary_entries for select to authenticated using (user_id=auth.uid());
+    grant update,insert,delete on public.foods to authenticated;
+    create policy fixture_legacy_food_insert on public.foods for insert to authenticated with check (true);
+    create policy fixture_legacy_food_update on public.foods for update to authenticated using (true) with check (true);
+    grant select on public.foods to anon;
+    create policy fixture_public_food_read on public.foods for select to anon using (source in ('core','brand'));
+  `);
+  await db.exec(await readFile(new URL('20261218_admin_catalog_hide_audit_v1.sql', drafts), 'utf8'));
+  const currentLabel = offer('Тест скрываемое',{barcode:'4606224128139'});
+  const rejectedLabel = offer('Тест отклоняемое');
+  await role('authenticated',admin);
+  assert.deepEqual((await rpc('audit','0')).items,[]); // no history invented
+  await submit(currentLabel);
+  await submit(rejectedLabel);
+  let rows = (await rpc('offers',"'pending',0")).items;
+  const toReject=rows.find(i=>i.product.name===rejectedLabel.name);
+  const toHide=rows.find(i=>i.product.name===currentLabel.name);
+  const patched=await correct(toHide.key,{...currentLabel,calories:122});
+  await rpc('review',"$1,'rejected'",[[toReject.key]]);
+  await rpc('publish_offers','$1',[[patched.key]]);
+  const [live] = await sql("select id,verified,calories from public.foods where barcode=$1",[currentLabel.barcode]);
+  await db.exec('reset role');
+  await sql('insert into public.food_diary_entries(user_id,created_at,canonical_food_id,product_name,calories) values($1,now(),$2,$3,184)',
+    [person,live.id,currentLabel.name]);
+  const history=()=>sql("select canonical_food_id,product_name,calories from public.food_diary_entries where canonical_food_id=$1",[live.id]);
+  await role('authenticated',person);
+  const original=await history();
+  assert.equal(original.length,1);
+  assert.equal(Number(original[0].calories),184);
+  await assert.rejects(rpc('hide_offer','$1',[patched.key]),e=>e.code==='42501');
+  await assert.rejects(rpc('audit','0'),e=>e.code==='42501');
+  await assert.rejects(sql('select * from potok_private_admin.catalog_audit_v1'),e=>e.code==='42501');
+  await assert.rejects(sql('update public.foods set catalog_hidden_at=now() where id=$1',[live.id]),e=>e.code==='42501');
+  await role('authenticated',admin);
+  await assert.rejects(rpc('hide_offer','$1',[toReject.key]),e=>e.code==='P0002');
+  assert.deepEqual(await rpc('hide_offer','$1',[patched.key]),{changed:true});
+  assert.deepEqual(await rpc('hide_offer','$1',[patched.key]),{changed:false});
+  assert.equal((await rpc('offers',"'accepted',0")).items.find(i=>i.key===patched.key).hidden,true);
+  const audit=(await rpc('audit','0')).items;
+  assert.deepEqual(audit.map(i=>i.action),['hidden','published','rejected','corrected']);
+  assert.ok(audit.every(i=>i.isCurrentActor && i.actorCode.includes('…') && !JSON.stringify(i).includes(admin)));
+  assert.equal(audit[0].productName,currentLabel.name);
+  await submit({...currentLabel,name:'Тест новый вариант скрытого',barcode:'04606224128139'});
+  rows=(await rpc('offers',"'pending',0")).items;
+  assert.equal(rows.find(i=>i.product.name==='Тест новый вариант скрытого').issue,'duplicate_queue');
+
+  await role('authenticated',person);
+  assert.deepEqual(await history(),original);
+  assert.deepEqual(await sql('select id from public.foods where id=$1',[live.id]),[]);
+  await role('anon');
+  assert.deepEqual(await sql('select id from public.foods where id=$1',[live.id]),[]);
+  await db.exec('reset role');
+  const [hidden]=await sql('select id,verified,calories,catalog_hidden_at from public.foods where id=$1',[live.id]);
+  assert.ok(hidden.catalog_hidden_at);
+  assert.deepEqual({id:hidden.id,verified:hidden.verified,calories:hidden.calories},live);
+
 });

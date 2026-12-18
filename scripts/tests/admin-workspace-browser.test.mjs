@@ -18,6 +18,7 @@ async function loginTestPage(browser,viewport,allowed,reviewDelay=0,withDisputed
   const disputed = product('3'.repeat(32),'Спорные мюсли','check_nutrition');
   disputed.product.calories=900;
   const states = { pending:[clean,dupe,...(withDisputed?[disputed]:[])], accepted:[], rejected:[] };
+  const audit=[];
   const person = { id, aud:'authenticated', role:'authenticated', email:'admin@example.invalid',
     user_metadata:{}, app_metadata:{}, created_at:'2026-10-01T10:00:00Z' };
   const exp = Math.floor(Date.now()/1000)+3600;
@@ -42,6 +43,17 @@ async function loginTestPage(browser,viewport,allowed,reviewDelay=0,withDisputed
     };
     if (path.endsWith('/admin_workspace_accounts_v1')) data={items:[{code:'a5a00000…0001',lastSignInDay:'2026-11-08',online:true}],hasMore:false,presenceAvailable:true};
     if (path.endsWith('/admin_workspace_offers_v1')) data={items:states[body.p_status],hasMore:false};
+    if (path.endsWith('/admin_workspace_audit_v1')) data={items:audit,hasMore:false};
+    if (path.endsWith('/admin_workspace_hide_offer_v1')) {
+      commands.push(body);
+      const offer=states.accepted.find(i=>i.key===body.p_key&&i.published&&!i.hidden);
+      if (offer) {
+        offer.hidden=true;
+        audit.unshift({action:'hidden',key:offer.key,at:'2026-12-18T10:30:00Z',actorCode:'a5a00000…0001',
+          isCurrentActor:true,productName:offer.product.name});
+      }
+      data={changed:Boolean(offer)};
+    }
     if (path.endsWith('/admin_workspace_correct_offer_v1')) {
       commands.push(body);
       const old=states.pending.find(i=>i.key===body.p_key);
@@ -129,4 +141,31 @@ test('mobile correction refreshes the issue without publishing and hides legacy 
   assert.deepEqual(commands,[{
     p_key:'3'.repeat(32),p_product:{name:'Спорные мюсли',brand:null,barcode:null,basis:'grams',calories:120.5,protein:3,fat:4,carbs:18},
   }]);
+});
+
+test('staging mobile hides a published card with separate confirmation and shows its journal event',async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM || '/usr/bin/chromium', args:['--no-sandbox']});
+  t.after(()=>browser.close());
+  const {page,commands}=await loginTestPage(browser,{width:320,height:540},true);
+  await page.getByRole('button',{name:'Заявки на продукты',exact:true}).click();
+  await page.getByRole('button',{name:'Подтвердить и опубликовать',exact:true}).click();
+  await page.getByRole('dialog').getByRole('button',{name:'Опубликовать',exact:true}).click();
+  await wait(page.getByText('1 опубликовано.',{exact:true}));
+  await page.getByRole('button',{name:'Подтверждённые',exact:true}).click();
+  await page.getByRole('button',{name:'Снять с публикации',exact:true}).click();
+  await wait(page.getByRole('dialog').getByText(/Старые записи в дневниках/));
+  await page.getByRole('dialog').getByRole('button',{name:'Отмена',exact:true}).click();
+  assert.equal(commands.length,1);
+  await page.getByRole('button',{name:'Снять с публикации',exact:true}).click();
+  await page.getByRole('dialog').getByRole('button',{name:'Снять с публикации',exact:true}).click();
+  await wait(page.getByText('Снята с публикации',{exact:true}));
+  assert.deepEqual(commands[1],{p_key:clean.key});
+  assert.equal(await page.getByRole('button',{name:'Снять с публикации',exact:true}).count(),0);
+  await page.getByRole('button',{name:'Журнал',exact:true}).click();
+  await wait(page.getByRole('heading',{name:'Журнал действий'}));
+  await wait(page.getByRole('heading',{name:'Снята с публикации'}));
+  await wait(page.getByText(clean.product.name,{exact:true}));
+  await wait(page.getByText('Вы',{exact:true}));
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
+  assert.equal(await page.getByText('admin@example.invalid',{exact:true}).count(),0);
 });

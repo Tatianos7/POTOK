@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
-import { Activity, ArrowLeft, ChevronLeft, ChevronRight, LayoutDashboard, PackageCheck, RefreshCw, Users } from 'lucide-react';
+import { Activity, ArrowLeft, ChevronLeft, ChevronRight, History, LayoutDashboard, PackageCheck, RefreshCw, Users } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useAdminAccess } from '../hooks/useAdminAccess';
 import AdminOfferEditDialog from '../components/AdminOfferEditDialog';
-import { adminWorkspace, eligibleOfferKeys, type AccountFilter, type AdminOffer, type OfferIssue, type OfferStatus } from '../services/adminWorkspaceService';
+import { adminWorkspace, eligibleOfferKeys, type AccountFilter, type AdminAuditAction, type AdminOffer, type OfferIssue, type OfferStatus } from '../services/adminWorkspaceService';
 
 const surface = 'rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800';
 const muted = 'text-slate-600 dark:text-slate-300';
@@ -133,8 +133,40 @@ const issues: Record<OfferIssue, string> = {
 const basis = { grams: '100 г', PER_100_ML: '100 мл', PER_PORTION: 'порцию' };
 const statusLabels: Record<OfferStatus, string> = { pending: 'На проверке', accepted: 'Подтверждённые', rejected: 'Отклонённые' };
 
+const auditLabels: Record<AdminAuditAction, string> = {
+  corrected: 'Исправлена заявка', published: 'Опубликована карточка',
+  rejected: 'Отклонена заявка', hidden: 'Снята с публикации',
+};
+const auditTime = new Intl.DateTimeFormat('ru-RU', {
+  dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Moscow',
+});
+function AdminAudit() {
+  const [page, setPage] = useState(0);
+  const [version, setVersion] = useState(0);
+  const state = useAdminResource(signal => adminWorkspace.audit(page, signal), 'audit:' + page, version);
+  const data = state?.data;
+  return <>
+    <Toolbar title="Журнал действий" refresh={() => setVersion(v => v + 1)}>
+      Здесь только действия после включения журнала. Время московское.
+    </Toolbar>
+    {!data ? <LoadState failed={state?.error} /> : <>
+      {!data.items.length ? <p className={surface + ' p-5'}>Записей пока нет.</p> :
+        <ul className="space-y-3">{data.items.map((row, i) => <li className={surface + ' p-4'} key={row.key + ':' + row.at + ':' + i}>
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h3 className="font-semibold">{auditLabels[row.action]}</h3>
+            <time className={muted + ' text-sm'} dateTime={row.at}>{auditTime.format(new Date(row.at))}</time>
+          </div>
+          <p className="mt-1 break-words">{row.productName}</p>
+          <p className={muted + ' mt-1 text-sm'}>{row.isCurrentActor ? 'Вы' : row.actorCode ? 'Администратор · ' + row.actorCode : 'Администратор'}</p>
+        </li>)}</ul>}
+      <Pagination page={page} hasMore={data.hasMore} setPage={setPage} />
+    </>}
+  </>;
+}
+
+type ReviewAction = 'accepted' | 'rejected' | 'hidden';
 function OfferCard({ offer, status, disabled, onEdit, onSelect }: {
-  offer: AdminOffer; status: OfferStatus; disabled: boolean; onEdit: () => void; onSelect: (action: 'accepted' | 'rejected') => void;
+  offer: AdminOffer; status: OfferStatus; disabled: boolean; onEdit: () => void; onSelect: (action: ReviewAction) => void;
 }) {
   const p = offer.product;
   return <li className={surface + ' p-4'}>
@@ -147,7 +179,11 @@ function OfferCard({ offer, status, disabled, onEdit, onSelect }: {
       {offer.conflict.brand && ' · ' + offer.conflict.brand}{offer.conflict.barcode && ' · ' + offer.conflict.barcode}</p>}
     <p className="mt-3 text-sm">На {basis[p.basis]}: {number.format(p.calories)} ккал · Б {number.format(p.protein)} · Ж {number.format(p.fat)} · У {number.format(p.carbs)}</p>
     <p className={muted + ' mt-1 text-xs'}>Получено {dayLabel(offer.date)}</p>
-    {status === 'accepted' && <p className={muted + ' mt-2 text-sm'}>{offer.published ? 'В общем каталоге' : 'Не опубликован'}</p>}
+    {status === 'accepted' && <>
+      <p className={muted + ' mt-2 text-sm'}>{offer.hidden ? 'Снята с публикации' : offer.published ? 'В общем каталоге' : 'Не опубликован'}</p>
+      {offer.published && !offer.hidden && <button type="button" disabled={disabled}
+        onClick={() => onSelect('hidden')} className={button + ' mt-3 text-red-700 dark:text-red-300'}>Снять с публикации</button>}
+    </>}
     {status === 'pending' && <div className="mt-4 flex flex-wrap gap-2">
       {!offer.issue && <button type="button" disabled={disabled} onClick={() => onSelect('accepted')} className={button}>Подтвердить и опубликовать</button>}
       <button type="button" disabled={disabled} onClick={onEdit} className={button}>Исправить</button>
@@ -166,7 +202,7 @@ const waitForAdminMutation = <T,>(operation: Promise<T>, signal: AbortSignal): P
     void operation.then(resolve, reject).finally(() => signal.removeEventListener('abort', stop));
   });
 
-type ReviewDecision = { keys: string[]; status: 'accepted' | 'rejected'; target?: string };
+type ReviewDecision = { keys: string[]; status: ReviewAction; target?: string };
 function Offers() {
   const [status, setStatus] = useState<OfferStatus>('pending');
   const [page, setPage] = useState(0);
@@ -192,9 +228,16 @@ function Offers() {
     setNotice('');
     const timeout = window.setTimeout(() => controller.abort('timeout'), 10_000);
     try {
-      const result = await waitForAdminMutation(adminWorkspace.review(review.keys, review.status, controller.signal), controller.signal);
-      if (!controller.signal.aborted) {
-        setNotice(result.changed + (review.status === 'accepted' ? ' опубликовано' : ' отклонено') + (result.skipped ? ', пропущено: ' + result.skipped : '') + '.');
+      if (review.status === 'hidden') {
+        const result = await waitForAdminMutation(adminWorkspace.hide(review.keys[0], controller.signal), controller.signal);
+        if (!controller.signal.aborted) setNotice(result.changed
+          ? 'Карточка снята с публикации. Старые записи в дневниках не изменились.'
+          : 'Карточка уже снята с публикации или недоступна.');
+      } else {
+        const result = await waitForAdminMutation(adminWorkspace.review(review.keys, review.status, controller.signal), controller.signal);
+        if (!controller.signal.aborted) {
+          setNotice(result.changed + (review.status === 'accepted' ? ' опубликовано' : ' отклонено') + (result.skipped ? ', пропущено: ' + result.skipped : '') + '.');
+        }
       }
     } catch {
       if (!controller.signal.aborted || controller.signal.reason === 'timeout') {
@@ -271,13 +314,15 @@ function Offers() {
       onDismiss={() => { setEditError(undefined); setEditing(undefined); }} onSave={product => void correct(product)} />}
     {review && <dialog ref={dialog} onCancel={e => { e.preventDefault(); if (!busy) close(); }}
       aria-labelledby="review-title" className={surface + ' w-[calc(100%-2rem)] max-w-md p-5 text-slate-900 backdrop:bg-slate-900/50 dark:text-slate-100'}>
-      <h3 id="review-title" className="text-lg font-semibold">{review.status === 'accepted' ? 'Подтвердить публикацию?' : 'Удалить заявку из очереди?'}</h3>
+      <h3 id="review-title" className="text-lg font-semibold">{review.status === 'accepted' ? 'Подтвердить публикацию?' : review.status === 'hidden' ? 'Снять карточку с публикации?' : 'Удалить заявку из очереди?'}</h3>
       <p className={muted + ' mt-2 break-words text-sm'}>{review.target || 'Заявок на этой странице: ' + review.keys.length + '.'}</p>
-      <p className={muted + ' mt-2 text-sm'}>{review.status === 'accepted' ? 'Карточки без конфликтов появятся в общем каталоге. Существующие продукты и дневники не изменятся.' : 'Заявка останется в отклонённых. Личный продукт пользователя и общий каталог не изменятся.'}</p>
+      <p className={muted + ' mt-2 text-sm'}>{review.status === 'accepted' ? 'Карточки без конфликтов появятся в общем каталоге. Существующие продукты и дневники не изменятся.' : review.status === 'hidden'
+        ? 'Карточка исчезнет из общего поиска по названию и штрихкоду. Старые записи в дневниках и личные карточки не изменятся.'
+        : 'Заявка останется в отклонённых. Личный продукт пользователя и общий каталог не изменятся.'}</p>
       <div className="mt-4 flex flex-wrap justify-end gap-2">
         <button type="button" className={button} autoFocus disabled={busy} onClick={close}>Отмена</button>
         <button type="button" className={primary} disabled={busy} onClick={() => void submit()}>
-          {busy ? 'Проверяем…' : review.status === 'accepted' ? 'Опубликовать' : 'Удалить из очереди'}
+          {busy ? 'Проверяем…' : review.status === 'accepted' ? 'Опубликовать' : review.status === 'hidden' ? 'Снять с публикации' : 'Удалить из очереди'}
         </button>
       </div>
     </dialog>}
@@ -288,6 +333,7 @@ const tabs = [
   { id: 'overview', label: 'Сводка', Icon: LayoutDashboard },
   { id: 'users', label: 'Пользователи', Icon: Users },
   { id: 'products', label: 'Заявки на продукты', Icon: PackageCheck },
+  { id: 'audit', label: 'Журнал', Icon: History },
 ] as const;
 
 function AdminPanelSession() {
@@ -311,7 +357,7 @@ function AdminPanelSession() {
           className={button + (tab === id ? ' bg-teal-100 text-teal-950 dark:bg-teal-900 dark:text-teal-100' : ' bg-white dark:bg-slate-800')}
           onClick={() => setParams(id === 'overview' ? {} : { section: id })}><Icon size={16} aria-hidden="true" />{label}</button>)}
       </nav>
-      {tab === 'overview' ? <Overview /> : tab === 'users' ? <Accounts /> : <Offers />}
+      {tab === 'overview' ? <Overview /> : tab === 'users' ? <Accounts /> : tab === 'audit' ? <AdminAudit /> : <Offers />}
     </div>
   </main>;
 }
