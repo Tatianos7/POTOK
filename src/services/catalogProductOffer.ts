@@ -71,7 +71,9 @@ export async function submitCatalogProductOffer(offer: PendingCatalogProduct, ca
       throw new Error('offer_unavailable');
     }
     const { error } = await client.rpc('submit_catalog_product_offer_v1', { p_product: offer.product }).abortSignal(controller.signal);
-    if (error || controller.signal.aborted || !stillOwned()) throw new Error('offer_not_confirmed');
+    if (controller.signal.aborted || !stillOwned()) throw new Error('offer_not_confirmed');
+    if (error?.code === 'P0001' && error.message === 'daily product offer limit reached') throw new Error('offer_daily_limit');
+    if (error) throw new Error('offer_not_confirmed');
   };
   try {
     await Promise.race([stopped, send()]);

@@ -181,4 +181,52 @@ test('admin workspace: isolated roles, truthful metrics, private presence and du
   }
   await role('authenticated',other);
   assert.equal(Number((await published())[0].calories),348);
+  // The runner validates the actual pruning command; scheduler integration is
+  // separate, because pg_cron background workers are unavailable in PGlite.
+  await db.exec(`reset role;
+    create schema cron;
+    create table cron.job_fixture(name text, schedule text, command text);
+    create function cron.schedule(text,text,text) returns bigint language sql as $$
+      insert into cron.job_fixture values($1,$2,$3) returning 1::bigint
+    $$;`);
+  await db.exec(await readFile(new URL('20261218_admin_catalog_hardening_v1.sql', drafts), 'utf8'));
+  const submit = p => sql('select public.submit_catalog_product_offer_v1($1)',[JSON.stringify(p)]);
+  const correct = (k,p) => rpc('correct_offer','$1,$2',[k,JSON.stringify(p)]);
+  const outlier = offer('Тест завышенное',{calories:360,protein:3,fat:4,carbs:18});
+  const valid = offer('Тест согласованное');
+  await role('authenticated',person);
+  await submit(outlier);
+  await submit(valid);
+  await assert.rejects(correct('a'.repeat(32),valid), e=>e.code==='42501');
+  await assert.rejects(sql('select * from potok_private_catalog_intake.daily_quota_v1'), e=>e.code==='42501');
+  await role('authenticated',admin);
+  const review = (await rpc('offers',"'pending',0")).items;
+  const item = review.find(x=>x.product.name===outlier.name);
+  assert.equal(item.issue,'check_nutrition');
+  assert.equal(review.find(x=>x.product.name===valid.name).issue,null);
+  assert.deepEqual(await rpc('publish_offers','$1',[[item.key]]),{changed:0,skipped:1});
+  await assert.rejects(correct(item.key,{...valid,owner:person}), e=>e.code==='22023');
+  await assert.rejects(correct(item.key,valid), e=>e.code==='23505');
+  const corrected = {...outlier,calories:120};
+  const replaced = await correct(item.key,corrected);
+  assert.ok(replaced.changed && replaced.key!==item.key);
+  await assert.rejects(correct(item.key,corrected), e=>e.code==='P0002');
+  assert.deepEqual(await correct(replaced.key,corrected),{key:replaced.key,changed:false});
+  assert.equal((await rpc('offers',"'pending',0")).items.find(x=>x.key===replaced.key).issue,null);
+  assert.deepEqual(await rpc('publish_offers','$1',[[replaced.key]]),{changed:1,skipped:0});
+  await assert.rejects(correct(replaced.key,corrected), e=>e.code==='P0002');
+
+  await role('authenticated',person);
+  for (let n=0;n<18;n++) await submit(valid);
+  await assert.rejects(submit(offer('Лишняя заявка')),e=>e.code==='P0001');
+  await role('authenticated',other);
+  await submit(offer('Другой пользователь'));
+  await db.exec('reset role');
+  assert.deepEqual((await sql('select used from potok_private_catalog_intake.daily_quota_v1 order by used')).map(r=>r.used),[1,20]);
+  await db.exec("insert into potok_private_catalog_intake.daily_quota_v1 values((now() at time zone 'UTC')::date-1,'expired',1)");
+  const [job]=await sql('select * from cron.job_fixture');
+  assert.equal(job.schedule,'*/15 * * * *');
+  await db.exec(job.command);
+  assert.equal((await sql("select count(*)::int as c from potok_private_catalog_intake.daily_quota_v1 where token='expired'"))[0].c,0);
+
 });

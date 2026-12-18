@@ -59,6 +59,18 @@ export const adminWorkspace = {
     run('admin_workspace_accounts_v1', isAccountList, signal, { p_filter: filter, p_page: page }),
   offers: (status: OfferStatus, page: number, signal: AbortSignal) =>
     run('admin_workspace_offers_v1', list(isOffer), signal, { p_status: status, p_page: page }),
+  correct: async (key: string, product: AdminOffer['product'], signal: AbortSignal): Promise<{ key: string; changed: boolean }> => {
+    if (!supabase) throw new Error('admin_unavailable');
+    const { data, error } = await supabase.rpc('admin_workspace_correct_offer_v1', {
+      p_key: key, p_product: product,
+    }).abortSignal(signal);
+    if (error?.code === '23505') throw new Error('offer_duplicate');
+    if (error?.code === '22023') throw new Error('offer_invalid');
+    if (error?.code === 'P0002') throw new Error('offer_stale');
+    if (error || !record(data) || typeof data.key !== 'string' || !/^[a-f0-9]{32}$/.test(data.key) ||
+      typeof data.changed !== 'boolean') throw new Error('admin_unavailable');
+    return { key: data.key, changed: data.changed };
+  },
   review: (keys: string[], status: 'accepted' | 'rejected', signal: AbortSignal) =>
     status === 'accepted'
       ? run('admin_workspace_publish_offers_v1', isReview, signal, { p_keys: keys })

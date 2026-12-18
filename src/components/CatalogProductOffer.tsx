@@ -9,7 +9,7 @@ export default function CatalogProductOffer({ owner, offerKey, onFinish }: {
   const dialog = useRef<HTMLDialogElement>(null);
   const inFlight = useRef<AbortController | null>(null);
   const [sending, setSending] = useState(false);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<'daily-limit' | 'unconfirmed' | null>(null);
   useEffect(() => {
     const element = dialog.current;
     element?.showModal();
@@ -29,18 +29,18 @@ export default function CatalogProductOffer({ owner, offerKey, onFinish }: {
   const submit = async () => {
     if (inFlight.current) return;
     const offer = readCatalogProductOffer(owner, offerKey);
-    if (!offer) { setError(true); return; }
+    if (!offer) { setError('unconfirmed'); return; }
     const attempt = new AbortController();
     inFlight.current = attempt;
     setSending(true);
-    setError(false);
+    setError(null);
     try {
       await submitCatalogProductOffer(offer, attempt.signal);
-    } catch {
+    } catch (reason) {
       if (inFlight.current !== attempt) return;
       inFlight.current = null;
       setSending(false);
-      setError(true);
+      setError(reason instanceof Error && reason.message === 'offer_daily_limit' ? 'daily-limit' : 'unconfirmed');
       return;
     }
     if (inFlight.current === attempt) {
@@ -53,12 +53,12 @@ export default function CatalogProductOffer({ owner, offerKey, onFinish }: {
     className="fixed inset-0 m-auto max-h-[85dvh] w-[calc(100%-2rem)] max-w-sm overflow-y-auto rounded-2xl bg-white p-5 text-gray-900 shadow-xl backdrop:bg-black/50 dark:bg-gray-800 dark:text-white">
     <h2 id={title} className="text-lg font-semibold">Продукт сохранён</h2>
     <p id={description} className="mt-2 text-sm leading-relaxed">
-      Передать название, бренд, штрихкод и КБЖУ на проверку для общего каталога? Фото и данные аккаунта не отправляются.
+      Передать название, бренд, штрихкод и КБЖУ на проверку для общего каталога? Фото и данные аккаунта к карточке не прикрепляются.
     </p>
-    {error && <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-300">Отправка не подтверждена. Твой продукт уже сохранён.</p>}
+    {error && <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-300">{error === 'daily-limit' ? 'На сегодня лимит заявок исчерпан. Твой продукт уже сохранён.' : 'Отправка не подтверждена. Твой продукт уже сохранён.'}</p>}
     <div className="mt-4 flex flex-wrap justify-end gap-2">
-      <button type="button" autoFocus className="min-h-11 rounded-lg px-4 font-medium" onClick={later}>{sending ? 'В дневник' : 'Потом'}</button>
-      <button type="button" disabled={sending} className="min-h-11 rounded-lg bg-blue-700 px-4 font-medium text-white disabled:opacity-60" onClick={() => void submit()}>
+      <button type="button" autoFocus className="min-h-11 rounded-lg px-4 font-medium" onClick={later}>{sending || error === 'daily-limit' ? 'В дневник' : 'Потом'}</button>
+      <button type="button" disabled={sending || error === 'daily-limit'} className="min-h-11 rounded-lg bg-blue-700 px-4 font-medium text-white disabled:opacity-60" onClick={() => void submit()}>
         {sending ? 'Отправляем…' : 'Передать в базу'}
       </button>
     </div>

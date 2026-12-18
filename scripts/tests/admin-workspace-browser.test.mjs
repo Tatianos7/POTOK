@@ -12,10 +12,12 @@ const clean = product('1'.repeat(32),'Гречка тест',null);
 const dupe = { ...product('2'.repeat(32),'Чай тест','duplicate_catalog'), conflict:{name:'Чай в каталоге',brand:null,barcode:null} };
 const wait = (loc, options = {}) => loc.waitFor({ timeout:15000, ...options });
 
-async function loginTestPage(browser,viewport,allowed,reviewDelay=0) {
+async function loginTestPage(browser,viewport,allowed,reviewDelay=0,withDisputed=false) {
   const page = await browser.newPage({ viewport, locale:'ru-RU' });
   const commands = [];
-  const states = { pending:[clean,dupe], accepted:[], rejected:[] };
+  const disputed = product('3'.repeat(32),'Спорные мюсли','check_nutrition');
+  disputed.product.calories=900;
+  const states = { pending:[clean,dupe,...(withDisputed?[disputed]:[])], accepted:[], rejected:[] };
   const person = { id, aud:'authenticated', role:'authenticated', email:'admin@example.invalid',
     user_metadata:{}, app_metadata:{}, created_at:'2026-10-01T10:00:00Z' };
   const exp = Math.floor(Date.now()/1000)+3600;
@@ -40,6 +42,14 @@ async function loginTestPage(browser,viewport,allowed,reviewDelay=0) {
     };
     if (path.endsWith('/admin_workspace_accounts_v1')) data={items:[{code:'a5a00000…0001',lastSignInDay:'2026-11-08',online:true}],hasMore:false,presenceAvailable:true};
     if (path.endsWith('/admin_workspace_offers_v1')) data={items:states[body.p_status],hasMore:false};
+    if (path.endsWith('/admin_workspace_correct_offer_v1')) {
+      commands.push(body);
+      const old=states.pending.find(i=>i.key===body.p_key);
+      assert.ok(old,'corrections only target live pending records');
+      const corrected={...old,key:'4'.repeat(32),issue:null,product:body.p_product};
+      states.pending=states.pending.map(i=>i===old?corrected:i);
+      data={key:corrected.key,changed:true};
+    }
     if (path.endsWith('/admin_workspace_review_v1') || path.endsWith('/admin_workspace_publish_offers_v1')) {
       const action = path.endsWith('/admin_workspace_publish_offers_v1') ? 'accepted' : body.p_action;
       commands.push(body);
@@ -96,4 +106,27 @@ test('desktop: normal account is routed away from admin',async t=>{
   await page.waitForURL(u=>!u.pathname.endsWith('/admin'),{timeout:15000});
   assert.equal(await page.getByRole('heading',{name:'Панель администратора'}).count(),0);
   assert.equal(commands.length,0);
+});
+
+test('mobile correction refreshes the issue without publishing and hides legacy tools',async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM || '/usr/bin/chromium', args:['--no-sandbox']});
+  t.after(()=>browser.close());
+  const {page,commands}=await loginTestPage(browser,{width:320,height:540},true,0,true);
+  await page.getByRole('button',{name:'Заявки на продукты',exact:true}).click();
+  await wait(page.getByText('Нужно сверить КБЖУ'));
+  assert.equal(await page.getByText('Служебные инструменты каталога').count(),0);
+  const card=page.getByRole('listitem').filter({has:page.getByRole('heading',{name:'Спорные мюсли'})});
+  assert.equal(await card.getByRole('button',{name:'Подтвердить и опубликовать'}).count(),0);
+  assert.equal(await page.getByRole('button',{name:'Опубликовать все без замечаний (1)',exact:true}).count(),1);
+  await card.getByRole('button',{name:'Исправить',exact:true}).click();
+  const dialog=page.getByRole('dialog',{name:'Исправить заявку'});
+  await wait(dialog);
+  await dialog.getByLabel('Калории, ккал').fill('120,5');
+  assert.ok(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth));
+  await dialog.getByRole('button',{name:'Сохранить исправление'}).click();
+  await wait(page.getByText('Исправление сохранено. Заявка осталась на проверке.'));
+  await wait(card.getByRole('button',{name:'Подтвердить и опубликовать'}));
+  assert.deepEqual(commands,[{
+    p_key:'3'.repeat(32),p_product:{name:'Спорные мюсли',brand:null,barcode:null,basis:'grams',calories:120.5,protein:3,fat:4,carbs:18},
+  }]);
 });

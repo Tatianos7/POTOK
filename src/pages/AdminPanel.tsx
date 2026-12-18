@@ -3,7 +3,7 @@ import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { Activity, ArrowLeft, ChevronLeft, ChevronRight, LayoutDashboard, PackageCheck, RefreshCw, Users } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useAdminAccess } from '../hooks/useAdminAccess';
-import FoodIngestionPanel from '../components/FoodIngestionPanel';
+import AdminOfferEditDialog from '../components/AdminOfferEditDialog';
 import { adminWorkspace, eligibleOfferKeys, type AccountFilter, type AdminOffer, type OfferIssue, type OfferStatus } from '../services/adminWorkspaceService';
 
 const surface = 'rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800';
@@ -133,8 +133,8 @@ const issues: Record<OfferIssue, string> = {
 const basis = { grams: '100 г', PER_100_ML: '100 мл', PER_PORTION: 'порцию' };
 const statusLabels: Record<OfferStatus, string> = { pending: 'На проверке', accepted: 'Подтверждённые', rejected: 'Отклонённые' };
 
-function OfferCard({ offer, status, disabled, onSelect }: {
-  offer: AdminOffer; status: OfferStatus; disabled: boolean; onSelect: (action: 'accepted' | 'rejected') => void;
+function OfferCard({ offer, status, disabled, onEdit, onSelect }: {
+  offer: AdminOffer; status: OfferStatus; disabled: boolean; onEdit: () => void; onSelect: (action: 'accepted' | 'rejected') => void;
 }) {
   const p = offer.product;
   return <li className={surface + ' p-4'}>
@@ -150,10 +150,21 @@ function OfferCard({ offer, status, disabled, onSelect }: {
     {status === 'accepted' && <p className={muted + ' mt-2 text-sm'}>{offer.published ? 'В общем каталоге' : 'Не опубликован'}</p>}
     {status === 'pending' && <div className="mt-4 flex flex-wrap gap-2">
       {!offer.issue && <button type="button" disabled={disabled} onClick={() => onSelect('accepted')} className={button}>Подтвердить и опубликовать</button>}
+      <button type="button" disabled={disabled} onClick={onEdit} className={button}>Исправить</button>
       <button type="button" disabled={disabled} onClick={() => onSelect('rejected')} className={button + ' text-red-700 dark:text-red-300'}>Удалить из очереди</button>
     </div>}
   </li>;
 }
+
+// Auth/session refresh can stall before the HTTP request exists. Stop the
+// admin UI even if an underlying request does not honour abort immediately.
+const waitForAdminMutation = <T,>(operation: Promise<T>, signal: AbortSignal): Promise<T> =>
+  new Promise<T>((resolve, reject) => {
+    const stop = () => reject(new Error('admin_interrupted'));
+    if (signal.aborted) stop();
+    else signal.addEventListener('abort', stop, { once: true });
+    void operation.then(resolve, reject).finally(() => signal.removeEventListener('abort', stop));
+  });
 
 type ReviewDecision = { keys: string[]; status: 'accepted' | 'rejected'; target?: string };
 function Offers() {
@@ -161,6 +172,8 @@ function Offers() {
   const [page, setPage] = useState(0);
   const [version, setVersion] = useState(0);
   const [review, setReview] = useState<ReviewDecision>();
+  const [editing, setEditing] = useState<AdminOffer>();
+  const [editError, setEditError] = useState<string>();
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const request = useRef<AbortController>();
@@ -179,7 +192,7 @@ function Offers() {
     setNotice('');
     const timeout = window.setTimeout(() => controller.abort('timeout'), 10_000);
     try {
-      const result = await adminWorkspace.review(review.keys, review.status, controller.signal);
+      const result = await waitForAdminMutation(adminWorkspace.review(review.keys, review.status, controller.signal), controller.signal);
       if (!controller.signal.aborted) {
         setNotice(result.changed + (review.status === 'accepted' ? ' опубликовано' : ' отклонено') + (result.skipped ? ', пропущено: ' + result.skipped : '') + '.');
       }
@@ -193,6 +206,43 @@ function Offers() {
       if (!controller.signal.aborted || controller.signal.reason === 'timeout') {
         setBusy(false); close(); setVersion(v => v + 1);
       }
+    }
+  };
+  const correct = async (product: AdminOffer['product']) => {
+    if (!editing || request.current) return;
+    const controller = new AbortController();
+    request.current = controller;
+    setBusy(true);
+    setEditError(undefined);
+    setNotice('');
+    const timeout = window.setTimeout(() => controller.abort('timeout'), 10_000);
+    try {
+      const result = await waitForAdminMutation(adminWorkspace.correct(editing.key, product, controller.signal), controller.signal);
+      if (controller.signal.aborted) {
+        if (controller.signal.reason === 'timeout') throw new Error('admin_timeout');
+        return;
+      }
+      setEditing(undefined);
+      setNotice(result.changed ? 'Исправление сохранено. Заявка осталась на проверке.' : 'Изменений нет. Заявка осталась на проверке.');
+      setVersion(v => v + 1);
+    } catch (error) {
+      if (controller.signal.aborted && controller.signal.reason !== 'timeout') return;
+      const code = error instanceof Error ? error.message : '';
+      if (code === 'offer_duplicate') {
+        setEditError('Такая заявка уже есть. Сверьте данные с этикеткой.');
+      } else if (code === 'offer_invalid') {
+        setEditError('Данные не прошли проверку. Сверьте название, штрихкод и КБЖУ.');
+      } else {
+        setEditing(undefined);
+        setNotice(code === 'offer_stale'
+          ? 'Заявка уже изменилась. Очередь обновлена.'
+          : 'Сохранение не подтверждено. Очередь обновлена, проверьте заявку перед повтором.');
+        setVersion(v => v + 1);
+      }
+    } finally {
+      window.clearTimeout(timeout);
+      request.current = undefined;
+      if (!controller.signal.aborted || controller.signal.reason === 'timeout') setBusy(false);
     }
   };
   return <>
@@ -213,9 +263,12 @@ function Offers() {
       </div>}
       {!d.items.length ? <p className={surface + ' p-5'}>Заявок в этом разделе нет.</p> :
         <ul className="space-y-3">{d.items.map(offer => <OfferCard key={offer.key} offer={offer} status={status}
-          disabled={busy} onSelect={targetStatus => setReview({ keys: [offer.key], status: targetStatus, target: offer.product.name })} />)}</ul>}
+          disabled={busy} onEdit={() => { setEditError(undefined); setEditing(offer); }}
+          onSelect={targetStatus => setReview({ keys: [offer.key], status: targetStatus, target: offer.product.name })} />)}</ul>}
       <Pagination page={page} hasMore={d.hasMore} setPage={setPage} />
     </>}
+    {editing && <AdminOfferEditDialog key={editing.key} offer={editing} busy={busy} error={editError}
+      onDismiss={() => { setEditError(undefined); setEditing(undefined); }} onSave={product => void correct(product)} />}
     {review && <dialog ref={dialog} onCancel={e => { e.preventDefault(); if (!busy) close(); }}
       aria-labelledby="review-title" className={surface + ' w-[calc(100%-2rem)] max-w-md p-5 text-slate-900 backdrop:bg-slate-900/50 dark:text-slate-100'}>
       <h3 id="review-title" className="text-lg font-semibold">{review.status === 'accepted' ? 'Подтвердить публикацию?' : 'Удалить заявку из очереди?'}</h3>
@@ -259,20 +312,6 @@ function AdminPanelSession() {
           onClick={() => setParams(id === 'overview' ? {} : { section: id })}><Icon size={16} aria-hidden="true" />{label}</button>)}
       </nav>
       {tab === 'overview' ? <Overview /> : tab === 'users' ? <Accounts /> : <Offers />}
-      <details className={surface + ' mt-6 p-4'}>
-        <summary className="cursor-pointer font-medium">Служебные инструменты каталога</summary>
-        <div className={'mt-3 space-y-3 text-sm ' + muted}>
-          <p>Это прежние инструменты для каталога. Они не показывают заявки, отправленные пользователями после сохранения продукта.</p>
-          <div className="flex flex-wrap gap-2">
-            <Link to="/admin/search-review" className={button}>Разбор поисковых запросов</Link>
-            <Link to="/admin/missing-food-review" className={button}>Черновики недостающих продуктов</Link>
-          </div>
-          <details>
-            <summary className="cursor-pointer py-2 font-medium">Импорт CSV</summary>
-            <FoodIngestionPanel />
-          </details>
-        </div>
-      </details>
     </div>
   </main>;
 }
