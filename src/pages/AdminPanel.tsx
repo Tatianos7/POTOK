@@ -133,8 +133,8 @@ const issues: Record<OfferIssue, string> = {
 const basis = { grams: '100 г', PER_100_ML: '100 мл', PER_PORTION: 'порцию' };
 const statusLabels: Record<OfferStatus, string> = { pending: 'На проверке', accepted: 'Подтверждённые', rejected: 'Отклонённые' };
 
-function OfferCard({ offer, pending, disabled, onSelect }: {
-  offer: AdminOffer; pending: boolean; disabled: boolean; onSelect: (action: 'accepted' | 'rejected') => void;
+function OfferCard({ offer, status, disabled, onSelect }: {
+  offer: AdminOffer; status: OfferStatus; disabled: boolean; onSelect: (action: 'accepted' | 'rejected') => void;
 }) {
   const p = offer.product;
   return <li className={surface + ' p-4'}>
@@ -147,8 +147,9 @@ function OfferCard({ offer, pending, disabled, onSelect }: {
       {offer.conflict.brand && ' · ' + offer.conflict.brand}{offer.conflict.barcode && ' · ' + offer.conflict.barcode}</p>}
     <p className="mt-3 text-sm">На {basis[p.basis]}: {number.format(p.calories)} ккал · Б {number.format(p.protein)} · Ж {number.format(p.fat)} · У {number.format(p.carbs)}</p>
     <p className={muted + ' mt-1 text-xs'}>Получено {dayLabel(offer.date)}</p>
-    {pending && <div className="mt-4 flex flex-wrap gap-2">
-      {!offer.issue && <button type="button" disabled={disabled} onClick={() => onSelect('accepted')} className={button}>Подтвердить</button>}
+    {status === 'accepted' && <p className={muted + ' mt-2 text-sm'}>{offer.published ? 'В общем каталоге' : 'Не опубликован'}</p>}
+    {status === 'pending' && <div className="mt-4 flex flex-wrap gap-2">
+      {!offer.issue && <button type="button" disabled={disabled} onClick={() => onSelect('accepted')} className={button}>Подтвердить и опубликовать</button>}
       <button type="button" disabled={disabled} onClick={() => onSelect('rejected')} className={button + ' text-red-700 dark:text-red-300'}>Удалить из очереди</button>
     </div>}
   </li>;
@@ -180,7 +181,7 @@ function Offers() {
     try {
       const result = await adminWorkspace.review(review.keys, review.status, controller.signal);
       if (!controller.signal.aborted) {
-        setNotice(result.changed + ' обработано' + (result.skipped ? ', пропущено: ' + result.skipped : '') + '.');
+        setNotice(result.changed + (review.status === 'accepted' ? ' опубликовано' : ' отклонено') + (result.skipped ? ', пропущено: ' + result.skipped : '') + '.');
       }
     } catch {
       if (!controller.signal.aborted || controller.signal.reason === 'timeout') {
@@ -196,7 +197,7 @@ function Offers() {
   };
   return <>
     <Toolbar title="Заявки на продукты" refresh={() => { if (!busy) setVersion(v => v + 1); }}>
-      Здесь только добровольно переданные карточки. Подтверждение заявки не публикует её в общий каталог.
+      Здесь только добровольно переданные карточки. После подтверждения продукт появляется в общем каталоге.
     </Toolbar>
     <div className="mb-4 flex flex-wrap gap-2">
       {Object.entries(statusLabels).map(([value, label]) => <button type="button" aria-pressed={status === value}
@@ -208,22 +209,22 @@ function Offers() {
       {status === 'pending' && d.items.length > 0 && <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <p className={muted + ' text-sm'}>На этой странице: {d.items.length}. Без замечаний: {keys.length}.</p>
         <button type="button" disabled={!keys.length || busy} className={primary}
-          onClick={() => setReview({ keys, status: 'accepted' })}>Подтвердить все без замечаний ({keys.length})</button>
+          onClick={() => setReview({ keys, status: 'accepted' })}>Опубликовать все без замечаний ({keys.length})</button>
       </div>}
       {!d.items.length ? <p className={surface + ' p-5'}>Заявок в этом разделе нет.</p> :
-        <ul className="space-y-3">{d.items.map(offer => <OfferCard key={offer.key} offer={offer} pending={status === 'pending'}
+        <ul className="space-y-3">{d.items.map(offer => <OfferCard key={offer.key} offer={offer} status={status}
           disabled={busy} onSelect={targetStatus => setReview({ keys: [offer.key], status: targetStatus, target: offer.product.name })} />)}</ul>}
       <Pagination page={page} hasMore={d.hasMore} setPage={setPage} />
     </>}
     {review && <dialog ref={dialog} onCancel={e => { e.preventDefault(); if (!busy) close(); }}
       aria-labelledby="review-title" className={surface + ' w-[calc(100%-2rem)] max-w-md p-5 text-slate-900 backdrop:bg-slate-900/50 dark:text-slate-100'}>
-      <h3 id="review-title" className="text-lg font-semibold">{review.status === 'accepted' ? 'Подтвердить заявки?' : 'Удалить заявку из очереди?'}</h3>
+      <h3 id="review-title" className="text-lg font-semibold">{review.status === 'accepted' ? 'Подтвердить публикацию?' : 'Удалить заявку из очереди?'}</h3>
       <p className={muted + ' mt-2 break-words text-sm'}>{review.target || 'Заявок на этой странице: ' + review.keys.length + '.'}</p>
-      <p className={muted + ' mt-2 text-sm'}>{review.status === 'accepted' ? 'Спорные заявки не будут подтверждены. Общий каталог не изменится.' : 'Заявка останется в отклонённых. Личный продукт пользователя и общий каталог не изменятся.'}</p>
+      <p className={muted + ' mt-2 text-sm'}>{review.status === 'accepted' ? 'Карточки без конфликтов появятся в общем каталоге. Существующие продукты и дневники не изменятся.' : 'Заявка останется в отклонённых. Личный продукт пользователя и общий каталог не изменятся.'}</p>
       <div className="mt-4 flex flex-wrap justify-end gap-2">
         <button type="button" className={button} autoFocus disabled={busy} onClick={close}>Отмена</button>
         <button type="button" className={primary} disabled={busy} onClick={() => void submit()}>
-          {busy ? 'Проверяем…' : review.status === 'accepted' ? 'Подтвердить' : 'Удалить из очереди'}
+          {busy ? 'Проверяем…' : review.status === 'accepted' ? 'Опубликовать' : 'Удалить из очереди'}
         </button>
       </div>
     </dialog>}

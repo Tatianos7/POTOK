@@ -9,7 +9,7 @@ export type AdminOverview = {
   nutrition: number; workouts: number; goals: number; measurements: number;
 };
 export type AdminAccount = { code: string; lastSignInDay: string | null; online: boolean | null };
-export type AdminOffer = { key: string; date: string; issue: OfferIssue | null;
+export type AdminOffer = { key: string; date: string; issue: OfferIssue | null; published?: boolean;
   conflict?: { name: string; brand: string | null; barcode: string | null } | null; product: {
   name: string; brand: string | null; barcode: string | null; basis: 'grams' | 'PER_100_ML' | 'PER_PORTION';
   calories: number; protein: number; fat: number; carbs: number;
@@ -30,6 +30,7 @@ const isAccount = (v: unknown): v is AdminAccount => record(v) && typeof v.code 
   (v.lastSignInDay === null || date(v.lastSignInDay)) && nullableBool(v.online);
 const isOffer = (v: unknown): v is AdminOffer => {
   if (!record(v) || typeof v.key !== 'string' || !/^[a-f0-9]{32}$/.test(v.key) || !date(v.date)) return false;
+  if (v.published !== undefined && typeof v.published !== 'boolean') return false;
   const p = v.product;
   const match = v.conflict;
   return record(p) && typeof p.name === 'string' && nullableText(p.brand) && nullableText(p.barcode) &&
@@ -59,7 +60,9 @@ export const adminWorkspace = {
   offers: (status: OfferStatus, page: number, signal: AbortSignal) =>
     run('admin_workspace_offers_v1', list(isOffer), signal, { p_status: status, p_page: page }),
   review: (keys: string[], status: 'accepted' | 'rejected', signal: AbortSignal) =>
-    run('admin_workspace_review_v1', isReview, signal, { p_keys: keys, p_action: status }),
+    status === 'accepted'
+      ? run('admin_workspace_publish_offers_v1', isReview, signal, { p_keys: keys })
+      : run('admin_workspace_review_v1', isReview, signal, { p_keys: keys, p_action: status }),
 };
 
 export function eligibleOfferKeys(offers: AdminOffer[]): string[] {
