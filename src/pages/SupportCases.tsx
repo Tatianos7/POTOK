@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
+import AccountSignOutButton from '../components/AccountSignOutButton';
 import { useAuth } from '../context/AuthContext';
 import {
   barcodeStates, isSupportId, makeSupportDiagnostics, supportCases, supportCategories, supportMailto, supportStatuses,
@@ -45,8 +46,11 @@ function requestError(error: unknown) {
 }
 function SupportHeader({ title, staff, back }: { title: string; staff: boolean; back?: () => void }) {
   return <header className="rounded-2xl bg-slate-900 px-4 py-5 text-white sm:px-6">
-    {back ? <button type="button" onClick={back} className="inline-flex min-h-11 items-center gap-2 text-sm text-slate-200"><ArrowLeft size={16}/>К списку</button>
-      : <Link to={staff ? '/support' : '/profile'} className="inline-flex min-h-11 items-center gap-2 text-sm text-slate-200"><ArrowLeft size={16}/>Назад</Link>}
+    <div className="mb-1 flex flex-wrap items-start justify-between gap-2">
+      {back ? <button type="button" onClick={back} className="inline-flex min-h-11 items-center gap-2 text-sm text-slate-200"><ArrowLeft size={16}/>К списку</button>
+        : <Link to={staff ? '/support' : '/profile'} className="inline-flex min-h-11 items-center gap-2 text-sm text-slate-200"><ArrowLeft size={16}/>Назад</Link>}
+      {staff && <AccountSignOutButton />}
+    </div>
     <h1 className="break-words text-2xl font-semibold sm:text-3xl">{title}</h1>
   </header>;
 }

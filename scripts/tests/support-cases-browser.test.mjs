@@ -7,6 +7,7 @@ const id = 'a4a00000-0000-4000-8000-000000000001';
 const caseId = 'c4a00000-0000-4000-8000-000000000001';
 const at = '2026-12-18T12:52:00Z';
 const wait = locator => locator.waitFor({ timeout: 12_000 });
+const chromiumOptions = { args: ['--no-sandbox'], executablePath: process.env.POTOK_CHROMIUM_PATH };
 const api = /^https:\/\/potok-support-fixture\.invalid\//;
 const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' };
 async function account(browser, { allowed = false, number = '1', server, width = 320 } = {}) {
@@ -36,8 +37,78 @@ async function account(browser, { allowed = false, number = '1', server, width =
   return page;
 }
 
+test('phone: sign out from support, retry on network error, then sign in as the requester', async t => {
+  const browser = await chromium.launch(chromiumOptions); t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 320, height: 850 }, locale: 'ru-RU' });
+  const session = (last, email) => {
+    const user = { id: id.slice(0, -1) + last, email, aud: 'authenticated', role: 'authenticated',
+      app_metadata: {}, user_metadata: {}, created_at: at };
+    const exp = Math.floor(Date.now()/1000) + 3600;
+    const token = [Buffer.from('{"alg":"HS256","typ":"JWT"}').toString('base64url'),
+      Buffer.from(JSON.stringify({ sub: user.id, exp, role: 'authenticated' })).toString('base64url'), 'dGVzdA'].join('.');
+    return { user, access_token: token, refresh_token: 'fixture-' + last, expires_at: exp, expires_in: 3600, token_type: 'bearer' };
+  };
+  const staff = session('1', 'support@example.invalid');
+  const customer = session('2', 'customer@example.invalid');
+  await page.addInitScript(({ staff, customer }) => {
+    if (sessionStorage.getItem('potok-seeded')) return;
+    sessionStorage.setItem('potok-seeded', 'true');
+    for (const { user } of [staff, customer]) localStorage.setItem('pin_offer_skipped_v2_' + user.id, 'true');
+    localStorage.setItem('sb-potok-support-fixture-auth-token', JSON.stringify(staff));
+  }, { staff, customer });
+  let active = staff;
+  let logoutAttempts = 0;
+  let queueReads = 0;
+  await page.route(api, async route => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    let response = { json: [] };
+    if (path === '/auth/v1/user') response = { json: active.user };
+    else if (path === '/auth/v1/logout') {
+      assert.equal(new URL(request.url()).searchParams.get('scope'), 'local');
+      logoutAttempts++;
+      response = logoutAttempts === 1 ? { status: 422, json: { msg: 'Fixture logout failure' } } : { status: 204 };
+    } else if (path === '/auth/v1/otp') response = { json: {} };
+    else if (path === '/auth/v1/verify') {
+      assert.equal(request.postDataJSON().email, customer.user.email);
+      active = customer; response = { json: customer };
+    } else if (path.endsWith('/support_can_staff_v1')) response = { json: active === staff };
+    else if (path.endsWith('/support_list_cases_v1')) {
+      if (request.postDataJSON().p_staff) queueReads++;
+      response = { json: { items: [], hasMore: false } };
+    }
+    await route.fulfill({ ...response, headers });
+  });
+
+  await page.goto(url + '/support');
+  await page.getByRole('link', { name: 'Рабочее место поддержки' }).click();
+  const logout = page.getByRole('button', { name: 'Выйти из аккаунта' });
+  await logout.click();
+  await wait(page.getByText('Не удалось выйти. Проверьте соединение и повторите.'));
+  await logout.click();
+  await page.waitForURL('**/auth');
+  await wait(page.getByRole('button', { name: 'Получить код', exact: true }));
+  assert.equal(logoutAttempts, 2);
+  assert.equal(await page.evaluate(() => localStorage.getItem('sb-potok-support-fixture-auth-token')), null);
+  const oldQueueReads = queueReads;
+  await page.goBack();
+  await page.waitForURL('**/auth');
+  assert.equal(await page.getByRole('heading', { name: 'Обращения', exact: true }).count(), 0);
+
+  await page.getByLabel('Email', { exact: true }).fill(customer.user.email);
+  await page.getByRole('button', { name: 'Получить код', exact: true }).click();
+  await page.getByLabel('Код из письма').fill('123456');
+  await page.getByRole('button', { name: 'Войти', exact: true }).click();
+  await page.waitForURL(url + '/');
+  await page.goto(url + '/support/workspace');
+  await wait(page.getByText('Нет доступа к очереди поддержки.'));
+  assert.equal(queueReads, oldQueueReads);
+  await page.goto(url + '/support');
+  await wait(page.getByRole('heading', { name: 'Мои обращения' }));
+});
+
 test('phone: requester sends one case, staff handles it, requester sees reply and can respond', async t => {
-  const browser = await chromium.launch({ args: ['--no-sandbox'] }); t.after(() => browser.close());
+  const browser = await chromium.launch(chromiumOptions); t.after(() => browser.close());
   let ticket;
   let diagnostics;
   const messages = [];
@@ -108,7 +179,7 @@ test('phone: requester sends one case, staff handles it, requester sees reply an
 });
 
 test('ordinary account cannot load staff queue and has the separate customer entry', async t => {
-  const browser = await chromium.launch({ args: ['--no-sandbox'] }); t.after(() => browser.close());
+  const browser = await chromium.launch(chromiumOptions); t.after(() => browser.close());
   let called = false;
   const server = async () => { called = true; return {status:403,json:{code:'42501'}}; };
   const page = await account(browser,{server});
@@ -121,7 +192,7 @@ test('ordinary account cannot load staff queue and has the separate customer ent
 });
 
 test('login fallback opens a mail draft with request time, never claims delivery or includes the email entered', async t => {
-  const browser = await chromium.launch({ args: ['--no-sandbox'] }); t.after(() => browser.close());
+  const browser = await chromium.launch(chromiumOptions); t.after(() => browser.close());
   const page = await browser.newPage({ viewport: {width: 350,height: 800} });
   await page.route(api, route => route.fulfill({ json:{}, headers }));
   await page.goto(url+'/auth');
