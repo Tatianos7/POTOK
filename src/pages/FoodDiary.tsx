@@ -1339,11 +1339,14 @@ const FoodDiaryForAccount = () => {
       : errorMessage || undefined;
   const favoriteUnconfirmed = Boolean(user?.id &&
     (location.state as { favoriteUnconfirmedFor?: string } | null)?.favoriteUnconfirmedFor === user.id);
+  const catalogOfferSubmitted = Boolean(user?.id &&
+    (location.state as { catalogOfferSubmittedFor?: string } | null)?.catalogOfferSubmittedFor === user.id);
   const containerStatus = runtimeStatus === 'loading' ? 'loading' : 'active';
 
   return (
     <>
     <ScreenContainer backgroundColor="#FFFFFF">
+        {catalogOfferSubmitted && <p role="status" className="mb-3 text-sm">Продукт отправлен на проверку.</p>}
         {favoriteUnconfirmed && (
           <p role="status" className="mb-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
             Продукт записан в дневник. Добавление в избранное не подтверждено: его можно повторить через поиск.

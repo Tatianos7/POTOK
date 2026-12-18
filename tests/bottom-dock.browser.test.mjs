@@ -279,3 +279,106 @@ test('the mobile product editor keeps the focused label and input clear of the d
     await server.close();
   }
 });
+
+test('saved private products offer a one-step optional submission before opening the diary', async () => {
+  const values = {
+    VITE_POTOK_CATALOG_PROPOSAL: 'true',
+    VITE_SUPABASE_URL: 'https://potok-offer-fixture.supabase.co',
+    VITE_SUPABASE_ANON_KEY: 'synthetic-public-browser-test-key',
+  };
+  const names = Object.keys(values);
+  const old = Object.fromEntries(names.map(name => [name, process.env[name]]));
+  Object.assign(process.env, values);
+  let browser, server;
+  try {
+    server = await createServer({
+      root, configFile: false, envDir: path.join(root, 'tests'), plugins: [react()],
+      resolve: { alias: [{ find: /^(?:\.\.\/)+context\/AuthContext$/, replacement: path.join(root, 'tests/bottom-dock-auth.ts') }] },
+      server: { host: '127.0.0.1', port: 0 },
+    });
+    await server.listen();
+    browser = await chromium.launch({ executablePath: chromePath, headless: true, args: ['--no-sandbox'] });
+    const address = server.resolvedUrls.local[0];
+    const page = await browser.newPage({ viewport: { width: 390, height: 760 } });
+    const submissions = [], otherWrites = [];
+    await page.addInitScript(() => {
+      const setTimeoutNative = window.setTimeout.bind(window);
+      window.setTimeout = (handler, ms, ...args) =>
+        setTimeoutNative(handler, ms === 12_000 ? 900 : ms, ...args);
+      const fixture = { id: 'bottom-dock-synthetic-user', email: 'fixture@example.invalid', aud: 'authenticated', role: 'authenticated' };
+      localStorage.setItem('sb-potok-offer-fixture-auth-token', JSON.stringify({
+        access_token: 'fixture-not-a-real-token', refresh_token: 'fixture-refresh', token_type: 'bearer',
+        expires_at: Math.floor(Date.now() / 1000) + 3600, user: fixture,
+      }));
+    });
+    await page.route('**/*', route => {
+      const req = route.request(), url = new URL(req.url());
+      if (url.origin === new URL(address).origin && req.method() === 'GET') return route.continue();
+      if (url.hostname !== 'potok-offer-fixture.supabase.co') return route.abort();
+      if (url.pathname === '/rest/v1/rpc/submit_catalog_product_offer_v1' && req.method() === 'POST') {
+        const request = req.postDataJSON();
+        submissions.push(request);
+        if (request.p_product.name === 'Неудачная отправка') return route.fulfill({ status: 503, json: { message: 'Unavailable' } });
+        return route.fulfill({ status: 204 });
+      }
+      if (!['GET','HEAD','OPTIONS'].includes(req.method())) otherWrites.push(url.pathname);
+      return route.fulfill({ status: 200, json: [] });
+    });
+    await page.goto(new URL('tests/bottom-dock.html?catalog-offer-fixture', address).href);
+    const save = async name => {
+      await page.locator('[data-test-route-links]').getByRole('link',{name:'custom'}).click();
+      await page.getByPlaceholder('Введите название продукта').fill(name);
+      for (const [k,v] of [['protein','1'],['fat','2'],['carbs','3'],['calories','34']]) await page.locator('#manual-'+k).fill(v);
+      await page.getByRole('button',{name:'СОХРАНИТЬ',exact:true}).click();
+      const dialog = page.getByRole('dialog',{name:'Продукт сохранён'});
+      await dialog.waitFor();
+      assert.equal(await page.locator('[data-path]').textContent(),paths.custom);
+      assert.equal(await dialog.getByRole('button').count(),2);
+      return dialog;
+    };
+    let dialog = await save('Не отправлять');
+    assert.deepEqual(submissions, []);
+    await dialog.getByRole('button',{name:'Потом',exact:true}).click();
+    await page.waitForFunction(path => document.querySelector('[data-path]')?.textContent === path, paths.diary);
+    assert.deepEqual(submissions, []);
+    dialog = await save('Закрыть окно');
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(path => document.querySelector('[data-path]')?.textContent === path, paths.diary);
+    assert.deepEqual(submissions, []);
+    dialog = await save('Тестовое предложение');
+    assert.deepEqual(submissions, []);
+    await dialog.getByRole('button',{name:'Передать в базу',exact:true}).click();
+    await page.getByText('Продукт отправлен на проверку.',{exact:true}).waitFor();
+    assert.equal(await page.locator('[data-path]').textContent(),paths.diary);
+    assert.deepEqual(submissions, [{p_product:{name:'Тестовое предложение',brand:null,barcode:null,basis:'grams',calories:34,protein:1,fat:2,carbs:3}}]);
+    dialog = await save('Неудачная отправка');
+    await dialog.getByRole('button',{name:'Передать в базу',exact:true}).click();
+    await dialog.getByRole('alert').getByText(/Отправка не подтверждена/).waitFor();
+    assert.equal(await page.locator('[data-path]').textContent(),paths.custom);
+    await dialog.getByRole('button',{name:'Потом',exact:true}).click();
+    await page.waitForFunction(path => document.querySelector('[data-path]')?.textContent === path, paths.diary);
+    assert.equal(submissions.length,2);
+    dialog = await save('Зависшая проверка входа');
+    await page.evaluate(() => window.dispatchEvent(new Event('hold-catalog-session')));
+    await dialog.getByRole('button',{name:'Передать в базу',exact:true}).click();
+    await dialog.getByRole('alert').getByText(/Отправка не подтверждена/).waitFor({timeout:3000});
+    assert.equal(submissions.length,2);
+    await page.evaluate(() => window.dispatchEvent(new Event('resume-catalog-session')));
+    await dialog.getByRole('button',{name:'Потом',exact:true}).click();
+    await page.waitForFunction(path => document.querySelector('[data-path]')?.textContent === path, paths.diary);
+    dialog = await save('Выход при ожидании');
+    await page.evaluate(() => window.dispatchEvent(new Event('hold-catalog-session')));
+    await dialog.getByRole('button',{name:'Передать в базу',exact:true}).click();
+    await dialog.getByRole('button',{name:'В дневник',exact:true}).click();
+    await page.waitForFunction(path => document.querySelector('[data-path]')?.textContent === path, paths.diary);
+    await page.evaluate(() => window.dispatchEvent(new Event('resume-catalog-session')));
+    await save('Проверка после выхода');
+    assert.equal(submissions.length,2);
+    await page.getByRole('button',{name:'Потом',exact:true}).click();
+    assert.deepEqual(otherWrites, []);
+  } finally {
+    await browser?.close();
+    await server?.close();
+    for (const name of names) if (old[name] === undefined) delete process.env[name]; else process.env[name] = old[name];
+  }
+});
