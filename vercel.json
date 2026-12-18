@@ -5,7 +5,7 @@
       "codex/diary-native-label-foundation": false
     }
   },
-  "buildCommand": "node scripts/security/staging-preview-guard.mjs && npm run build -- --mode staging-preview",
+  "buildCommand": "test \"$VERCEL_ENV\" = 'preview' && test \"$VERCEL_GIT_COMMIT_REF\" = 'codex/potok-support-cases-staging' && node scripts/security/staging-preview-guard.mjs && VITE_POTOK_SUPPORT_CASES=true npm run build -- --mode staging-preview",
   "outputDirectory": "dist",
   "rewrites": [
     {

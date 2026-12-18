@@ -6,6 +6,7 @@ import { supabase } from '../lib/supabaseClient';
 import OtpCodeInput from '../components/OtpCodeInput';
 import { acknowledgeLegacyPinAfterEmail, getPostLoginRoute } from '../services/pinLockService';
 import { getAuthCallbackRedirectUrl } from '../utils/authRedirect';
+import { supportCasesEnabled, supportLoginMailto, type SupportLoginAttempt } from '../services/supportCasesService';
 import { useEmailOtpCooldown } from '../hooks/useEmailOtpCooldown';
 import { EMAIL_OTP_DEFAULT_SECONDS, EMAIL_OTP_RATE_LIMIT_SECONDS } from '../utils/emailOtpCooldown';
 
@@ -39,6 +40,7 @@ const Login = ({ recovery }: { recovery?: PinEmailRecovery } = {}) => {
   const { isAuthenticated, user } = useAuth();
   const { setThemeExplicit } = useTheme();
   const [email, setEmail] = useState(recovery?.email ?? '');
+  const [supportAttempt, setSupportAttempt] = useState<SupportLoginAttempt | null>(null);
   const [emailCode, setEmailCode] = useState('');
   const [emailStatus, setEmailStatus] = useState('');
   const [emailError, setEmailError] = useState('');
@@ -69,11 +71,13 @@ const Login = ({ recovery }: { recovery?: PinEmailRecovery } = {}) => {
     if (!supabase) { setEmailError('Сервис авторизации временно недоступен.'); return; }
     busy.current = true;
     setEmailIsSending(true);
+    const attemptedAt = Date.now();
     try {
       const { error } = await supabase.auth.signInWithOtp({
         email: normalizedEmail,
         options: { shouldCreateUser: !recovery, emailRedirectTo: getAuthCallbackRedirectUrl() },
       });
+      if (mounted.current) setSupportAttempt({ at: attemptedAt, status: error ? isRateLimitError(error) ? 'limited' : 'failed' : 'accepted' });
       if (error && !isRateLimitError(error)) {
         if (mounted.current) setEmailError('Не удалось отправить код. Попробуйте ещё раз.');
         return;
@@ -87,7 +91,10 @@ const Login = ({ recovery }: { recovery?: PinEmailRecovery } = {}) => {
         ? 'Если код уже пришёл, введите его ниже. Повторно запросить код можно после паузы.'
         : 'Мы отправили код на email. Введите код из письма.');
     } catch {
-      if (mounted.current) setEmailError('Не удалось отправить код. Проверьте соединение и попробуйте снова.');
+      if (mounted.current) {
+        setSupportAttempt({ at: attemptedAt, status: 'failed' });
+        setEmailError('Не удалось отправить код. Проверьте соединение и попробуйте снова.');
+      }
     } finally {
       busy.current = false;
       if (mounted.current) setEmailIsSending(false);
@@ -145,7 +152,7 @@ const Login = ({ recovery }: { recovery?: PinEmailRecovery } = {}) => {
               <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-1">Email</label>
               <input id="email" type="email" autoComplete="email" value={email} readOnly={Boolean(recovery)}
                 disabled={emailIsSending || emailIsVerifying}
-                onChange={(e) => { setEmail(e.target.value); setEmailCode(''); setEmailError(''); setEmailStatus(''); }}
+                onChange={(e) => { setEmail(e.target.value); setSupportAttempt(null); setEmailCode(''); setEmailError(''); setEmailStatus(''); }}
                 className="input-field" placeholder="you@example.com" />
             </div>
             {emailIsCodeStep && (
@@ -160,6 +167,7 @@ const Login = ({ recovery }: { recovery?: PinEmailRecovery } = {}) => {
                 ? `Получить код повторно через ${formatCooldown(emailResendIn)}`
                 : emailIsCodeStep ? 'Получить код повторно' : 'Получить код'}
             </button>
+            {supportCasesEnabled && !recovery && <a className="block min-h-11 pt-2 text-center text-sm text-gray-700 underline" href={supportLoginMailto(supportAttempt)}>Не приходит код? Написать в поддержку</a>}
             {recovery && <button type="button" className={secondary} disabled={emailIsVerifying || emailIsSending} onClick={recovery.cancel}>Назад к PIN</button>}
           </div>
         </div>
