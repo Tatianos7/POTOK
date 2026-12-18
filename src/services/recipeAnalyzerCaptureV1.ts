@@ -2,14 +2,14 @@ import { Capacitor } from '@capacitor/core';
 import type { NativeManualDiaryTransportV1 } from './nativeManualFoodDiaryV1';
 import { supabase } from '../lib/supabaseClient';
 import type { CalculatedIngredient } from '../utils/nutritionCalculator';
-import { isNativeManualFoodStaging } from './nativeManualFoodStaging';
+import { isNativeManualDiaryCompatReader, isNativeManualFoodStaging } from './nativeManualFoodStaging';
 
 const env = (import.meta as unknown as { env?: Record<string, unknown> }).env;
 export function isRecipeAnalyzerCaptureEnabled(input: {
   staging: unknown; web: unknown; backend: unknown; native: boolean;
 }) {
   return !input.native && (isNativeManualFoodStaging(input.staging, input.backend) ||
-    (input.web === 'true' && input.backend === 'https://dtsdnhbcwpbfrhcazqkb.supabase.co'));
+    (input.web === 'true' && isNativeManualDiaryCompatReader('production', input.backend)));
 }
 
 export const recipeAnalyzerCaptureEnabled = isRecipeAnalyzerCaptureEnabled({

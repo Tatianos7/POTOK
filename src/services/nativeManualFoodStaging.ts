@@ -1,9 +1,11 @@
 import { Capacitor } from '@capacitor/core';
 import { supabase } from '../lib/supabaseClient';
+import { rfBuildBackendTier } from '../lib/buildBackendTier';
 import { createNativeManualFoodDiaryV1, type NativeManualDiaryTransportV1 } from './nativeManualFoodDiaryV1';
 
 export function isNativeManualFoodStaging(flag: unknown, backend: unknown): boolean {
-  return flag === 'true' && backend === 'https://ozidryfvhkcbtpnulakq.supabase.co';
+  return flag === 'true' && (rfBuildBackendTier ? rfBuildBackendTier === 'staging' && backend === env?.VITE_SUPABASE_URL
+    : backend === 'https://ozidryfvhkcbtpnulakq.supabase.co');
 }
 
 // Never infer permission from a query string, client storage or connection to Production.
@@ -11,6 +13,7 @@ const env = (import.meta as unknown as { env?: Record<string, unknown> }).env;
 // Reader-first release mode never enables any mutation. Both endpoints must
 // already exist on the selected backend before this opt-in build is distributed.
 export function isNativeManualDiaryCompatReader(mode: unknown, backend: unknown): boolean {
+  if (rfBuildBackendTier) return mode === rfBuildBackendTier && backend === env?.VITE_SUPABASE_URL;
   return (mode === 'staging' && backend === 'https://ozidryfvhkcbtpnulakq.supabase.co') ||
     (mode === 'production' && backend === 'https://dtsdnhbcwpbfrhcazqkb.supabase.co');
 }
@@ -33,7 +36,7 @@ export const nativeManualFoodStagingEnabled = !nativeManualDiaryCompatReaderEnab
 );
 // Set only in the GitHub Pages build. Android stays on its existing release path.
 export const nativeManualDiaryWebPilot = env?.VITE_NATIVE_MANUAL_DIARY_WEB_PILOT === 'true' &&
-  env?.VITE_SUPABASE_URL === 'https://dtsdnhbcwpbfrhcazqkb.supabase.co' && !Capacitor.isNativePlatform();
+  isNativeManualDiaryCompatReader('production', env?.VITE_SUPABASE_URL) && !Capacitor.isNativePlatform();
 // Released Android may opt in only with the exact production reader and the
 // server's account authorization. A reader-only build can never write.
 export function isNativeManualDiaryCompatWriter(flag: unknown, mode: unknown, backend: unknown, native: boolean): boolean {

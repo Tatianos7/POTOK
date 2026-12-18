@@ -1,18 +1,17 @@
-import { defineConfig } from 'vite'
-import react from '@vitejs/plugin-react'
+import { defineConfig, loadEnv } from 'vite';
+import react from '@vitejs/plugin-react';
+import { validateRfBackendBuild } from './scripts/security/rf-backend-build.mjs';
 
-// https://vitejs.dev/config/
-export default defineConfig(({ mode }) => ({
-  plugins: [react()],
-  // GitHub Pages is hosted below /POTOK/; Android serves the bundle at its origin root.
-  base: mode === 'production' ? '/POTOK/' : '/',
-  build: {
-    outDir: 'dist',
-    assetsDir: 'assets',
-    rollupOptions: {
-      input: {
-        main: './index.html',
-      },
+export default defineConfig(({ mode }) => {
+  const rfTier = validateRfBackendBuild(mode, loadEnv(mode, process.cwd(), ''));
+  return {
+    plugins: [react()],
+    define: { __POTOK_RF_BACKEND_TIER__: JSON.stringify(rfTier) },
+    // Legacy Pages needs /POTOK/. RF web hosting and the Android WebView use /.
+    base: mode === 'production' ? '/POTOK/' : '/',
+    build: {
+      outDir: 'dist', assetsDir: 'assets',
+      rollupOptions: { input: { main: './index.html' } },
     },
-  },
-}))
+  };
+});
