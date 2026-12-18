@@ -387,6 +387,7 @@ const CreateCustomProductForm = ({ owner, currentUserId, variant, selectedDate, 
           <input
             type="text"
             id="manual-portion"
+            aria-label={portionLabel}
             inputMode="decimal"
             value={native ? nativeAmount : weight}
             onChange={(e) => native ? setNativeAmount(e.target.value) : setWeight(e.target.value)}
