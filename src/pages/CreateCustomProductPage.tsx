@@ -1,3 +1,5 @@
+import CatalogProductOffer from '../components/CatalogProductOffer';
+import { rememberCatalogProductOffer } from '../services/catalogProductOffer';
 import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { X } from 'lucide-react';
@@ -72,6 +74,18 @@ const CreateCustomProductForm = ({ owner, currentUserId, variant, selectedDate, 
   const [category, setCategory] = useState<DiaryMealType>(restored?.input.mealType ?? initialMeal);
   const [addToFavorites, setAddToFavorites] = useState(restoredGrams?.favorite ?? false);
   const [isSaving, setIsSaving] = useState(false);
+  const [saved, setSaved] = useState<{ selectedDate: string; mealType: DiaryMealType; favoriteUnconfirmedFor?: string; offerKey: string } | null>(null);
+  const finish = (state: { selectedDate: string; mealType: DiaryMealType; favoriteUnconfirmedFor?: string }, submitted = false) => {
+    if (!mounted.current || !owner || currentUserId.current !== owner) return;
+    navigate('/nutrition', { replace: true, state: { selectedDate: state.selectedDate, mealType: state.mealType,
+      ...(state.favoriteUnconfirmedFor ? { favoriteUnconfirmedFor: state.favoriteUnconfirmedFor } : {}),
+      ...(submitted ? { catalogOfferSubmittedFor: owner } : {}),
+    } });
+  };
+  const completeSave = (offerKey: string | undefined, state: { selectedDate: string; mealType: DiaryMealType; favoriteUnconfirmedFor?: string }) => {
+    if (offerKey) setSaved({ ...state, offerKey });
+    else finish(state);
+  };
   const [locked, setLocked] = useState(Boolean(restored));
   const [error, setError] = useState<string | null>(restored ?
     'Сохранение не было подтверждено. Нажмите «Сохранить», чтобы закончить без дубля.' : null);
@@ -89,7 +103,7 @@ const CreateCustomProductForm = ({ owner, currentUserId, variant, selectedDate, 
 
   const handleSave = async () => {
     const userId = owner;
-    if (!userId || inFlight.current) return;
+    if (!userId || inFlight.current || saved) return;
     if (request.current && request.current.userId !== userId) {
       setError('Аккаунт изменился. Откройте форму заново.');
       return;
@@ -135,7 +149,10 @@ const CreateCustomProductForm = ({ owner, currentUserId, variant, selectedDate, 
         await nativeManualFoodStagingClient(userId, pilot).save(pending.input);
         clearPending(pending.input.entryId);
         if (mounted.current && currentUserId.current === userId) {
-          navigate('/nutrition', { replace: true, state: { selectedDate: pending.input.date, mealType: pending.input.mealType } });
+          const catalogOfferKey = rememberCatalogProductOffer(userId, {
+            name: pending.input.name, brand: pending.input.brand, basis: pending.input.basis, ...pending.input.perBasis,
+          });
+          completeSave(catalogOfferKey, { selectedDate: pending.input.date, mealType: pending.input.mealType });
         }
       } catch (failure) {
         const code = (failure as { code?: string } | null)?.code;
@@ -210,10 +227,11 @@ const CreateCustomProductForm = ({ owner, currentUserId, variant, selectedDate, 
         ]));
       } catch { /* Optional history must not change the result of either write. */ }
       if (!mounted.current || currentUserId.current !== submission.userId) return;
-      navigate('/nutrition', { replace: true, state: {
+      const catalogOfferKey = rememberCatalogProductOffer(userId, { ...submission.foodData, basis: 'grams' });
+      completeSave(catalogOfferKey, {
         selectedDate: submission.date, mealType: submission.mealType,
         ...(favoriteSaveFailed ? { favoriteUnconfirmedFor: submission.userId } : {}),
-      } });
+      });
     } catch (failure) {
       console.warn('[CreateCustomProductPage] Manual product save failed', failure);
       if (failure instanceof Error && failure.message === 'manual_food_name_conflict') {
@@ -232,6 +250,8 @@ const CreateCustomProductForm = ({ owner, currentUserId, variant, selectedDate, 
 
   return (
     <div className="min-h-screen bg-white dark:bg-gray-900">
+      {saved && owner && <CatalogProductOffer owner={owner} offerKey={saved.offerKey}
+        onFinish={(submitted) => finish(saved, submitted)} />}
       {/* Header */}
       <header className="px-2 sm:px-4 md:px-6 lg:px-8 pt-4 pb-3 border-b border-gray-200 dark:border-gray-700">
         <div className="flex items-center justify-between">

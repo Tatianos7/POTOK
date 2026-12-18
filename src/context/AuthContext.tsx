@@ -1,3 +1,4 @@
+import { clearCatalogProductOffer } from '../services/catalogProductOffer';
 import React, { createContext, useContext, useState, useEffect, useRef, ReactNode } from 'react';
 import type { User as SupabaseUser } from '@supabase/supabase-js';
 import {
@@ -148,6 +149,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     invalidateSessionCache();
     resetMealSyncState();
     clearPinSessionUnlocked();
+    clearCatalogProductOffer();
     setUser(null);
     setProfile(null);
     setEntitlements(null);
@@ -170,6 +172,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       if (lastAuthUserId !== nextUserId) {
         resetMealSyncState();
         if (lastAuthUserId !== null) clearPinSessionUnlocked();
+        clearCatalogProductOffer();
         setUser(null);
         setProfile(null);
         setEntitlements(null);

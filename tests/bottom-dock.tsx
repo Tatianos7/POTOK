@@ -38,6 +38,28 @@ export function Fixture() {
   );
 }
 
+if (new URLSearchParams(location.search).has('catalog-offer-fixture')) {
+  void Promise.all([import('../src/services/foodService'), import('../src/services/mealService')]).then(([{ foodService }, { mealService }]) => {
+    foodService.createCustomFood = async (owner, data, requestId) => ({
+      ...data, id: requestId, source: 'user', created_by_user_id: owner,
+    } as Awaited<ReturnType<typeof foodService.createCustomFood>>);
+    mealService.addMealEntry = async () => ({}) as Awaited<ReturnType<typeof mealService.addMealEntry>>;
+    void import('../src/lib/supabaseClient').then(({ supabase }) => {
+      if (!supabase) return;
+      const original = supabase.auth.getSession.bind(supabase.auth);
+      let resume: (() => void) | undefined;
+      window.addEventListener('hold-catalog-session', () => {
+        const gate = new Promise<void>(resolve => { resume = resolve; });
+        supabase.auth.getSession = async () => { await gate; return original(); };
+      });
+      window.addEventListener('resume-catalog-session', () => {
+        supabase.auth.getSession = original;
+        resume?.();
+      });
+    });
+    createRoot(document.getElementById('root')!).render(<MemoryRouter initialEntries={['/nutrition']}><Fixture /></MemoryRouter>);
+  });
+} else {
 const root = createRoot(document.getElementById('root')!);
 if (new URLSearchParams(location.search).has('account-switch-fixture')) {
   const ownerIds = ['bottom-dock-synthetic-user', 'another-synthetic-account'];
@@ -49,4 +71,5 @@ if (new URLSearchParams(location.search).has('account-switch-fixture')) {
   });
 } else {
   root.render(<MemoryRouter initialEntries={['/nutrition']}><Fixture /></MemoryRouter>);
+}
 }
