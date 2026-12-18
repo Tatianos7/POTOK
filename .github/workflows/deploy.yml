@@ -44,6 +44,7 @@ jobs:
           fi
           npm run build
         env:
+          VITE_POTOK_SUPPORT_CASES: ${{ github.ref == 'refs/heads/master' && 'true' || 'false' }}
           VITE_POTOK_CATALOG_PROPOSAL: ${{ github.ref == 'refs/heads/master' && 'true' || 'false' }}
           VITE_RECIPE_ANALYZER_CAPTURE_WEB: ${{ github.ref == 'refs/heads/master' && 'true' || 'false' }}
           VITE_FREE_DIARY_FORWARD_COPY: ${{ github.ref == 'refs/heads/master' && 'true' || 'false' }}

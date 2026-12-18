@@ -1,6 +1,7 @@
 import { X } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useState } from 'react';
+import { supportCasesEnabled } from '../services/supportCasesService';
 import SettingsModal from './SettingsModal';
 
 interface MenuProps {
@@ -25,7 +26,8 @@ const Menu: React.FC<MenuProps> = ({ isOpen, onClose, onLogout }) => {
       navigate('/profile');
     } else if (itemId === 'support') {
       onClose();
-      setIsSupportEmailOpen(true);
+      if (supportCasesEnabled) navigate('/support');
+      else setIsSupportEmailOpen(true);
     } else if (itemId === 'settings') {
       onClose();
       setIsSettingsOpen(true);

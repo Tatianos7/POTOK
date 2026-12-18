@@ -8,6 +8,8 @@ import EditProfile from './pages/EditProfile';
 import CoachHistory from './pages/CoachHistory';
 import ForgotPassword from './pages/ForgotPassword';
 import AdminPanel from './pages/AdminPanel';
+import SupportCases from './pages/SupportCases';
+import { supportCasesEnabled, supportMailto } from './services/supportCasesService';
 import SearchAnalyticsAdminReview from './pages/SearchAnalyticsAdminReview';
 import MissingFoodReviewQueue from './pages/MissingFoodReviewQueue';
 import Notifications from './pages/Notifications';
@@ -70,6 +72,7 @@ function AppRoutes() {
           </p>
           <button type="button" className="mt-4 min-h-11 rounded-lg bg-emerald-700 px-5 text-white"
             onClick={() => window.location.reload()}>Повторить</button>
+          {supportCasesEnabled && <a className="mt-4 block text-sm underline" href={supportMailto}>Написать в поддержку</a>}
         </div>
       </main>
     );
@@ -171,6 +174,8 @@ function AppRoutes() {
           </ProtectedRoute>
         }
       />
+      {supportCasesEnabled && <Route path="/support" element={<ProtectedRoute><SupportCases /></ProtectedRoute>} />}
+      {supportCasesEnabled && <Route path="/support/workspace" element={<ProtectedRoute><SupportCases staff /></ProtectedRoute>} />}
       <Route
         path="/admin/search-review"
         element={
