@@ -55,7 +55,9 @@ const BarcodeScanner = ({ onSelect, userId, onClose, onCreateCustom }: BarcodeSc
       }
     } catch (err) {
       console.error('Error scanning barcode:', err);
-      if (mounted.current) setError('Ошибка при поиске продукта');
+      if (mounted.current) setError(err instanceof Error && err.message === 'barcode_ambiguous'
+        ? 'Этому штрихкоду соответствуют несколько карточек. Найдите продукт по названию.'
+        : 'Не удалось проверить штрихкод. Попробуйте ещё раз.');
     } finally {
       inFlight.current = false;
       if (mounted.current) setIsLoading(false);

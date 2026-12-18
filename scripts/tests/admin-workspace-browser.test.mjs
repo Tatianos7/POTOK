@@ -40,12 +40,13 @@ async function loginTestPage(browser,viewport,allowed,reviewDelay=0) {
     };
     if (path.endsWith('/admin_workspace_accounts_v1')) data={items:[{code:'a5a00000…0001',lastSignInDay:'2026-11-08',online:true}],hasMore:false,presenceAvailable:true};
     if (path.endsWith('/admin_workspace_offers_v1')) data={items:states[body.p_status],hasMore:false};
-    if (path.endsWith('/admin_workspace_review_v1')) {
+    if (path.endsWith('/admin_workspace_review_v1') || path.endsWith('/admin_workspace_publish_offers_v1')) {
+      const action = path.endsWith('/admin_workspace_publish_offers_v1') ? 'accepted' : body.p_action;
       commands.push(body);
       if (reviewDelay) await new Promise(resolve=>setTimeout(resolve,reviewDelay));
-      const eligible=states.pending.filter(i=>body.p_keys.includes(i.key) && (body.p_action==='rejected' || !i.issue));
+      const eligible=states.pending.filter(i=>body.p_keys.includes(i.key) && (action==='rejected' || !i.issue));
       states.pending=states.pending.filter(i=>!eligible.includes(i));
-      states[body.p_action].push(...eligible.map(i=>({...i,issue:null})));
+      states[action].push(...eligible.map(i=>({...i,issue:null,published:action==='accepted'})));
       data={changed:eligible.length,skipped:body.p_keys.length-eligible.length};
     }
     await route.fulfill({ json:data,headers:{ 'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*' }});
@@ -69,14 +70,14 @@ test('small phone: overview, online filter, approve clean, reject duplicate, ret
   await page.getByRole('button',{name:'Заявки на продукты',exact:true}).click();
   await wait(page.getByText('Возможный дубль в каталоге'));
   await wait(page.getByText('Совпадение: Чай в каталоге'));
-  await page.getByRole('button',{name:'Подтвердить все без замечаний (1)',exact:true}).click();
+  await page.getByRole('button',{name:'Опубликовать все без замечаний (1)',exact:true}).click();
   await wait(page.getByRole('dialog'));
   await page.keyboard.press('Escape');
   assert.equal(commands.length,0);
-  await page.getByRole('button',{name:'Подтвердить все без замечаний (1)',exact:true}).click();
-  await page.getByRole('dialog').getByRole('button',{name:'Подтвердить',exact:true}).click();
-  await wait(page.getByText('1 обработано.'));
-  assert.deepEqual(commands[0],{p_keys:[clean.key],p_action:'accepted'});
+  await page.getByRole('button',{name:'Опубликовать все без замечаний (1)',exact:true}).click();
+  await page.getByRole('dialog').getByRole('button',{name:'Опубликовать',exact:true}).click();
+  await wait(page.getByText('1 опубликовано.'));
+  assert.deepEqual(commands[0],{p_keys:[clean.key]});
   await page.getByRole('button',{name:'Удалить из очереди',exact:true}).click();
   await page.getByRole('dialog').getByRole('button',{name:'Удалить из очереди',exact:true}).click();
   await wait(page.getByText('Заявок в этом разделе нет.'));
@@ -85,6 +86,7 @@ test('small phone: overview, online filter, approve clean, reject duplicate, ret
   await wait(page.getByRole('heading',{name:'Чай тест'}));
   await page.getByRole('button',{name:'Подтверждённые',exact:true}).click();
   await wait(page.getByRole('heading',{name:'Гречка тест'}));
+  await wait(page.getByText('В общем каталоге',{exact:true}));
 });
 
 test('desktop: normal account is routed away from admin',async t=>{

@@ -5,6 +5,7 @@ import { test } from 'node:test';
 
 const { PGlite } = await import(process.env.PGLITE_MODULE || '@electric-sql/pglite');
 const admin = '4aa00000-0000-4000-8000-000000000001';
+const other = '4aa00000-0000-4000-8000-000000000003';
 const person = '4aa00000-0000-4000-8000-000000000002';
 const db = new PGlite();
 const sql = async (q, args) => (await db.query(q, args)).rows;
@@ -33,7 +34,16 @@ test('admin workspace: isolated roles, truthful metrics, private presence and du
     create table auth.users(id uuid primary key, confirmed_at timestamptz, deleted_at timestamptz,
       is_anonymous boolean not null default false, created_at timestamptz default now(), last_sign_in_at timestamptz);
     create table auth.audit_log_entries(payload jsonb, created_at timestamptz);
-    create table public.foods (id uuid default gen_random_uuid(),name text, brand text, normalized_name text, normalized_brand text, barcode text, source text);
+    create table public.foods (id uuid primary key default gen_random_uuid(), name text, brand text,
+      normalized_name text, normalized_brand text, barcode text, source text,
+      calories numeric, protein numeric, fat numeric, carbs numeric, unit text,
+      verified boolean not null default false, created_by_user_id uuid, source_version text,
+      canonical_food_id uuid references public.foods(id) on delete set null);
+    create unique index foods_normalized_unique on public.foods (normalized_name,coalesce(normalized_brand,''));
+    alter table public.foods enable row level security;
+    grant select on public.foods to authenticated;
+    create policy can_read_foods on public.foods for select to authenticated
+      using (source in ('core','brand') or (source='user' and created_by_user_id=auth.uid()));
     create function public.normalize_food_text(value text) returns text language sql immutable as $$
       select trim(regexp_replace(lower(coalesce(value,'')), '[^a-z0-9а-яё]+', ' ', 'g'))
     $$;
@@ -116,4 +126,59 @@ test('admin workspace: isolated roles, truthful metrics, private presence and du
   `);
   assert.equal(Number((await sql('select potok_private_admin.prune_presence_v1() as removed'))[0].removed),1);
   assert.equal((await sql('select count(*)::int as c from public.foods'))[0].c,2);
+
+  const label = { name:'Тест мюсли', brand:'Тестовая марка', barcode:'4606224128122',
+    basis:'grams',calories:348,protein:7,fat:8,carbs:62 };
+  // Production identity: an owner already has this exact name, brand and GTIN.
+  await sql(`insert into public.foods(name,brand,barcode,source,created_by_user_id,normalized_name,normalized_brand,calories)
+    values ($1,$2,$3,'user',$4,public.normalize_food_text($1),public.normalize_food_text($2),$5)`,
+    [label.name,label.brand,label.barcode,person,371]);
+  await db.exec(await readFile(new URL('20261218_admin_catalog_publication_v1.sql', drafts), 'utf8'));
+  const published = () => sql(`select id,name,barcode,source,created_by_user_id,calories,protein,fat,carbs,unit,verified,
+      canonical_food_id from public.foods where barcode=$1`,[label.barcode]);
+
+  await role('anon');
+  await assert.rejects(rpc('publish_offers',"$1",[['a'.repeat(32)]]), e => e.code === '42501');
+  await role('authenticated',person);
+  assert.equal((await published()).length,1);
+  await sql('select public.submit_catalog_product_offer_v1($1)',[JSON.stringify(label)]);
+  await assert.rejects(rpc('publish_offers',"$1",[['a'.repeat(32)]]), e => e.code === '42501');
+  await role('authenticated',other);
+  assert.equal((await published()).length,0);
+  await role('authenticated',admin);
+  const oldAccepted = (await rpc('offers',"'accepted',0")).items;
+  assert.ok(oldAccepted.length>0 && oldAccepted.every(i=>i.published===false));
+  const pending = (await rpc('offers',"'pending',0")).items;
+  const candidate = pending.find(i=>i.product.barcode===label.barcode);
+  assert.equal(candidate.issue,null);
+  assert.deepEqual(await rpc('publish_offers',"$1",[[candidate.key,candidate.key,...oldAccepted.map(i=>i.key)]]),{
+    changed:1,skipped:oldAccepted.length,
+  });
+  const marked = (await rpc('offers',"'accepted',0")).items.find(i=>i.key===candidate.key);
+  assert.equal(marked.published,true);
+  assert.deepEqual(await rpc('publish_offers',"$1",[[candidate.key]]),{changed:0,skipped:1});
+
+  await role('authenticated',other);
+  const [shared,...duplicates] = await published();
+  assert.equal(duplicates.length,0);
+  assert.equal(shared.source,'brand');
+  assert.equal(shared.created_by_user_id,null);
+  assert.equal(shared.canonical_food_id,shared.id);
+  assert.equal(shared.unit,'g');
+  assert.equal(shared.verified,true);
+  for (const k of ['calories','protein','fat','carbs']) assert.equal(Number(shared[k]),label[k],k);
+
+  await role('authenticated',person);
+  assert.deepEqual((await published()).map(p=>Number(p.calories)).sort(),[348,371]);
+  await sql('select public.submit_catalog_product_offer_v1($1)',[JSON.stringify({...label,name:'Тест новые мюсли',barcode:'04606224128122',calories:400})]);
+  await sql('select public.submit_catalog_product_offer_v1($1)',[JSON.stringify({...label,name:'Тест нулевое',barcode:null,calories:0,protein:0,fat:0,carbs:0})]);
+  await role('authenticated',admin);
+  const latest = (await rpc('offers',"'pending',0")).items;
+  for (const [name,issue] of [['Тест новые мюсли','duplicate_queue'],['Тест нулевое','check_nutrition'],['Тест жидкость','check_basis']]) {
+    const item = latest.find(i=>i.product.name===name);
+    assert.equal(item.issue,issue);
+    assert.deepEqual(await rpc('publish_offers',"$1",[[item.key]]),{changed:0,skipped:1});
+  }
+  await role('authenticated',other);
+  assert.equal(Number((await published())[0].calories),348);
 });
