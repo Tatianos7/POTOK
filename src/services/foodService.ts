@@ -34,6 +34,12 @@ const USER_CUSTOM_PRODUCTS_KEY = 'potok_user_products_v1';
 const DB_VERSION_KEY = 'potok_products_version';
 const DB_VERSION = 'cache-1.0';
 
+// Only the live catalog may return moderated submissions. Never resurrect a
+// withdrawn offer from a browser cache created by a previous release.
+const isRevocableSharedFood = (food: Food) =>
+  (food.source === 'core' || food.source === 'brand') &&
+  food.sourceVersion === 'admin-reviewed-voluntary-offer-v1';
+
 // Утилита: числовое значение с безопасным дефолтом
 const toNumber = (value: unknown): number => {
   const n = Number(value);
@@ -486,7 +492,7 @@ class FoodService {
       if (!Array.isArray(parsed) || parsed.length === 0) {
         return [];
       }
-      return parsed;
+      return parsed.filter(food => !isRevocableSharedFood(food));
     } catch (error) {
       console.error('[FoodService] Error loading products:', error);
       return [];
@@ -495,7 +501,7 @@ class FoodService {
 
   private saveAll(foods: Food[]) {
     try {
-      localStorage.setItem(PRODUCTS_STORAGE_KEY, JSON.stringify(foods));
+      localStorage.setItem(PRODUCTS_STORAGE_KEY, JSON.stringify(foods.filter(food => !isRevocableSharedFood(food))));
     } catch (error) {
       console.error('Error saving products', error);
     }
