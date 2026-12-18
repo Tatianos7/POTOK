@@ -274,7 +274,7 @@ const CreateCustomProductForm = ({ owner, currentUserId, variant, barcode, prefe
       </header>
 
       {/* Form */}
-      <main className="px-2 sm:px-4 md:px-6 lg:px-8 py-6">
+      <main data-keyboard-clear-dock className="px-2 sm:px-4 md:px-6 lg:px-8 py-6">
           {access.status === 'checking' && <p role="status" className="mb-3 text-xs text-gray-500">
             Проверяем доступ к мл и порциям…
           </p>}
@@ -291,11 +291,12 @@ const CreateCustomProductForm = ({ owner, currentUserId, variant, barcode, prefe
         )}
         {/* Название продукта */}
         <div>
-          <label className="block text-sm font-medium text-gray-900 dark:text-white mb-2">
+          <label htmlFor="manual-name" className="block text-sm font-medium text-gray-900 dark:text-white mb-2">
             Название продукта
           </label>
           <input
             type="text"
+            id="manual-name"
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="Введите название продукта"
@@ -305,11 +306,12 @@ const CreateCustomProductForm = ({ owner, currentUserId, variant, barcode, prefe
 
         {/* Марка / бренд */}
         <div>
-          <label className="block text-sm font-medium text-gray-900 dark:text-white mb-2">
+          <label htmlFor="manual-brand" className="block text-sm font-medium text-gray-900 dark:text-white mb-2">
             Марка / бренд <span className="text-gray-500 dark:text-gray-400">(необязательно)</span>
           </label>
           <input
             type="text"
+            id="manual-brand"
             value={brandName}
             onChange={(e) => setBrandName(e.target.value)}
             placeholder="Например: Домашний, Простоквашино"
@@ -419,12 +421,12 @@ const CreateCustomProductForm = ({ owner, currentUserId, variant, barcode, prefe
 
         {/* Вес продукта */}
         <div>
-          <label className="block text-sm font-medium text-gray-900 dark:text-white mb-2">
+          <label htmlFor="manual-portion" className="block text-sm font-medium text-gray-900 dark:text-white mb-2">
             {portionLabel}
           </label>
           <input
             type="text"
-            aria-label={portionLabel}
+            id="manual-portion"
             inputMode="decimal"
             value={native ? nativeAmount : weight}
             onChange={(e) => native ? setNativeAmount(e.target.value) : setWeight(e.target.value)}

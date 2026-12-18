@@ -593,3 +593,62 @@ test('saved private products offer a one-step optional submission before opening
     for (const name of names) if (old[name] === undefined) delete process.env[name]; else process.env[name] = old[name];
   }
 });
+
+test('the mobile product editor keeps the focused label and input clear of the dock while typing', async () => {
+  const server = await createServer({
+    root, configFile: false, envDir: path.join(root, 'tests'), plugins: [react()],
+    resolve: { alias: [{ find: /^(?:\.\.\/)+context\/AuthContext$/, replacement: path.join(root, 'tests/bottom-dock-auth.ts') }] },
+    server: { host: '127.0.0.1', port: 0 },
+  });
+  let browser;
+  try {
+    await server.listen();
+    browser = await chromium.launch({ executablePath: chromePath, headless: true, args: ['--no-sandbox'] });
+    const address = server.resolvedUrls.local[0];
+    for (const [width, screen] of [[360, 'custom'], [400, 'brand']]) {
+      const page = await browser.newPage({ viewport: { width, height: 760 }, hasTouch: true });
+      // Browser keyboard modes differ: either resize the layout or only the visible viewport.
+      if (screen === 'brand') await page.addInitScript(() => {
+        const viewport = window.visualViewport;
+        window.setKeyboardHeight = height => {
+          Object.defineProperty(viewport, 'height', { configurable: true, value: height });
+          viewport.dispatchEvent(new Event('resize'));
+        };
+      });
+      const setVisibleHeight = height => screen === 'brand'
+        ? page.evaluate(height => window.setKeyboardHeight(height), height)
+        : page.setViewportSize({ width, height });
+      await page.route('**/*', route =>
+        new URL(route.request().url()).origin === new URL(address).origin ? route.continue() : route.abort());
+      await page.goto(new URL('tests/bottom-dock.html', address).href);
+      await page.locator('[data-test-route-links]').getByRole('link',{ name:screen }).click();
+      const dock = page.locator('[data-app-bottom-dock]');
+      await dock.getByRole('button',{name:'СОХРАНИТЬ',exact:true}).waitFor();
+      const labelAndFieldAreVisible = id => page.waitForFunction((id) => {
+        const input = document.getElementById(id);
+        const label = input?.labels?.[0];
+        if (!input || !label || document.activeElement !== input) return false;
+        const top = window.visualViewport?.offsetTop ?? 0;
+        const height = window.visualViewport?.height ?? window.innerHeight;
+        const rect = input.getBoundingClientRect();
+        return label.getBoundingClientRect().top >= top &&
+          rect.bottom <= top + height && document.elementFromPoint(rect.x + 5, rect.y + rect.height / 2) === input;
+      }, id);
+      await page.locator('#manual-protein').focus();
+      await setVisibleHeight(345);
+      await dock.waitFor({state:'hidden'});
+      await labelAndFieldAreVisible('manual-protein');
+      for (const id of ['manual-fat','manual-carbs','manual-calories','manual-portion','manual-brand','manual-name']) {
+        await page.locator('#'+id).focus();
+        await labelAndFieldAreVisible(id);
+      }
+      await setVisibleHeight(760);
+      await dock.getByRole('button',{name:'СОХРАНИТЬ',exact:true}).waitFor();
+      assert.equal(await page.evaluate(() => document.activeElement?.id),'manual-name');
+      await page.close();
+    }
+  } finally {
+    await browser?.close();
+    await server.close();
+  }
+});
