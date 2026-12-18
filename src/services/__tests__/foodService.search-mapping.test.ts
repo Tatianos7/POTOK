@@ -582,3 +582,24 @@ test('чай disambiguation keeps drink, dry leaves, and sweetened tea separate'
 
   assert.deepEqual(results.map((food) => food.id), ['green-drink', 'sweet-tea', 'dry-green']);
 });
+
+test('moderated catalog offers cannot reappear from a stale browser cache', async () => {
+  const { foodService } = await import('../foodService.ts');
+  const storageKey = 'potok_products_russia_v1';
+  const original = localStorageMock.getItem(storageKey);
+  const withdrawnCode = '4601234567893';
+  const unrelatedCode = '4606224128115';
+  const old = buildFood({ id: 'moderated-item', name: 'Пробный батончик снят', barcode: withdrawnCode,
+    source: 'brand', sourceVersion: 'admin-reviewed-voluntary-offer-v1' });
+  const unrelated = buildFood({id:'separate-item',name:'Обычный продукт',barcode:unrelatedCode,source:'core'});
+  try {
+    localStorageMock.setItem(storageKey, JSON.stringify([old, unrelated]));
+    assert.equal(await foodService.findByBarcode(withdrawnCode), null);
+    assert.deepEqual(await foodService.search(old.name), []);
+    assert.equal((await foodService.findByBarcode(unrelatedCode))?.id, unrelated.id);
+    assert.equal((await foodService.search(unrelated.name))[0]?.id, unrelated.id);
+  } finally {
+    if (original === null) localStorageMock.removeItem(storageKey);
+    else localStorageMock.setItem(storageKey, original);
+  }
+});
