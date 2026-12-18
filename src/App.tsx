@@ -45,6 +45,7 @@ import PinOffer from './pages/PinOffer';
 import MuscleMapDemo from './pages/MuscleMapDemo';
 import { shouldShowBottomNavigation } from './components/AppBottomNavigation';
 import AppBottomDock from './components/AppBottomDock';
+import { useAdminWorkspacePresence } from './hooks/useAdminWorkspacePresence';
 import { hasEffectivePremiumAccess } from './utils/premiumAccess';
 import { getPinRequirement, getPostLoginRoute, isPinOfferSkipped, isPinSessionUnlocked } from './services/pinLockService';
 
@@ -437,6 +438,12 @@ function AppShell() {
   const location = useLocation();
   const showBottomNavigation = shouldShowBottomNavigation(authStatus, location.pathname);
   const hasPremiumAccess = hasEffectivePremiumAccess(user);
+  const presenceUnlocked = getPinRequirement(user?.id) === 'none' || isPinSessionUnlocked(user?.id);
+  useAdminWorkspacePresence(
+    import.meta.env.VITE_POTOK_ADMIN_PRESENCE === 'true' && authStatus === 'authenticated'
+      && presenceUnlocked && !location.pathname.startsWith('/pin/'),
+    user?.id,
+  );
   // Clear mounted forms, photo previews and navigation action state when account
   // ownership changes, even when both accounts land on the same route.
   const sessionScopeKey = authStatus === 'authenticated' && user?.id ? 'owner:' + user.id : authStatus;
