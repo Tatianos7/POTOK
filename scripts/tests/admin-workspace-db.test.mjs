@@ -1,0 +1,119 @@
+/** Run against an isolated embedded Postgres only. Set PGLITE_MODULE to the installed package's file URL or entry path. */
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { test } from 'node:test';
+
+const { PGlite } = await import(process.env.PGLITE_MODULE || '@electric-sql/pglite');
+const admin = '4aa00000-0000-4000-8000-000000000001';
+const person = '4aa00000-0000-4000-8000-000000000002';
+const db = new PGlite();
+const sql = async (q, args) => (await db.query(q, args)).rows;
+const rpc = async (name, args = '', values) => (await sql('select public.admin_workspace_' + name + '_v1(' + args + ') as result', values))[0].result;
+async function role(name, uid = '') {
+  await db.exec('reset role');
+  await sql("select set_config('request.jwt.claim.sub',$1,false),set_config('request.jwt.claim.role',$2,false)",[uid,name]);
+  await db.exec('set role ' + name);
+}
+test('admin workspace: isolated roles, truthful metrics, private presence and duplicate-safe moderation', async t => {
+  t.after(() => db.close());
+  await db.exec(`
+    create role anon; create role authenticated;
+    create schema auth; grant usage on schema auth to authenticated,anon;
+    create function auth.uid() returns uuid language sql stable as $$
+      select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid
+    $$;
+    create function auth.jwt() returns jsonb language sql stable as $$
+      select jsonb_build_object('role',current_setting('request.jwt.claim.role',true))
+    $$;
+    create schema potok_control;
+    create function potok_control.is_effective_entitlement_v2(uuid,text,timestamptz)
+    returns boolean language sql stable as $$ select $1='${admin}' and $2 in ('admin','premium') $$;
+    create function public.has_verified_entitlement_v1(text) returns boolean language sql stable security definer
+    as $$ select potok_control.is_effective_entitlement_v2(auth.uid(),$1,statement_timestamp()) $$;
+    create table auth.users(id uuid primary key, confirmed_at timestamptz, deleted_at timestamptz,
+      is_anonymous boolean not null default false, created_at timestamptz default now(), last_sign_in_at timestamptz);
+    create table auth.audit_log_entries(payload jsonb, created_at timestamptz);
+    create table public.foods (id uuid default gen_random_uuid(),name text, brand text, normalized_name text, normalized_brand text, barcode text, source text);
+    create function public.normalize_food_text(value text) returns text language sql immutable as $$
+      select trim(regexp_replace(lower(coalesce(value,'')), '[^a-z0-9а-яё]+', ' ', 'g'))
+    $$;
+    create table public.food_diary_entries(user_id uuid, created_at timestamptz);
+    create table public.workout_days(id uuid, user_id uuid);
+    create table public.workout_entries(workout_day_id uuid, created_at timestamptz, deleted_at timestamptz);
+    create table public.user_goals(user_id uuid, updated_at timestamptz);
+    create table public.user_measurements(user_id uuid, updated_at timestamptz);
+    insert into auth.users(id,confirmed_at,last_sign_in_at) values
+      ('${admin}',now(),now()), ('${person}',now(),now()-interval '31 days'),
+      ('4aa00000-0000-4000-8000-000000000003',null,null),
+      ('4aa00000-0000-4000-8000-000000000004',now(),null);
+    update auth.users set deleted_at=now() where id='4aa00000-0000-4000-8000-000000000004';
+    insert into public.food_diary_entries values ('${person}',now()), ('${person}',now()), ('${admin}',now()-interval '31 days');
+    insert into public.workout_days values ('4aa00000-0000-4000-8000-000000000005','${admin}'),
+      ('4aa00000-0000-4000-8000-000000000006','${person}');
+    insert into public.workout_entries values ('4aa00000-0000-4000-8000-000000000006',now(),now());
+    insert into public.user_goals values ('${admin}',now());
+    insert into public.foods(name,normalized_name,normalized_brand,barcode,source) values ('Печенье','печенье','',null,'core'), ('Своё','своё','',null,'user');
+  `);
+  const drafts = new URL('../../supabase/migration_drafts/', import.meta.url);
+  await db.exec(await readFile(new URL('20261217_catalog_product_offer_v1.sql', drafts), 'utf8'));
+  await db.exec(await readFile(new URL('20261218_admin_workspace_v1.sql', drafts), 'utf8'));
+
+  await role('anon');
+  await assert.rejects(rpc('overview'), e => e.code === '42501');
+  await role('authenticated',person);
+  await assert.rejects(rpc('overview'), e => e.code === '42501');
+  await assert.rejects(rpc('accounts',"'all',0"), e => e.code === '42501');
+  await assert.rejects(rpc('offers',"'pending',0"), e => e.code === '42501');
+  await assert.rejects(rpc('review',"$1,'accepted'", [['a'.repeat(32)]]), e => e.code === '42501');
+  await assert.rejects(sql('select * from potok_private_admin.presence_v1'), e => e.code === '42501');
+  await assert.rejects(sql('select * from potok_private_catalog_intake.product_offers_v1'), e => e.code === '42501');
+  await rpc('presence');
+  const offer = (name, extra={}) => ({ name, brand:null, barcode:null, basis:'grams',calories:120,protein:3,fat:4,carbs:18,...extra });
+  for (const p of [
+    offer('Тест гречка'), offer('Тест чай',{barcode:'4606224128115'}),
+    offer('Тест Чай',{calories:121,barcode:'04606224128115'}), offer('Печенье'),
+    offer('Своё'), offer('Тест жидкость',{basis:'PER_100_ML'}), offer('Тест плохой код',{barcode:'4606224128114'}),
+    offer('Тест невозможное КБЖУ',{protein:120}),
+  ]) await sql('select public.submit_catalog_product_offer_v1($1)',[JSON.stringify(p)]);
+
+  await db.exec('reset role');
+  assert.equal((await sql('select count(*)::int as c from potok_private_admin.presence_v1'))[0].c,0);
+  await role('authenticated',admin);
+  const metrics = await rpc('overview');
+  for (const [k,v] of Object.entries({registered:2,premiumAccess:1,online:null,inactive:1,deletions:null,nutrition:1,workouts:0,goals:1,measurements:0})) {
+    assert.equal(metrics[k],v,k);
+  }
+  await db.exec(`reset role;
+    insert into auth.audit_log_entries values ('{"action":"user_deleted","email":"private@example.invalid"}',now());
+    update potok_private_admin.settings_v1 set presence_enabled=true;
+  `);
+  await role('authenticated',person);
+  await rpc('presence');
+  await rpc('presence');
+  await role('authenticated',admin);
+  const visible = await rpc('overview');
+  assert.equal(visible.online,1);
+  assert.equal(visible.deletions,1);
+  assert.ok(!JSON.stringify(visible).includes('private@example.invalid'));
+  for (const f of ['online','offline','inactive']) {
+    const accounts = await rpc('accounts','$1,0',[f]);
+    assert.equal(accounts.items.length,1);
+    assert.deepEqual(Object.keys(accounts.items[0]).sort(),['code','lastSignInDay','online']);
+  }
+  const queue = await rpc('offers',"'pending',0");
+  assert.equal(queue.items.length,8);
+  assert.equal(queue.items.find(i=>i.issue==='duplicate_catalog').conflict.name,'Печенье');
+  assert.deepEqual(queue.items.map(x=>x.issue).sort(),[null,null,'check_barcode','check_basis','check_nutrition','duplicate_catalog','duplicate_queue','duplicate_queue'].sort());
+  assert.deepEqual(await rpc('review',"$1,'accepted'",[queue.items.map(i=>i.key)]),{changed:2,skipped:6});
+  assert.deepEqual(await rpc('review',"$1,'accepted'",[queue.items.map(i=>i.key)]),{changed:0,skipped:8});
+  const duplicate = queue.items.find(i=>i.product.name==='Тест Чай');
+  assert.deepEqual(await rpc('review',"$1,'rejected'",[[duplicate.key]]),{changed:1,skipped:0});
+  assert.equal((await rpc('offers',"'rejected',0")).items.length,1);
+  const remaining = await rpc('offers',"'pending',0");
+  assert.equal(remaining.items.find(i=>i.product.name==='Тест чай').issue,null);
+  await db.exec(`reset role;
+    update potok_private_admin.presence_v1 set seen_at=now()-interval '6 minutes';
+  `);
+  assert.equal(Number((await sql('select potok_private_admin.prune_presence_v1() as removed'))[0].removed),1);
+  assert.equal((await sql('select count(*)::int as c from public.foods'))[0].c,2);
+});
