@@ -6,7 +6,7 @@ revoke all on schema potok_private_support from public,anon,authenticated;
 create table potok_private_support.staff_v1 (
  account_id uuid primary key references auth.users(id) on delete cascade,
  issued_at timestamptz not null default statement_timestamp(),
- valid_until timestamptz not null check(valid_until>issued_at)
+ valid_until timestamptz check(valid_until is null or valid_until>issued_at)
 );
 create table potok_private_support.cases_v1 (
  id uuid primary key default gen_random_uuid(),
@@ -71,7 +71,7 @@ returns boolean language sql stable security invoker set search_path='' as $$
   and potok_private_support.active_account_v1(p_uid) and (
    coalesce(public.has_verified_entitlement_v1('admin'),false) or exists (
     select 1 from potok_private_support.staff_v1 s where s.account_id=p_uid
-     and s.issued_at<=statement_timestamp() and s.valid_until>statement_timestamp()));
+     and s.issued_at<=statement_timestamp() and (s.valid_until is null or s.valid_until>statement_timestamp())));
 $$;
 create function potok_private_support.require_staff_v1()
 returns uuid language plpgsql stable security invoker set search_path='' as $$
@@ -132,7 +132,7 @@ begin
   and potok_private_support.active_account_v1(p_row.assignee_id)
   and (coalesce(potok_control.is_effective_entitlement_v2(p_row.assignee_id,'admin',statement_timestamp()),false)
      or exists(select 1 from potok_private_support.staff_v1 s where s.account_id=p_row.assignee_id
-       and s.issued_at<=statement_timestamp() and s.valid_until>statement_timestamp())) then
+       and s.issued_at<=statement_timestamp() and (s.valid_until is null or s.valid_until>statement_timestamp()))) then
   raise exception 'Case has an assignee' using errcode='55000';
  end if;
  perform potok_private_support.log_event_v1(p_row.id,p_uid,'assigned',p_row.status);

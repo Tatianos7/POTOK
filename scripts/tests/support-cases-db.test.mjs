@@ -30,7 +30,7 @@ test('private support queue scopes accounts, staff, data, diagnostics, history a
  await db.exec(await readFile(new URL('../../supabase/migration_drafts/20261218_support_cases_v1.sql',import.meta.url),'utf8'));
  await db.exec(`insert into potok_private_support.staff_v1(account_id,issued_at,valid_until) values
  ('${staff}',now()-interval '1 hour',now()+interval '1 hour'),
- ('${staff2}',now()-interval '1 hour',now()+interval '1 hour'),
+ ('${staff2}',now()-interval '1 hour',null),
  ('${expired}',now()-interval '2 hours',now()-interval '1 hour');`);
  const role=async (id='',name='authenticated')=>{
    await db.exec('reset role');
@@ -76,6 +76,8 @@ test('private support queue scopes accounts, staff, data, diagnostics, history a
  assert.ok(thread.events.some(e=>e.action==='assigned'));
  assert.ok(thread.events.every(e=>!('text' in e)&&!('body' in e)));
  await role(staff2);
+ assert.equal(await rpc('can_staff'),true);
+ assert.equal((await db.query("select public.has_verified_entitlement_v1('admin') as value")).rows[0].value,false);
  await fails(rpc('reply',id,true,'Do not steal this case'),'55000');
  await role(owner);
  let own=await rpc('get_case',id,false,null);
@@ -103,6 +105,11 @@ test('private support queue scopes accounts, staff, data, diagnostics, history a
  assert.equal(newest.messages.length,50);
  assert.match(newest.nextBefore,/^[0-9]+$/);
  assert.equal((await rpc('get_case',id,false,newest.nextBefore)).messages.length,6);
+ await db.exec('reset role');
+ await db.query('delete from potok_private_support.staff_v1 where account_id=$1',[staff2]);
+ await role(staff2);
+ assert.equal(await rpc('can_staff'),false);
+ await fails(rpc('list_cases',true,'all',0),'42501');
  await db.exec('reset role');
  await db.query('delete from auth.users where id=$1',[owner]);
  assert.equal((await db.query('select count(*)::int as n from potok_private_support.cases_v1')).rows[0].n,0);
