@@ -1,6 +1,6 @@
 import CatalogProductOffer from '../components/CatalogProductOffer';
 import { rememberCatalogProductOffer } from '../services/catalogProductOffer';
-import { useEffect, useRef, useState, type MutableRefObject } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { X } from 'lucide-react';
 import { useNativeManualDiaryAccess } from '../hooks/useNativeManualDiaryPilot';
@@ -20,6 +20,13 @@ import { parseManualPortionGrams, saveManualFoodDiaryPortion, type ManualFoodDia
 import { clearManualFoodPending, getManualFoodStorage, readManualFoodPending, writeManualFoodPending } from '../utils/manualFoodPending';
 import { BottomDockActions } from '../components/AppBottomDock';
 import { ProductEditorBottomActions } from '../components/NutritionBottomActions';
+
+// OCR stays out of normal web and mobile builds, even if a general preview flag is set.
+const NutritionLabelPhoto = import.meta.env?.MODE === 'staging-preview' &&
+  import.meta.env.VITE_POTOK_STAGING_PREVIEW === 'true' &&
+  import.meta.env.VITE_POTOK_LABEL_OCR === 'true' &&
+  import.meta.env.VITE_SUPABASE_URL === 'https://ozidryfvhkcbtpnulakq.supabase.co'
+  ? lazy(() => import('../components/NutritionLabelPhoto')) : null;
 
 export const buildCustomProductCreateData = ({
   name, brandName, calories, protein, fat, carbs,
@@ -309,6 +316,18 @@ const CreateCustomProductForm = ({ owner, currentUserId, variant, selectedDate, 
           />
         </div>
 
+        {NutritionLabelPhoto && owner && !locked && <Suspense fallback={null}>
+          <NutritionLabelPhoto preferred={false} supportsNativeBasis={nativeWriteEnabled}
+            onApply={({ basis: next, fields }) => {
+              if (next !== 'grams' && !nativeWriteEnabled) return;
+              if (next !== basis) { setBasis(next); setNativeAmount(''); }
+              setCalories(fields.calories ?? '');
+              setProtein(fields.protein ?? '');
+              setFat(fields.fat ?? '');
+              setCarbs(fields.carbs ?? '');
+              setError(null);
+            }} />
+        </Suspense>}
         {/* Пищевая ценность */}
         <div>
           <label className="block text-sm font-medium text-gray-900 dark:text-white mb-3">

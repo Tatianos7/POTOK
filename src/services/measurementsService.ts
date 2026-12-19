@@ -113,6 +113,11 @@ type PhotoCanvasValidationResult = {
   strategy: string;
 };
 
+const PHOTO_RETIREMENT = import.meta.env?.MODE === 'staging-preview'
+  && import.meta.env.VITE_POTOK_STAGING_PREVIEW === 'true'
+  && import.meta.env.VITE_POTOK_STAGING_MEASUREMENT_PHOTO_RETIREMENT === 'true'
+  && import.meta.env.VITE_SUPABASE_URL === 'https://ozidryfvhkcbtpnulakq.supabase.co';
+
 class MeasurementsService {
   private readonly MEASUREMENTS_STORAGE_KEY = 'potok_measurements';
   private readonly HISTORY_STORAGE_KEY = 'potok_measurement_history';
@@ -805,23 +810,21 @@ class MeasurementsService {
       stage: 'thumb',
     });
     const basePath = `user/${params.sessionUserId}/measurements/${params.day}`;
-    const storagePath = `${basePath}/${params.slot}.jpg`;
-    const thumbPath = `${basePath}/thumb_${params.slot}.jpg`;
+    const assetName = PHOTO_RETIREMENT ? `v2/${params.slot}_${crypto.randomUUID()}.jpg` : `${params.slot}.jpg`;
+    const storagePath = `${basePath}/${assetName}`;
+    const thumbPath = PHOTO_RETIREMENT
+      ? `${basePath}/v2/thumb_${assetName.slice(3)}` : `${basePath}/thumb_${params.slot}.jpg`;
 
     const storageApi = supabase.storage.from(this.PHOTO_BUCKET);
-    const [mainUpload, thumbUpload] = await Promise.all([
-      storageApi.upload(storagePath, mainBlob, {
-        upsert: true,
-        contentType: 'image/jpeg',
-      }),
-      storageApi.upload(thumbPath, thumbBlob, {
-        upsert: true,
-        contentType: 'image/jpeg',
-      }),
+    const uploads = await Promise.allSettled([
+      storageApi.upload(storagePath, mainBlob, { upsert: !PHOTO_RETIREMENT, contentType: 'image/jpeg' }),
+      storageApi.upload(thumbPath, thumbBlob, { upsert: !PHOTO_RETIREMENT, contentType: 'image/jpeg' }),
     ]);
-
-    if (mainUpload.error) throw mainUpload.error;
-    if (thumbUpload.error) throw thumbUpload.error;
+    const failure = uploads.find((result) => result.status === 'rejected' || result.value.error);
+    if (failure) {
+      if (PHOTO_RETIREMENT) await this.retireUncommittedPhotoPaths(params.sessionUserId, [storagePath, thumbPath]);
+      throw failure.status === 'rejected' ? failure.reason : failure.value.error;
+    }
 
     return { storagePath, thumbPath };
   }
@@ -835,6 +838,8 @@ class MeasurementsService {
     additionalPhotoUploadSources?: PhotoUploadSource[];
   }): Promise<PhotoUploadAssetsResult> {
     if (!supabase) return { uploadedSlots: new Set(), failedSlots: [] };
+
+    const expected = PHOTO_RETIREMENT ? await this.readPhotoAssetSnapshot(params.sessionUserId, params.day) : null;
 
     const mainEntries = (params.photoUploadSources ?? params.photos)
       .slice(0, 3)
@@ -852,7 +857,7 @@ class MeasurementsService {
       }));
     const entries = [...mainEntries, ...extraEntries];
 
-    const uploadResults = await Promise.all(
+    const uploadOutcomes = await Promise.allSettled(
       entries.map(async (entry) => {
         try {
           const { storagePath, thumbPath } = await this.uploadAssetForSlot({
@@ -886,8 +891,30 @@ class MeasurementsService {
         }
       })
     );
+    const failedUpload = uploadOutcomes.find((result) => result.status === 'rejected');
+    const uploadResults = uploadOutcomes.flatMap((result) => result.status === 'fulfilled' ? [result.value] : []);
     const uploaded = uploadResults.filter((result): result is Extract<(typeof uploadResults)[number], { ok: true }> => result.ok).map((result) => result.row);
     const failedSlots = uploadResults.filter((result): result is Extract<(typeof uploadResults)[number], { ok: false }> => !result.ok).map((result) => result.slot);
+
+    if (expected) {
+      const paths = uploaded.flatMap(row => [row.storage_path, row.thumb_path]);
+      if (failedUpload?.status === 'rejected') {
+        await this.retireUncommittedPhotoPaths(params.sessionUserId, paths);
+        throw failedUpload.reason;
+      }
+      if (this.cancelledPhotoUploadKeys.has(this.makePhotoUploadTaskKey(params.sessionUserId, params.day))) {
+        await this.retireUncommittedPhotoPaths(params.sessionUserId, paths);
+        return { uploadedSlots: new Set(), failedSlots: [] };
+      }
+      const accepted = await this.replacePhotoAssetSnapshot(params.day, expected, uploaded, failedSlots.length === 0);
+      if (!accepted) {
+        await this.retireUncommittedPhotoPaths(params.sessionUserId, paths);
+        throw new Error('measurement_photo_album_changed');
+      }
+      await this.processPhotoRetirements(params.sessionUserId);
+      return { uploadedSlots: new Set(uploaded.map(row => row.slot)), failedSlots };
+    }
+    if (failedUpload?.status === 'rejected') throw failedUpload.reason;
 
     if (uploaded.length > 0) {
       const { data: confirmed, error: upsertError } = await supabase
@@ -926,6 +953,79 @@ class MeasurementsService {
       uploadedSlots: new Set(uploaded.map((row) => row.slot)),
       failedSlots,
     };
+  }
+
+  private async readPhotoAssetSnapshot(sessionUserId: string, day: string) {
+    if (!supabase) throw new Error('photo_upload_auth_required');
+    // Read revision first so a newer committed write never looks like our expected revision.
+    const head = await supabase.from('measurement_photo_album_revisions').select('revision')
+      .eq('user_id', sessionUserId).eq('day', day).maybeSingle();
+    if (head.error) throw head.error;
+    const { data, error } = await supabase.from('measurement_photo_assets')
+      .select('slot,storage_path,thumb_path,updated_at').eq('user_id', sessionUserId).eq('day', day);
+    if (error) throw error;
+    return {
+      revision: head.data?.revision ?? null,
+      rows: (data ?? []).sort((a, b) => a.slot < b.slot ? -1 : a.slot > b.slot ? 1 : 0),
+    };
+  }
+
+  private async replacePhotoAssetSnapshot(day: string,
+    expected: Awaited<ReturnType<MeasurementsService['readPhotoAssetSnapshot']>>,
+    rows: Array<{ slot: string; storage_path: string; thumb_path: string }>, removeMissing: boolean,
+  ): Promise<boolean> {
+    if (!supabase) throw new Error('photo_upload_auth_required');
+    const { data, error } = await supabase.rpc('replace_measurement_photo_assets_v2', {
+      p_day: day, p_expected_revision: expected.revision, p_expected: expected.rows,
+      p_upserts: rows.map(({ slot, storage_path, thumb_path }) => ({slot, storage_path, thumb_path})),
+      p_remove_missing: removeMissing,
+    });
+    // With no reply the write may have committed; never retire these new paths on that error.
+    if (error) throw error;
+    return data === true;
+  }
+
+  private async retireUncommittedPhotoPaths(sessionUserId: string, paths: string[]): Promise<void> {
+    if (!supabase || !paths.length) return;
+    const { error } = await supabase.from('measurement_photo_retirements')
+      .upsert(paths.map(object_path => ({user_id: sessionUserId, object_path})), {
+        onConflict: 'user_id,object_path', ignoreDuplicates: true,
+      });
+    if (error) throw error;
+    await this.processPhotoRetirements(sessionUserId);
+  }
+
+  private async processPhotoRetirements(sessionUserId: string): Promise<void> {
+    if (!supabase) return;
+    const client = supabase;
+    try {
+      const { data, error } = await client.from('measurement_photo_retirements').select('object_path')
+        .eq('user_id', sessionUserId).order('retired_at').limit(12);
+      if (error || !data?.length) return;
+      const prefix = `user/${sessionUserId}/measurements/`;
+      const paths = data.map(row => row.object_path as string).filter(path =>
+        path.startsWith(prefix) && /^\d{4}-\d{2}-\d{2}\/v2\/(thumb_)?(main|extra)_[1-3]_[0-9a-f-]{36}\.jpg$/.test(path.slice(prefix.length))
+      );
+      if (!paths.length) return;
+      const active = await client.from('measurement_photo_assets').select('storage_path,thumb_path')
+        .eq('user_id', sessionUserId).or(`storage_path.in.(${paths.join(',')}),thumb_path.in.(${paths.join(',')})`);
+      if (active.error || !active.data) return;
+      const retained = new Set(active.data.flatMap(row => [row.storage_path, row.thumb_path]));
+      const deletable = paths.filter(path => !retained.has(path));
+      if (!deletable.length) return;
+      const storage = client.storage.from(this.PHOTO_BUCKET);
+      const { error: removeError } = await storage.remove(deletable);
+      if (removeError) return;
+      const absent = (await Promise.all(deletable.map(async path => {
+        try {
+          const { data: exists, error: existsError } = await storage.exists(path);
+          const cause = (existsError as { originalError?: { status?: number } } | null)?.originalError;
+          return exists === false && (!existsError || cause?.status === 404) ? path : null;
+        } catch { return null; }
+      }))).filter((path): path is string => path !== null);
+      if (absent.length) await client.from('measurement_photo_retirements').delete()
+        .eq('user_id', sessionUserId).in('object_path', absent);
+    } catch { /* Retry unconfirmed paths on next album visit. */ }
   }
 
   replacePhotoHistoryDay(
@@ -1321,6 +1421,7 @@ class MeasurementsService {
     }
 
     void this.processLegacyCleanupQueue(sessionUserId);
+    if (PHOTO_RETIREMENT) void this.processPhotoRetirements(sessionUserId);
     const localDeletedDaysSet = this.readLocalPhotoTombstones(sessionUserId);
     const serverDeletedDaysSet = this.deletionsFeatureUnsupported
       ? new Set<string>()
@@ -1477,6 +1578,15 @@ class MeasurementsService {
 
   private async cleanupPhotoAssetsOnly(sessionUserId: string, isoDay: string): Promise<void> {
     if (!supabase) return;
+
+    if (PHOTO_RETIREMENT) {
+      const expected = await this.readPhotoAssetSnapshot(sessionUserId, isoDay);
+      if (!(await this.replacePhotoAssetSnapshot(isoDay, expected, [], true))) {
+        throw new Error('measurement_photo_album_changed');
+      }
+      await this.processPhotoRetirements(sessionUserId);
+      return;
+    }
 
     const { data: assets, error: selectError } = await supabase
       .from('measurement_photo_assets')
@@ -1789,7 +1899,7 @@ class MeasurementsService {
         });
         if (this.cancelledPhotoUploadKeys.has(taskKey)) {
           try {
-            await this.cleanupPhotoAssetsOnly(sessionUserId, day);
+            if (!PHOTO_RETIREMENT) await this.cleanupPhotoAssetsOnly(sessionUserId, day);
           } catch (error) {
             if (import.meta.env.DEV) {
               this.logWarn('[measurementsService] cleanup after cancelled upload failed', error);

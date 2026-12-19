@@ -1,0 +1,107 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright';
+import react from '@vitejs/plugin-react';
+import { createServer } from 'vite';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const fixture = path.join(root, 'tests/bottom-dock-auth.ts');
+
+const makeLabel = (lines) => {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1200;
+  canvas.height = 85 + 71 * lines.length;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = '#111';
+  ctx.font = '44px Arial, sans-serif';
+  lines.forEach((line, i) => ctx.fillText(line, 57, 75 + i * 71));
+  return canvas.toDataURL('image/png').split(',')[1];
+};
+
+const runFixture = async (browser, mode, shouldOfferPhoto, action) => {
+  const server = await createServer({
+    root, mode, configFile: false, envDir: path.join(root, 'tests'), plugins: [react()],
+    resolve: { alias: [{ find: /^(?:\.\.\/)+context\/AuthContext$/, replacement: fixture }] },
+    define: {
+      'import.meta.env.VITE_POTOK_STAGING_PREVIEW': JSON.stringify('true'),
+      'import.meta.env.VITE_POTOK_LABEL_OCR': JSON.stringify('true'),
+      'import.meta.env.VITE_NATIVE_MANUAL_DIARY_STAGING': JSON.stringify('true'),
+      'import.meta.env.VITE_SUPABASE_URL': JSON.stringify('https://ozidryfvhkcbtpnulakq.supabase.co'),
+    },
+    server: { host: '127.0.0.1', port: 0 },
+  });
+  const page = await browser.newPage({ viewport: { width: 390, height: 780 } });
+  try {
+    await server.listen();
+    const origin = new URL(server.resolvedUrls.local[0]).origin;
+    await page.route('**/*', route => new URL(route.request().url()).origin === origin
+      ? route.continue() : route.abort());
+    await page.goto(origin + '/tests/bottom-dock.html?ocrDiag=1');
+    await page.locator('[data-test-route-links]').getByRole('link', { name: 'custom' }).click();
+    await page.locator('#manual-calories').waitFor();
+    if (shouldOfferPhoto) {
+      await page.getByRole('button', { name: 'Выбрать из галереи' }).waitFor();
+      assert.equal(await page.locator('input[capture="environment"]').count(), 1);
+    } else {
+      assert.equal(await page.getByRole('button', { name: 'Выбрать из галереи' }).count(), 0);
+    }
+    await action?.(page, origin);
+  } finally {
+    await page.close();
+    await server.close();
+  }
+};
+
+const launch = () => chromium.launch({
+  executablePath: process.env.CHROME_PATH || undefined,
+  args: ['--no-sandbox', '--single-process', '--disable-gpu'],
+});
+
+test('ordinary web mode does not offer label OCR even with preview flags enabled', async () => {
+  const browser = await launch();
+  try { await runFixture(browser, 'production', false); }
+  finally { await browser.close(); }
+});
+
+test('mobile viewport: gallery reads label drafts locally; only explicit apply populates the actual product form', async () => {
+  const browser = await launch();
+  try {
+    await runFixture(browser, 'staging-preview', true, async (page, origin) => {
+      const connectedRequests = [];
+      const outgoingWrites = [];
+      page.on('request', request => {
+        if (!request.url().startsWith(origin + '/') && !request.url().startsWith('blob:')) connectedRequests.push(request.url());
+        if (request.method() !== 'GET' && request.method() !== 'HEAD') outgoingWrites.push(request.url());
+      });
+      const inputs = ['calories', 'protein', 'fat', 'carbs'].map(id => page.locator('#manual-' + id));
+      for (const [heading, rows, basis, values] of [
+        ['Пищевая ценность на 100 г', ['Белки 3,0 г', 'Жиры 1,8 г', 'Углеводы 4,7 г', '47 ккал'], 'grams', ['47','3.0','1.8','4.7']],
+        ['Пищевая ценность на 100 мл', ['Белки 1 г', 'Жиры 3,2 / 4,2 г', 'Углеводы 9,5 г', '70 ккал'], 'PER_100_ML', ['70','1','','9.5']],
+        ['Пищевая ценность на 1 порцию', ['Белки 4 г', 'Жиры 3 г', 'Углеводы 12 г', '90 ккал'], 'PER_PORTION', ['90','4','3','12']],
+      ]) {
+        const previous = await Promise.all(inputs.map(field => field.inputValue()));
+        const buffer = Buffer.from(await page.evaluate(makeLabel, [heading, ...rows]), 'base64');
+        await page.locator('section[aria-label="КБЖУ с этикетки"] input[type=file]:not([capture])')
+          .setInputFiles({ name: 'synthetic-label.png', mimeType: 'image/png', buffer });
+        const apply = page.getByRole('button', { name: 'Подставить в форму' });
+        await apply.waitFor({ timeout: 43_000 }).catch(async error => {
+          throw new Error(await page.locator('section[aria-label="КБЖУ с этикетки"]').innerText(), { cause: error });
+        });
+        assert.deepEqual(await Promise.all(inputs.map(field => field.inputValue())), previous);
+        if (!values[2]) assert.equal(await page.getByText('Не прочитано', { exact: true }).count(), 1);
+        await apply.click();
+        assert.deepEqual(await Promise.all(inputs.map(field => field.inputValue())), values);
+        assert.equal(await page.locator('input[name=manual-food-basis]:checked').inputValue(), basis);
+        assert.equal(await page.locator('[data-path]').textContent(), '/nutrition/create-custom-product');
+      }
+      assert.deepEqual(connectedRequests, []);
+      assert.deepEqual(outgoingWrites, []);
+    });
+  } finally {
+    await browser.close();
+  }
+});
