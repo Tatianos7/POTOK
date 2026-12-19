@@ -31,7 +31,7 @@ interface AuthContextType {
   requestPasswordReset: (payload: ResetPasswordPayload) => Promise<void>;
   updatePassword: (newPassword: string) => Promise<void>;
   deleteAccount: () => void;
-  logout: () => Promise<void>;
+  logout: (scope?: 'global' | 'local') => Promise<void>;
   isAuthenticated: boolean;
   entitlements: Record<string, boolean> | null;
   trustScore: number | null;
@@ -554,9 +554,9 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     }
   };
 
-  const logout = async () => {
+  const logout = async (scope: 'global' | 'local' = 'global') => {
     if (supabase) {
-      const { error } = await supabase.auth.signOut();
+      const { error } = await supabase.auth.signOut({ scope });
       if (error && error.name !== 'AuthSessionMissingError') {
         throw new Error('Не удалось выйти. Проверьте соединение и повторите.');
       }

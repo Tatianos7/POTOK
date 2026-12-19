@@ -20,6 +20,7 @@ import TrustBanner from '../ui/components/TrustBanner';
 import ScreenContainer from '../ui/components/ScreenContainer';
 import Button from '../ui/components/Button';
 import { colors, spacing, typography } from '../ui/theme/tokens';
+import { supportCasesEnabled } from '../services/supportCasesService';
 import { clearPinLock, isPinLockEnabled } from '../services/pinLockService';
 
 const PROFILE_GENERIC_TRUST_MESSAGE = 'Произошла ошибка. Мы постарались сохранить данные.';
@@ -522,6 +523,10 @@ const ProfileScreen = () => {
               </Card>
 
               <Card title="Поддержка">
+                {supportCasesEnabled && <button type="button" onClick={() => navigate('/support')}
+                  className="mb-3 block min-h-11 w-full rounded-xl bg-teal-800 px-3 text-center text-sm font-semibold text-white">
+                  Мои обращения
+                </button>}
                 <p className="text-xs text-gray-600 dark:text-gray-400">
                   Если у вас возник вопрос, ошибка или предложение по улучшению POTOK, напишите нам на:
                 </p>

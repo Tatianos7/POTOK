@@ -3,6 +3,8 @@ import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { Activity, ArrowLeft, ChevronLeft, ChevronRight, History, LayoutDashboard, PackageCheck, RefreshCw, Users } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useAdminAccess } from '../hooks/useAdminAccess';
+import { supportCasesEnabled } from '../services/supportCasesService';
+import AccountSignOutButton from '../components/AccountSignOutButton';
 import AdminOfferEditDialog from '../components/AdminOfferEditDialog';
 import { adminWorkspace, eligibleOfferKeys, type AccountFilter, type AdminAuditAction, type AdminOffer, type OfferIssue, type OfferStatus } from '../services/adminWorkspaceService';
 
@@ -348,7 +350,10 @@ function AdminPanelSession() {
   return <main key={user.id} className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
     <div className="mx-auto max-w-5xl px-4 pb-8 pt-5 sm:px-7">
       <header className="rounded-2xl bg-slate-900 px-4 py-5 text-white sm:px-6">
-        <Link className="mb-2 inline-flex min-h-11 items-center gap-2 text-sm text-slate-200 hover:text-white" to="/"><ArrowLeft size={16}/>Вернуться в POTOK</Link>
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <Link className="mb-2 inline-flex min-h-11 items-center gap-2 text-sm text-slate-200 hover:text-white" to="/"><ArrowLeft size={16}/>Вернуться в POTOK</Link>
+          <AccountSignOutButton />
+        </div>
         <p className="text-xs font-semibold tracking-widest text-teal-300">POTOK · УПРАВЛЕНИЕ</p>
         <h1 className="mt-1 text-2xl font-semibold sm:text-3xl">Панель администратора</h1>
       </header>
@@ -357,6 +362,7 @@ function AdminPanelSession() {
           className={button + (tab === id ? ' bg-teal-100 text-teal-950 dark:bg-teal-900 dark:text-teal-100' : ' bg-white dark:bg-slate-800')}
           onClick={() => setParams(id === 'overview' ? {} : { section: id })}><Icon size={16} aria-hidden="true" />{label}</button>)}
       </nav>
+      {supportCasesEnabled && <Link className={button + ' mb-4 bg-white dark:bg-slate-800'} to="/support/workspace">Обращения</Link>}
       {tab === 'overview' ? <Overview /> : tab === 'users' ? <Accounts /> : tab === 'audit' ? <AdminAudit /> : <Offers />}
     </div>
   </main>;

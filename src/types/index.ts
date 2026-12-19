@@ -47,27 +47,6 @@ export interface FeatureCard {
   route?: string;
 }
 
-export interface SupportMessage {
-  id: string;
-  userId: string;
-  userName: string;
-  userEmail?: string;
-  userPhone?: string;
-  subject: string;
-  message: string;
-  status: 'new' | 'in_progress' | 'resolved';
-  createdAt: string;
-  responses?: MessageResponse[];
-}
-
-export interface MessageResponse {
-  id: string;
-  messageId: string;
-  fromAdmin: boolean;
-  text: string;
-  createdAt: string;
-}
-
 // Food types (юридически безопасная архитектура)
 export type FoodSource = 
   | 'core'             // Базовые продукты (собственная база, видны всем)
