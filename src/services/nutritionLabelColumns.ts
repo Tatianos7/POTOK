@@ -131,11 +131,13 @@ export async function readNutritionColumns(canvas: HTMLCanvasElement, worker: Wo
   const aUnits = unitMarkers(original), aEnergy = kcalMarkers(original);
   if (aUnits.length > 1) return stop('COLUMN_HEADER_UNIT');
   if (aEnergy.length > 1) return stop('COLUMN_HEADER_ENERGY');
-  const deadline = performance.now() + 10_000;
+  // The number of passes is bounded by the fixed header checks and the
+  // three verified rows. Use the caller's abort budget for the whole photo:
+  // a second wall-clock cutoff here silently skipped later rows on slow devices.
   const read = async (input: HTMLCanvasElement, mode: PSM) => {
     signal.throwIfAborted();
-    if (performance.now() > deadline) return null;
     await worker.setParameters({ tessedit_pageseg_mode: mode, preserve_interword_spaces: '1' });
+    signal.throwIfAborted();
     const { data } = await worker.recognize(input, {}, { blocks: true });
     signal.throwIfAborted();
     return { text: data.text, confidence: data.confidence, words: labelWords(data) };

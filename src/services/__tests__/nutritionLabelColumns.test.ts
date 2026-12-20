@@ -13,7 +13,7 @@ test('column cell requires exactly one clear number and only tolerates grams', (
   }
 });
 
-test('missing heading in first reading triggers an independent crop and rejects conflicting or packaging units', async () => {
+test('missing heading in first reading triggers an independent crop and rejects conflicting or packaging units', async (t) => {
   const word = (text: string, x0: number, y0: number, width: number, h = 14): LabelWord => ({
     text, confidence: 96, bbox: { x0, y0, x1: x0 + width, y1: y0 + h },
   });
@@ -34,17 +34,20 @@ test('missing heading in first reading triggers an independent crop and rejects 
   Object.defineProperty(globalThis, 'document', { configurable: true, value: {
     createElement: () => ({ getContext: () => draw, width: 0, height: 0 }),
   } });
-  const run = async (original: LabelWord[], readings: ReturnType<typeof frame>[]) => {
+  const run = async (original: LabelWord[], readings: ReturnType<typeof frame>[], afterPass?: (pass: number) => void,
+    signal = new AbortController().signal) => {
     const stages: LabelDiagnosticCode[] = [];
     let pass = 0;
     const worker = {
       setParameters: async () => {},
       recognize: async () => {
         assert.ok(pass < readings.length, 'unexpected OCR pass');
-        return readings[pass++];
+        const result = readings[pass++];
+        afterPass?.(pass);
+        return result;
       },
     } as unknown as Worker;
-    const result = await readNutritionColumns(canvas, worker, original, new AbortController().signal, stage => stages.push(stage));
+    const result = await readNutritionColumns(canvas, worker, original, signal, stage => stages.push(stage));
     assert.equal(pass, readings.length);
     return { result, stages };
   };
@@ -59,6 +62,25 @@ test('missing heading in first reading triggers an independent crop and rejects 
     const recoveredBoth = await run([], [sparse, frame(croppedNames), frame(units('г', 27)), frame(croppedEnergy), ...cells]);
     assert.deepEqual(recoveredBoth.result, expected);
     assert.ok(recoveredBoth.stages.includes('COLUMN_ENERGY_RECHECK'));
+
+    // Android trace: separate energy confirmation before the usual cell reads.
+    // The first four cells can finish just as the old 10 s cap expires, while
+    // the outer 40 s UI watchdog still has ample time to finish the last row.
+    const recheck = [sparse, frame(croppedNames), frame(croppedEnergy), ...cells];
+    let elapsed = 0;
+    const mockClock = t.mock.method(performance, 'now', () => elapsed);
+    try {
+      const slower = await run(units(), recheck, () => { elapsed += 1_500; });
+      assert.deepEqual(slower.result, expected);
+      assert.ok(slower.stages.includes('COLUMN_ENERGY_RECHECK'));
+      const controller = new AbortController();
+      await assert.rejects(run(units(), recheck, pass => {
+        if (pass === 7) controller.abort();
+      }, controller.signal), { name: 'AbortError' });
+    } finally {
+      mockClock.mock.restore();
+    }
+
 
     const glare = [sparse, frame(croppedNames), frame(units('г', 27)), frame([], '2,5г'), frame([], '')];
     assert.deepEqual((await run(energy, [...glare, frame([], '2,5г'), ...cells.slice(2)])).result, expected);
