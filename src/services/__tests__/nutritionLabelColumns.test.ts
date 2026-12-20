@@ -60,6 +60,24 @@ test('missing heading in first reading triggers an independent crop and rejects 
     assert.deepEqual(recoveredBoth.result, expected);
     assert.ok(recoveredBoth.stages.includes('COLUMN_ENERGY_RECHECK'));
 
+    const glare = [sparse, frame(croppedNames), frame(units('г', 27)), frame([], '2,5г'), frame([], '')];
+    assert.deepEqual((await run(energy, [...glare, frame([], '2,5г'), ...cells.slice(2)])).result, expected);
+    const inconsistent = await run(energy, [...glare, frame([], '2,6г'), ...cells.slice(2)]);
+    assert.equal(inconsistent.result?.fields.protein, undefined);
+    const noUnit = await run(energy, [...glare, frame([], '2,5'), ...cells.slice(2)]);
+    assert.equal(noUnit.result?.fields.protein, undefined);
+
+    const positioned = frame([...units(), ...names, ...energy, word('15,4г', 211, 120, 40)]);
+    const cropMissedCarbs = await run([...units(), ...energy], [
+      positioned, frame(croppedNames), ...cells.slice(0, 4), frame([], ''), frame([], ''), frame([], '15,4г'),
+    ]);
+    assert.deepEqual(cropMissedCarbs.result, expected);
+    const ambiguousCells = frame([...units(), ...names, ...energy,
+      word('15,4г', 211, 120, 38), word('12,0г', 263, 120, 38),
+    ]);
+    const ambiguousCarbs = await run([...units(), ...energy], [ambiguousCells, frame(croppedNames), ...cells.slice(0, 4)]);
+    assert.equal(ambiguousCarbs.result?.fields.carbs, undefined);
+
     const mismatch = await run(energy, [sparse, frame(croppedNames), frame(units('мл', 27))]);
     assert.equal(mismatch.result, null);
     assert.ok(mismatch.stages.includes('COLUMN_UNIT_RECHECK_FAILED'));

@@ -292,8 +292,23 @@ export async function readNutritionColumns(canvas: HTMLCanvasElement, worker: Wo
       const sample = crop(canvas, box, 2, threshold);
       if (!sample) break;
       const reading = await read(sample.canvas, PSM.SINGLE_LINE);
-      const candidate = reading && reading.confidence >= 55 && parseColumnMacroNumber(reading.text);
+      const candidate = reading && reading.confidence >= 55 ? parseColumnMacroNumber(reading.text) : null;
       if (candidate) readings.push(candidate);
+    }
+    // A verified row may still lose a digit to glare in one rendering.
+    // Retry once with a larger grayscale crop from the same column, only
+    // when there's exactly one gram reading and no contradictory candidate.
+    // Stay within this row and leave the field blank unless both agree.
+    if (!k.separate && readings.length + Number(Boolean(evidence)) === 1 &&
+        (evidence ?? readings[0]).grams) {
+      const sample = crop(canvas, {
+        ...box, y0: middle - pitch * 0.44, y1: middle + pitch * 0.46,
+      }, 3);
+      if (sample) {
+        const reading = await read(sample.canvas, PSM.SINGLE_LINE);
+        const candidate = reading && reading.confidence >= 55 ? parseColumnMacroNumber(reading.text) : null;
+        if (candidate?.grams) readings.push(candidate);
+      }
     }
     const votes = evidence ? [...readings, evidence] : readings;
     if (!readings.length || votes.length < 2 || !votes.every(v => Number(v.digits) === Number(votes[0].digits)) ||
