@@ -105,3 +105,76 @@ test('mobile viewport: gallery reads label drafts locally; only explicit apply p
     await browser.close();
   }
 });
+
+const makeServingTable = ({ reverse = false, ambiguous = false, secondBasis = 'на 1 порцию', slope = 0.013 }) => {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1470;
+  canvas.height = 850;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#e8e3d6';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.translate(9, 0);
+  ctx.rotate(slope);
+  ctx.fillStyle = '#fdf9ea';
+  ctx.fillRect(60, 60, 1340, 710);
+  ctx.strokeStyle = '#344d48';
+  ctx.strokeRect(60, 60, 1340, 710);
+  ctx.font = '53px Arial, sans-serif';
+  ctx.fillStyle = '#121d1b';
+  const column = reverse ? [1000, 645] : [645, 1000];
+  ctx.fillText('на 100 г', column[0], 176);
+  ctx.fillText(secondBasis, column[1], 176);
+  [
+    ['Белки', '12,4 г', '6,2 г'],
+    ['Жиры', ambiguous ? '4,2 / 7,3 г' : '4,2 г', '2,1 г'],
+    ['Углеводы', '58,6 г', '29,3 г'],
+    ['Калорийность', '325 ккал', '162,5 ккал'],
+  ].forEach(([name, per100, serving], i) => {
+    const y = 282 + i * 108;
+    ctx.strokeStyle = '#aeb8a9';
+    ctx.beginPath(); ctx.moveTo(100, y - 64); ctx.lineTo(1374, y - 64); ctx.stroke();
+    ctx.fillText(name, 113, y);
+    ctx.fillText(per100, column[0], y);
+    ctx.fillText(serving, column[1], y);
+  });
+  return canvas.toDataURL('image/jpeg', 0.86).split(',')[1];
+};
+
+test('serving table: gallery prefers verified values per 100 g without a prompt or upload', async () => {
+  const browser = await launch();
+  try {
+    await runFixture(browser, 'staging-preview', true, async (page, origin) => {
+      const connectedRequests = [], outgoingWrites = [];
+      page.on('request', request => {
+        if (!request.url().startsWith(origin + '/') && !request.url().startsWith('blob:')) connectedRequests.push(request.url());
+        if (!['GET', 'HEAD'].includes(request.method())) outgoingWrites.push(request.url());
+      });
+      const section = page.getByRole('region', { name: 'КБЖУ с этикетки' });
+      const fields = ['calories', 'protein', 'fat', 'carbs'].map(id => page.locator('#manual-' + id));
+      for (const [options, expected] of [
+        [{}, ['325', '12.4', '4.2', '58.6']],
+        [{ reverse: true, slope: -0.011 }, ['325', '12.4', '4.2', '58.6']],
+        [{ ambiguous: true, reverse: true }, ['325', '12.4', '', '']],
+        [{ secondBasis: 'на 100 мл' }, null],
+      ]) {
+        const previous = await Promise.all(fields.map(field => field.inputValue()));
+        const buffer = Buffer.from(await page.evaluate(makeServingTable, options), 'base64');
+        await section.locator('input[type=file]:not([capture])')
+          .setInputFiles({ name: 'synthetic-serving-table.jpg', mimeType: 'image/jpeg', buffer });
+        await section.getByRole('button', { name: 'Выбрать из галереи' })
+          .and(section.locator(':enabled')).waitFor({ timeout: 43_000 });
+        const apply = section.getByRole('button', { name: 'Подставить в форму' });
+        assert.equal(await apply.isVisible(), Boolean(expected), await section.innerText());
+        assert.deepEqual(await Promise.all(fields.map(field => field.inputValue())), previous);
+        if (!expected) continue;
+        assert.match(await section.innerText(), /Черновик с фото: на 100 г/);
+        assert.match(await section.innerText(), /SERVING_TABLE_PER_100G/);
+        await apply.click();
+        assert.deepEqual(await Promise.all(fields.map(field => field.inputValue())), expected);
+        assert.equal(await page.locator('input[name=manual-food-basis]:checked').inputValue(), 'grams');
+      }
+      assert.deepEqual(connectedRequests, []);
+      assert.deepEqual(outgoingWrites, []);
+    });
+  } finally { await browser.close(); }
+});

@@ -5,7 +5,7 @@ import coreUrl from 'tesseract.js-core/tesseract-core-lstm.wasm.js?url';
 import { agreeOnNutritionLabel, hasConflictingNutritionBases, isClearlyInconsistentLabelFat, parseIsolatedNutritionRow, parseNutritionLabel, type LabelField, type ParsedNutritionLabel } from '../utils/nutritionLabelOcr';
 import { prepareNutritionLabelTable } from './prepareNutritionLabelTable';
 import { findNutritionRows, prepareNutritionRow } from './nutritionLabelRows';
-import { labelWords, readNutritionColumns } from './nutritionLabelColumns';
+import { labelWords, readNutritionColumns, readPer100gFromServingTable } from './nutritionLabelColumns';
 import type { LabelTrace } from './nutritionLabelDiagnostics';
 
 export async function recognizeNutritionLabel(file: File, signal: AbortSignal, trace?: LabelTrace) {
@@ -65,12 +65,17 @@ export async function recognizeNutritionLabel(file: File, signal: AbortSignal, t
     };
     trace?.('ORIGINAL');
     const original = await read(canvas, true);
+    if (hasConflictingNutritionBases(original.text)) {
+      trace?.('ORIGINAL_BASIS_CONFLICT');
+      const per100 = await readPer100gFromServingTable(canvas, reader, original.words, signal);
+      if (per100) {
+        trace?.('SERVING_TABLE_PER_100G');
+        return per100;
+      }
+      return { basis: null, fields: {} };
+    }
     if (original.lowConfidence) trace?.('LOW_CONFIDENCE');
     else {
-      if (hasConflictingNutritionBases(original.text)) {
-        trace?.('ORIGINAL_BASIS_CONFLICT');
-        return { basis: null, fields: {} };
-      }
       if (!original.parsed.basis) trace?.('ORIGINAL_NO_BASIS');
       if (!Object.keys(original.parsed.fields).length) trace?.('ORIGINAL_NO_FIELDS');
     }

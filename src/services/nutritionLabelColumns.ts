@@ -1,9 +1,9 @@
 import { PSM, type Worker } from 'tesseract.js';
-import { hasConflictingNutritionBases, isClearlyInconsistentLabelFat, type LabelBasis, type LabelField, type ParsedNutritionLabel } from '../utils/nutritionLabelOcr';
+import { hasConflictingNutritionBases, isClearlyInconsistentLabelFat, parseNutritionLabel, type LabelBasis, type LabelField, type ParsedNutritionLabel } from '../utils/nutritionLabelOcr';
 
 import type { LabelDiagnosticCode, LabelTrace } from './nutritionLabelDiagnostics';
 
-export type LabelWord = { text: string; confidence: number; bbox: { x0: number; x1: number; y0: number; y1: number } };
+export type LabelWord = { text: string; confidence: number; symbols?: { confidence: number }[]; bbox: { x0: number; x1: number; y0: number; y1: number } };
 type Macro = Exclude<LabelField, 'calories'>;
 type Box = LabelWord['bbox'];
 const x = ({ bbox }: LabelWord) => (bbox.x0 + bbox.x1) / 2;
@@ -52,13 +52,20 @@ function unitMarkers(words: LabelWord[], cropOverlap = false): { basis: LabelBas
   });
 }
 
-function kcalMarkers(words: LabelWord[]) {
+function confidentSymbols(word: LabelWord): boolean {
+  return word.symbols?.length === [...word.text].length &&
+    word.symbols.every(symbol => symbol.confidence >= 90);
+}
+
+function kcalMarkers(words: LabelWord[], allowVerifiedSymbols = false) {
+  const trusted = (word: LabelWord) => word.confidence >= 65 ||
+    (allowVerifiedSymbols && (word.confidence >= 55 || confidentSymbols(word)));
   return words.flatMap(mark => {
-    if (!/^ккал\/?$/.test(token(mark.text)) || mark.confidence < 65) return [];
+    if (!/^ккал\/?$/.test(token(mark.text)) || !trusted(mark)) return [];
     const h = height(mark);
     const numbers = words.flatMap(value => {
       const m = /^(\d{1,4}(?:[.,]\d{1,2})?)\/?$/.exec(token(value.text));
-      if (!m || value.confidence < 65 || Math.abs(y(value) - y(mark)) > h * 0.6 || Number(m[1].replace(',', '.')) > 1000) return [];
+      if (!m || (allowVerifiedSymbols ? value.confidence < 30 && !confidentSymbols(value) : !trusted(value)) || Math.abs(y(value) - y(mark)) > h * 0.6 || Number(m[1].replace(',', '.')) > 1000) return [];
       const before = mark.bbox.x0 - value.bbox.x1;
       const after = value.bbox.x0 - mark.bbox.x1;
       const attached = before >= -h * 0.15 && before < h * 1.2;
@@ -279,4 +286,119 @@ export async function readNutritionColumns(canvas: HTMLCanvasElement, worker: Wo
     fields[field] = votes[0].digits;
   }
   return { basis: base.basis, fields };
+}
+
+// Resolve only a confirmed "100 g / serving" table. Use positioned OCR on the
+// source and independently read cells, never reparse combined row text.
+export async function readPer100gFromServingTable(
+  canvas: HTMLCanvasElement, worker: Worker, words: LabelWord[], signal: AbortSignal,
+): Promise<ParsedNutritionLabel | null> {
+  const bases = unitMarkers(words);
+  const energy = kcalMarkers(words, true).sort((a, b) => x(a.value) - x(b.value));
+  if (bases.length !== 1 || bases[0].basis !== 'grams' || energy.length !== 2 ||
+      energy.some(e => e.separate)) return null;
+  const [left, right] = energy;
+  const axis = Math.min(height(left.value), height(right.value));
+  const energySplit = (left.mark.bbox.x1 + right.value.bbox.x0) / 2;
+  if (axis < 9 || right.value.bbox.x0 - left.mark.bbox.x1 < axis ||
+      Math.abs(y(left.value) - y(right.value)) > axis * 0.75) return null;
+  const base = bases[0];
+  const portion = words.filter(w => /^(?:порцию|порции|serving)$/.test(token(w.text)) &&
+    w.confidence >= 65 && Math.abs(y(w) - base.center) < axis * 0.95);
+  if (portion.length !== 1) return null;
+  const isLeft = base.bbox.x1 < energySplit;
+  if (!(isLeft ? portion[0].bbox.x0 > energySplit : base.bbox.x0 > energySplit &&
+    portion[0].bbox.x0 < energySplit)) return null;
+  const leftEdge = Math.max(left.mark.bbox.x1, isLeft ? base.bbox.x1 : portion[0].bbox.x1);
+  const rightEdge = Math.min(right.value.bbox.x0, isLeft ? portion[0].bbox.x0 : base.bbox.x0);
+  if (rightEdge - leftEdge < axis * 0.4) return null;
+  const split = (leftEdge + rightEdge) / 2;
+  const target = isLeft ? left : right;
+  // Check that each heading really belongs to its own data band.
+  if (base.bbox.x1 < target.value.bbox.x0 - axis ||
+      base.bbox.x0 > target.mark.bbox.x1 + axis ||
+      portion[0].bbox.x0 > (isLeft ? right : left).mark.bbox.x1 + axis * 2) return null;
+  const markers = words.filter(w => macro(w.text) && w.confidence >= 65 &&
+    y(w) > base.bottom + axis * 0.75 && y(w) < y(target.value) - axis * 0.75 &&
+    w.bbox.x1 < left.value.bbox.x0 - axis * 0.55).sort((a, b) => y(a) - y(b));
+  if (markers.length !== 3 || new Set(markers.map(w => macro(w.text))).size !== 3 ||
+      markers.some(w => Math.abs(w.bbox.x0 - markers[0].bbox.x0) > axis)) return null;
+  const centers = [...markers.map(y), y(target.value)];
+  const pitch = Math.min(...centers.slice(1).map((cy, i) => cy - centers[i]));
+  if (pitch < axis * 1.35 || centers.some((cy, i) => i > 0 && cy - centers[i - 1] > pitch * 1.7)) return null;
+
+  const start = isLeft ? Math.max(...markers.map(w => w.bbox.x1)) + axis * 0.2 : split;
+  const end = isLeft ? split : Math.min(canvas.width, Math.max(base.bbox.x1, target.mark.bbox.x1) + axis * 2);
+  if (target.value.bbox.x0 <= start || target.mark.bbox.x1 >= end) return null;
+  // Tesseract can penalize an isolated decimal+unit as an unknown word
+  // even when each printed symbol is clear. Use this only with a
+  // separately verified crop and exact syntax for an individual cell.
+  const cellWords = (cy: number, x0: number, x1: number) => {
+    const row = words.filter(w => w.text.trim() !== '|' && Math.abs(y(w) - cy) < pitch * 0.34 &&
+      w.bbox.x1 > x0 && w.bbox.x0 < x1);
+    // Reject words crossing the band, including a potentially clipped value.
+    if (!row.length || row.some(w => w.bbox.x0 < x0 || w.bbox.x1 > x1 ||
+      (w.confidence < 55 && !confidentSymbols(w)))) return null;
+    return {
+      text: row.sort((a, b) => a.bbox.x0 - b.bbox.x0).map(w => w.text).join(' '),
+      bounds: {
+        x0: Math.min(...row.map(w => w.bbox.x0)), x1: Math.max(...row.map(w => w.bbox.x1)),
+        y0: Math.min(...row.map(w => w.bbox.y0)), y1: Math.max(...row.map(w => w.bbox.y1)),
+      },
+    };
+  };
+  const reread = async (box: Box, threshold?: number, allowVerifiedSymbols = false) => {
+    signal.throwIfAborted();
+    const part = crop(canvas, box, 1.5, threshold);
+    if (!part) return null;
+    const { data } = await worker.recognize(part.canvas, {}, { blocks: allowVerifiedSymbols });
+    signal.throwIfAborted();
+    const text = data.text.trim();
+    if (data.confidence >= 60) return text;
+    if (!allowVerifiedSymbols) return null;
+    const glyphs = labelWords(data);
+    return glyphs.length && glyphs.every(confidentSymbols) &&
+      glyphs.map(w => w.text).join(' ') === text.replace(/\s+/g, ' ') ? text : null;
+  };
+  await worker.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_LINE, preserve_interword_spaces: '1' });
+  const hpad = axis * 0.4;
+  const heading = async (b: Box) => reread({ x0: b.x0 - hpad, x1: b.x1 + hpad, y0: b.y0 - hpad, y1: b.y1 + hpad });
+  const heading1 = await heading(base.bbox);
+  if (!heading1 || parseNutritionLabel(heading1).basis !== 'grams') return null;
+  // The competing heading identifies which band to ignore. It never votes on
+  // a result. Require its whole phrase in the positioned reading, not only
+  // the word "portion", which can also appear in packaging text elsewhere.
+  const neighborHeading = words.filter(w => w.bbox.x1 <= portion[0].bbox.x0 &&
+    portion[0].bbox.x0 - w.bbox.x1 < axis * 5 && Math.abs(y(w) - y(portion[0])) < axis * 0.6)
+    .sort((a, b) => a.bbox.x0 - b.bbox.x0).slice(-2);
+  const servingHeading = [...neighborHeading, portion[0]]
+    .map(w => w.confidence >= 75 ? token(w.text) : '?').join(' ');
+  if (portion[0].confidence < 80 ||
+    !/(?:^| )(?:на (?:(?:1|одну) )?порцию|в одной порции|per (?:1 )?serving)$/.test(servingHeading)) return null;
+  const readCell = (cy: number, x0: number, x1: number) =>
+    reread({ x0, x1, y0: cy - pitch * 0.38, y1: cy + pitch * 0.38 }, 150);
+  const cy = y(target.value);
+  const energyPattern = /^(\d{1,4}(?:[.,]\d{1,2})?)\s+ккал$/i;
+  const originalKcal = energyPattern.exec(cellWords(cy, target.value.bbox.x0 - hpad, end)?.text ?? '');
+  const checkedKcal = energyPattern.exec(await readCell(cy, Math.max(start, target.value.bbox.x0 - hpad), end) ?? '');
+  const value = (s?: string) => Number(s?.replace(',', '.') ?? NaN);
+  if (!originalKcal || !checkedKcal || value(originalKcal[1]) !== value(checkedKcal[1]) ||
+      value(checkedKcal[1]) !== Number(target.number)) return null;
+  const fields: ParsedNutritionLabel['fields'] = { calories: target.number };
+  for (const w of markers) {
+    const field = macro(w.text)!;
+    const x0 = Math.max(start, target.value.bbox.x0 - hpad);
+    const cell = cellWords(y(w), x0, end);
+    const original = parseColumnMacroNumber(cell?.text ?? '');
+    if (!cell || !original?.grams) continue;
+    const b = cell.bounds;
+    const checked = parseColumnMacroNumber(await reread({
+      x0: Math.max(x0, b.x0 - hpad), x1: Math.min(end, b.x1 + hpad),
+      y0: b.y0 - axis * 0.18, y1: b.y1 + axis * 0.18,
+    }, 150, true) ?? '');
+    if (!checked?.grams || Number(original.digits) !== Number(checked.digits) ||
+        (field === 'fat' && isClearlyInconsistentLabelFat(checked.digits, target.number))) continue;
+    fields[field] = original.digits;
+  }
+  return { basis: 'grams', fields };
 }

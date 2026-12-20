@@ -9,6 +9,7 @@ export const labelDiagnosticCodes = {
   ENGINE: 'Загрузка распознавания',
   ORIGINAL: 'Первое чтение',
   ORIGINAL_BASIS_CONFLICT: 'Первое чтение: конфликт единиц в блоке КБЖУ',
+  SERVING_TABLE_PER_100G: 'Таблица: подтверждена колонка на 100 г',
   ORIGINAL_NO_BASIS: 'Первое чтение: единица не подтверждена',
   ORIGINAL_NO_FIELDS: 'Первое чтение: значения КБЖУ не подтверждены',
   LOW_CONFIDENCE: 'Низкая уверенность первого чтения',
