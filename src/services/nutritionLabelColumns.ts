@@ -286,6 +286,16 @@ export async function readNutritionColumns(canvas: HTMLCanvasElement, worker: Wo
     if (nearby.length > 1 || nearby.some(w => w.bbox.x0 >= box.x1)) continue;
     const evidence = nearby.length === 1 ? parseColumnMacroNumber(nearby[0].text) : null;
     const readings = [];
+    const checkedGlyphs: NonNullable<ReturnType<typeof parseColumnMacroNumber>>[] = [];
+    // A word can score low because a decimal and its unit look like an
+    // unknown word. Keep exact, high-confidence glyphs only as corroboration.
+    const rememberGlyphs = (reading: Awaited<ReturnType<typeof read>>) => {
+      if (!reading || !reading.words.length || !reading.words.every(confidentSymbols)) return;
+      const text = reading.text.trim().replace(/\s+/g, ' ');
+      if (reading.words.map(w => w.text).join(' ') !== text) return;
+      const candidate = parseColumnMacroNumber(text);
+      if (candidate?.grams) checkedGlyphs.push(candidate);
+    };
     // Right cells containing only a number need a deeper threshold than cells
     // ending in a printed grams glyph. Low-confidence readings do not vote.
     for (const threshold of k.separate ? [152, 160] : [145, 150]) {
@@ -294,6 +304,7 @@ export async function readNutritionColumns(canvas: HTMLCanvasElement, worker: Wo
       const reading = await read(sample.canvas, PSM.SINGLE_LINE);
       const candidate = reading && reading.confidence >= 55 ? parseColumnMacroNumber(reading.text) : null;
       if (candidate) readings.push(candidate);
+      else if (!k.separate) rememberGlyphs(reading);
     }
     // A verified row may still lose a digit to glare in one rendering.
     // Retry once with a larger grayscale crop from the same column, only
@@ -308,9 +319,24 @@ export async function readNutritionColumns(canvas: HTMLCanvasElement, worker: Wo
         const reading = await read(sample.canvas, PSM.SINGLE_LINE);
         const candidate = reading && reading.confidence >= 55 ? parseColumnMacroNumber(reading.text) : null;
         if (candidate?.grams) readings.push(candidate);
+        else rememberGlyphs(reading);
       }
     }
     const votes = evidence ? [...readings, evidence] : readings;
+    if (!k.separate && votes.length < 2 && checkedGlyphs.length) {
+      const expected = Number(checkedGlyphs[0].digits);
+      if (![...votes, ...checkedGlyphs].every(v => Number(v.digits) === expected)) continue;
+      // Try a different rendering of the same bounded cell. A glyph-only
+      // reading never sets the result without a matching whole-cell read.
+      const sample = crop(canvas, box, 3, 175);
+      const retry = sample ? await read(sample.canvas, PSM.SINGLE_LINE) : null;
+      const candidate = retry && retry.confidence >= 55 ? parseColumnMacroNumber(retry.text) : null;
+      if (candidate?.grams && Number(candidate.digits) === expected &&
+          !(field === 'fat' && isClearlyInconsistentLabelFat(candidate.digits, k.number))) {
+        fields[field] = candidate.digits;
+      }
+      continue;
+    }
     if (!readings.length || votes.length < 2 || !votes.every(v => Number(v.digits) === Number(votes[0].digits)) ||
       (!k.separate && !votes.some(v => v.grams)) ||
       (field === 'fat' && isClearlyInconsistentLabelFat(votes[0].digits, k.number))) continue;

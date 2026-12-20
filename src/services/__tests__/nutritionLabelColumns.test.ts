@@ -72,6 +72,29 @@ test('missing heading in first reading triggers an independent crop and rejects 
       positioned, frame(croppedNames), ...cells.slice(0, 4), frame([], ''), frame([], ''), frame([], '15,4г'),
     ]);
     assert.deepEqual(cropMissedCarbs.result, expected);
+
+    const cellGlyphs = (text: string, good = true) => {
+      const reading = frame([{
+        ...word(text, 20, 20, 50), confidence: 51,
+        symbols: [...text].map(() => ({ confidence: good ? 98 : 82 })),
+      }], text);
+      reading.data.confidence = 51;
+      return reading;
+    };
+    const scanned = [...units(), ...energy];
+    const otherCells = [sparse, frame(croppedNames), ...cells.slice(0, 4)];
+    assert.deepEqual((await run(scanned, [
+      ...otherCells, cellGlyphs('15,4г'), cellGlyphs('15,4г'), frame([], '15,4г'),
+    ])).result, expected);
+    for (const finalRead of ['15,5г', '15,4', '15,4г 11,2г']) {
+      const bad = await run(scanned, [...otherCells, cellGlyphs('15,4г'), cellGlyphs('15,4г'), frame([], finalRead)]);
+      assert.equal(bad.result?.fields.carbs, undefined);
+    }
+    const conflicts = await run(scanned, [...otherCells, cellGlyphs('15,4г'), cellGlyphs('11,2г')]);
+    assert.equal(conflicts.result?.fields.carbs, undefined);
+    const weakGlyphs = await run(scanned, [...otherCells, cellGlyphs('15,4г', false), cellGlyphs('15,4г', false)]);
+    assert.equal(weakGlyphs.result?.fields.carbs, undefined);
+
     const ambiguousCells = frame([...units(), ...names, ...energy,
       word('15,4г', 211, 120, 38), word('12,0г', 263, 120, 38),
     ]);
