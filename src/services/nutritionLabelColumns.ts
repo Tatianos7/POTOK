@@ -62,15 +62,25 @@ function kcalMarkers(words: LabelWord[], allowVerifiedSymbols = false) {
     (allowVerifiedSymbols && (word.confidence >= 55 || confidentSymbols(word)));
   return words.flatMap(mark => {
     if (!/^ккал\/?$/.test(token(mark.text)) || !trusted(mark)) return [];
-    const h = height(mark);
+    // OCR may box only the lowercase glyphs in «ккал», missing the
+    // line's ascenders. A printed separating slash can corroborate that
+    // a slightly higher value still belongs to this line, not to kJ.
+    const slash = words.find(w => w.text.trim() === '/' && trusted(w) &&
+      w.bbox.x0 >= mark.bbox.x1 - height(mark) &&
+      w.bbox.x0 <= mark.bbox.x1 + height(mark) &&
+      Math.abs(y(w) - y(mark)) < height(mark) * 0.6);
+    const lineTop = Math.min(mark.bbox.y0, slash?.bbox.y0 ?? mark.bbox.y0);
+    const lineBottom = Math.max(mark.bbox.y1, slash?.bbox.y1 ?? mark.bbox.y1);
+    const lineCenter = (lineTop + lineBottom) / 2;
+    const h = lineBottom - lineTop;
     const numbers = words.flatMap(value => {
       const m = /^(\d{1,4}(?:[.,]\d{1,2})?)\/?$/.exec(token(value.text));
-      if (!m || (allowVerifiedSymbols ? value.confidence < 30 && !confidentSymbols(value) : !trusted(value)) || Math.abs(y(value) - y(mark)) > h * 0.6 || Number(m[1].replace(',', '.')) > 1000) return [];
+      if (!m || (allowVerifiedSymbols ? value.confidence < 30 && !confidentSymbols(value) : !trusted(value)) || Math.abs(y(value) - lineCenter) > h * 0.6 || Number(m[1].replace(',', '.')) > 1000) return [];
       const before = mark.bbox.x0 - value.bbox.x1;
       const after = value.bbox.x0 - mark.bbox.x1;
       const attached = before >= -h * 0.15 && before < h * 1.2;
       const hasEnergyName = words.some(w => w.bbox.x1 <= mark.bbox.x0 + h * 0.4 &&
-        Math.abs(y(w) - y(mark)) < h * 0.55 && mark.bbox.x0 - w.bbox.x1 <= h * 1.5 &&
+        Math.abs(y(w) - lineCenter) < h * 0.55 && mark.bbox.x0 - w.bbox.x1 <= h * 1.5 &&
         (/^калорийность$/.test(token(w.text)) || (/^ценность$/.test(token(w.text)) &&
           words.some(e => /^энергетическая$/.test(token(e.text)) &&
             Math.abs(y(e) - y(w)) < h * 0.55 && w.bbox.x0 - e.bbox.x1 >= -h * 0.25 &&
@@ -190,7 +200,13 @@ export async function readNutritionColumns(canvas: HTMLCanvasElement, worker: Wo
   // Anchor the crop using explicit nutrient names, not an assumed row order.
   const markers = sparse.words.filter(w => macro(w.text) && w.confidence >= 60 && w.bbox.y0 > base.bottom &&
     w.bbox.y1 < k.value.bbox.y0 && w.bbox.x1 < k.value.bbox.x0 - axis * 0.6);
-  if (markers.length < 2 || new Set(markers.map(w => macro(w.text))).size !== markers.length) return stop('COLUMN_LAYOUT');
+  const verifiedValueColumn = k.separate && aEnergy[0]?.separate && aUnits[0]?.basis === base.basis &&
+    k.value.bbox.x0 >= base.bbox.x0 - axis && k.value.bbox.x1 <= base.bbox.x1 + axis;
+  // A separate names crop still has to read all three named rows. Lowering
+  // the initial anchor count is safe only when both passes tied kcal and
+  // the unit to the same detached data column.
+  if (markers.length < (verifiedValueColumn ? 1 : 2) ||
+      new Set(markers.map(w => macro(w.text))).size !== markers.length) return stop('COLUMN_LAYOUT');
   const leftEdge = Math.min(...markers.map(w => w.bbox.x0));
   if (markers.some(w => w.bbox.x0 > leftEdge + axis * 0.7)) return stop('COLUMN_LAYOUT');
   const names = crop(canvas, {
@@ -341,6 +357,7 @@ export async function readPer100gFromServingTable(
       (w.confidence < 55 && !confidentSymbols(w)))) return null;
     return {
       text: row.sort((a, b) => a.bbox.x0 - b.bbox.x0).map(w => w.text).join(' '),
+      hasWeakWord: row.some(w => w.confidence < 55),
       bounds: {
         x0: Math.min(...row.map(w => w.bbox.x0)), x1: Math.max(...row.map(w => w.bbox.x1)),
         y0: Math.min(...row.map(w => w.bbox.y0)), y1: Math.max(...row.map(w => w.bbox.y1)),
@@ -390,15 +407,35 @@ export async function readPer100gFromServingTable(
     const x0 = Math.max(start, target.value.bbox.x0 - hpad);
     const cell = cellWords(y(w), x0, end);
     const original = parseColumnMacroNumber(cell?.text ?? '');
-    if (!cell || !original?.grams) continue;
+    if (!cell) continue;
     const b = cell.bounds;
-    const checked = parseColumnMacroNumber(await reread({
+    const box = {
       x0: Math.max(x0, b.x0 - hpad), x1: Math.min(end, b.x1 + hpad),
       y0: b.y0 - axis * 0.18, y1: b.y1 + axis * 0.18,
-    }, 150, true) ?? '');
-    if (!checked?.grams || Number(original.digits) !== Number(checked.digits) ||
-        (field === 'fat' && isClearlyInconsistentLabelFat(checked.digits, target.number))) continue;
-    fields[field] = original.digits;
+    };
+    const exact = (reading: string | null) => {
+      const match = parseColumnMacroNumber(reading ?? '');
+      return match?.grams ? match.digits : null;
+    };
+    let confirmed: string | null = null;
+    if (original?.grams) {
+      const checked = exact(await reread(box, 150, true));
+      if (checked && Number(original.digits) === Number(checked)) confirmed = original.digits;
+    } else if (field === 'fat') {
+      // A low-confidence merged glyph in the full-table pass can be bare "2"
+      // instead of "4,2 г". Require a complete cell in two different crops,
+      // and never override an explicitly read competing value or two values.
+      if (!cell.hasWeakWord || !/^\d{1,2}$/.test(cell.text.trim())) continue;
+      const tight = exact(await reread(box, 150));
+      const whole = exact(await reread({
+        x0, x1: end, y0: y(w) - pitch * 0.39, y1: y(w) + pitch * 0.39,
+      }));
+      if (tight && whole && Number(tight) === Number(whole) && tight.includes('.') &&
+          tight.split('.')[1] === original?.digits) confirmed = tight;
+    }
+    if (confirmed && !(field === 'fat' && isClearlyInconsistentLabelFat(confirmed, target.number))) {
+      fields[field] = confirmed;
+    }
   }
   return { basis: 'grams', fields };
 }

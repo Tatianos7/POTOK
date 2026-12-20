@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Worker } from 'tesseract.js';
 import type { LabelDiagnosticCode } from '../nutritionLabelDiagnostics';
-import { parseColumnMacroNumber, readNutritionColumns, type LabelWord } from '../nutritionLabelColumns';
+import { parseColumnMacroNumber, readNutritionColumns, readPer100gFromServingTable, type LabelWord } from '../nutritionLabelColumns';
 
 test('column cell requires exactly one clear number and only tolerates grams', () => {
   assert.deepEqual(parseColumnMacroNumber('| 12,4г'), { digits: '12.4', grams: true });
@@ -80,9 +80,74 @@ test('missing heading in first reading triggers an independent crop and rejects 
     ])]);
     assert.equal(packageOnly.result, null);
 
+    const detachedHeader = [word('на', 230, 10, 19), word('100', 253, 10, 27), word('г', 284, 10, 10)];
+    const detachedEnergy = [
+      word('Калорийность,', 114, 154, 72, 20), word('ккал', 191, 166, 25, 10), word('/', 219, 156, 9, 20),
+      word('80/', 258, 153, 32, 20), word('кДж', 218, 180, 34, 15), word('340', 258, 176, 40, 20),
+    ];
+    const detachedCrop = [
+      word('белки', 20, 54, 40), word('жиры', 20, 124, 40), word('углеводы', 20, 194, 55),
+    ];
+    const detached = [...detachedHeader, ...detachedEnergy];
+    const onlyOneMacroName = frame([...detached, names[2]]);
+    assert.deepEqual((await run(detached, [onlyOneMacroName, frame(detachedCrop), ...cells])).result, expected);
+
+    const unrelatedHeading = detachedHeader.map(w => ({
+      ...w, bbox: { ...w.bbox, x0: w.bbox.x0 - 165, x1: w.bbox.x1 - 165 },
+    }));
+    const wrongBand = [...unrelatedHeading, ...detachedEnergy];
+    assert.equal((await run(wrongBand, [frame([...wrongBand, names[2]])])).result, null);
+
     const fullReadConflict = await run([...units('мл'), ...energy], [sparse]);
     assert.equal(fullReadConflict.result, null);
     assert.ok(fullReadConflict.stages.includes('COLUMN_MISMATCH'));
+  } finally {
+    if (previous) Object.defineProperty(globalThis, 'document', previous);
+    else Reflect.deleteProperty(globalThis, 'document');
+  }
+});
+
+test('two-column fat recovery needs two matching gram reads in the confirmed cell', async () => {
+  const w = (text: string, x: number, y: number, width: number, confidence = 96): LabelWord => ({
+    text, confidence, symbols: [...text].map(() => ({ confidence: 99 })),
+    bbox: { x0: x, y0: y, x1: x + width, y1: y + 20 },
+  });
+  const canvas = { width: 650, height: 360 } as HTMLCanvasElement;
+  const draw = { fillRect() {}, drawImage() {}, getImageData: () => ({ data: new Uint8ClampedArray(0) }), putImageData() {} };
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  Object.defineProperty(globalThis, 'document', { configurable: true, value: {
+    createElement: () => ({ getContext: () => draw, width: 0, height: 0 }),
+  } });
+  try {
+    const words = [
+      w('на', 250, 30, 20), w('100', 275, 30, 36), w('г', 320, 30, 10),
+      w('на', 450, 30, 20), w('1', 475, 30, 10), w('порцию', 490, 30, 75),
+      w('Белки', 30, 90, 60), w('12,4', 250, 90, 54), w('г', 310, 90, 10),
+      w('Жиры', 30, 150, 60), w('2', 250, 150, 70, 38), w('2,1г', 450, 150, 65),
+      w('Углеводы', 30, 210, 94), w('58,6г', 250, 210, 65),
+      w('325', 250, 270, 42), w('ккал', 305, 270, 43),
+      w('162,5', 450, 270, 66), w('ккал', 524, 270, 45),
+    ];
+    const run = async (label: LabelWord[], readings: string[]) => {
+      const expected = [...readings];
+      const worker = { setParameters: async () => {}, recognize: async () => {
+        assert.ok(expected.length, 'unexpected OCR pass');
+        return { data: { text: expected.shift(), confidence: 96 } };
+      } } as unknown as Worker;
+      const result = await readPer100gFromServingTable(canvas, worker, label, new AbortController().signal);
+      assert.equal(expected.length, 0);
+      return result;
+    };
+    const prefix = ['на 100 г', '325 ккал', '12,4 г'];
+    const resolved = await run(words, [...prefix, '4,2 г', '4,2 г', '58,6 г']);
+    assert.deepEqual(resolved, { basis: 'grams', fields: { calories: '325', protein: '12.4', fat: '4.2', carbs: '58.6' } });
+    const disagree = await run(words, [...prefix, '4,2 г', '2,1 г', '58,6 г']);
+    assert.equal(disagree?.fields.fat, undefined);
+    const missingUnit = await run(words, [...prefix, '4,2 г', '4,2', '58,6 г']);
+    assert.equal(missingUnit?.fields.fat, undefined);
+    const ambiguous = await run(words.map(word => word.text === '2' && word.confidence === 38
+      ? w('4,2 / 7,3 г', 250, 150, 120) : word), [...prefix, '58,6 г']);
+    assert.equal(ambiguous?.fields.fat, undefined);
   } finally {
     if (previous) Object.defineProperty(globalThis, 'document', previous);
     else Reflect.deleteProperty(globalThis, 'document');
