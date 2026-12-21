@@ -733,14 +733,14 @@ const ProgressMeasurements: FC = () => {
     measurementsService.setPhotoHistoryCache(user.id, nextPhotos);
 
     try {
-      await measurementsService.deletePhotoAssetsDay(user.id, targetDay);
+      const outcome = await measurementsService.deletePhotoAssetsDay(user.id, targetDay);
       setPhotoDeleteDay(null);
       window.dispatchEvent(
         new CustomEvent('potok:measurements:photos:deleted', {
           detail: { day: targetDay, type: 'photo' },
         })
       );
-      setActionInfo('Фото удалены');
+      setActionInfo(outcome === 'pending' ? 'Фото скрыты. Удаление файлов из хранилища ещё не завершено.' : 'Фото удалены');
     } catch {
       setPhotoRows(prevPhotos);
       measurementsService.setPhotoHistoryCache(user.id, prevPhotos);
