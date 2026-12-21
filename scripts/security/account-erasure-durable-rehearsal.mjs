@@ -52,6 +52,10 @@ export function compareHostedClosureInventory(environment,actual){
  const missing=[...expected.keys()].filter(x=>!seen.has(x));
  return {...base,schemaReview:{status:added.length||missing.length||changed.length?'schema_drift_blocked':'schema_inventory_matches_review_needed',added,missing,changed,completeWriteFenceVerified:false}};
 }
+export function verifyCatalogScopeReceipt(expectedDigest,receipt){
+ check(hex.test(expectedDigest??'')&&receipt?.status==='catalog_scope_verified'&&receipt.planDigest===expectedDigest&&receipt.completedErasure===false,'catalog_scope_receipt_missing_or_changed');
+ return true;
+}
 function bindPlan(p, c){
  check(p?.scope===scope&&c?.scope===scope,'synthetic_only');
  for(const k of ['closureKey','accountId','supportCaseId'])check(uuid.test(p[k]??'')&&p[k]===c[k],'confirmation_identity_mismatch');
@@ -60,6 +64,8 @@ function bindPlan(p, c){
  'schema_or_retention_review_required');
  check(Array.isArray(p.relations)&&p.relations.length>0&&new Set(p.relations.map(x=>x.name)).size===p.relations.length,'invalid_relation_manifest');
  for(const r of p.relations)check(typeof r.name==='string'&&['owner_only_remove','authorized_retention','preserve_other_owner'].includes(r.disposition)&&hex.test(r.evidenceDigest??''),'unreviewed_relation');
+ if(p.relations.some(r=>['public.foods','public.food_aliases'].includes(r.name))) check(hex.test(p.catalogPlanDigest??''),'catalog_scope_plan_required');
+ if(p.catalogPlanDigest!==undefined) check(hex.test(p.catalogPlanDigest),'catalog_scope_plan_invalid');
  check(Array.isArray(p.restrictRelations)&&new Set(p.restrictRelations).size===p.restrictRelations.length&&p.restrictRelations.every(x=>p.relations.some(r=>r.name===x&&r.disposition==='owner_only_remove')),
  'auth_fk_cleanup_unreviewed');
  check(Array.isArray(p.storageRows)&&hex.test(p.backupDigest??'')&&Array.isArray(p.backupDeletedObjects),'backup_or_storage_manifest_missing');
@@ -121,6 +127,7 @@ function proofDigest(step,receipt,b){
  }[step];
  check(need.every(k=>receipt[k]===true),'phase_evidence_incomplete');
  if(step==='backup')check(receipt.ledgerDigest===b.ledgerDigest,'backup_ledger_mismatch');
+ if(step==='rows'&&b.plan.catalogPlanDigest!==undefined)verifyCatalogScopeReceipt(b.plan.catalogPlanDigest,receipt.catalogScope);
  if(step==='storage')check(receipt.storageDigest===b.storageDigest&&receipt.verifiedObjects===b.storageCount,'storage_receipt_mismatch');
  return hash(receipt);
 }

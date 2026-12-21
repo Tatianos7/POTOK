@@ -37,7 +37,7 @@ function fixture(){
  const file=x=>join(root,'objects',x.bucket,x.name);
  for(const x of items){mkdirSync(dirname(file(x)),{recursive:true});writeFileSync(file(x),'synthetic media');}
  const plan={scope,closureKey:K,accountId:A,supportCaseId:C,schemaFingerprint:digest,reviewedSchemaFingerprint:digest,
-  unclassifiedRelations:[],unresolvedRetention:[],relations:[
+  unclassifiedRelations:[],unresolvedRetention:[],catalogPlanDigest:digest,relations:[
    {name:'fixture.diary',disposition:'owner_only_remove',evidenceDigest:digest},
    {name:'fixture.linked',disposition:'owner_only_remove',evidenceDigest:digest},
    {name:'fixture.restrict',disposition:'owner_only_remove',evidenceDigest:digest},
@@ -91,7 +91,7 @@ function fixture(){
     if(!storageAbsent())throw Error('storage_not_verified');
     db.exec('begin immediate');
     try{db.prepare("delete from records where owner=? and kind in ('diary','linked','restrict','legacy')").run(A);db.prepare('delete from restrict_links where owner=?').run(A);db.exec('commit');}catch(e){db.exec('rollback');throw e;}
-    put(opKey,receipt(phase,{exactOwnerRowsRemoved:rowsAbsent(),indirectRowsRemoved:rowsAbsent(),allAuthRestrictRowsResolved:rowsAbsent(),noPrivateSetNullOrphans:rowsAbsent(),otherOwnerUnchanged:intact(),sharedHistoryUnchanged:shared()}));
+    put(opKey,receipt(phase,{catalogScope:{status:'catalog_scope_verified',planDigest:fault.catalogProofMismatch?'b'.repeat(64):digest,completedErasure:false},exactOwnerRowsRemoved:rowsAbsent(),indirectRowsRemoved:rowsAbsent(),allAuthRestrictRowsResolved:rowsAbsent(),noPrivateSetNullOrphans:rowsAbsent(),otherOwnerUnchanged:intact(),sharedHistoryUnchanged:shared()}));
    }else if(phase==='auth'){
     if(!await port.verifyBeforeAuth())throw Error('auth_cleanup_precondition_failed');
     db.exec('begin immediate');
@@ -151,4 +151,11 @@ test('environment-specific release gate is disabled; plan modification/unknown r
  const wrong=compareHostedClosureInventory('staging',[{...sample,columns:['id:int4']}]);assert.deepEqual(wrong.schemaReview.changed,['storage.migrations']);
  assert.equal(p.activationAllowed,false);assert.equal(s.activationAllowed,false);assert.ok(p.restrictRelations.includes('potok_control.access_attestations'));assert.ok(s.restrictRelations.includes('potok_closure.accounts_v1'));
  const f=fixture();try{f.confirm(A,SA);f.plan.unresolvedRetention.push('billing');await assert.rejects(f.run(),/schema_or_retention_review_required/);assert.equal(f.calls.length,0);}finally{f.close();}
+});
+
+test('rows phase cannot advance to Auth on mismatched catalog receipt',async()=>{
+ const f=fixture();try{
+  f.confirm(A,SA);await f.run();await f.run();await f.run();f.fault.catalogProofMismatch=true;
+  const r=await f.run();assert.equal(r.status,'reconciliation_required');assert.match(r.reason,/catalog_scope_receipt/);assert.ok(!f.calls.includes('auth'));assert.equal(f.authPresent(A),true);
+ }finally{f.close();}
 });
