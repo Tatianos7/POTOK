@@ -44,11 +44,27 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+// A tab reload must not conceal an earlier unconfirmed server revoke. This
+// is a generic, tab-scoped warning only: no user identifier or token is stored.
+const LOGOUT_WARNING_KEY = 'potok_logout_unconfirmed_v1';
+const readLogoutWarning = (): boolean => {
+  try { return sessionStorage.getItem(LOGOUT_WARNING_KEY) === '1'; }
+  catch { return false; }
+};
+
+
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [authStatus, setAuthStatus] = useState<AuthStatus>('booting');
-  const [logoutWarning, setLogoutWarning] = useState(false);
+  const [logoutWarning, setLogoutWarningState] = useState(readLogoutWarning);
+  const setLogoutWarning = (value: boolean) => {
+    setLogoutWarningState(value);
+    try {
+      if (value) sessionStorage.setItem(LOGOUT_WARNING_KEY, '1');
+      else sessionStorage.removeItem(LOGOUT_WARNING_KEY);
+    } catch { /* the warning remains visible in memory if storage is unavailable */ }
+  };
   const [entitlements, setEntitlements] = useState<Record<string, boolean> | null>(null);
   const [trustScore, setTrustScore] = useState<number | null>(null);
   const { setThemeExplicit } = useTheme();
@@ -577,7 +593,6 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         'Нажмите «Отмена», если хотите сначала проверить и сохранить изменения.'
       )) return false;
     }
-    setLogoutWarning(false);
     if (supabase) {
       try {
         const { error } = await supabase.auth.signOut({ scope });
@@ -593,6 +608,9 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         throw new Error('Не удалось выйти. Проверьте соединение и повторите.');
       }
     }
+    // A later device-only logout does not establish that an earlier revoke
+    // reached the server; only an explicit global logout clears that warning.
+    if (scope === 'global') setLogoutWarning(false);
     // A confirmed remote logout is the only point when consenting to discard
     // mixed/offline data is acted on. The SDK's prior SIGNED_OUT event has
     // already removed the mirrored snapshots, not the pending drafts.

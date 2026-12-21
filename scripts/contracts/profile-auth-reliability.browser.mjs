@@ -41,7 +41,7 @@ try {
     const idColumn = ${JSON.stringify(idColumn)};
     const initial = { [idColumn]: session.user.id, first_name: 'Тест', last_name: 'Фамилия', phone: '+79991234567', height: 171 };
     const storageProfile = 'isolated-test-server-profile';
-    window.profileTest = { writes: [], otp: [], failProfile: false, failLogout: false, logoutCalls: 0 };
+    window.profileTest = { writes: [], otp: [], failProfile: false, failLogout: false, logoutCalls: 0, logoutScopes: [] };
     const state = window.profileTest;
     const fallback = window.fetch.bind(window);
     const respond = (body, status=200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -52,6 +52,7 @@ try {
       if (url.pathname === '/auth/v1/verify') return respond(session);
       if (url.pathname === '/auth/v1/logout') {
         state.logoutCalls++;
+        state.logoutScopes.push(url.searchParams.get('scope'));
         return state.failLogout ? respond({msg:'Unavailable'},503) : new Response(null,{status:204});
       }
       if (url.pathname === '/rest/v1/user_profiles') {
@@ -104,18 +105,61 @@ try {
   assert.equal(await page.getByLabel('Телефон', { exact: true }).inputValue(), '+79991234567');
   console.log('PASS retry and reload preserve untouched fields and confirmed edit');
   await page.goto(origin + '/');
-  await page.evaluate(() => { window.profileTest.failLogout = true; });
+  const accountId = '0bdf0804-0bdf-4080-a0bf-08040bdf0804';
+  const tokenKey = 'sb-ozidryfvhkcbtpnulakq-auth-token';
+  const draftKey = 'potok:recipe-analyzer-draft:v1:' + accountId;
+  const snapshotKey = 'recent_food_searches_' + accountId;
+  const foreignDraftKey = 'potok:recipe-analyzer-draft:v1:11111111-1111-4111-8111-111111111111';
+  await page.evaluate(({draftKey,snapshotKey,foreignDraftKey}) => {
+    localStorage.setItem(draftKey, '{"fixture":"unsynced"}');
+    localStorage.setItem(snapshotKey, '["fixture"]');
+    localStorage.setItem(foreignDraftKey, '{"fixture":"other owner"}');
+    window.profileTest.failLogout = true;
+  },{draftKey,snapshotKey,foreignDraftKey});
+  const exit = page.getByRole('button', { name: 'ВЫХОД', exact: true });
+  let dialogCount = 0;
+  let acceptNextDialog = false;
+  page.on('dialog', async d => {
+    assert.match(d.message(), /не сохранённые на сервере/);
+    dialogCount++;
+    if (acceptNextDialog) await d.accept(); else await d.dismiss();
+  });
+  const clickExit = async (accept) => {
+    await exit.waitFor();
+    acceptNextDialog = accept;
+    const before = dialogCount;
+    await exit.click();
+    assert.equal(dialogCount, before + 1);
+  };
+  // The new explicit confirmation is intentional; the old CI implicitly
+  // dismissed the dialog, so it never actually issued the logout request.
   await page.getByRole('button', { name: 'Меню', exact: true }).click();
-  await page.getByRole('button', { name: 'ВЫХОД', exact: true }).click();
+  await clickExit(false);
+  assert.equal(new URL(page.url()).pathname, '/');
+  assert.equal(await page.evaluate(() => window.profileTest.logoutCalls),0);
+  assert.notEqual(await page.evaluate(key=>localStorage.getItem(key),draftKey),null);
+  await clickExit(true);
   await page.getByRole('alert').filter({ hasText: 'Не удалось выйти' }).waitFor();
   assert.equal(new URL(page.url()).pathname, '/');
+  assert.deepEqual(await page.evaluate(() => window.profileTest.logoutScopes),['global']);
+  assert.notEqual(await page.evaluate(key=>localStorage.getItem(key),tokenKey),null);
+  assert.notEqual(await page.evaluate(key=>localStorage.getItem(key),draftKey),null);
+
   await page.evaluate(() => { window.profileTest.failLogout = false; });
   await page.getByRole('button', { name: 'Меню', exact: true }).click();
-  await page.getByRole('button', { name: 'ВЫХОД', exact: true }).click();
+  await clickExit(true);
   await page.waitForURL(/\/(?:auth|login)$/);
+  assert.deepEqual(await page.evaluate(() => window.profileTest.logoutScopes),['global','global']);
+  assert.equal(await page.evaluate(key=>localStorage.getItem(key),tokenKey),null);
+  assert.equal(await page.evaluate(key=>localStorage.getItem(key),draftKey),null);
+  assert.equal(await page.evaluate(key=>localStorage.getItem(key),snapshotKey),null);
+  assert.notEqual(await page.evaluate(key=>localStorage.getItem(key),foreignDraftKey),null);
   await page.goto(origin + '/profile/edit');
   await page.waitForURL(/\/auth$/);
-  console.log('PASS failed logout is explicit; confirmed logout survives refresh');
+  await page.reload();
+  await page.getByRole('heading', { name:'ПОТОК',exact:true }).waitFor();
+  assert.equal(await page.evaluate(key=>localStorage.getItem(key),tokenKey),null);
+  console.log('PASS cancel leaves session and drafts; global server failure preserves both; confirmed logout cleans own cache, retains foreign draft, protects routes after reload');
   // Simulate waiting out the existing resend interval in the isolated browser.
   await page.evaluate(() => sessionStorage.setItem('otp_cooldown_until_v1', String(Date.now() - 1000)));
   await page.goto(origin + '/register');

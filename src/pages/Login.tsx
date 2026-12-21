@@ -146,7 +146,7 @@ const Login = ({ recovery }: { recovery?: PinEmailRecovery } = {}) => {
           </div>
           <div className="bg-white rounded-xl p-6 space-y-4">
             {sessionNotice && !logoutWarning && !recovery && <p role="status" className="bg-yellow-50 text-yellow-800 px-4 py-3 rounded-lg text-sm">Сессия истекла. Войдите снова.</p>}
-            {logoutWarning && !recovery && <p role="alert" className="bg-yellow-50 text-yellow-800 px-4 py-3 rounded-lg text-sm">Вы вышли на этом устройстве, но сервер не подтвердил завершение сессии. Возможные несинхронизированные данные остались на устройстве. Для защиты аккаунта войдите с доверенного устройства и выполните выход со всех устройств.</p>}
+            {logoutWarning && !recovery && <p role="alert" className="bg-yellow-50 text-yellow-800 px-4 py-3 rounded-lg text-sm">При выходе на этом устройстве сервер не подтвердил завершение сессии. Возможные несинхронизированные данные могут остаться на устройстве. Для защиты аккаунта войдите с доверенного устройства и выполните выход со всех устройств.</p>}
             {emailError && <p role="alert" className="bg-red-50 text-red-700 px-4 py-3 rounded-lg text-sm">{emailError}</p>}
             {emailStatus && <p role="status" className="bg-green-50 text-green-700 px-4 py-3 rounded-lg text-sm">{emailStatus}</p>}
             <div>

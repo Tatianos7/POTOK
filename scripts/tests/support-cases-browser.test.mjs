@@ -111,6 +111,15 @@ test('phone: sign out from support safely even with unconfirmed server revoke, t
   assert.equal(await page.evaluate(key=>localStorage.getItem(key),aCache),null);
   assert.notEqual(await page.evaluate(key=>localStorage.getItem(key),aDraft),null);
   assert.equal(logoutAttempts,1);
+  // A full reload and an attempted protected route must not resurrect the
+  // local session or hide the unresolved server warning.
+  await page.reload();
+  await wait(page.getByText(/сервер не подтвердил завершение сессии/));
+  await page.goto(url + '/support/workspace');
+  await page.waitForURL('**/auth');
+  await wait(page.getByText(/сервер не подтвердил завершение сессии/));
+  assert.equal(await page.evaluate(() => localStorage.getItem('sb-potok-support-fixture-auth-token')), null);
+  assert.notEqual(await page.evaluate(key=>localStorage.getItem(key),aDraft),null);
 
   await page.getByLabel('Email', {exact:true}).fill(staff.user.email);
   await page.getByRole('button', {name:'Получить код',exact:true}).click();
