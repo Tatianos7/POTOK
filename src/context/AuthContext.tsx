@@ -1,3 +1,4 @@
+import { userExerciseMediaService } from '../services/userExerciseMediaService';
 import { measurementsService } from '../services/measurementsService';
 import { clearCatalogProductOffer } from '../services/catalogProductOffer';
 import React, { createContext, useContext, useState, useEffect, useRef, ReactNode } from 'react';
@@ -16,6 +17,7 @@ import { acknowledgeLegacyPinAfterEmail, clearPinSessionUnlocked } from '../serv
 import { getAuthCallbackRedirectUrl } from '../utils/authRedirect';
 import { useTheme } from './ThemeContext';
 import { createAuthRequestGuard } from '../utils/authRequestGuard';
+import { bindPrivateDeviceAccount, hasPossiblyUnsyncedDeviceWork } from '../services/privateDeviceCache';
 import { adminAccessService } from '../services/adminAccessService';
 
 export type AuthStatus = 'booting' | 'unavailable' | 'authenticated' | 'unauthenticated';
@@ -24,6 +26,7 @@ interface AuthContextType {
   user: User | null;
   profile: UserProfile | null;
   authStatus: AuthStatus;
+  logoutWarning: boolean;
   isLoading: boolean;
   login: (credentials: LoginCredentials) => Promise<void>;
   register: (credentials: RegisterCredentials) => Promise<void>;
@@ -31,8 +34,7 @@ interface AuthContextType {
   updateProfile: (data: ProfileDetailsPatch) => Promise<ProfileSaveState>;
   requestPasswordReset: (payload: ResetPasswordPayload) => Promise<void>;
   updatePassword: (newPassword: string) => Promise<void>;
-  deleteAccount: () => void;
-  logout: (scope?: 'global' | 'local') => Promise<void>;
+  logout: (scope?: 'global' | 'local') => Promise<boolean>;
   isAuthenticated: boolean;
   entitlements: Record<string, boolean> | null;
   trustScore: number | null;
@@ -46,10 +48,17 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [authStatus, setAuthStatus] = useState<AuthStatus>('booting');
+  const [logoutWarning, setLogoutWarning] = useState(false);
   const [entitlements, setEntitlements] = useState<Record<string, boolean> | null>(null);
   const [trustScore, setTrustScore] = useState<number | null>(null);
   const { setThemeExplicit } = useTheme();
   const authRequests = useRef(createAuthRequestGuard());
+  const currentDeviceOwner = useRef<string | null>(null);
+  const bindDeviceOwner = (nextOwner: string | null) => {
+    if (currentDeviceOwner.current !== nextOwner) userExerciseMediaService.clearPrivateCache();
+    bindPrivateDeviceAccount(nextOwner);
+    currentDeviceOwner.current = nextOwner;
+  };
   const isInvalidRefreshTokenError = (error: unknown): boolean => {
     if (!error || typeof error !== 'object') return false;
     const message = ((error as { message?: string }).message || '').toLowerCase();
@@ -145,6 +154,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   };
 
   const clearSessionState = () => {
+    bindDeviceOwner(null);
     measurementsService.bindPrivatePhotoAccount(null);
     bindCoachPreferencesAccount(null);
     authRequests.current.invalidate();
@@ -170,6 +180,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     let isMounted = true;
     let lastAuthUserId: string | null = null;
     const resetSyncIfUserChanged = (nextUserId: string | null) => {
+      bindDeviceOwner(nextUserId);
       measurementsService.bindPrivatePhotoAccount(nextUserId);
       bindCoachPreferencesAccount(nextUserId);
       if (lastAuthUserId !== nextUserId) {
@@ -557,21 +568,37 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     }
   };
 
-  const logout = async (scope: 'global' | 'local' = 'global') => {
+  const logout = async (scope: 'global' | 'local' = 'global'): Promise<boolean> => {
+    const owner = currentDeviceOwner.current;
+    if (owner && hasPossiblyUnsyncedDeviceWork(owner)) {
+      if (!window.confirm(
+        'На этом устройстве могут быть черновики или данные, ещё не сохранённые на сервере. ' +
+        'При выходе их локальные копии будут удалены. Сохранённые на сервере данные останутся. ' +
+        'Нажмите «Отмена», если хотите сначала проверить и сохранить изменения.'
+      )) return false;
+    }
+    setLogoutWarning(false);
     if (supabase) {
-      const { error } = await supabase.auth.signOut({ scope });
-      if (error && error.name !== 'AuthSessionMissingError') {
+      try {
+        const { error } = await supabase.auth.signOut({ scope });
+        if (error && error.name !== 'AuthSessionMissingError') throw error;
+      } catch {
+        // New SDKs clear the device first for local logout even if server
+        // revocation fails. Do not retry with a removed token or claim revocation.
+        if (currentDeviceOwner.current === null) {
+          setLogoutWarning(true);
+          // Keep the uncertain offline work. Mirrored snapshots are already cleared.
+          return true;
+        }
         throw new Error('Не удалось выйти. Проверьте соединение и повторите.');
       }
     }
-    clearSessionState();
-  };
-
-  const deleteAccount = () => {
-    if (!supabase || !user) return;
-    void supabase.auth.signOut();
-    clearSessionState();
-    setThemeExplicit('light');
+    // A confirmed remote logout is the only point when consenting to discard
+    // mixed/offline data is acted on. The SDK's prior SIGNED_OUT event has
+    // already removed the mirrored snapshots, not the pending drafts.
+    if (!currentDeviceOwner.current || currentDeviceOwner.current === owner) clearSessionState();
+    if (owner) bindPrivateDeviceAccount(currentDeviceOwner.current, owner);
+    return true;
   };
 
       const mapProfileToUser = (profile: Record<string, any>): User | null => {
@@ -660,6 +687,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
             user,
             profile,
             authStatus,
+            logoutWarning,
             isLoading,
             login,
             register,
@@ -667,7 +695,6 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
             updateProfile,
             requestPasswordReset,
             updatePassword,
-            deleteAccount,
             logout,
             isAuthenticated,
             entitlements,

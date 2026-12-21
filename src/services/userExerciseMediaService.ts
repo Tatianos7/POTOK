@@ -1,3 +1,4 @@
+import { canAccessPrivateDeviceCache } from './privateDeviceCache';
 import { supabase } from '../lib/supabaseClient';
 import type { UserExerciseMedia } from '../types/workout';
 
@@ -571,11 +572,14 @@ export class UserExerciseMediaService {
     this.videoUploadTimeoutMs = options.videoUploadTimeoutMs ?? USER_EXERCISE_MEDIA_VIDEO_UPLOAD_TIMEOUT_MS;
   }
 
+  clearPrivateCache(): void { this.persistedCache.clear(); }
+
   private mediaCacheKey(userId: string, workoutEntryId: string): string {
     return JSON.stringify([userId, workoutEntryId]);
   }
 
   private getCachedItems(userId: string, workoutEntryId: string): PersistedWorkoutExerciseMediaItem[] {
+    if (!canAccessPrivateDeviceCache(userId)) return [];
     return this.persistedCache.get(this.mediaCacheKey(userId, workoutEntryId)) ?? [];
   }
 
@@ -585,7 +589,7 @@ export class UserExerciseMediaService {
     items: PersistedWorkoutExerciseMediaItem[],
   ): PersistedWorkoutExerciseMediaItem[] {
     const sorted = sortPersistedItems(items);
-    this.persistedCache.set(this.mediaCacheKey(userId, workoutEntryId), sorted);
+    if (canAccessPrivateDeviceCache(userId)) this.persistedCache.set(this.mediaCacheKey(userId, workoutEntryId), sorted);
     return sorted;
   }
 

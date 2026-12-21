@@ -37,7 +37,7 @@ async function account(browser, { allowed = false, number = '1', server, width =
   return page;
 }
 
-test('phone: sign out from support, retry on network error, then sign in as the requester', async t => {
+test('phone: sign out from support safely even with unconfirmed server revoke, then sign in as requester', async t => {
   const browser = await chromium.launch(chromiumOptions); t.after(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 320, height: 850 }, locale: 'ru-RU' });
   const session = (last, email) => {
@@ -70,8 +70,10 @@ test('phone: sign out from support, retry on network error, then sign in as the 
       response = logoutAttempts === 1 ? { status: 422, json: { msg: 'Fixture logout failure' } } : { status: 204 };
     } else if (path === '/auth/v1/otp') response = { json: {} };
     else if (path === '/auth/v1/verify') {
-      assert.equal(request.postDataJSON().email, customer.user.email);
-      active = customer; response = { json: customer };
+      const email = request.postDataJSON().email;
+      assert.ok(email === staff.user.email || email === customer.user.email);
+      active = email === staff.user.email ? staff : customer;
+      response = { json: active };
     } else if (path.endsWith('/support_can_staff_v1')) response = { json: active === staff };
     else if (path.endsWith('/support_list_cases_v1')) {
       if (request.postDataJSON().p_staff) queueReads++;
@@ -83,13 +85,51 @@ test('phone: sign out from support, retry on network error, then sign in as the 
   await page.goto(url + '/support');
   await page.getByRole('link', { name: 'Рабочее место поддержки' }).click();
   const logout = page.getByRole('button', { name: 'Выйти из аккаунта' });
+  const aCache = 'recent_food_searches_' + staff.user.id;
+  const aDraft = 'potok:recipe-analyzer-draft:v1:' + staff.user.id;
+  const bDraft = 'potok:recipe-analyzer-draft:v1:' + customer.user.id;
+  await page.evaluate(({aCache,aDraft,bDraft}) => {
+    localStorage.setItem(aCache, '["private history"]');
+    localStorage.setItem(aDraft, '{"name":"draft A","ingredients":"test"}');
+    localStorage.setItem(bDraft, '{"name":"draft B","ingredients":"test"}');
+  }, {aCache,aDraft,bDraft});
+  // Cancel stays signed in and neither loses draft data nor sends logout.
+  page.once('dialog', async dialog => {
+    assert.match(dialog.message(), /не сохранённые на сервере/);
+    await dialog.dismiss();
+  });
   await logout.click();
-  await wait(page.getByText('Не удалось выйти. Проверьте соединение и повторите.'));
+  assert.equal(logoutAttempts, 0);
+  assert.notEqual(await page.evaluate(key=>localStorage.getItem(key),aDraft),null);
+  page.once('dialog', dialog => dialog.accept());
+  await logout.click();
+  // Current SDK may complete local sign-out before remote revocation. Missing
+  // server confirmation must be explicit, and the draft must survive.
+  await page.waitForURL('**/auth');
+  await wait(page.getByText(/сервер не подтвердил завершение сессии/));
+  assert.equal(await page.evaluate(() => localStorage.getItem('sb-potok-support-fixture-auth-token')), null);
+  assert.equal(await page.evaluate(key=>localStorage.getItem(key),aCache),null);
+  assert.notEqual(await page.evaluate(key=>localStorage.getItem(key),aDraft),null);
+  assert.equal(logoutAttempts,1);
+
+  await page.getByLabel('Email', {exact:true}).fill(staff.user.email);
+  await page.getByRole('button', {name:'Получить код',exact:true}).click();
+  await page.getByLabel('Код из письма').fill('123456');
+  await page.getByRole('button', {name:'Войти',exact:true}).click();
+  await page.waitForURL(url + '/');
+  // Simulate the fixture's next permissible OTP time without changing production cooldown.
+  await page.evaluate(()=>sessionStorage.removeItem('otp_cooldown_until_v1'));
+  await page.goto(url + '/support/workspace');
+  await wait(logout);
+  page.once('dialog', dialog => dialog.accept());
   await logout.click();
   await page.waitForURL('**/auth');
   await wait(page.getByRole('button', { name: 'Получить код', exact: true }));
   assert.equal(logoutAttempts, 2);
   assert.equal(await page.evaluate(() => localStorage.getItem('sb-potok-support-fixture-auth-token')), null);
+  assert.equal(await page.evaluate(key=>localStorage.getItem(key),aCache),null);
+  assert.equal(await page.evaluate(key=>localStorage.getItem(key),aDraft),null);
+  assert.notEqual(await page.evaluate(key=>localStorage.getItem(key),bDraft),null);
   const oldQueueReads = queueReads;
   await page.goBack();
   await page.waitForURL('**/auth');

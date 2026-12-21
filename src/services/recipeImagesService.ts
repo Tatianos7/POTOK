@@ -1,3 +1,4 @@
+import { canAccessPrivateDeviceCache } from './privateDeviceCache';
 import { supabase } from '../lib/supabaseClient';
 import { isOptionalSupabaseResourceMissingError } from '../utils/optionalSupabaseResource';
 
@@ -16,6 +17,19 @@ const MAX_IMAGE_DIMENSION = 1280;
 const JPEG_QUALITY = 0.82;
 const RECIPE_PHOTOS_BUCKET = 'recipe-photos';
 const SIGNED_URL_TTL_SECONDS = 60 * 60;
+const RECIPE_IMAGE_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+
+// Do not fetch arbitrary URLs or render foreign recipe references. Legacy
+// inline raster photos remain supported; SVG and external URLs are excluded.
+export function isPrivateRecipeImageDataUrl(value: string): boolean {
+  const match = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/]+={0,2})$/i.exec(value);
+  return !!match && match[2].length <= Math.ceil(MAX_FILE_SIZE_BYTES / 3) * 4;
+}
+
+export function isOwnedRecipeImagePath(value: string, userId: string, recipeId: string): boolean {
+  return ![userId, recipeId].some((id) => !id || /[\\/]/.test(id)) &&
+    value === `user/${userId}/recipes/${recipeId}/cover.jpg`;
+}
 
 export interface RecipeImageSaveResult {
   displayUrl: string;
@@ -26,8 +40,8 @@ export interface RecipeImageSaveResult {
 
 class RecipeImagesService {
   validateImageFile(file: File): void {
-    if (!file.type.startsWith('image/')) {
-      throw new RecipeImageError('Invalid recipe image type', 'Пожалуйста, выберите изображение');
+    if (!RECIPE_IMAGE_MIME_TYPES.has(file.type)) {
+      throw new RecipeImageError('Invalid recipe image type', 'Выберите фото JPG, PNG или WebP');
     }
 
     if (file.size > MAX_FILE_SIZE_BYTES) {
@@ -45,9 +59,10 @@ class RecipeImagesService {
   }
 
   async saveImage(userId: string, recipeId: string, imageDataUrl: string): Promise<RecipeImageSaveResult> {
-    if (!userId || !recipeId) {
+    if (!canAccessPrivateDeviceCache(userId) || !userId || !recipeId) {
       throw new RecipeImageError('Missing user or recipe id', 'Не удалось сохранить фото рецепта');
     }
+    await this.requireSessionOwner(userId);
     if (!imageDataUrl) {
       await this.deleteImage(userId, recipeId);
       return {
@@ -57,12 +72,19 @@ class RecipeImagesService {
       };
     }
 
+    if (!isPrivateRecipeImageDataUrl(imageDataUrl)) {
+      throw new RecipeImageError('Invalid recipe image data', 'Выберите фото JPG, PNG или WebP');
+    }
     const storagePath = this.buildStoragePath(userId, recipeId);
+    if (!isOwnedRecipeImagePath(storagePath, userId, recipeId)) {
+      throw new RecipeImageError('Invalid recipe image path', 'Не удалось сохранить фото рецепта');
+    }
 
     if (supabase) {
       try {
         await this.uploadStorageImage(storagePath, imageDataUrl);
         await this.updateRecipeImagePath(userId, recipeId, storagePath);
+        await this.requireSessionOwner(userId);
         this.saveLocalImage(userId, recipeId, imageDataUrl);
         return {
           displayUrl: (await this.createSignedUrl(storagePath)) ?? imageDataUrl,
@@ -79,6 +101,7 @@ class RecipeImagesService {
       }
     }
 
+    await this.requireSessionOwner(userId);
     this.saveLocalImage(userId, recipeId, imageDataUrl);
     return {
       displayUrl: imageDataUrl,
@@ -89,7 +112,11 @@ class RecipeImagesService {
   }
 
   async deleteImage(userId: string, recipeId: string, storagePath?: string | null): Promise<void> {
-    if (supabase && storagePath && this.isStoragePath(storagePath)) {
+    await this.requireSessionOwner(userId);
+    if (storagePath && !isOwnedRecipeImagePath(storagePath, userId, recipeId)) {
+      throw new RecipeImageError('Invalid recipe image path', 'Не удалось удалить фото рецепта');
+    }
+    if (supabase && storagePath) {
       try {
         const { error } = await supabase.storage.from(RECIPE_PHOTOS_BUCKET).remove([storagePath]);
         if (error && !this.canFallbackToLocal(error)) throw error;
@@ -108,16 +135,19 @@ class RecipeImagesService {
     delete images[recipeId];
 
     try {
-      localStorage.setItem(this.imagesKey(userId), JSON.stringify(images));
+      if (canAccessPrivateDeviceCache(userId)) localStorage.setItem(this.imagesKey(userId), JSON.stringify(images));
     } catch (error) {
       console.error('[recipeImagesService] Error deleting local recipe image:', error);
     }
   }
 
   async getImageByRecipeId(userId: string, recipeId: string, storagePath?: string | null): Promise<string | null> {
-    const storageImage = await this.resolveDisplayUrl(storagePath);
+    if (!(await this.isSessionOwner(userId))) return null;
+    const storageImage = await this.resolveDisplayUrl(userId, recipeId, storagePath);
+    if (!(await this.isSessionOwner(userId))) return null;
     if (storageImage) return storageImage;
-    return this.getLocalStorageImages(userId)[recipeId] || null;
+    const localImage = this.getLocalStorageImages(userId)[recipeId];
+    return localImage && isPrivateRecipeImageDataUrl(localImage) ? localImage : null;
   }
 
   async getImagesByRecipeIds(
@@ -125,7 +155,7 @@ class RecipeImagesService {
     recipeIds: string[],
     storagePaths: Record<string, string | null | undefined> = {}
   ): Promise<Record<string, string>> {
-    if (recipeIds.length === 0) {
+    if (recipeIds.length === 0 || !(await this.isSessionOwner(userId))) {
       return {};
     }
 
@@ -134,33 +164,39 @@ class RecipeImagesService {
 
     await Promise.all(
       recipeIds.map(async (recipeId) => {
-        const storageImage = await this.resolveDisplayUrl(storagePaths[recipeId]);
-        const image = storageImage ?? localImages[recipeId];
+        const storageImage = await this.resolveDisplayUrl(userId, recipeId, storagePaths[recipeId]);
+        const localImage = localImages[recipeId];
+        const image = storageImage ?? (localImage && isPrivateRecipeImageDataUrl(localImage) ? localImage : null);
         if (image) {
           result[recipeId] = image;
         }
       })
     );
 
-    return result;
+    return (await this.isSessionOwner(userId)) ? result : {};
   }
 
   private buildStoragePath(userId: string, recipeId: string): string {
     return `user/${userId}/recipes/${recipeId}/cover.jpg`;
   }
 
-  private isExternalOrDataUrl(value: string): boolean {
-    return value.startsWith('data:') || value.startsWith('http://') || value.startsWith('https://');
+  private async isSessionOwner(userId: string): Promise<boolean> {
+    if (!canAccessPrivateDeviceCache(userId)) return false;
+    if (!supabase) return true;
+    const { data, error } = await supabase.auth.getSession();
+    return canAccessPrivateDeviceCache(userId) && !error && data.session?.user.id === userId;
   }
 
-  private isStoragePath(value: string): boolean {
-    return value.startsWith('user/');
+  private async requireSessionOwner(userId: string): Promise<void> {
+    if (!(await this.isSessionOwner(userId))) {
+      throw new RecipeImageError('Recipe image owner does not match session', 'Войдите в свой аккаунт повторно');
+    }
   }
 
-  private async resolveDisplayUrl(storagePath?: string | null): Promise<string | null> {
+  private async resolveDisplayUrl(userId: string, recipeId: string, storagePath?: string | null): Promise<string | null> {
     if (!storagePath) return null;
-    if (this.isExternalOrDataUrl(storagePath)) return storagePath;
-    if (!this.isStoragePath(storagePath)) return null;
+    if (isPrivateRecipeImageDataUrl(storagePath)) return storagePath;
+    if (!isOwnedRecipeImagePath(storagePath, userId, recipeId)) return null;
     return this.createSignedUrl(storagePath);
   }
 
@@ -206,10 +242,13 @@ class RecipeImagesService {
       data: { user },
       error: authError,
     } = await supabase.auth.getUser();
-    if (authError || !user?.id) {
+    if (authError || !user?.id || userId !== user.id) {
       throw new RecipeImageError('User is not authenticated');
     }
 
+    if (userId !== user.id || !canAccessPrivateDeviceCache(userId)) {
+      throw new RecipeImageError('account_changed', 'Аккаунт изменился.');
+    }
     const { error } = await supabase
       .from('recipes')
       .update({ image: storagePath })
@@ -218,9 +257,6 @@ class RecipeImagesService {
 
     if (error) throw error;
 
-    if (userId && userId !== user.id) {
-      console.warn('[recipeImagesService] Передан userId не совпадает с сессией');
-    }
   }
 
   private canFallbackToLocal(error: unknown): boolean {
@@ -242,11 +278,12 @@ class RecipeImagesService {
   }
 
   private saveLocalImage(userId: string, recipeId: string, imageDataUrl: string): void {
+    if (!canAccessPrivateDeviceCache(userId)) throw new RecipeImageError("account_changed", "Аккаунт изменился.");
     const images = this.getLocalStorageImages(userId);
     images[recipeId] = imageDataUrl;
 
     try {
-      localStorage.setItem(this.imagesKey(userId), JSON.stringify(images));
+      if (canAccessPrivateDeviceCache(userId)) localStorage.setItem(this.imagesKey(userId), JSON.stringify(images));
     } catch (error) {
       console.error('[recipeImagesService] Error saving local recipe image:', error);
       throw new RecipeImageError(
@@ -257,8 +294,13 @@ class RecipeImagesService {
   }
 
   private async dataUrlToBlob(dataUrl: string): Promise<Blob> {
+    if (!isPrivateRecipeImageDataUrl(dataUrl)) throw new RecipeImageError('Invalid recipe image data');
     const response = await fetch(dataUrl);
-    return response.blob();
+    const blob = await response.blob();
+    if (!RECIPE_IMAGE_MIME_TYPES.has(blob.type) || blob.size > MAX_FILE_SIZE_BYTES) {
+      throw new RecipeImageError('Invalid recipe image type or size', 'Выберите фото JPG, PNG или WebP до 5 МБ');
+    }
+    return blob;
   }
 
   private fileToDataUrl(file: File): Promise<string> {
@@ -313,6 +355,7 @@ class RecipeImagesService {
   }
 
   private getLocalStorageImages(userId: string): Record<string, string> {
+    if (!canAccessPrivateDeviceCache(userId)) return {};
     try {
       const stored = localStorage.getItem(this.imagesKey(userId));
       return stored ? (JSON.parse(stored) as Record<string, string>) : {};

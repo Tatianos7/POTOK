@@ -379,8 +379,8 @@ const SearchAnalyticsAdminReview = () => {
                 <ArrowLeft className="h-5 w-5" />
               </button>
               <div>
-                <h1 className="text-base font-bold text-gray-900 dark:text-white">Search Review</h1>
-                <p className="text-xs text-gray-500 dark:text-gray-400">not_found / ambiguous</p>
+                <h1 className="text-base font-bold text-gray-900 dark:text-white">Архив проверки поиска</h1>
+                <p className="text-xs text-gray-500 dark:text-gray-400">Исторические записи, без сбора новых запросов</p>
               </div>
             </div>
             <button
@@ -404,7 +404,7 @@ const SearchAnalyticsAdminReview = () => {
 
           {!isLoading && items.length === 0 && (
             <div className="rounded-lg border border-gray-200 bg-white px-4 py-8 text-center text-sm text-gray-500 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400">
-              Нет запросов для review.
+              Нет исторических запросов для проверки.
             </div>
           )}
 

@@ -254,3 +254,18 @@ test('updateQueueStatus writes only review queue status and reviewer fields', as
   assert.equal(updates[0].comment, 'Не подходит');
   assert.ok(updates[0].reviewed_at);
 });
+
+test('fresh private-analytics installation has no legacy raw search relation', async () => {
+  const { SearchAdminReviewService } = await import('../searchAdminReviewService.ts');
+  const service = new SearchAdminReviewService({
+    from(table: string) {
+      assert.equal(table, 'food_search_events');
+      const chain = {
+        select() { return chain; }, in() { return chain; }, order() { return chain; },
+        limit() { return Promise.resolve({ data:null,error:{code:'PGRST205'} }); },
+      };
+      return chain;
+    },
+  } as any);
+  assert.deepEqual(await service.getReviewItems(),[]);
+});

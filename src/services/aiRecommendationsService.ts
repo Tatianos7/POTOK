@@ -77,7 +77,7 @@ class AiRecommendationsService {
     }
 
     if (userId && userId !== data.user.id) {
-      console.warn('[aiRecommendationsService] Передан userId не совпадает с сессией');
+      throw new Error('Аккаунт изменился. Откройте раздел снова.');
     }
 
     return data.user.id;

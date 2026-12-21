@@ -1,3 +1,4 @@
+import { canAccessPrivateDeviceCache } from './privateDeviceCache';
 import { supabase } from '../lib/supabaseClient';
 import { getProgressTrends, ProgressTrends } from './analyticsService';
 import { goalService } from './goalService';
@@ -57,7 +58,7 @@ class ProgressAggregatorService {
       throw new Error('Пользователь не авторизован');
     }
     if (userId && userId !== data.user.id) {
-      console.warn('[progressAggregator] Передан userId не совпадает с сессией');
+      throw new Error('Аккаунт изменился. Откройте раздел снова.');
     }
     return data.user.id;
   }
@@ -73,6 +74,7 @@ class ProgressAggregatorService {
   }
 
   private saveSnapshotToLocal(userId: string, snapshot: ProgressSnapshot): void {
+    if (!canAccessPrivateDeviceCache(userId)) return ;
     try {
       localStorage.setItem(`${this.SNAPSHOT_KEY}_${userId}_${snapshot.date}`, JSON.stringify(snapshot));
     } catch (error) {
@@ -81,6 +83,7 @@ class ProgressAggregatorService {
   }
 
   private loadSnapshotFromLocal(userId: string, date: string): ProgressSnapshot | null {
+    if (!canAccessPrivateDeviceCache(userId)) return null;
     try {
       const stored = localStorage.getItem(`${this.SNAPSHOT_KEY}_${userId}_${date}`);
       return stored ? (JSON.parse(stored) as ProgressSnapshot) : null;
@@ -91,6 +94,7 @@ class ProgressAggregatorService {
   }
 
   private saveTrendsToLocal(userId: string, periodKey: string, trends: ProgressTrends): void {
+    if (!canAccessPrivateDeviceCache(userId)) return ;
     try {
       localStorage.setItem(`${this.TRENDS_KEY}_${userId}_${periodKey}`, JSON.stringify(trends));
     } catch (error) {
@@ -99,6 +103,7 @@ class ProgressAggregatorService {
   }
 
   private loadTrendsFromLocal(userId: string, periodKey: string): ProgressTrends | null {
+    if (!canAccessPrivateDeviceCache(userId)) return null;
     try {
       const stored = localStorage.getItem(`${this.TRENDS_KEY}_${userId}_${periodKey}`);
       return stored ? (JSON.parse(stored) as ProgressTrends) : null;

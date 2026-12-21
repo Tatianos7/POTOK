@@ -4,56 +4,23 @@ import { useAuth } from '../context/AuthContext';
 import type { MeasurementHistory } from './measurementsService';
 import { parseLegacyDay } from '../utils/dateKey';
 
-// Перечень поддерживаемых событий аналитики
-export type AnalyticsEventName = 'create_habit' | 'complete_habit' | 'add_food' | 'save_recipe';
+import { recordProductUsageMetric, type AnalyticsEventName } from './productUsageMetricService';
+export type { AnalyticsEventName } from './productUsageMetricService';
 
 interface TrackEventPayload {
   name: AnalyticsEventName;
   userId: string;
-  // Дополнительные данные события
-  metadata?: Record<string, unknown>;
 }
 
-/**
- * Простая обёртка над Supabase для записи аналитических событий.
- * Таблица на стороне Supabase:
- *
- * analytics_events (
- *   id          uuid primary key default gen_random_uuid(),
- *   user_id     uuid not null references auth.users(id),
- *   event_name  text not null,
- *   metadata    jsonb,
- *   created_at  timestamptz default now()
- * )
- */
-export async function trackEvent({ name, userId, metadata }: TrackEventPayload): Promise<void> {
-  if (!supabase) {
-    // Supabase ещё не сконфигурирован — тихо выходим, чтобы не ломать UI.
-    return;
-  }
-
+export async function trackEvent({ name, userId }: TrackEventPayload): Promise<void> {
+  if (!supabase) return;
   try {
-    const { data, error: userError } = await supabase.auth.getUser();
-    if (userError || !data?.user?.id) {
-      throw new Error('Пользователь не авторизован');
-    }
-    if (userId && userId !== data.user.id) {
-      console.warn('[analytics] Передан userId не совпадает с сессией');
-    }
-    const sessionUserId = data.user.id;
-    const { error: insertError } = await supabase.from('analytics_events').insert({
-      user_id: sessionUserId,
-      event_name: name,
-      metadata: metadata || null,
-    });
-
-    if (insertError) {
-      // eslint-disable-next-line no-console
-      console.error('[analytics] failed to track event', name, insertError);
-    }
-  } catch (err) {
-    // eslint-disable-next-line no-console
-    console.error('[analytics] unexpected error', err);
+    const { data, error } = await supabase.auth.getUser();
+    // Do not attribute a delayed event to a replacement session.
+    if (error || !data?.user?.id || data.user.id !== userId) return;
+    await recordProductUsageMetric(supabase, name);
+  } catch {
+    // Metrics are optional and should never log private diary data or errors.
   }
 }
 
@@ -84,7 +51,7 @@ async function getSessionUserId(userId?: string): Promise<string> {
   }
 
   if (userId && userId !== data.user.id) {
-    console.warn('[analytics] Передан userId не совпадает с сессией');
+    throw new Error('Аккаунт изменился. Откройте раздел снова.');
   }
 
   return data.user.id;
@@ -245,9 +212,9 @@ export async function getProgressTrends(
 export function useAnalytics() {
   const { user } = useAuth();
 
-  const safeTrack = async (name: AnalyticsEventName, metadata?: Record<string, unknown>) => {
+  const safeTrack = async (name: AnalyticsEventName) => {
     if (!user?.id) return;
-    await trackEvent({ name, userId: user.id, metadata });
+    await trackEvent({ name, userId: user.id });
   };
 
   return { trackEvent: safeTrack };

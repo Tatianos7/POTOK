@@ -41,6 +41,10 @@ async function loginTestPage(browser,viewport,allowed,reviewDelay=0,withDisputed
       registered:42,premiumAccess:3,online:null,inactive:12,noSignIn:0,deletions:null,deletionsSince:null,
       nutrition:20,workouts:11,goals:9,measurements:2,
     };
+    if (path.endsWith('/admin_aggregate_usage_metrics_v1')) data={
+      textFound:8,textMissed:3,barcodeFound:7,barcodeMissed:2,
+      usage:{addFood:20,saveRecipe:4,createHabit:2,completeHabit:12},
+    };
     if (path.endsWith('/admin_workspace_accounts_v1')) data={items:[{code:'a5a00000…0001',lastSignInDay:'2026-11-08',online:true}],hasMore:false,presenceAvailable:true};
     if (path.endsWith('/admin_workspace_offers_v1')) data={items:states[body.p_status],hasMore:false};
     if (path.endsWith('/admin_workspace_audit_v1')) data={items:audit,hasMore:false};
@@ -84,6 +88,8 @@ test('small phone: overview, online filter, approve clean, reject duplicate, ret
   await wait(page.getByRole('heading',{name:'Панель администратора'}));
   await wait(page.getByText('42',{exact:true}));
   await wait(page.getByText('Доступной истории нет'));
+  await wait(page.getByText('Поиск по названию: найдено'));
+  assert.equal(await page.getByText('Поиск по названию: найдено').locator('..').getByText('8',{exact:true}).count(),1);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
   assert.equal(await page.getByText('admin@example.invalid').count(),0);
   await page.getByRole('button',{name:'Пользователи',exact:true}).click();

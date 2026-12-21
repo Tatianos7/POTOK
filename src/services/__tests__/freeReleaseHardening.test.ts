@@ -84,3 +84,46 @@ test('Progress recognizes published and legacy goal names without fabricating a 
   assert.equal(getGoalTypeLabel(undefined), null);
   assert.equal(getGoalTypeLabel('unknown'), null);
 });
+
+test('owner-bound legacy PIN upgrades after success; five wrong attempts persist and require waiting or email recovery', async () => {
+  const values = new Map<string, string>();
+  const store = {
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => { values.set(key,value); },
+    removeItem: (key: string) => { values.delete(key); },
+  };
+  const oldLocal = Object.getOwnPropertyDescriptor(globalThis,'localStorage');
+  const oldSession = Object.getOwnPropertyDescriptor(globalThis,'sessionStorage');
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:store});
+  Object.defineProperty(globalThis,'sessionStorage',{configurable:true,value:store});
+  try {
+    const { getPinRetryAfterSeconds } = await import('../pinLockService');
+    const salt = 'legacy-salt';
+    const hash = Buffer.from(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('1234'+salt))).toString('hex');
+    values.set('pin_lock_v2_a',JSON.stringify({salt,hash,createdAt:'2026-01-01'}));
+    assert.equal(await unlockPinSession('a','0000',()=>true),false);
+    assert.equal(JSON.parse(values.get('pin_lock_v2_a')!).version,undefined);
+    assert.equal(await unlockPinSession('a','1234',()=>true),true);
+    assert.equal(JSON.parse(values.get('pin_lock_v2_a')!).version,3);
+    assert.notEqual(JSON.parse(values.get('pin_lock_v2_a')!).salt,salt);
+    clearPinSessionUnlocked();
+    for(let i=0;i<5;i++) assert.equal(await unlockPinSession('a','0000',()=>true),false);
+    const persisted = JSON.parse(values.get('pin_attempts_v3_a')!);
+    assert.equal(persisted.failed,5);
+    assert.ok(getPinRetryAfterSeconds('a')>0);
+    clearPinSessionUnlocked(); // same persisted counter after lock/reload
+    assert.equal(await unlockPinSession('a','1234',()=>true),false);
+    assert.equal(JSON.parse(values.get('pin_attempts_v3_a')!).failed,5);
+    assert.equal(getPinRetryAfterSeconds('a',persisted.blockedUntil),0);
+    await setupPinLock('b','9999',()=>true);
+    assert.equal(await unlockPinSession('b','9999',()=>true),true);
+    assert.ok(getPinRetryAfterSeconds('a')>0);
+    const recover = beginPinEmailRecovery('a')!;
+    assert.equal(recover('b'),false);
+    assert.equal(recover('a'),true);
+    assert.equal(values.get('pin_attempts_v3_a'),undefined);
+  } finally {
+    if(oldLocal) Object.defineProperty(globalThis,'localStorage',oldLocal); else Reflect.deleteProperty(globalThis,'localStorage');
+    if(oldSession) Object.defineProperty(globalThis,'sessionStorage',oldSession); else Reflect.deleteProperty(globalThis,'sessionStorage');
+  }
+});

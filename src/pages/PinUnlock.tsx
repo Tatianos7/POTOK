@@ -6,6 +6,7 @@ import Login, { type PinEmailRecovery } from './Login';
 import {
   beginPinEmailRecovery,
   getPinRequirement,
+  getPinRetryAfterSeconds,
   isPinSessionUnlocked,
   unlockPinSession,
 } from '../services/pinLockService';
@@ -44,7 +45,10 @@ const PinUnlock = () => {
       const ok = await unlockPinSession(user.id, pin, () => mounted.current);
       if (!mounted.current) return;
       if (!ok) {
-        setError('Неверный PIN.');
+        const retryIn = getPinRetryAfterSeconds(user.id);
+        setError(retryIn > 0
+          ? `Слишком много попыток. Повторите через ${retryIn} сек. или восстановите доступ через email.`
+          : 'Неверный PIN.');
         return;
       }
       navigate('/', { replace: true });
@@ -71,7 +75,7 @@ const PinUnlock = () => {
     setIsSigningOut(true);
     setError('');
     try {
-      await logout();
+      if (!await logout()) return;
       navigate('/auth', { replace: true });
     } catch {
       setError('Не удалось выйти. Проверьте соединение и повторите.');

@@ -24,7 +24,7 @@ class WorkoutEntryNotesService {
     }
 
     if (userId && userId !== data.user.id) {
-      console.warn('[workoutEntryNotesService] Передан userId не совпадает с сессией');
+      throw new Error('Аккаунт изменился. Откройте раздел снова.');
     }
 
     return data.user.id;

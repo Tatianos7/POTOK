@@ -1,3 +1,4 @@
+import { canAccessPrivateDeviceCache } from './privateDeviceCache';
 import { validateProfileFieldPatch } from '../utils/profileFieldValidation';
 import { supabase } from '../lib/supabaseClient';
 import { ProfileDetails } from '../types';
@@ -237,6 +238,7 @@ class ProfileService {
   }
 
   private readCachedProfile(userId: string): UserProfile | null {
+    if (!canAccessPrivateDeviceCache(userId)) return null;
     try {
       const raw = localStorage.getItem(this.cacheKey(userId));
       if (!raw) return null;
@@ -249,6 +251,7 @@ class ProfileService {
   }
 
   private writeCachedProfile(profile: UserProfile): void {
+    if (!canAccessPrivateDeviceCache(profile.id_user)) return;
     try {
       localStorage.setItem(this.cacheKey(profile.id_user), JSON.stringify(profile));
     } catch (error) {
@@ -257,6 +260,7 @@ class ProfileService {
   }
 
   private readPendingProfile(userId: string): PendingProfileWriteV2 | null {
+    if (!canAccessPrivateDeviceCache(userId)) return null;
     try {
       const raw = localStorage.getItem(this.pendingKey(userId));
       if (!raw) return null;
@@ -286,6 +290,7 @@ class ProfileService {
   }
 
   private writePendingProfile(userId: string, ordinary: OrdinaryProfileWritePayload): boolean {
+    if (!canAccessPrivateDeviceCache(userId)) return false;
     try {
       const pending: PendingProfileWriteV2 = { version: 2, account_id: userId, ordinary };
       localStorage.setItem(this.pendingKey(userId), JSON.stringify(pending));
@@ -297,6 +302,7 @@ class ProfileService {
   }
 
   private writePrivilegeQuarantine(next: ProfilePrivilegeQuarantineV1): void {
+    if (!canAccessPrivateDeviceCache(next.account_id)) return;
     try {
       const key = this.privilegeQuarantineKey(next.account_id);
       const currentRaw = localStorage.getItem(key);
@@ -312,6 +318,7 @@ class ProfileService {
   }
 
   getProfilePrivilegeQuarantine(userId: string): ProfilePrivilegeQuarantineV1 | null {
+    if (!canAccessPrivateDeviceCache(userId)) return null;
     try {
       const raw = localStorage.getItem(this.privilegeQuarantineKey(userId));
       if (!raw) return null;
@@ -547,7 +554,7 @@ class ProfileService {
         const insertByColumn = async (column: 'id_user' | 'user_id') =>
           await client
             .from('user_profiles')
-            .insert({ [column]: sessionUserId });
+            .insert(column === 'id_user' ? { id_user: sessionUserId } : { user_id: sessionUserId });
         let { error: insertError } = await insertByColumn(primaryUserIdColumn);
         if (insertError && this.isProfileSchemaError(insertError)) {
           const fallbackColumn = this.getAlternateUserIdColumn(primaryUserIdColumn);
@@ -683,7 +690,7 @@ class ProfileService {
       }
       this.rememberWorkingUserIdColumn(column);
       try {
-        localStorage.setItem(`${this.AVATAR_STORAGE_KEY}_${sessionUserId}`, avatarData);
+        if (canAccessPrivateDeviceCache(sessionUserId)) localStorage.setItem(`${this.AVATAR_STORAGE_KEY}_${sessionUserId}`, avatarData);
       } catch {
         // Server confirmation is authoritative; browser storage is optional.
       }
@@ -696,7 +703,7 @@ class ProfileService {
     const primaryUserIdColumn = this.userIdColumn;
     if (this.unsupportedProfileColumns.has('avatar_url')) {
       try {
-        return localStorage.getItem(`${this.AVATAR_STORAGE_KEY}_${sessionUserId}`);
+        return canAccessPrivateDeviceCache(sessionUserId) ? localStorage.getItem(`${this.AVATAR_STORAGE_KEY}_${sessionUserId}`) : null;
       } catch {
         return null;
       }
@@ -736,7 +743,7 @@ class ProfileService {
         } else if (data?.avatar_url) {
           // Sync to localStorage
           try {
-            localStorage.setItem(`${this.AVATAR_STORAGE_KEY}_${sessionUserId}`, data.avatar_url);
+            if (canAccessPrivateDeviceCache(sessionUserId)) localStorage.setItem(`${this.AVATAR_STORAGE_KEY}_${sessionUserId}`, data.avatar_url);
           } catch (err) {
             console.error('[profileService] Error syncing avatar to localStorage:', err);
           }
@@ -750,7 +757,7 @@ class ProfileService {
 
     // Fallback to localStorage
     try {
-      const avatar = localStorage.getItem(`${this.AVATAR_STORAGE_KEY}_${sessionUserId}`);
+      const avatar = canAccessPrivateDeviceCache(sessionUserId) ? localStorage.getItem(`${this.AVATAR_STORAGE_KEY}_${sessionUserId}`) : null;
       return avatar;
     } catch (error) {
       console.error('[profileService] Error loading avatar from localStorage:', error);

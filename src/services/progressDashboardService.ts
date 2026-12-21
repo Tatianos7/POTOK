@@ -1,3 +1,4 @@
+import { canAccessPrivateDeviceCache } from './privateDeviceCache';
 import { supabase } from '../lib/supabaseClient';
 import { measurementsService } from './measurementsService';
 import { progressAggregatorService } from './progressAggregatorService';
@@ -41,6 +42,7 @@ class ProgressDashboardService {
   }
 
   private saveCache<T>(userId: string, period: ProgressPeriod, section: string, payload: T): void {
+    if (!canAccessPrivateDeviceCache(userId)) return;
     try {
       localStorage.setItem(this.cacheKey(userId, period, section), JSON.stringify(payload));
     } catch (error) {
@@ -49,6 +51,7 @@ class ProgressDashboardService {
   }
 
   private loadCache<T>(userId: string, period: ProgressPeriod, section: string): T | null {
+    if (!canAccessPrivateDeviceCache(userId)) return null;
     try {
       const stored = localStorage.getItem(this.cacheKey(userId, period, section));
       return stored ? (JSON.parse(stored) as T) : null;
@@ -67,7 +70,7 @@ class ProgressDashboardService {
       throw new Error('Пользователь не авторизован');
     }
     if (userId && userId !== data.user.id) {
-      console.warn('[progressDashboardService] Передан userId не совпадает с сессией');
+      throw new Error('Аккаунт изменился. Откройте раздел снова.');
     }
     return data.user.id;
   }

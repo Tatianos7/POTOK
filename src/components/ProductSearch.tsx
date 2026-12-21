@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Food } from '../types';
 import { foodService } from '../services/foodService';
-import { searchAnalyticsService, type FoodSearchAnalyticsContext } from '../services/searchAnalyticsService';
+import type { FoodSearchAnalyticsContext } from '../services/searchAnalyticsService';
 import ProductCard from './ProductCard';
 import { Search, Loader2 } from 'lucide-react';
 
@@ -74,29 +74,10 @@ const ProductSearch = ({
     return null;
   }
 
-  const handleSelect = async (food: Food) => {
-    await searchAnalyticsService.logSelection({
-      query,
-      context: searchContext,
-      userId,
-      food,
-      resultCount: results.length,
-      metadata: { source_surface: `${searchContext}_search` },
-    });
-    onSelect(food);
-  };
-
-  const handleAddToBasket = async (food: Food) => {
-    await searchAnalyticsService.logSelection({
-      query,
-      context: searchContext,
-      userId,
-      food,
-      resultCount: results.length,
-      metadata: { source_surface: `${searchContext}_multi_add` },
-    });
-    onAddToBasket?.(food);
-  };
+  // The completed search is counted by foodService. Selection must not
+  // duplicate a user identifier or product identity into a telemetry stream.
+  const handleSelect = (food: Food) => onSelect(food);
+  const handleAddToBasket = (food: Food) => onAddToBasket?.(food);
 
   const resultsContainerClass =
     variant === 'overlay'

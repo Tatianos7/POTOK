@@ -47,7 +47,7 @@ async function getSessionUserId(userId?: string): Promise<string> {
   }
 
   if (userId && userId !== data.user.id) {
-    console.warn('[habitsService] Передан userId не совпадает с сессией');
+    throw new Error('Аккаунт изменился. Откройте раздел снова.');
   }
 
   return data.user.id;
@@ -116,7 +116,7 @@ export async function createHabit(params: {
     return null;
   }
 
-  await trackEvent({ name: 'create_habit', userId, metadata: { habit_id: data.id } });
+  await trackEvent({ name: 'create_habit', userId });
 
   return data as Habit;
 }
@@ -153,7 +153,7 @@ export async function toggleHabitComplete(params: {
   const log = data as HabitLog | null;
 
   if (log?.completed) {
-    await trackEvent({ name: 'complete_habit', userId, metadata: { habit_id: habitId, date } });
+    await trackEvent({ name: 'complete_habit', userId });
     await coachRuntime.handleUserEvent(
       {
         type: 'HabitCompleted',

@@ -34,7 +34,7 @@ class MealEntryNotesService {
     }
 
     if (userId && userId !== data.user.id) {
-      console.warn('[mealEntryNotesService] Передан userId не совпадает с сессией');
+      throw new Error('Аккаунт изменился. Откройте раздел снова.');
     }
 
     return data.user.id;

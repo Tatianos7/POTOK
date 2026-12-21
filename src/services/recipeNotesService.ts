@@ -1,3 +1,4 @@
+import { canAccessPrivateDeviceCache } from './privateDeviceCache';
 import { supabase } from '../lib/supabaseClient';
 import {
   getOptionalSupabaseResourceState,
@@ -30,7 +31,7 @@ class RecipeNotesService {
     }
 
     if (userId && userId !== data.user.id) {
-      console.warn('[recipeNotesService] Передан userId не совпадает с сессией');
+      throw new Error('Аккаунт изменился. Откройте раздел снова.');
     }
 
     return data.user.id;
@@ -290,6 +291,7 @@ class RecipeNotesService {
   }
 
   private getLocalStorageNotes(userId: string): Record<string, string> {
+    if (!canAccessPrivateDeviceCache(userId)) return {};
     try {
       const stored = localStorage.getItem(this.notesKey(userId));
       return stored ? (JSON.parse(stored) as Record<string, string>) : {};
@@ -300,6 +302,7 @@ class RecipeNotesService {
   }
 
   private saveLocalStorageNotes(userId: string, notes: Record<string, string>): void {
+    if (!canAccessPrivateDeviceCache(userId)) return;
     try {
       localStorage.setItem(this.notesKey(userId), JSON.stringify(notes));
     } catch (error) {

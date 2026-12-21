@@ -1,3 +1,4 @@
+import { canAccessPrivateDeviceCache, getPrivateDeviceOwner } from './privateDeviceCache';
 import { supabase } from '../lib/supabaseClient';
 import { Exercise, ExerciseCategory, Muscle, CreateExerciseData } from '../types/workout';
 import { normalizeMuscleNames } from '../utils/muscleNormalizer';
@@ -85,15 +86,16 @@ class ExerciseService {
 
   private saveExercisesByCategoryToLocalStorage(categoryId: string, exercises: Exercise[]): void {
     try {
-      localStorage.setItem(this.getCategoryExercisesStorageKey(categoryId), JSON.stringify(exercises));
+      localStorage.setItem(this.getCategoryExercisesStorageKey(categoryId), JSON.stringify(exercises.filter(ex => ex.is_custom === false && !ex.created_by_user_id)));
     } catch (error) {
       console.error('[exerciseService] Error saving category exercises to localStorage:', error);
     }
   }
 
   private saveCustomExercisesToLocalStorage(userId: string, exercises: Exercise[], categoryId?: string): void {
+    if (!canAccessPrivateDeviceCache(userId)) return;
     try {
-      localStorage.setItem(this.getCustomExercisesStorageKey(userId, categoryId), JSON.stringify(exercises));
+      localStorage.setItem(this.getCustomExercisesStorageKey(userId, categoryId), JSON.stringify(exercises.filter(ex => ex.is_custom && ex.created_by_user_id === userId)));
     } catch (error) {
       console.error('[exerciseService] Error saving custom exercises to localStorage:', error);
     }
@@ -290,7 +292,7 @@ class ExerciseService {
     }
 
     if (userId && userId !== data.user.id) {
-      console.warn('[exerciseService] Передан userId не совпадает с сессией');
+      throw new Error('Аккаунт изменился. Откройте раздел снова.');
     }
 
     return data.user.id;
@@ -446,6 +448,7 @@ class ExerciseService {
         .filter((ex: any) => ex.is_custom || !ex.canonical_exercise_id || ex.id === ex.canonical_exercise_id)
         .map((ex: any) => this.mapExerciseFromDirectRow(ex)));
       this.saveExercisesByCategoryToLocalStorage(categoryId, deduplicated);
+      this.saveCustomExercisesToLocalStorage(sessionUserId, deduplicated, categoryId);
       return deduplicated;
     } catch (error) {
       console.error('[exerciseService] Error:', error);
@@ -956,7 +959,9 @@ class ExerciseService {
   private getExercisesByCategoryFromLocalStorage(categoryId: string): Exercise[] {
     try {
       const stored = localStorage.getItem(this.getCategoryExercisesStorageKey(categoryId));
-      return stored ? (JSON.parse(stored) as Exercise[]).filter(isActiveExercise) : [];
+      const publicRows = stored ? (JSON.parse(stored) as Exercise[]).filter(ex => isActiveExercise(ex) && ex.is_custom === false && !ex.created_by_user_id) : [];
+      const owner = getPrivateDeviceOwner();
+      return owner ? this.mergeExerciseRecords([...publicRows, ...this.getCustomExercisesFromLocalStorage(owner, categoryId)]) : publicRows;
     } catch {
       return [];
     }
@@ -964,13 +969,18 @@ class ExerciseService {
 
   private findExerciseInLocalStorage(exerciseId: string): Exercise | null {
     try {
-      const keys = Object.keys(localStorage).filter((key) => key.startsWith('exercises_') || key.startsWith('custom_exercises_'));
+      const owner = getPrivateDeviceOwner();
+      const customPrefix = owner ? this.getCustomExercisesStorageKey(owner) : null;
+      const keys = Object.keys(localStorage).filter(key => key.startsWith('exercises_') ||
+        (customPrefix && (key === customPrefix || key.startsWith(customPrefix + '_'))));
       for (const key of keys) {
         const rawValue = localStorage.getItem(key);
         if (!rawValue) continue;
         const parsed = JSON.parse(rawValue);
         if (!Array.isArray(parsed)) continue;
-        const found = parsed.find((item: any) => item?.id === exerciseId);
+        const found = parsed.find((item: Exercise) => item?.id === exerciseId &&
+          ((item.is_custom === false && !item.created_by_user_id) ||
+            (!!owner && item.is_custom === true && item.created_by_user_id === owner)));
         if (found) {
           return found as Exercise;
         }
@@ -992,10 +1002,11 @@ class ExerciseService {
   }
 
   private getCustomExercisesFromLocalStorage(userId: string, categoryId?: string): Exercise[] {
+    if (!canAccessPrivateDeviceCache(userId)) return [];
     try {
       const specific = localStorage.getItem(this.getCustomExercisesStorageKey(userId, categoryId));
       if (specific) {
-        return (JSON.parse(specific) as Exercise[]).filter(isActiveExercise);
+        return (JSON.parse(specific) as Exercise[]).filter(ex => isActiveExercise(ex) && ex.is_custom && ex.created_by_user_id === userId);
       }
 
       const allCustom = localStorage.getItem(this.getCustomExercisesStorageKey(userId));
@@ -1003,7 +1014,7 @@ class ExerciseService {
         return [];
       }
 
-      const parsed = JSON.parse(allCustom) as Exercise[];
+      const parsed = (JSON.parse(allCustom) as Exercise[]).filter(ex => ex.is_custom && ex.created_by_user_id === userId);
       if (!categoryId) {
         return parsed.filter(isActiveExercise);
       }
@@ -1015,6 +1026,7 @@ class ExerciseService {
   }
 
   private getArchivedCustomExercisesFromLocalStorage(userId: string, categoryId?: string): Exercise[] {
+    if (!canAccessPrivateDeviceCache(userId)) return [];
     try {
       const keys = categoryId
         ? [this.getCustomExercisesStorageKey(userId, categoryId), this.getCustomExercisesStorageKey(userId)]
@@ -1026,7 +1038,7 @@ class ExerciseService {
         if (!rawValue) return;
         const parsed = JSON.parse(rawValue);
         if (!Array.isArray(parsed)) return;
-        exercises.push(...parsed);
+        exercises.push(...parsed.filter((ex: Exercise) => ex.is_custom && ex.created_by_user_id === userId));
       });
 
       const scoped = categoryId

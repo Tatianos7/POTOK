@@ -455,13 +455,7 @@ function AppShell() {
 
 function App() {
   return (
-    <Router
-      basename={import.meta.env.BASE_URL}
-      future={{
-        v7_startTransition: true,
-        v7_relativeSplatPath: true,
-      }}
-    >
+    <Router basename={import.meta.env.BASE_URL}>
       <div className="app-container">
         <ErrorBoundary>
           <AppShell />

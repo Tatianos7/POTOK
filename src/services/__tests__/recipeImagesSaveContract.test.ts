@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { recipeImagesService } from '../recipeImagesService.ts';
+import { recipeImagesService, isPrivateRecipeImageDataUrl, isOwnedRecipeImagePath } from '../recipeImagesService.ts';
 
 const currentDir = dirname(fileURLToPath(import.meta.url));
 
@@ -100,4 +100,23 @@ test('RecipeDetails does not render raw recipe image storage path if signing fai
   assert.match(loadRecipeSource, /recipeImagesService\.getImageByRecipeId\(user\.id,\s*id,\s*loadedRecipe\.image\)/);
   assert.match(loadRecipeSource, /setRecipe\({ \.\.\.loadedRecipe,\s*image: displayImage \?\? null }\)/);
   assert.equal(loadRecipeSource.includes('displayImage ?? loadedRecipe.image'), false);
+});
+
+test('recipe image rejects external URLs, SVG, and a different recipe or owner path', async () => {
+  installLocalStorageMock();
+  assert.equal(isPrivateRecipeImageDataUrl('data:image/jpeg;base64,abc='), true);
+  assert.equal(isPrivateRecipeImageDataUrl('data:image/svg+xml;base64,abc='), false);
+  assert.equal(isPrivateRecipeImageDataUrl('https://outside.example/image.jpg'), false);
+  assert.equal(isOwnedRecipeImagePath('user/user-1/recipes/recipe-1/cover.jpg','user-1','recipe-1'),true);
+  assert.equal(isOwnedRecipeImagePath('user/user-2/recipes/recipe-1/cover.jpg','user-1','recipe-1'),false);
+  assert.equal(isOwnedRecipeImagePath('user/user-1/recipes/recipe-2/cover.jpg','user-1','recipe-1'),false);
+  assert.equal(isOwnedRecipeImagePath('user/user-1/recipes/../cover.jpg','user-1','recipe-1'),false);
+  await assert.rejects(recipeImagesService.saveImage('user-1','recipe-1','https://outside.example/image.jpg'), /Invalid recipe image data/);
+  await assert.rejects(recipeImagesService.saveImage('user-1','recipe-1','data:image/svg+xml;base64,abc='), /Invalid recipe image data/);
+  await assert.rejects(recipeImagesService.deleteImage('user-1','recipe-1','user/user-2/recipes/recipe-1/cover.jpg'), /Invalid recipe image path/);
+  assert.equal(await recipeImagesService.getImageByRecipeId('user-1','recipe-1','https://outside.example/image.jpg'),null);
+  assert.equal(await recipeImagesService.getImageByRecipeId('user-1','recipe-1','user/user-2/recipes/recipe-1/cover.jpg'),null);
+  assert.throws(() => recipeImagesService.validateImageFile({type:'image/svg+xml',size:1} as File), /Invalid recipe image type/);
+  assert.throws(() => recipeImagesService.validateImageFile({type:'image/jpeg',size:6*1024*1024} as File), /Recipe image is too large/);
+  assert.doesNotThrow(() => recipeImagesService.validateImageFile({type:'image/webp',size:500} as File));
 });

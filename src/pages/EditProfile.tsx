@@ -290,7 +290,7 @@ const EditProfileScreen = () => {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setDeleteRequestNotice('Удаление аккаунта сейчас выполняется через поддержку. Пожалуйста, напишите нам через раздел «Поддержка» в профиле.')}
+                  onClick={() => setDeleteRequestNotice('Чтобы запросить удаление аккаунта, откройте «Данные и права» в профиле. Отправка запроса не удаляет аккаунт автоматически.')}
                   className={`w-full max-w-full min-[768px]:button-limited px-4 py-3 min-[376px]:px-6 rounded-[13px] font-semibold transition-colors ${
                     theme === 'dark'
                       ? 'bg-transparent text-white border-2 border-gray-300 hover:bg-gray-800'

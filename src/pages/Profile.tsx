@@ -571,6 +571,10 @@ const ProfileScreen = () => {
               Используйте email, на который зарегистрирован аккаунт POTOK.
             </p>
             <p className="mt-3 text-sm leading-6 text-gray-600 dark:text-gray-300">
+              Отправка запроса не удаляет аккаунт автоматически. Поддержка проверит запрос и сообщит о дальнейших действиях.
+              Не отправляйте пароль, PIN, код из письма или фотографии.
+            </p>
+            <p className="mt-3 text-sm leading-6 text-gray-600 dark:text-gray-300">
               В теме письма укажите:
             </p>
             <p className="mt-2 rounded-xl bg-gray-100 px-3 py-2 text-sm font-semibold text-gray-900 dark:bg-gray-800 dark:text-white">

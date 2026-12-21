@@ -17,16 +17,18 @@ test('admin pages use shared admin access guard', () => {
 });
 
 test('admin pages wait during admin access verification instead of redirecting', () => {
-  assert.match(adminPanelSource, /adminAccessStatus === 'checking'/);
+  assert.match(adminPanelSource, /access === 'checking'/);
   assert.match(searchReviewSource, /adminAccessStatus === 'checking'/);
   assert.match(missingFoodReviewSource, /adminAccessStatus === 'checking'/);
-  assert.match(adminPanelSource, /adminAccessStatus === 'denied'/);
+  assert.match(adminPanelSource, /access !== 'allowed'/);
   assert.match(searchReviewSource, /adminAccessStatus === 'denied'/);
   assert.match(missingFoodReviewSource, /adminAccessStatus === 'denied'/);
 });
 
 test('admin access hook requires verified server access and ignores local legacy flags', () => {
-  assert.match(hookSource, /adminAccessService\.verifyCurrentUserIsAdmin\(user\.id\)/);
-  assert.match(hookSource, /setStatus\(isAdmin \? 'allowed' : 'denied'\)/);
+  assert.match(hookSource, /const ownerId = user\.id/);
+  assert.match(hookSource, /adminAccessService\.verifyCurrentUserIsAdmin\(ownerId\)/);
+  assert.match(hookSource, /setVerified\(\{ ownerId, status: isAdmin \? 'allowed' : 'denied' \}\)/);
+  assert.match(hookSource, /verified\?\.ownerId !== user\.id\) return 'checking'/);
   assert.doesNotMatch(hookSource, /user\?\.isAdmin \|\| profile\?\.is_admin/);
 });

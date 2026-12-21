@@ -1,3 +1,4 @@
+import { canAccessPrivateDeviceCache } from './privateDeviceCache';
 import { resolvePhotoMutationMode } from './measurementPhotoRollout';
 import { PrivatePhotoPreviewCache } from './privatePhotoPreviewCache';
 import { privateOperationDiagnostics } from '../utils/privateOperationDiagnostics';
@@ -139,7 +140,7 @@ class MeasurementsService {
   private readonly measurementHistoryCache = new Map<string, MeasurementHistory[]>();
   private readonly photoHistoryCache = new Map<string, PhotoHistory[]>();
   private readonly privatePhotoPreviews = new PrivatePhotoPreviewCache();
-  private privatePhotoOwner: string | null = null;
+  private privatePhotoOwner: string | null | undefined;
   private photoRetirementPreviouslyActivated = false;
   private readonly currentPhotosCache = new Map<string, { photos: string[]; additionalPhotos: string[] }>();
   private readonly blockedLocalStorageBuckets = new Set<string>();
@@ -474,6 +475,7 @@ class MeasurementsService {
   }
 
   getMeasurementHistoryCache(userId: string): MeasurementHistory[] | null {
+    if (!canAccessPrivateDeviceCache(userId)) return null;
     const cached = this.measurementHistoryCache.get(userId);
     return cached ? [...cached] : null;
   }
@@ -483,6 +485,7 @@ class MeasurementsService {
   }
 
   setMeasurementHistoryCache(userId: string, history: MeasurementHistory[]): void {
+    if (!canAccessPrivateDeviceCache(userId)) return;
     this.measurementHistoryCache.set(userId, [...history]);
   }
 
@@ -502,20 +505,24 @@ class MeasurementsService {
   }
 
   bindPrivatePhotoAccount(userId: string | null): void {
-    if (!PRIVATE_PHOTO_PREVIEWS || this.privatePhotoOwner === userId) return;
+    if (this.privatePhotoOwner === userId) return;
     this.privatePhotoOwner = userId;
     this.privatePhotoPreviews.bind(userId);
     this.photoHistoryCache.clear();
+    this.measurementHistoryCache.clear();
+    this.currentPhotosCache.clear();
+    this.legacyPhotoProbeCache.clear();
+    this.deletedPhotoDaysCache.clear();
   }
 
   getPhotoHistoryCache(userId: string): PhotoHistory[] | null {
-    if (PRIVATE_PHOTO_PREVIEWS && this.privatePhotoOwner !== userId) return null;
+    if (!canAccessPrivateDeviceCache(userId) || (PRIVATE_PHOTO_PREVIEWS && this.privatePhotoOwner !== userId)) return null;
     const cached = this.photoHistoryCache.get(userId);
     return cached ? [...cached] : null;
   }
 
   setPhotoHistoryCache(userId: string, history: PhotoHistory[]): void {
-    if (PRIVATE_PHOTO_PREVIEWS && this.privatePhotoOwner !== userId) return;
+    if (!canAccessPrivateDeviceCache(userId) || (PRIVATE_PHOTO_PREVIEWS && this.privatePhotoOwner !== userId)) return;
     this.photoHistoryCache.set(userId, [...history]);
   }
 
@@ -1205,7 +1212,7 @@ class MeasurementsService {
           this.logError('[measurementsService] Supabase save error', error);
         }
 
-        this.currentPhotosCache.set(sessionUserId, {
+        if (canAccessPrivateDeviceCache(sessionUserId)) this.currentPhotosCache.set(sessionUserId, {
           photos: preparedPhotos,
           additionalPhotos: preparedAdditional,
         });
@@ -1245,7 +1252,7 @@ class MeasurementsService {
         this.logError('[measurementsService] Supabase save photos error', error);
       }
 
-      this.currentPhotosCache.set(sessionUserId, {
+      if (canAccessPrivateDeviceCache(sessionUserId)) this.currentPhotosCache.set(sessionUserId, {
         photos: preparedPhotos,
         additionalPhotos: preparedAdditional,
       });
@@ -1312,7 +1319,7 @@ class MeasurementsService {
         } else if (data) {
           const photos = (data.photos as string[]) || [];
           const additionalPhotos = (data.additional_photos as string[]) || [];
-          this.currentPhotosCache.set(sessionUserId, { photos, additionalPhotos });
+          if (canAccessPrivateDeviceCache(sessionUserId)) this.currentPhotosCache.set(sessionUserId, { photos, additionalPhotos });
           return { photos, additionalPhotos };
         }
       } catch (err) {
@@ -2121,6 +2128,7 @@ class MeasurementsService {
   }
 
   private saveMeasurementsToLocalStorage(userId: string, measurements: Measurement[]): void {
+    if (!canAccessPrivateDeviceCache(userId)) return;
     this.safeSetLocalStorage(
       `${this.MEASUREMENTS_STORAGE_KEY}_${userId}`,
       JSON.stringify(measurements),
@@ -2129,6 +2137,7 @@ class MeasurementsService {
   }
 
   private saveHistoryToLocalStorage(userId: string, history: MeasurementHistory[]): void {
+    if (!canAccessPrivateDeviceCache(userId)) return;
     this.safeSetLocalStorage(
       `${this.HISTORY_STORAGE_KEY}_${userId}`,
       JSON.stringify(history),
