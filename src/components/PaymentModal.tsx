@@ -76,11 +76,11 @@ const PaymentModal = ({ isOpen, onClose, planType, onPaymentSuccess }: PaymentMo
     );
 
     // Создаем уведомление только для текущего пользователя
-    notificationService.addNotification(user.id, {
+    void notificationService.addNotification(user.id, {
       title: 'Оплата прошла успешно',
       message: `Подписка PREMIUM на ${period} активирована. Сумма: ${price.toLocaleString('ru-RU')} ₽`,
       category: 'messages',
-    });
+    }).catch(() => { console.warn('Не удалось подтвердить запись уведомления'); });
   };
 
   // Блокируем прокрутку body когда модальное окно открыто

@@ -6,6 +6,8 @@ interface ExerciseCategorySheetProps {
   isOpen: boolean;
   onClose: () => void;
   categories: ExerciseCategory[];
+  isLoadingCategories?: boolean;
+  onRetryCategories?: () => void;
   onCategorySelect: (category: ExerciseCategory) => void;
   onMyExercisesSelect?: () => void;
   onCreateExercise?: () => void;
@@ -19,6 +21,8 @@ const ExerciseCategorySheet = ({
   isOpen,
   onClose,
   categories,
+  isLoadingCategories = false,
+  onRetryCategories,
   onCategorySelect,
   onMyExercisesSelect,
   onCreateExercise,
@@ -82,18 +86,30 @@ const ExerciseCategorySheet = ({
           <div className="px-4 py-4 overflow-y-auto flex-1">
           {categories.length === 0 ? (
             <div className="py-8 text-center">
-              <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">
-                Категории не найдены
+              <p role="status" className="text-sm text-gray-500 dark:text-gray-400 mb-4">
+                {isLoadingCategories ? 'Загрузка категорий…' : 'Категории упражнений пока недоступны.'}
               </p>
-              <p className="text-xs text-gray-400 dark:text-gray-500 mb-4">
-                Возможно, упражнения еще не импортированы.
-              </p>
-              <a
-                href="/import-exercises"
-                className="inline-block px-4 py-2 rounded-lg font-medium text-sm bg-green-500 text-white hover:bg-green-600 transition-colors"
-              >
-                Импортировать упражнения
-              </a>
+              {!isLoadingCategories && (
+                <p className="text-xs text-gray-400 dark:text-gray-500 mb-4">
+                  Проверьте соединение и попробуйте загрузить каталог снова.
+                </p>
+              )}
+              {onRetryCategories && (
+                <button
+                  type="button"
+                  disabled={isLoadingCategories}
+                  onClick={onRetryCategories}
+                  className="inline-block px-4 py-2 rounded-lg font-medium text-sm bg-green-500 text-white hover:bg-green-600 transition-colors disabled:opacity-50"
+                >
+                  Повторить загрузку
+                </button>
+              )}
+              {onMyExercisesSelect && (
+                <button type="button" onClick={handleMyExercisesClick}
+                  className="block w-full mt-4 px-4 py-3 rounded-xl font-semibold text-xs min-[376px]:text-sm border border-gray-300 dark:border-gray-600">
+                  МОИ УПРАЖНЕНИЯ
+                </button>
+              )}
             </div>
           ) : (
             <div className="grid grid-cols-3 gap-0 border border-gray-200 dark:border-gray-700 rounded-lg overflow-hidden mb-4">

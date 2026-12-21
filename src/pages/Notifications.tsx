@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Trash2, Check, RotateCcw, Circle } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { AppNotification, notificationService, NotificationCategory } from '../services/notificationService';
+import { NotificationInboxError, type NotificationAction } from '../services/notificationInbox';
 import NotificationThreadModal from '../components/NotificationThreadModal';
 import NotificationDetailsModal from '../components/NotificationDetailsModal';
 
@@ -14,9 +15,8 @@ const tabs: { id: NotificationCategory; label: string }[] = [
 
 type ViewFilter = 'inbox' | 'trash';
 
-const Notifications = () => {
+const NotificationsSession = ({ owner }: { owner: string }) => {
   const navigate = useNavigate();
-  const { user } = useAuth();
   const [activeTab, setActiveTab] = useState<NotificationCategory>('support');
   const [view, setView] = useState<ViewFilter>('inbox');
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
@@ -25,40 +25,37 @@ const Notifications = () => {
   const [selectedNews, setSelectedNews] = useState<AppNotification | null>(null);
   const [isNewsModalOpen, setIsNewsModalOpen] = useState(false);
 
-  const loadNotifications = async () => {
-    if (!user?.id) {
-      setNotifications([]);
-      return;
-    }
-    
-    // Дополнительная проверка userId
-    if (user.id === 'undefined' || user.id === 'null' || user.id.trim() === '') {
-      console.warn('Некорректный userId при загрузке уведомлений:', user.id);
-      setNotifications([]);
-      return;
-    }
-    
-    const data = await notificationService.getNotifications(user.id);
-    data
-      .filter((item) => item.category === 'support')
-      .forEach((item) => {
-        void notificationService.seedThreadIfNeeded(user.id!, item.id, {
-          id: `msg_seed_${item.id}`,
-          text: item.message,
-          isUser: false,
-          date: item.date,
-        });
-      });
-    setNotifications(data);
+  const [listStatus, setListStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [revision, setRevision] = useState(0);
+  const [mutationError, setMutationError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const pendingWrite = useRef<AbortController | null>(null);
+
+  const reload = () => {
+    if (pendingWrite.current) return;
+    setListStatus('loading');
+    setMutationError('');
+    setRevision(value => value + 1);
   };
 
   useEffect(() => {
-    if (!user) {
-      navigate('/login');
-      return;
-    }
-    void loadNotifications();
-  }, [user, navigate]);
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => {
+      controller.abort();
+      setListStatus('error');
+    }, 12000);
+    void notificationService.getNotifications(owner, controller.signal).then(data => {
+      if (!controller.signal.aborted) {
+        setNotifications(data);
+        setListStatus('ready');
+      }
+    }).catch(() => {
+      if (!controller.signal.aborted) setListStatus('error');
+    }).finally(() => window.clearTimeout(timeout));
+    return () => { controller.abort(); window.clearTimeout(timeout); };
+  }, [owner, revision]);
+
+  useEffect(() => () => { pendingWrite.current?.abort(); pendingWrite.current = null; }, []);
 
   const filteredNotifications = useMemo(() => {
     return notifications.filter((item) => {
@@ -76,43 +73,32 @@ const Notifications = () => {
     });
   }, [notifications, activeTab, view]);
 
-  const saveNotifications = async (items: AppNotification[]) => {
-    if (!user?.id) {
-      console.warn('Попытка сохранить уведомления без userId');
-      return;
+  const changeNotification = async (item: AppNotification, action: NotificationAction) => {
+    if (pendingWrite.current || listStatus !== 'ready' || mutationError) return;
+    const controller = new AbortController();
+    pendingWrite.current = controller;
+    setBusy(true);
+    const isCurrent = () => pendingWrite.current === controller && !controller.signal.aborted;
+    const message = 'Не удалось подтвердить изменение уведомления. Обновите список и проверьте состояние перед повтором.';
+    const timeout = window.setTimeout(() => {
+      if (!isCurrent()) return;
+      controller.abort(); pendingWrite.current = null;
+      setMutationError(message); setBusy(false);
+    }, 12000);
+    try {
+      const confirmed = await notificationService.changeNotification(owner, item, action, controller.signal);
+      if (!isCurrent()) return;
+      setNotifications(previous => previous.map(current => current.id === confirmed.id ? confirmed : current));
+      if (action === 'restore') setView('inbox');
+    } catch (error) {
+      if (isCurrent()) setMutationError(error instanceof NotificationInboxError && error.code === 'conflict'
+        ? 'Уведомление уже изменилось. Обновите список перед повтором.' : message);
+    } finally {
+      window.clearTimeout(timeout);
+      if (isCurrent()) { pendingWrite.current = null; setBusy(false); }
     }
-    
-    // Дополнительная проверка userId
-    if (user.id === 'undefined' || user.id === 'null' || user.id.trim() === '') {
-      console.warn('Некорректный userId при сохранении уведомлений:', user.id);
-      return;
-    }
-    
-    await notificationService.saveNotifications(user.id, items);
-    setNotifications(items);
   };
-
-  const toggleRead = (id: string) => {
-    const updated = notifications.map((item) =>
-      item.id === id ? { ...item, isRead: !item.isRead } : item
-    );
-    void saveNotifications(updated);
-  };
-
-  const moveToTrash = (id: string) => {
-    const updated = notifications.map((item) =>
-      item.id === id ? { ...item, isDeleted: true, isArchived: false } : item
-    );
-    void saveNotifications(updated);
-  };
-
-  const restoreNotification = (id: string) => {
-    const updated = notifications.map((item) =>
-      item.id === id ? { ...item, isDeleted: false } : item
-    );
-    void saveNotifications(updated);
-    setView('inbox');
-  };
+  const actionsBlocked = busy || Boolean(mutationError) || listStatus !== 'ready';
 
   const formatDate = (value: string) =>
     new Date(value).toLocaleDateString('ru-RU', {
@@ -174,7 +160,14 @@ const Notifications = () => {
 
           {/* Notification List */}
           <div className="space-y-4">
-            {filteredNotifications.length === 0 ? (
+            <div className="flex justify-end">
+              <button type="button" className="text-sm font-medium underline disabled:opacity-50" disabled={busy || listStatus === 'loading'} onClick={reload}>Обновить список</button>
+            </div>
+            {mutationError && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{mutationError}</p>}
+            {busy && <p role="status" className="text-sm text-gray-500">Сохраняем изменение…</p>}
+            {listStatus === 'loading' ? <p role="status" className="text-sm text-gray-500">Загружаем уведомления…</p>
+              : listStatus === 'error' ? <p role="alert" className="text-sm text-red-700 dark:text-red-300">Не удалось загрузить уведомления. Обновите список.</p>
+              : filteredNotifications.length === 0 ? (
               <p className="text-center text-sm text-gray-500 dark:text-gray-400">
                 Нет уведомлений в этой категории
               </p>
@@ -184,7 +177,8 @@ const Notifications = () => {
                   <div className="flex items-start justify-between">
                     <div className="flex items-start gap-3 flex-1">
                       <button
-                        onClick={() => toggleRead(notification.id)}
+                        disabled={actionsBlocked}
+                        onClick={() => void changeNotification(notification, notification.isRead ? 'unread' : 'read')}
                         className="mt-1"
                         aria-label={notification.isRead ? 'Сделать непрочитанным' : 'Пометить прочитанным'}
                       >
@@ -198,10 +192,7 @@ const Notifications = () => {
                         <button
                           className="text-left flex-1"
                           onClick={() => {
-                            // Помечаем уведомление как прочитанное при открытии треда
-                            if (!notification.isRead) {
-                              toggleRead(notification.id);
-                            }
+                            if (!notification.isRead) void changeNotification(notification, 'read');
                             setSelectedNotification(notification);
                             setIsThreadOpen(true);
                           }}
@@ -218,9 +209,7 @@ const Notifications = () => {
                         <button
                           className="text-left flex-1"
                           onClick={() => {
-                            if (!notification.isRead) {
-                              toggleRead(notification.id);
-                            }
+                            if (!notification.isRead) void changeNotification(notification, 'read');
                             setSelectedNews(notification);
                             setIsNewsModalOpen(true);
                           }}
@@ -249,7 +238,8 @@ const Notifications = () => {
                     </div>
                     {view === 'trash' ? (
                       <button
-                        onClick={() => restoreNotification(notification.id)}
+                        disabled={actionsBlocked}
+                        onClick={() => void changeNotification(notification, 'restore')}
                         className="p-1 text-gray-400 hover:text-gray-600 transition-colors"
                         aria-label="Вернуть"
                       >
@@ -257,7 +247,8 @@ const Notifications = () => {
                       </button>
                     ) : (
                       <button
-                        onClick={() => moveToTrash(notification.id)}
+                        disabled={actionsBlocked}
+                        onClick={() => void changeNotification(notification, 'trash')}
                         className="p-1 text-gray-400 hover:text-gray-600 transition-colors"
                         aria-label="Удалить"
                       >
@@ -284,19 +275,13 @@ const Notifications = () => {
         </div>
       </div>
 
-      <NotificationThreadModal
-        isOpen={isThreadOpen}
-        notificationId={selectedNotification?.id || null}
-        notificationTitle={selectedNotification?.title || ''}
+      {isThreadOpen && selectedNotification && <NotificationThreadModal
+        key={`${owner}:${selectedNotification.id}`}
+        isOpen
+        notificationId={selectedNotification.id}
+        notificationTitle={selectedNotification.title}
         onClose={() => setIsThreadOpen(false)}
-        onMarkAsRead={(id) => {
-          // Помечаем уведомление как прочитанное при открытии треда
-          const notification = notifications.find(n => n.id === id);
-          if (notification && !notification.isRead) {
-            toggleRead(id);
-          }
-        }}
-      />
+      />}
       <NotificationDetailsModal
         isOpen={isNewsModalOpen}
         title={selectedNews?.title || ''}
@@ -306,6 +291,15 @@ const Notifications = () => {
       />
     </>
   );
+};
+
+const Notifications = () => {
+  const { user, authStatus } = useAuth();
+  // The key drops all private rows, dialog state, and in-flight work on any
+  // account transition before the replacement account can see this route.
+  return authStatus === 'authenticated' && user?.id
+    ? <NotificationsSession key={user.id} owner={user.id} />
+    : null;
 };
 
 export default Notifications;

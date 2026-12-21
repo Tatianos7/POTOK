@@ -2,25 +2,10 @@ import { supabase } from '../lib/supabaseClient';
 import { aiTrustService } from './aiTrustService';
 import { aiNotificationScoringService } from './aiNotificationScoringService';
 
-export type NotificationCategory = 'support' | 'messages' | 'news';
+import { createNotificationInbox, type AppNotification, type NotificationAction } from './notificationInbox';
+export type { AppNotification, NotificationCategory, ThreadMessage } from './notificationInbox';
 
-export interface ThreadMessage {
-  id: string;
-  text: string;
-  isUser: boolean;
-  date: string;
-}
-
-export interface AppNotification {
-  id: string;
-  title: string;
-  message: string;
-  date: string;
-  category: NotificationCategory;
-  isRead: boolean;
-  isDeleted: boolean;
-  isArchived: boolean;
-}
+const inbox = createNotificationInbox(supabase);
 
 export interface NotificationRuleInput {
   name: string;
@@ -67,9 +52,6 @@ class NotificationService {
   }
 
   private async getSessionUserId(userId?: string): Promise<string | null> {
-    if (userId && userId.trim().length > 0) {
-      return userId;
-    }
     if (!supabase) {
       return null;
     }
@@ -77,6 +59,7 @@ class NotificationService {
     if (error || !data?.user?.id) {
       return null;
     }
+    if (userId !== undefined && userId !== data.user.id) return null;
     return data.user.id;
   }
 
@@ -282,254 +265,22 @@ class NotificationService {
       );
   }
 
-  async getNotifications(userId: string): Promise<AppNotification[]> {
-    if (!supabase) {
-      return [];
-    }
-    if (!this.notificationHistoryAvailable) {
-      return [];
-    }
-    const sessionUserId = await this.getSessionUserId(userId);
-    if (!sessionUserId) return [];
-    const { data, error } = await supabase
-      .from('notification_history')
-      .select('id,message,created_at,channel,explainability,status')
-      .eq('user_id', sessionUserId)
-      .order('created_at', { ascending: false });
-
-    if (error) {
-      if (await this.isMissingTableError(error)) {
-        this.notificationHistoryAvailable = false;
-        if (!this.notificationHistoryWarned) {
-          console.warn('[notificationService] notification_history table missing in DB — silencing history queries');
-          this.notificationHistoryWarned = true;
-        }
-        return [];
-      }
-      return [];
-    }
-
-    return (data || []).map((row: any) => ({
-      id: row.id,
-      title: row.explainability?.title ?? 'Уведомление',
-      message: row.message ?? '',
-      date: row.created_at,
-      category: (row.explainability?.category ?? row.channel ?? 'messages') as NotificationCategory,
-      isRead: row.explainability?.isRead ?? row.status === 'opened',
-      isDeleted: row.explainability?.isDeleted ?? false,
-      isArchived: row.explainability?.isArchived ?? false,
-    }));
+  getNotifications(owner: string, signal?: AbortSignal) {
+    return inbox.getNotifications(owner, signal);
   }
 
-  async saveNotifications(userId: string, items: AppNotification[]): Promise<void> {
-    if (!supabase) {
-      return;
-    }
-    if (!this.notificationHistoryAvailable) {
-      return;
-    }
-    const sessionUserId = await this.getSessionUserId(userId);
-    if (!sessionUserId) return;
-    const supabaseClient = supabase;
-
-    await Promise.all(
-      items.map((item) =>
-        supabaseClient
-          .from('notification_history')
-          .update({
-            channel: item.category,
-            message: item.message,
-            explainability: {
-              title: item.title,
-              category: item.category,
-              isRead: item.isRead,
-              isDeleted: item.isDeleted,
-              isArchived: item.isArchived,
-            },
-          })
-          .eq('id', item.id)
-          .eq('user_id', sessionUserId)
-      )
-    );
+  changeNotification(owner: string, shown: AppNotification, action: NotificationAction, signal?: AbortSignal) {
+    return inbox.changeNotification(owner, shown, action, signal);
   }
 
-  async addNotification(userId: string, input: Omit<AppNotification, 'id' | 'date' | 'isRead' | 'isDeleted' | 'isArchived'>): Promise<AppNotification> {
-    if (!supabase) {
-      return {
-        id: `local_${Date.now()}`,
-        title: input.title,
-        message: input.message,
-        date: new Date().toISOString(),
-        category: input.category,
-        isRead: false,
-        isDeleted: false,
-        isArchived: false,
-      };
-    }
-    if (!this.notificationHistoryAvailable) {
-      return {
-        id: `local_${Date.now()}`,
-        title: input.title,
-        message: input.message,
-        date: new Date().toISOString(),
-        category: input.category,
-        isRead: false,
-        isDeleted: false,
-        isArchived: false,
-      };
-    }
-    const sessionUserId = await this.getSessionUserId(userId);
-    if (!sessionUserId) {
-      return {
-        id: `local_${Date.now()}`,
-        title: input.title,
-        message: input.message,
-        date: new Date().toISOString(),
-        category: input.category,
-        isRead: false,
-        isDeleted: false,
-        isArchived: false,
-      };
-    }
-
-    const { data, error } = await supabase
-      .from('notification_history')
-      .insert({
-        user_id: sessionUserId,
-        channel: input.category,
-        message: input.message,
-        status: 'delivered',
-        explainability: {
-          title: input.title,
-          category: input.category,
-          isRead: false,
-          isDeleted: false,
-          isArchived: false,
-          thread: [],
-        },
-      })
-      .select('id,created_at')
-      .single();
-
-    if (error || !data) {
-      if (await this.isMissingTableError(error)) {
-        this.notificationHistoryAvailable = false;
-        if (!this.notificationHistoryWarned) {
-          console.warn('[notificationService] notification_history table missing in DB — silencing history queries');
-          this.notificationHistoryWarned = true;
-        }
-      }
-      return {
-        id: `local_${Date.now()}`,
-        title: input.title,
-        message: input.message,
-        date: new Date().toISOString(),
-        category: input.category,
-        isRead: false,
-        isDeleted: false,
-        isArchived: false,
-      };
-    }
-
-    return {
-      id: data.id,
-      title: input.title,
-      message: input.message,
-      date: data.created_at,
-      category: input.category,
-      isRead: false,
-      isDeleted: false,
-      isArchived: false,
-    };
+  getThread(owner: string, id: string, signal?: AbortSignal) {
+    return inbox.getThread(owner, id, signal);
   }
 
-  private async getExplainability(userId: string, notificationId: string): Promise<Record<string, any> | null> {
-    if (!supabase) {
-      return null;
-    }
-    if (!this.notificationHistoryAvailable) {
-      return null;
-    }
-    const sessionUserId = await this.getSessionUserId(userId);
-    if (!sessionUserId) return null;
-    const { data, error } = await supabase
-      .from('notification_history')
-      .select('explainability')
-      .eq('id', notificationId)
-      .eq('user_id', sessionUserId)
-      .maybeSingle();
-
-    if (error) {
-      if (await this.isMissingTableError(error)) {
-        this.notificationHistoryAvailable = false;
-        if (!this.notificationHistoryWarned) {
-          console.warn('[notificationService] notification_history table missing in DB — silencing history queries');
-          this.notificationHistoryWarned = true;
-        }
-      }
-      return null;
-    }
-
-    return (data?.explainability ?? null) as Record<string, any> | null;
+  addNotification(owner: string, input: Omit<AppNotification, 'id' | 'date' | 'isRead' | 'isDeleted' | 'isArchived'>) {
+    return inbox.addNotification(owner, input);
   }
 
-  async getThread(userId: string, notificationId: string): Promise<ThreadMessage[]> {
-    const explainability = await this.getExplainability(userId, notificationId);
-    return (explainability?.thread ?? []) as ThreadMessage[];
-  }
-
-  async seedThreadIfNeeded(userId: string, notificationId: string, message: ThreadMessage): Promise<void> {
-    const thread = await this.getThread(userId, notificationId);
-    if (thread.length > 0) return;
-    await this.addThreadMessage(userId, notificationId, message.text, message.isUser, message.id, message.date);
-  }
-
-  async addThreadMessage(userId: string, notificationId: string, text: string, isUser: boolean, id?: string, date?: string): Promise<void> {
-    if (!supabase) {
-      return;
-    }
-    if (!this.notificationHistoryAvailable) {
-      return;
-    }
-    const sessionUserId = await this.getSessionUserId(userId);
-    if (!sessionUserId) return;
-    const explainability = await this.getExplainability(userId, notificationId);
-    const thread = (explainability?.thread ?? []) as ThreadMessage[];
-    const next = thread.concat({
-      id: id ?? `msg_${Date.now()}`,
-      text,
-      isUser,
-      date: date ?? new Date().toISOString(),
-    });
-
-    try {
-      const { error } = await supabase
-        .from('notification_history')
-        .update({
-          explainability: {
-            ...(explainability ?? {}),
-            thread: next,
-          },
-        })
-        .eq('id', notificationId)
-        .eq('user_id', sessionUserId);
-      if (error && (await this.isMissingTableError(error))) {
-        this.notificationHistoryAvailable = false;
-        if (!this.notificationHistoryWarned) {
-          console.warn('[notificationService] notification_history table missing in DB — silencing history queries');
-          this.notificationHistoryWarned = true;
-        }
-      }
-    } catch (err: any) {
-      if (await this.isMissingTableError(err)) {
-        this.notificationHistoryAvailable = false;
-        if (!this.notificationHistoryWarned) {
-          console.warn('[notificationService] notification_history table missing in DB — silencing history queries');
-          this.notificationHistoryWarned = true;
-        }
-      }
-    }
-  }
 }
 
 export const notificationService = new NotificationService();
