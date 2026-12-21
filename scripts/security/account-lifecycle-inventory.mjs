@@ -102,7 +102,8 @@ function pathPredicate({path,root}) {
  return next(0,'t');
 }
 function storagePath(r) {
- return r.schema==='storage'&&r.table==='objects'&&r.columns.has('name') ? "lower(left(t.\"name\", length($1::text)+1)) = $1::text || '/'" : null;
+ return r.schema==='storage'&&r.table==='objects'&&r.columns.has('name') ?
+  "(lower(split_part(t.\"name\", '/', 1)) = $1::text) OR (lower(split_part(t.\"name\", '/', 1)) = 'user' and lower(split_part(t.\"name\", '/', 2)) = $1::text)" : null;
 }
 function count(x) {
  const n=Number(x);
