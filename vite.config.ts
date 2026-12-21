@@ -13,6 +13,12 @@ export default defineConfig(({ mode }) => ({
       input: {
         main: './index.html',
       },
+      output: {
+        // The worker appends the language filename; keep it stable inside a hashed directory.
+        assetFileNames: asset => asset.name === 'rus.traineddata.gz'
+          ? 'assets/ocr-[hash]/rus.traineddata.gz'
+          : 'assets/[name]-[hash][extname]',
+      },
     },
   },
 }))

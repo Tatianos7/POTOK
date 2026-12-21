@@ -40,10 +40,14 @@ export function Fixture() {
 
 if (new URLSearchParams(location.search).has('catalog-offer-fixture')) {
   void Promise.all([import('../src/services/foodService'), import('../src/services/mealService')]).then(([{ foodService }, { mealService }]) => {
-    foodService.createCustomFood = async (owner, data, requestId) => ({
-      ...data, id: requestId, source: 'user', created_by_user_id: owner,
-    } as Awaited<ReturnType<typeof foodService.createCustomFood>>);
-    mealService.addMealEntry = async () => ({}) as Awaited<ReturnType<typeof mealService.addMealEntry>>;
+    foodService.createCustomFood = async (owner, data, requestId) => {
+      window.dispatchEvent(new CustomEvent('fixture-food-created', { detail: { owner, data, requestId } }));
+      return { ...data, id: requestId, source: 'user', created_by_user_id: owner } as Awaited<ReturnType<typeof foodService.createCustomFood>>;
+    };
+    mealService.addMealEntry = async (owner, date, mealType, entry) => {
+      window.dispatchEvent(new CustomEvent('fixture-diary-added', { detail: { owner, date, mealType, entry } }));
+      return {} as Awaited<ReturnType<typeof mealService.addMealEntry>>;
+    };
     void import('../src/lib/supabaseClient').then(({ supabase }) => {
       if (!supabase) return;
       const original = supabase.auth.getSession.bind(supabase.auth);

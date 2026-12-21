@@ -38,12 +38,13 @@ jobs:
       - name: Build
         shell: bash
         run: |
-          if [ "$VITE_RECIPE_ANALYZER_CAPTURE_WEB" = true ]; then
+          if [ "$VITE_RECIPE_ANALYZER_CAPTURE_WEB" = true ] || [ "$VITE_POTOK_LABEL_OCR_WEB" = true ]; then
             test "$VITE_SUPABASE_URL" = 'https://dtsdnhbcwpbfrhcazqkb.supabase.co' || { echo 'POTOK web backend mismatch'; exit 1; }
             test -n "$VITE_SUPABASE_ANON_KEY" || { echo 'POTOK web public API key missing'; exit 1; }
           fi
           npm run build
         env:
+          VITE_POTOK_LABEL_OCR_WEB: ${{ github.ref == 'refs/heads/master' && 'true' || 'false' }}
           VITE_POTOK_SUPPORT_CASES: ${{ github.ref == 'refs/heads/master' && 'true' || 'false' }}
           VITE_POTOK_CATALOG_PROPOSAL: ${{ github.ref == 'refs/heads/master' && 'true' || 'false' }}
           VITE_RECIPE_ANALYZER_CAPTURE_WEB: ${{ github.ref == 'refs/heads/master' && 'true' || 'false' }}
