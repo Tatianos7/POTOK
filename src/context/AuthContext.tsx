@@ -1,3 +1,4 @@
+import { measurementsService } from '../services/measurementsService';
 import { clearCatalogProductOffer } from '../services/catalogProductOffer';
 import React, { createContext, useContext, useState, useEffect, useRef, ReactNode } from 'react';
 import type { User as SupabaseUser } from '@supabase/supabase-js';
@@ -144,6 +145,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   };
 
   const clearSessionState = () => {
+    measurementsService.bindPrivatePhotoAccount(null);
     bindCoachPreferencesAccount(null);
     authRequests.current.invalidate();
     invalidateSessionCache();
@@ -168,6 +170,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     let isMounted = true;
     let lastAuthUserId: string | null = null;
     const resetSyncIfUserChanged = (nextUserId: string | null) => {
+      measurementsService.bindPrivatePhotoAccount(nextUserId);
       bindCoachPreferencesAccount(nextUserId);
       if (lastAuthUserId !== nextUserId) {
         resetMealSyncState();

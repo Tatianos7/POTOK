@@ -119,6 +119,9 @@ function getPhotoSlotUserLabel(slot: string): string | null {
 }
 
 function formatPhotoProcessingError(error: unknown): string {
+  if (error instanceof Error && error.message === 'measurement_photo_mutation_temporarily_unavailable') {
+    return 'Сохранение фото временно недоступно. Обновите приложение и попробуйте немного позже.';
+  }
   if (!(error instanceof Error) || !error.message.startsWith('photo_processing_failed:')) {
     return 'Замеры сохранены, но фото не удалось загрузить. Попробуйте позже.';
   }
