@@ -1,6 +1,6 @@
 import CatalogProductOffer from '../components/CatalogProductOffer';
 import { rememberCatalogProductOffer } from '../services/catalogProductOffer';
-import { useEffect, useRef, useState, type MutableRefObject } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { X } from 'lucide-react';
 import { useNativeManualDiaryAccess } from '../hooks/useNativeManualDiaryPilot';
@@ -20,6 +20,16 @@ import { parseManualPortionGrams, saveManualFoodDiaryPortion, type ManualFoodDia
 import { clearManualFoodPending, getManualFoodStorage, readManualFoodPending, writeManualFoodPending } from '../utils/manualFoodPending';
 import { BottomDockActions } from '../components/AppBottomDock';
 import { ProductEditorBottomActions } from '../components/NutritionBottomActions';
+
+// Opt in only on the matching web backend. Native APK builds are unchanged.
+const NutritionLabelPhoto = ((import.meta.env?.MODE === 'staging-preview' &&
+  import.meta.env.VITE_POTOK_STAGING_PREVIEW === 'true' &&
+  import.meta.env.VITE_POTOK_LABEL_OCR === 'true' &&
+  import.meta.env.VITE_SUPABASE_URL === 'https://ozidryfvhkcbtpnulakq.supabase.co') ||
+  (import.meta.env?.MODE === 'production' &&
+    import.meta.env.VITE_POTOK_LABEL_OCR_WEB === 'true' &&
+    import.meta.env.VITE_SUPABASE_URL === 'https://dtsdnhbcwpbfrhcazqkb.supabase.co'))
+  ? lazy(() => import('../components/NutritionLabelPhoto')) : null;
 
 export const buildCustomProductCreateData = ({
   name, brandName, calories, protein, fat, carbs,
@@ -66,6 +76,7 @@ const CreateCustomProductForm = ({ owner, currentUserId, variant, selectedDate, 
   const [carbs, setCarbs] = useState(String(restoredMacros?.carbs ?? ''));
   const [calories, setCalories] = useState(String(restoredMacros?.calories ?? ''));
   const [weight, setWeight] = useState(String(restoredGrams?.input.grams ?? '100'));
+  const editedMacros = useRef(new Set<'calories' | 'protein' | 'fat' | 'carbs'>());
   const [basis, setBasis] = useState<'grams' | 'PER_100_ML' | 'PER_PORTION'>(restoredNative?.input.basis ?? 'grams');
   const [nativeAmount, setNativeAmount] = useState(restoredNative?.input.quantity.amount ?? '');
   const native = basis !== 'grams';
@@ -309,6 +320,21 @@ const CreateCustomProductForm = ({ owner, currentUserId, variant, selectedDate, 
           />
         </div>
 
+        {NutritionLabelPhoto && owner && !locked && <Suspense fallback={null}>
+          <NutritionLabelPhoto preferred={false} supportsNativeBasis={nativeWriteEnabled}
+            onApply={({ basis: next, fields }) => {
+              if (next !== 'grams' && !nativeWriteEnabled) return;
+              if (next !== basis) { editedMacros.current.clear(); setBasis(next); setNativeAmount(''); }
+              setCalories(fields.calories ?? (next === basis && editedMacros.current.has('calories') ? calories : ''));
+              setProtein(fields.protein ?? (next === basis && editedMacros.current.has('protein') ? protein : ''));
+              setFat(fields.fat ?? (next === basis && editedMacros.current.has('fat') ? fat : ''));
+              setCarbs(fields.carbs ?? (next === basis && editedMacros.current.has('carbs') ? carbs : ''));
+              for (const field of ['calories', 'protein', 'fat', 'carbs'] as const) {
+                if (fields[field] !== undefined) editedMacros.current.delete(field);
+              }
+              setError(null);
+            }} />
+        </Suspense>}
         {/* Пищевая ценность */}
         <div>
           <label className="block text-sm font-medium text-gray-900 dark:text-white mb-3">
@@ -323,7 +349,7 @@ const CreateCustomProductForm = ({ owner, currentUserId, variant, selectedDate, 
                   <label key={value} className="cursor-pointer">
                     <input type="radio" name="manual-food-basis" value={value}
                       className="peer sr-only" checked={basis === value} onChange={() => {
-                        setBasis(value); setNativeAmount(''); setError(null);
+                        editedMacros.current.clear(); setBasis(value); setNativeAmount(''); setError(null);
                         setCalories(''); setProtein(''); setFat(''); setCarbs('');
                       }} />
                     <span className="flex min-h-11 items-center justify-center rounded-xl border border-gray-300 p-2 text-center text-sm peer-checked:border-green-700 peer-checked:bg-green-50 peer-checked:font-semibold peer-focus-visible:ring-2 peer-focus-visible:ring-green-700 dark:border-gray-700 dark:peer-checked:border-green-500 dark:peer-checked:bg-green-950">
@@ -348,8 +374,8 @@ const CreateCustomProductForm = ({ owner, currentUserId, variant, selectedDate, 
                 inputMode="decimal"
                 id="manual-protein"
                 value={protein}
-                onChange={(e) => setProtein(e.target.value)}
-                placeholder="0"
+                onChange={(e) => { editedMacros.current.add('protein'); setProtein(e.target.value); }}
+                placeholder="—"
                 required
                 className="w-full px-4 py-3 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-900 dark:focus:ring-gray-100"
               />
@@ -361,8 +387,8 @@ const CreateCustomProductForm = ({ owner, currentUserId, variant, selectedDate, 
                 inputMode="decimal"
                 id="manual-fat"
                 value={fat}
-                onChange={(e) => setFat(e.target.value)}
-                placeholder="0"
+                onChange={(e) => { editedMacros.current.add('fat'); setFat(e.target.value); }}
+                placeholder="—"
                 required
                 className="w-full px-4 py-3 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-900 dark:focus:ring-gray-100"
               />
@@ -374,8 +400,8 @@ const CreateCustomProductForm = ({ owner, currentUserId, variant, selectedDate, 
                 inputMode="decimal"
                 id="manual-carbs"
                 value={carbs}
-                onChange={(e) => setCarbs(e.target.value)}
-                placeholder="0"
+                onChange={(e) => { editedMacros.current.add('carbs'); setCarbs(e.target.value); }}
+                placeholder="—"
                 required
                 className="w-full px-4 py-3 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-900 dark:focus:ring-gray-100"
               />
@@ -387,8 +413,8 @@ const CreateCustomProductForm = ({ owner, currentUserId, variant, selectedDate, 
                 inputMode="decimal"
                 id="manual-calories"
                 value={calories}
-                onChange={(e) => setCalories(e.target.value)}
-                placeholder="0"
+                onChange={(e) => { editedMacros.current.add('calories'); setCalories(e.target.value); }}
+                placeholder="—"
                 required
                 className="w-full px-4 py-3 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-900 dark:focus:ring-gray-100"
               />
