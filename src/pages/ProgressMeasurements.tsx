@@ -733,18 +733,20 @@ const ProgressMeasurements: FC = () => {
     measurementsService.setPhotoHistoryCache(user.id, nextPhotos);
 
     try {
-      await measurementsService.deletePhotoAssetsDay(user.id, targetDay);
+      const outcome = await measurementsService.deletePhotoAssetsDay(user.id, targetDay);
       setPhotoDeleteDay(null);
       window.dispatchEvent(
         new CustomEvent('potok:measurements:photos:deleted', {
           detail: { day: targetDay, type: 'photo' },
         })
       );
-      setActionInfo('Фото удалены');
-    } catch {
+      setActionInfo(outcome === 'pending' ? 'Фото скрыты. Удаление файлов из хранилища ещё не завершено.' : 'Фото удалены');
+    } catch (error) {
       setPhotoRows(prevPhotos);
       measurementsService.setPhotoHistoryCache(user.id, prevPhotos);
-      setDeleteError('Не удалось удалить фото. Проверьте интернет и попробуйте ещё раз.');
+      setDeleteError(error instanceof Error && error.message === 'measurement_photo_mutation_temporarily_unavailable'
+        ? 'Удаление фото временно недоступно. Обновите приложение и попробуйте немного позже.'
+        : 'Не удалось удалить фото. Проверьте интернет и попробуйте ещё раз.');
     } finally {
       setDeletingPhotoDay(null);
     }

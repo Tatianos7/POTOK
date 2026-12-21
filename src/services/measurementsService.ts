@@ -1,3 +1,5 @@
+import { resolvePhotoMutationMode } from './measurementPhotoRollout';
+import { PrivatePhotoPreviewCache } from './privatePhotoPreviewCache';
 import { privateOperationDiagnostics } from '../utils/privateOperationDiagnostics';
 import { collectMeasurementHistory, MEASUREMENT_HISTORY_PAGE_SIZE } from '../utils/measurementHistoryPaging';
 import { supabase } from '../lib/supabaseClient';
@@ -80,6 +82,7 @@ type MeasurementPhotoAssetRow = {
   slot: MeasurementPhotoSlot;
   storage_path: string;
   thumb_path: string | null;
+  updated_at?: string;
 };
 type PhotoReadResult = {
   rows: PhotoHistory[];
@@ -113,6 +116,15 @@ type PhotoCanvasValidationResult = {
   strategy: string;
 };
 
+// The staging database already uses the verified immutable-photo cutover.
+const STAGING_PHOTO_RETIREMENT = (import.meta.env?.MODE === 'staging-preview' && import.meta.env.VITE_POTOK_STAGING_PREVIEW === 'true'
+  || import.meta.env?.MODE === 'mobile')
+  && import.meta.env.VITE_SUPABASE_URL === 'https://ozidryfvhkcbtpnulakq.supabase.co';
+const PRODUCTION_PHOTO_CLIENT = (import.meta.env?.MODE === 'production' || import.meta.env?.MODE === 'mobile')
+  && import.meta.env.VITE_SUPABASE_URL === 'https://dtsdnhbcwpbfrhcazqkb.supabase.co';
+const PRIVATE_PHOTO_PREVIEWS = STAGING_PHOTO_RETIREMENT || PRODUCTION_PHOTO_CLIENT;
+
+
 class MeasurementsService {
   private readonly MEASUREMENTS_STORAGE_KEY = 'potok_measurements';
   private readonly HISTORY_STORAGE_KEY = 'potok_measurement_history';
@@ -126,6 +138,9 @@ class MeasurementsService {
 
   private readonly measurementHistoryCache = new Map<string, MeasurementHistory[]>();
   private readonly photoHistoryCache = new Map<string, PhotoHistory[]>();
+  private readonly privatePhotoPreviews = new PrivatePhotoPreviewCache();
+  private privatePhotoOwner: string | null = null;
+  private photoRetirementPreviouslyActivated = false;
   private readonly currentPhotosCache = new Map<string, { photos: string[]; additionalPhotos: string[] }>();
   private readonly blockedLocalStorageBuckets = new Set<string>();
   private readonly photoUploadTasks = new Map<string, PhotoUploadTask>();
@@ -475,12 +490,32 @@ class MeasurementsService {
     this.setMeasurementHistoryCache(userId, history);
   }
 
+  private async photoRetirementEnabled(): Promise<boolean> {
+    if (STAGING_PHOTO_RETIREMENT) return true;
+    if (!PRODUCTION_PHOTO_CLIENT) return false;
+    if (!supabase) throw new Error('measurements_unavailable');
+    const { data, error } = await supabase.rpc('measurement_photo_retirement_enabled_v1');
+    const mode = resolvePhotoMutationMode({ data, error }, this.photoRetirementPreviouslyActivated);
+    if (mode === 'retirement') { this.photoRetirementPreviouslyActivated = true; return true; }
+    if (mode === 'legacy') return false;
+    throw new Error('measurement_photo_mutation_temporarily_unavailable');
+  }
+
+  bindPrivatePhotoAccount(userId: string | null): void {
+    if (!PRIVATE_PHOTO_PREVIEWS || this.privatePhotoOwner === userId) return;
+    this.privatePhotoOwner = userId;
+    this.privatePhotoPreviews.bind(userId);
+    this.photoHistoryCache.clear();
+  }
+
   getPhotoHistoryCache(userId: string): PhotoHistory[] | null {
+    if (PRIVATE_PHOTO_PREVIEWS && this.privatePhotoOwner !== userId) return null;
     const cached = this.photoHistoryCache.get(userId);
     return cached ? [...cached] : null;
   }
 
   setPhotoHistoryCache(userId: string, history: PhotoHistory[]): void {
+    if (PRIVATE_PHOTO_PREVIEWS && this.privatePhotoOwner !== userId) return;
     this.photoHistoryCache.set(userId, [...history]);
   }
 
@@ -790,6 +825,7 @@ class MeasurementsService {
     day: string;
     slot: MeasurementPhotoSlot;
     source: PhotoUploadSource;
+    retirementEnabled: boolean;
   }): Promise<{ storagePath: string; thumbPath: string }> {
     if (!supabase) {
       throw new Error('Supabase не инициализирован');
@@ -805,23 +841,21 @@ class MeasurementsService {
       stage: 'thumb',
     });
     const basePath = `user/${params.sessionUserId}/measurements/${params.day}`;
-    const storagePath = `${basePath}/${params.slot}.jpg`;
-    const thumbPath = `${basePath}/thumb_${params.slot}.jpg`;
+    const assetName = params.retirementEnabled ? `v2/${params.slot}_${crypto.randomUUID()}.jpg` : `${params.slot}.jpg`;
+    const storagePath = `${basePath}/${assetName}`;
+    const thumbPath = params.retirementEnabled
+      ? `${basePath}/v2/thumb_${assetName.slice(3)}` : `${basePath}/thumb_${params.slot}.jpg`;
 
     const storageApi = supabase.storage.from(this.PHOTO_BUCKET);
-    const [mainUpload, thumbUpload] = await Promise.all([
-      storageApi.upload(storagePath, mainBlob, {
-        upsert: true,
-        contentType: 'image/jpeg',
-      }),
-      storageApi.upload(thumbPath, thumbBlob, {
-        upsert: true,
-        contentType: 'image/jpeg',
-      }),
+    const uploads = await Promise.allSettled([
+      storageApi.upload(storagePath, mainBlob, { upsert: !params.retirementEnabled, contentType: 'image/jpeg', ...(params.retirementEnabled ? { cacheControl: '0' } : {}) }),
+      storageApi.upload(thumbPath, thumbBlob, { upsert: !params.retirementEnabled, contentType: 'image/jpeg', ...(params.retirementEnabled ? { cacheControl: '0' } : {}) }),
     ]);
-
-    if (mainUpload.error) throw mainUpload.error;
-    if (thumbUpload.error) throw thumbUpload.error;
+    const failure = uploads.find((result) => result.status === 'rejected' || result.value.error);
+    if (failure) {
+      if (params.retirementEnabled) await this.retireUncommittedPhotoPaths(params.sessionUserId, [storagePath, thumbPath]);
+      throw failure.status === 'rejected' ? failure.reason : failure.value.error;
+    }
 
     return { storagePath, thumbPath };
   }
@@ -833,8 +867,11 @@ class MeasurementsService {
     additionalPhotos: string[];
     photoUploadSources?: PhotoUploadSource[];
     additionalPhotoUploadSources?: PhotoUploadSource[];
+    retirementEnabled: boolean;
   }): Promise<PhotoUploadAssetsResult> {
     if (!supabase) return { uploadedSlots: new Set(), failedSlots: [] };
+
+    const expected = params.retirementEnabled ? await this.readPhotoAssetSnapshot(params.sessionUserId, params.day) : null;
 
     const mainEntries = (params.photoUploadSources ?? params.photos)
       .slice(0, 3)
@@ -852,7 +889,7 @@ class MeasurementsService {
       }));
     const entries = [...mainEntries, ...extraEntries];
 
-    const uploadResults = await Promise.all(
+    const uploadOutcomes = await Promise.allSettled(
       entries.map(async (entry) => {
         try {
           const { storagePath, thumbPath } = await this.uploadAssetForSlot({
@@ -860,6 +897,7 @@ class MeasurementsService {
             day: params.day,
             slot: entry.slot,
             source: entry.source,
+            retirementEnabled: params.retirementEnabled,
           });
           return {
             ok: true as const,
@@ -886,8 +924,30 @@ class MeasurementsService {
         }
       })
     );
+    const failedUpload = uploadOutcomes.find((result) => result.status === 'rejected');
+    const uploadResults = uploadOutcomes.flatMap((result) => result.status === 'fulfilled' ? [result.value] : []);
     const uploaded = uploadResults.filter((result): result is Extract<(typeof uploadResults)[number], { ok: true }> => result.ok).map((result) => result.row);
     const failedSlots = uploadResults.filter((result): result is Extract<(typeof uploadResults)[number], { ok: false }> => !result.ok).map((result) => result.slot);
+
+    if (expected) {
+      const paths = uploaded.flatMap(row => [row.storage_path, row.thumb_path]);
+      if (failedUpload?.status === 'rejected') {
+        await this.retireUncommittedPhotoPaths(params.sessionUserId, paths);
+        throw failedUpload.reason;
+      }
+      if (this.cancelledPhotoUploadKeys.has(this.makePhotoUploadTaskKey(params.sessionUserId, params.day))) {
+        await this.retireUncommittedPhotoPaths(params.sessionUserId, paths);
+        return { uploadedSlots: new Set(), failedSlots: [] };
+      }
+      const accepted = await this.replacePhotoAssetSnapshot(params.day, expected, uploaded, failedSlots.length === 0);
+      if (!accepted) {
+        await this.retireUncommittedPhotoPaths(params.sessionUserId, paths);
+        throw new Error('measurement_photo_album_changed');
+      }
+      await this.processPhotoRetirements(params.sessionUserId);
+      return { uploadedSlots: new Set(uploaded.map(row => row.slot)), failedSlots };
+    }
+    if (failedUpload?.status === 'rejected') throw failedUpload.reason;
 
     if (uploaded.length > 0) {
       const { data: confirmed, error: upsertError } = await supabase
@@ -926,6 +986,81 @@ class MeasurementsService {
       uploadedSlots: new Set(uploaded.map((row) => row.slot)),
       failedSlots,
     };
+  }
+
+  private async readPhotoAssetSnapshot(sessionUserId: string, day: string) {
+    if (!supabase) throw new Error('photo_upload_auth_required');
+    // Read revision first so a newer committed write never looks like our expected revision.
+    const head = await supabase.from('measurement_photo_album_revisions').select('revision')
+      .eq('user_id', sessionUserId).eq('day', day).maybeSingle();
+    if (head.error) throw head.error;
+    const { data, error } = await supabase.from('measurement_photo_assets')
+      .select('slot,storage_path,thumb_path,updated_at').eq('user_id', sessionUserId).eq('day', day);
+    if (error) throw error;
+    return {
+      revision: head.data?.revision ?? null,
+      rows: (data ?? []).sort((a, b) => a.slot < b.slot ? -1 : a.slot > b.slot ? 1 : 0),
+    };
+  }
+
+  private async replacePhotoAssetSnapshot(day: string,
+    expected: Awaited<ReturnType<MeasurementsService['readPhotoAssetSnapshot']>>,
+    rows: Array<{ slot: string; storage_path: string; thumb_path: string }>, removeMissing: boolean,
+  ): Promise<boolean> {
+    if (!supabase) throw new Error('photo_upload_auth_required');
+    const { data, error } = await supabase.rpc('replace_measurement_photo_assets_v2', {
+      p_day: day, p_expected_revision: expected.revision, p_expected: expected.rows,
+      p_upserts: rows.map(({ slot, storage_path, thumb_path }) => ({slot, storage_path, thumb_path})),
+      p_remove_missing: removeMissing,
+    });
+    // With no reply the write may have committed; never retire these new paths on that error.
+    if (error) throw error;
+    return data === true;
+  }
+
+  private async retireUncommittedPhotoPaths(sessionUserId: string, paths: string[]): Promise<void> {
+    if (!supabase || !paths.length) return;
+    const { error } = await supabase.from('measurement_photo_retirements')
+      .upsert(paths.map(object_path => ({user_id: sessionUserId, object_path})), {
+        onConflict: 'user_id,object_path', ignoreDuplicates: true,
+      });
+    if (error) throw error;
+    await this.processPhotoRetirements(sessionUserId);
+  }
+
+  private async processPhotoRetirements(sessionUserId: string): Promise<void> {
+    if (!supabase) return;
+    const client = supabase;
+    try {
+      const { data, error } = await client.from('measurement_photo_retirements').select('object_path')
+        .eq('user_id', sessionUserId).is('confirmed_at', null).order('retired_at').limit(12);
+      if (error || !data?.length) return;
+      const prefix = `user/${sessionUserId}/measurements/`;
+      const paths = data.map(row => row.object_path as string).filter(path =>
+        path.startsWith(prefix) && /^\d{4}-\d{2}-\d{2}\/(v2\/(thumb_)?(main|extra)_[1-3]_[0-9a-f-]{36}|(thumb_)?(main|extra)_[1-3])\.jpg$/.test(path.slice(prefix.length))
+      );
+      if (!paths.length) return;
+      const active = await client.from('measurement_photo_assets').select('storage_path,thumb_path')
+        .eq('user_id', sessionUserId).or(`storage_path.in.(${paths.join(',')}),thumb_path.in.(${paths.join(',')})`);
+      if (active.error || !active.data) return;
+      const retained = new Set(active.data.flatMap(row => [row.storage_path, row.thumb_path]));
+      const deletable = paths.filter(path => !retained.has(path));
+      if (!deletable.length) return;
+      const storage = client.storage.from(this.PHOTO_BUCKET);
+      const { error: removeError } = await storage.remove(deletable);
+      if (removeError) return;
+      const absent = (await Promise.all(deletable.map(async path => {
+        try {
+          const { data: exists, error: existsError } = await storage.exists(path);
+          const cause = (existsError as { originalError?: { status?: number } } | null)?.originalError;
+          return exists === false && (!existsError || cause?.status === 404 || cause?.status === 400) ? path : null;
+        } catch { return null; }
+      }))).filter((path): path is string => path !== null);
+      if (absent.length) {
+        this.privatePhotoPreviews.retire(sessionUserId, absent);
+        await Promise.all(absent.map(p_object_path => client.rpc('ack_own_measurement_photo_cleanup_v1', { p_object_path })));
+      }
+    } catch { /* Retry unconfirmed paths on next album visit. */ }
   }
 
   replacePhotoHistoryDay(
@@ -1320,7 +1455,9 @@ class MeasurementsService {
       return [];
     }
 
-    void this.processLegacyCleanupQueue(sessionUserId);
+    const retirementMode = await this.photoRetirementEnabled().catch(() => null);
+    if (retirementMode === false) void this.processLegacyCleanupQueue(sessionUserId);
+    if (retirementMode === true) void this.processPhotoRetirements(sessionUserId);
     const localDeletedDaysSet = this.readLocalPhotoTombstones(sessionUserId);
     const serverDeletedDaysSet = this.deletionsFeatureUnsupported
       ? new Set<string>()
@@ -1373,6 +1510,7 @@ class MeasurementsService {
       throw new Error('photo_history_unavailable');
     }
 
+    if (PRIVATE_PHOTO_PREVIEWS && (!(await this.getSessionUserId(sessionUserId)) || this.privatePhotoOwner !== sessionUserId)) return [];
     const protectedHistory = this.protectPendingDaysFromServer(merged, cached);
     this.setPhotoHistoryCache(sessionUserId, protectedHistory);
     return protectedHistory;
@@ -1475,8 +1613,19 @@ class MeasurementsService {
     return new Set(set);
   }
 
-  private async cleanupPhotoAssetsOnly(sessionUserId: string, isoDay: string): Promise<void> {
-    if (!supabase) return;
+  private async cleanupPhotoAssetsOnly(sessionUserId: string, isoDay: string, retirementEnabled: boolean): Promise<'deleted' | 'pending'> {
+    if (!supabase) throw new Error('measurements_unavailable');
+
+    if (retirementEnabled) {
+      const expected = await this.readPhotoAssetSnapshot(sessionUserId, isoDay);
+      if (!(await this.replacePhotoAssetSnapshot(isoDay, expected, [], true))) {
+        throw new Error('measurement_photo_album_changed');
+      }
+      await this.processPhotoRetirements(sessionUserId);
+      const { data, error } = await supabase.from('measurement_photo_retirements').select('object_path')
+        .eq('user_id', sessionUserId).is('confirmed_at', null).like('object_path', `user/${sessionUserId}/measurements/${isoDay}/%`);
+      return error || data?.length ? 'pending' : 'deleted';
+    }
 
     const { data: assets, error: selectError } = await supabase
       .from('measurement_photo_assets')
@@ -1496,6 +1645,7 @@ class MeasurementsService {
     if (paths.length > 0) {
       const { error: storageError } = await supabase.storage.from(this.PHOTO_BUCKET).remove(paths);
       if (storageError) throw storageError;
+      if (PRIVATE_PHOTO_PREVIEWS) this.privatePhotoPreviews.retire(sessionUserId, paths);
     }
 
     const { error: deleteError } = await supabase
@@ -1504,6 +1654,7 @@ class MeasurementsService {
       .eq('user_id', sessionUserId)
       .eq('day', isoDay);
     if (deleteError) throw deleteError;
+    return 'deleted';
   }
 
   private async deleteLegacyPhotoHistoryDay(sessionUserId: string, isoDay: string): Promise<void> {
@@ -1616,7 +1767,7 @@ class MeasurementsService {
       }
       const { data, error } = await supabase
         .from('measurement_photo_assets')
-        .select('id, day, slot, storage_path, thumb_path')
+        .select('id, day, slot, storage_path, thumb_path, updated_at')
         .eq('user_id', sessionUserId)
         .order('day', { ascending: false });
 
@@ -1630,20 +1781,33 @@ class MeasurementsService {
         return { rows: [], failed: false };
       }
 
-      const paths = rows.map((row) => row.thumb_path || row.storage_path).filter((path) => Boolean(path));
-      const { data: signedData, error: signedError } = await supabase.storage
-        .from(this.PHOTO_BUCKET)
-        .createSignedUrls(paths, this.PHOTO_SIGNED_TTL_SECONDS);
-
-      if (signedError) {
-        this.logError('[measurementsService] Supabase signed URL error', signedError);
-        return { rows: [], failed: true };
-      }
-
-      const signedByPath = new Map<string, string>();
-      for (const signed of signedData ?? []) {
-        if (signed.path && signed.signedUrl) {
-          signedByPath.set(signed.path, signed.signedUrl);
+      const previewByPath = new Map<string, string>();
+      if (PRIVATE_PHOTO_PREVIEWS) {
+        const storage = supabase.storage.from(this.PHOTO_BUCKET);
+        // Download only as the authenticated owner; browser object URLs are session-local.
+        // Each read is independently scoped and a logout/deletion invalidates late responses.
+        await Promise.all(rows.map(async row => {
+          const path = row.thumb_path || row.storage_path;
+          const url = await this.privatePhotoPreviews.read(sessionUserId, path, row.updated_at ?? '', async () => {
+            const { data, error } = await storage.download(path);
+            return error ? null : data;
+          }).catch(() => null);
+          if (url) previewByPath.set(path, url);
+        }));
+        if (!(await this.getSessionUserId(sessionUserId)) || !this.privatePhotoPreviews.isBound(sessionUserId)) {
+          return { rows: [], failed: true };
+        }
+        if (!previewByPath.size) return { rows: [], failed: true };
+      } else {
+        const paths = rows.map(row => row.thumb_path || row.storage_path).filter(Boolean);
+        const { data: signedData, error: signedError } = await supabase.storage
+          .from(this.PHOTO_BUCKET).createSignedUrls(paths, this.PHOTO_SIGNED_TTL_SECONDS);
+        if (signedError) {
+          this.logError('[measurementsService] Supabase signed URL error', signedError);
+          return { rows: [], failed: true };
+        }
+        for (const signed of signedData ?? []) {
+          if (signed.path && signed.signedUrl) previewByPath.set(signed.path, signed.signedUrl);
         }
       }
 
@@ -1652,7 +1816,7 @@ class MeasurementsService {
         const day = this.normalizeHistoryDay(row.day);
         if (!day) continue;
         const previewPath = row.thumb_path || row.storage_path;
-        const previewUrl = signedByPath.get(previewPath);
+        const previewUrl = previewByPath.get(previewPath);
         if (!previewUrl) continue;
 
         const current = byDay.get(day) ?? { id: String(row.id ?? this.makeUuid()), photos: [], extras: [] };
@@ -1779,7 +1943,9 @@ class MeasurementsService {
       );
 
       try {
+        const retirementEnabled = await this.photoRetirementEnabled();
         const uploadResult = await this.upsertPhotoAssetsForDay({
+          retirementEnabled,
           sessionUserId,
           day,
           photos: taskPayload.photos,
@@ -1789,7 +1955,7 @@ class MeasurementsService {
         });
         if (this.cancelledPhotoUploadKeys.has(taskKey)) {
           try {
-            await this.cleanupPhotoAssetsOnly(sessionUserId, day);
+            if (!retirementEnabled) await this.cleanupPhotoAssetsOnly(sessionUserId, day, false);
           } catch (error) {
             if (import.meta.env.DEV) {
               this.logWarn('[measurementsService] cleanup after cancelled upload failed', error);
@@ -1800,7 +1966,7 @@ class MeasurementsService {
         }
         this.removeLocalPhotoTombstone(sessionUserId, day);
         this.removeLegacyCleanupQueueEntry(sessionUserId, day);
-        await this.clearPhotoDayDeleted(sessionUserId, day);
+        if (!retirementEnabled) await this.clearPhotoDayDeleted(sessionUserId, day);
         if (this.cancelledPhotoUploadKeys.has(taskKey)) {
           task.status = 'done';
           return;
@@ -1899,11 +2065,11 @@ class MeasurementsService {
     ]);
   }
 
-  async deletePhotoAssetsDay(userId: string, day: string): Promise<void> {
-    if (!supabase) return;
+  async deletePhotoAssetsDay(userId: string, day: string): Promise<'deleted' | 'pending'> {
+    if (!supabase) throw new Error('measurements_unavailable');
     const isoDay = this.normalizeHistoryDay(day) || day;
     const sessionUserId = await this.getSessionUserId(userId);
-    if (!sessionUserId) return;
+    if (!sessionUserId) throw new Error('measurements_user_mismatch');
     const taskKey = this.makePhotoUploadTaskKey(sessionUserId, isoDay);
     const inFlightTask = this.photoUploadTasks.get(taskKey);
     if (inFlightTask?.status === 'uploading' && inFlightTask.promise) {
@@ -1916,12 +2082,13 @@ class MeasurementsService {
     this.cancelledPhotoUploadKeys.add(taskKey);
     this.photoUploadTasks.delete(taskKey);
 
-    await this.cleanupPhotoAssetsOnly(sessionUserId, isoDay);
+    const retirementEnabled = await this.photoRetirementEnabled();
+    const outcome = await this.cleanupPhotoAssetsOnly(sessionUserId, isoDay, retirementEnabled);
     this.addLocalPhotoTombstone(sessionUserId, isoDay);
     this.publishPhotoDayDeleted(sessionUserId, isoDay);
 
     try {
-      await this.markPhotoDayDeleted(sessionUserId, isoDay);
+      if (!retirementEnabled) await this.markPhotoDayDeleted(sessionUserId, isoDay);
     } catch {
       if (import.meta.env.DEV && !this.deletionsFeatureUnsupported) {
         console.warn('[measurementsService] failed to persist tombstone for photo day deletion');
@@ -1929,7 +2096,7 @@ class MeasurementsService {
     }
 
     try {
-      await this.deleteLegacyPhotoHistoryDay(sessionUserId, isoDay);
+      if (!retirementEnabled) await this.deleteLegacyPhotoHistoryDay(sessionUserId, isoDay);
     } catch (error) {
       this.enqueueLegacyCleanup(sessionUserId, isoDay);
       if (import.meta.env.DEV) {
@@ -1941,6 +2108,7 @@ class MeasurementsService {
     const updated = current.filter((row) => (this.normalizeHistoryDay(row.date) || row.date) !== isoDay);
     this.setPhotoHistoryCache(sessionUserId, updated);
     this.invalidatePhotoReadCaches(sessionUserId);
+    return outcome;
   }
 
   async deletePhotoHistory(userId: string, entryId: string): Promise<void> {
@@ -1949,25 +2117,7 @@ class MeasurementsService {
 
     const history = this.getPhotoHistoryCache(userId) ?? [];
     const target = history.find((h) => h.id === entryId);
-    const updatedHistory = history.filter((h) => h.id !== entryId);
-    this.setPhotoHistoryCache(sessionUserId, updatedHistory);
-
-    if (supabase && target?.date) {
-      try {
-        const day = this.normalizeHistoryDay(target.date) || target.date;
-        const { error } = await supabase
-          .from('measurement_photo_assets')
-          .delete()
-          .eq('user_id', sessionUserId)
-          .eq('day', day);
-
-        if (error) {
-          this.logError('[measurementsService] Supabase photo assets delete error', error);
-        }
-      } catch (err) {
-        this.logError('[measurementsService] Supabase photo assets delete connection error', err);
-      }
-    }
+    if (target?.date) await this.deletePhotoAssetsDay(sessionUserId, target.date);
   }
 
   private saveMeasurementsToLocalStorage(userId: string, measurements: Measurement[]): void {
