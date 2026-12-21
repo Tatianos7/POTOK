@@ -125,6 +125,51 @@ try {
     await count('legacy personal policy promotes self-tagged alias to global before migration',`insert into public.food_aliases(id,canonical_food_id,alias,source,verified,created_by_user_id) values('${verifiedAlias}','${core}','Legacy unsafe term','core',false,'${expired}') returning id`,1);
   });
   await db.exec(await load('supabase/migration_drafts/20261221_free_catalog_verified_access_v1.sql'));
+  // The working database has five extra permissive policies from an older
+  // migration; reproduce their OR semantics after installing the first fix.
+  await db.exec(`
+    create policy food_aliases_select_catalog on public.food_aliases for select to authenticated
+      using (exists (select 1 from public.foods f where f.id=food_aliases.canonical_food_id and f.source in ('core','brand')));
+    create policy food_aliases_select_own on public.food_aliases for select to authenticated using (created_by_user_id=auth.uid());
+    create policy food_aliases_insert_own on public.food_aliases for insert to authenticated with check (created_by_user_id=auth.uid());
+    create policy food_aliases_update_own on public.food_aliases for update to authenticated using (created_by_user_id=auth.uid()) with check (created_by_user_id=auth.uid());
+    create policy food_aliases_delete_own on public.food_aliases for delete to authenticated using (created_by_user_id=auth.uid());
+  `);
+  await as('authenticated',ordinary,async()=>{
+    await count('legacy duplicate policy leaks old owner-tagged unverified global alias',`select id from public.food_aliases where id='${verifiedAlias}'`,1);
+    await count('legacy duplicate policy permits verified personal alias',`insert into public.food_aliases(id,canonical_food_id,alias,source,verified,created_by_user_id) values('${uuid(55)}','${core}','Legacy untrusted verification','user',true,'${ordinary}') returning id`,1);
+  });
+  await db.exec(await load('supabase/migration_drafts/20261221_free_catalog_legacy_boundary_v1.sql'));
+  const leftover = await db.query("select policyname from pg_policies where schemaname='public' and tablename='food_aliases' and policyname in ('food_aliases_select_catalog','food_aliases_select_own','food_aliases_insert_own','food_aliases_update_own','food_aliases_delete_own')");
+  assert.equal(leftover.rows.length,0);
+  pass('reviewed legacy duplicates retired');
+  // Simulate another broad permissive policy; restrictive guards must still win.
+  await db.exec(`create policy fixture_broad_alias_allow on public.food_aliases for all to authenticated using (true) with check (true)`);
+  await as('authenticated',ordinary,async()=>{
+    await count('restrictive guard hides legacy unverified global alias',`select id from public.food_aliases where id='${verifiedAlias}'`,0);
+    await deny('restrictive guard rejects forged verified alias despite permissive policy',`insert into public.food_aliases(canonical_food_id,alias,source,verified,created_by_user_id) values('${core}','New forged verification','user',true,'${ordinary}')`);
+    await count('restrictive guard blocks updating reviewed alias despite permissive policy',`update public.food_aliases set alias='Bad update' where id='${adminAlias}' returning id`,0);
+    await count('restrictive guard blocks deleting reviewed alias despite permissive policy',`delete from public.food_aliases where id='${adminAlias}' returning id`,0);
+  });
+  await db.exec('drop policy fixture_broad_alias_allow on public.food_aliases');
+  // The working schema ALSO has older restrictive boundaries. Verify the
+  // new policy intersects them without introducing a second access path.
+  await db.exec(`
+    create policy fixture_prod_alias_read on public.food_aliases as restrictive
+      for select to anon,authenticated using ((source in ('core','brand') or (source='user' and created_by_user_id=auth.uid()))
+        and exists(select 1 from public.foods f where f.id=food_aliases.canonical_food_id));
+    create policy fixture_prod_alias_insert on public.food_aliases as restrictive
+      for insert to anon,authenticated with check (((source='user' and created_by_user_id=auth.uid()) or (source in ('core','brand') and public.has_verified_entitlement_v1('admin')))
+        and exists(select 1 from public.foods f where f.id=food_aliases.canonical_food_id));
+  `);
+  await as('authenticated',ordinary,async()=>{
+    await count('working-style boundary keeps reviewed alias visible',`select id from public.food_aliases where id='${adminAlias}'`,1);
+    await count('working-style boundary hides unverified global alias',`select id from public.food_aliases where id='${verifiedAlias}'`,0);
+    await deny('working-style boundary blocks forged verified personal alias',`insert into public.food_aliases(canonical_food_id,alias,source,verified,created_by_user_id) values('${core}','Legacy boundary forged verification','user',true,'${ordinary}')`);
+  });
+  await db.exec('drop policy fixture_prod_alias_read on public.food_aliases; drop policy fixture_prod_alias_insert on public.food_aliases;');
+
+
   await as('authenticated',ordinary,async()=>{
     await count('ordinary own food visible',`select id from public.foods where id='${personal}'`,1);
     await count('ordinary foreign food hidden',`select id from public.foods where id='${foreign}'`,0);
