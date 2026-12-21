@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pose } from '@mediapipe/pose';
+import { resolvePoseRuntimeAsset } from '../utils/poseRuntimeAssets';
 import { Camera } from '@mediapipe/camera_utils';
 import { drawConnectors, drawLandmarks } from '@mediapipe/drawing_utils';
 import { useAuth } from '../context/AuthContext';
@@ -164,7 +165,7 @@ const PoseCoach = () => {
       setStatus(entitlement.allowed ? 'Realtime активен' : 'Free режим: только пост‑анализ');
 
       const pose = new Pose({
-        locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/pose/${file}`,
+        locateFile: (file) => resolvePoseRuntimeAsset(file, import.meta.env.BASE_URL),
       });
       pose.setOptions({
         modelComplexity: 0,
