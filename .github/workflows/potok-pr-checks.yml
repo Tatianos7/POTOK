@@ -89,8 +89,8 @@ jobs:
           export POTOK_PGLITE_MODULE="$RUNNER_TEMP/potok-free-security/node_modules/@electric-sql/pglite/dist/index.js"
           export PGLITE_MODULE="$POTOK_PGLITE_MODULE"
           node scripts/contracts/free-catalog-verified-access-v1.acceptance.mjs
-          node --test --test-concurrency=1 scripts/tests/free-private-analytics-db.test.mjs scripts/tests/free-storage-hardening-db.test.mjs scripts/security/account-lifecycle-inventory.test.mjs scripts/security/account-erasure-fence-inventory.test.mjs scripts/security/account-erasure-storage.test.mjs scripts/security/account-erasure-bounded-fixture.test.mjs scripts/security/account-erasure-schema-coverage.test.mjs scripts/security/isolated-backup-recovery.test.mjs scripts/tests/free-residual-permissions-db.test.mjs scripts/tests/free-data-export-db.test.mjs
-          node --import tsx --test src/services/__tests__/privateDeviceCache.test.ts src/services/__tests__/freeReleaseHardening.test.ts src/services/__tests__/recipeImagesSaveContract.test.ts src/services/__tests__/searchAnalyticsService.test.ts src/services/__tests__/productUsageMetricService.test.ts src/pages/__tests__/AdminAccessRouteGuard.test.ts src/pages/__tests__/ProfileAccountDeletion.test.ts src/services/__tests__/freeDataExportService.test.ts
+          node --test --test-concurrency=1 scripts/tests/free-private-analytics-db.test.mjs scripts/tests/free-storage-hardening-db.test.mjs scripts/security/account-lifecycle-inventory.test.mjs scripts/security/account-erasure-fence-inventory.test.mjs scripts/security/account-erasure-storage.test.mjs scripts/security/account-erasure-bounded-fixture.test.mjs scripts/security/account-erasure-schema-coverage.test.mjs scripts/security/isolated-backup-recovery.test.mjs scripts/tests/free-residual-permissions-db.test.mjs scripts/tests/free-data-export-db.test.mjs scripts/tests/free-exercise-link-privacy-db.test.mjs scripts/tests/free-notification-inbox-db.test.mjs
+          node --import tsx --test src/services/__tests__/privateDeviceCache.test.ts src/services/__tests__/freeReleaseHardening.test.ts src/services/__tests__/recipeImagesSaveContract.test.ts src/services/__tests__/searchAnalyticsService.test.ts src/services/__tests__/productUsageMetricService.test.ts src/pages/__tests__/AdminAccessRouteGuard.test.ts src/pages/__tests__/ProfileAccountDeletion.test.ts src/services/__tests__/freeDataExportService.test.ts src/services/__tests__/notificationInbox.test.ts
 
       - name: Native diary mobile browser (local PostgreSQL)
         if: ${{ hashFiles('scripts/contracts/native-manual-food-diary-v1.browser.mjs') != '' }}
@@ -128,6 +128,8 @@ jobs:
           node scripts/contracts/free-data-export.browser.mjs
           node --import tsx --test scripts/security/pose-runtime-assets.test.ts
           node scripts/contracts/pose-private-runtime.browser.mjs
+          node scripts/contracts/free-no-maintenance-routes.browser.mjs
+          node scripts/contracts/free-notification-inbox.browser.mjs
           node --import tsx --test src/services/__tests__/freeReleaseHardening.test.ts src/services/__tests__/profileService.account-scope.test.ts src/services/__tests__/accountCoachPreferences.test.ts src/pages/__tests__/AuthCallback.test.ts src/utils/__tests__/authRequestGuard.test.ts src/utils/__tests__/profileFieldValidation.test.ts
 
       - name: Diary metadata in two isolated mobile browser sessions
@@ -171,6 +173,8 @@ jobs:
           node scripts/contracts/recipe-analyzer-capture-v1.browser.mjs
           node scripts/contracts/mixed-meal-recipe-v1.browser.mjs
           node scripts/contracts/private-favorite-recipes-v1.browser.mjs
+          node scripts/contracts/free-no-maintenance-routes.browser.mjs
+          node scripts/contracts/free-notification-inbox.browser.mjs
           POTOK_TEST_WEB_PILOT=true POTOK_TEST_FORWARD_COPY=true POTOK_TEST_FORWARD_QUANTITY=true POTOK_TEST_LABEL_REUSE=true POTOK_TEST_FREE_ROLLOUT=true \
             node scripts/contracts/native-manual-food-diary-v1.browser.mjs
           node --import tsx scripts/contracts/native-manual-food-label-reuse-v1.acceptance.mts

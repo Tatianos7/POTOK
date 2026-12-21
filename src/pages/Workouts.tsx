@@ -22,7 +22,6 @@ import { uiRuntimeAdapter, type RuntimeStatus } from '../services/uiRuntimeAdapt
 import { classifyTrustDecision } from '../services/trustSafetyService';
 import { coachRuntime, type CoachScreenContext } from '../services/coachRuntime';
 import { ExerciseCategory, Exercise, SelectedExercise, WorkoutEntry } from '../types/workout';
-import '../utils/checkExercisesData'; // Импортируем для доступа через window
 import ScreenContainer from '../ui/components/ScreenContainer';
 import Button from '../ui/components/Button';
 import ExerciseRow from '../ui/components/ExerciseRow';
@@ -207,6 +206,7 @@ const WorkoutDayScreen = ({ selectedDate, setSelectedDate }: {
   const [isCreateExerciseModalOpen, setIsCreateExerciseModalOpen] = useState(false);
   const [editingCustomExercise, setEditingCustomExercise] = useState<Exercise | null>(null);
   const [categories, setCategories] = useState<ExerciseCategory[]>([]);
+  const [isLoadingCategories, setIsLoadingCategories] = useState(true);
   const [selectedCategory, setSelectedCategory] = useState<ExerciseCategory | null>(null);
   const [exercises, setExercises] = useState<Exercise[]>([]);
   const [customExerciseView, setCustomExerciseView] = useState<CustomExerciseView>('active');
@@ -358,22 +358,21 @@ const WorkoutDayScreen = ({ selectedDate, setSelectedDate }: {
 
   // Загружаем категории при монтировании. Категории являются shared read-only catalog:
   // клиент не должен создавать их при пустом ответе или RLS ошибке.
-  useEffect(() => {
-    const loadCategories = async () => {
-      try {
-        const cats = await exerciseService.getCategories();
-        
-        if (cats.length === 0) {
-          console.warn('[Workouts] Категории упражнений недоступны или пусты');
-        }
-        
-        setCategories(filterWorkoutCatalogCategories(cats));
-      } catch (error) {
-        console.error('[Workouts] Ошибка загрузки категорий:', error);
+  const loadCategories = useCallback(async () => {
+    setIsLoadingCategories(true);
+    try {
+      const cats = await exerciseService.getCategories();
+      if (cats.length === 0) {
+        console.warn('[Workouts] Категории упражнений недоступны или пусты');
       }
-    };
-    loadCategories();
+      setCategories(filterWorkoutCatalogCategories(cats));
+    } catch (error) {
+      console.error('[Workouts] Ошибка загрузки категорий:', error);
+    } finally {
+      setIsLoadingCategories(false);
+    }
   }, []);
+  useEffect(() => { void loadCategories(); }, [loadCategories]);
 
   const reloadWorkoutEntries = useCallback(async () => {
     if (!user?.id || !mounted.current) return;
@@ -1475,6 +1474,8 @@ const WorkoutDayScreen = ({ selectedDate, setSelectedDate }: {
         isOpen={isExerciseCategorySheetOpen}
         onClose={() => applyFlowLayer('root')}
         categories={categories}
+        isLoadingCategories={isLoadingCategories}
+        onRetryCategories={() => void loadCategories()}
         onCategorySelect={handleCategorySelect}
         onMyExercisesSelect={handleOpenCustomExercises}
         onCreateExercise={() => {

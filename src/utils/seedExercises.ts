@@ -1,6 +1,7 @@
 /**
  * Скрипт для импорта упражнений в Supabase
- * Запускать вручную через Supabase SQL Editor или через API
+ * Историческая утилита оператора. Не импортировать в приложение и не запускать
+ * без отдельного согласования защищённой среды и плана изменений каталога.
  */
 
 import { supabase } from '../lib/supabaseClient';
@@ -261,12 +262,3 @@ export async function seedExercises(): Promise<void> {
     throw error;
   }
 }
-
-/**
- * Функция для запуска seed через консоль браузера
- * Использование: window.seedExercises()
- */
-if (typeof window !== 'undefined') {
-  (window as any).seedExercises = seedExercises;
-}
-

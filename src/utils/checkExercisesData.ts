@@ -72,9 +72,3 @@ export async function checkExercisesData() {
     };
   }
 }
-
-// Экспортируем в window для доступа из консоли
-if (typeof window !== 'undefined') {
-  (window as any).checkExercisesData = checkExercisesData;
-}
-

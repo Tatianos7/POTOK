@@ -10,7 +10,6 @@ interface NotificationThreadModalProps {
   notificationId: string | null;
   notificationTitle: string;
   onClose: () => void;
-  onMarkAsRead?: (notificationId: string) => void;
 }
 
 const NotificationThreadModal = ({
@@ -18,30 +17,27 @@ const NotificationThreadModal = ({
   notificationId,
   notificationTitle,
   onClose,
-  onMarkAsRead,
 }: NotificationThreadModalProps) => {
-  const { user } = useAuth();
-  const [messages, setMessages] = useState<ThreadMessage[]>([]);
+  const { user, authStatus } = useAuth();
+  const [state, setState] = useState<{ key: string; messages?: ThreadMessage[]; error?: boolean }>();
+  const [revision, setRevision] = useState(0);
+  const key = `${user?.id ?? ''}:${notificationId ?? ''}:${revision}`;
+  const current = state?.key === key ? state : undefined;
+  const messages = current?.messages ?? [];
   const navigate = useNavigate();
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!isOpen || !user?.id || !notificationId) return;
-    let mounted = true;
-    const loadThread = async () => {
-      const thread = await notificationService.getThread(user.id, notificationId);
-      if (mounted) {
-        setMessages(thread);
-      }
-      if (onMarkAsRead) {
-        onMarkAsRead(notificationId);
-      }
-    };
-    loadThread();
-    return () => {
-      mounted = false;
-    };
-  }, [isOpen, user?.id, notificationId, onMarkAsRead]);
+    if (!isOpen || authStatus !== 'authenticated' || !user?.id || !notificationId) return;
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => { controller.abort(); setState({ key, error: true }); }, 12000);
+    void notificationService.getThread(user.id, notificationId, controller.signal).then(thread => {
+      if (!controller.signal.aborted) setState({ key, messages: thread });
+    }).catch(() => {
+      if (!controller.signal.aborted) setState({ key, error: true });
+    }).finally(() => window.clearTimeout(timeout));
+    return () => { controller.abort(); window.clearTimeout(timeout); };
+  }, [isOpen, authStatus, user?.id, notificationId, key]);
 
   useEffect(() => {
     if (containerRef.current) {
@@ -49,7 +45,7 @@ const NotificationThreadModal = ({
     }
   }, [messages]);
 
-  if (!isOpen || !notificationId) return null;
+  if (!isOpen || !notificationId || authStatus !== 'authenticated' || !user?.id) return null;
 
   const handleClose = onClose;
 
@@ -80,6 +76,9 @@ const NotificationThreadModal = ({
           ref={containerRef}
           className="flex-1 px-6 py-4 space-y-4 overflow-y-auto bg-gray-50 dark:bg-gray-800"
         >
+          {!current ? <p role="status" className="text-sm text-gray-500">Загружаем историю…</p>
+            : current.error ? <div role="alert" className="text-sm text-red-700 dark:text-red-300">Не удалось загрузить историю уведомления.<button type="button" className="block mt-2 underline" onClick={() => setRevision(value => value + 1)}>Повторить</button></div>
+            : messages.length === 0 ? <p className="text-sm text-gray-500">История уведомления пуста.</p> : null}
           {messages.map((message) => (
             <div
               key={message.id}

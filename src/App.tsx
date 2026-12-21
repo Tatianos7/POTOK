@@ -31,7 +31,6 @@ import ProgressMeasurements from './pages/ProgressMeasurements';
 import ProgressNutrition from './pages/ProgressNutrition';
 import ProgressWorkouts from './pages/ProgressWorkouts';
 import ProgressWorkoutExercise from './pages/ProgressWorkoutExercise';
-import ImportExercises from './pages/ImportExercises';
 import PoseCoach from './pages/PoseCoach';
 import ProtectedRoute from './components/ProtectedRoute';
 import PremiumRoute from './components/PremiumRoute';
@@ -44,7 +43,6 @@ import AuthCallback from './pages/AuthCallback';
 import PinSetup from './pages/PinSetup';
 import PinUnlock from './pages/PinUnlock';
 import PinOffer from './pages/PinOffer';
-import MuscleMapDemo from './pages/MuscleMapDemo';
 import { shouldShowBottomNavigation } from './components/AppBottomNavigation';
 import AppBottomDock from './components/AppBottomDock';
 import { hasEffectivePremiumAccess } from './utils/premiumAccess';
@@ -405,22 +403,6 @@ function AppRoutes() {
         element={
           <ProtectedRoute>
             <PoseCoach />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/import-exercises"
-        element={
-          <ProtectedRoute>
-            <ImportExercises />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/dev/muscle-map"
-        element={
-          <ProtectedRoute>
-            <MuscleMapDemo />
           </ProtectedRoute>
         }
       />
