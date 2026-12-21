@@ -140,7 +140,11 @@ try {
   await page.evaluate(() => localStorage.removeItem('fixture-load-mode'));
   await page.reload();
   await heading('Борисов Борис Петрович').waitFor();
-  for (const label of ['Экспорт данных','Оферта и условия','Юридические согласия (РФ)','Активные сессии','Устройства']) {
+  const exportButton = page.getByRole('button',{name:'Экспорт данных Free (JSON)',exact:true});
+  await exportButton.waitFor();
+  assert.equal(await exportButton.isEnabled(),true);
+  assert.equal(await page.getByText('Экспорт данных: недоступно в приложении',{exact:true}).count(),0);
+  for (const label of ['Оферта и условия','Юридические согласия (РФ)','Активные сессии','Устройства']) {
     await page.getByText(label + ': недоступно в приложении',{exact:true}).waitFor();
     assert.equal(await page.getByRole('button',{name:label,exact:true}).count(),0);
   }
