@@ -1,3 +1,4 @@
+import { canAccessPrivateDeviceCache } from '../services/privateDeviceCache';
 import CatalogProductOffer from '../components/CatalogProductOffer';
 import { rememberCatalogProductOffer } from '../services/catalogProductOffer';
 import { lazy, Suspense, useEffect, useRef, useState, type MutableRefObject } from 'react';
@@ -232,7 +233,7 @@ const CreateCustomProductForm = ({ owner, currentUserId, variant, selectedDate, 
         const key = `recent_food_searches_${userId}`;
         const value: unknown = JSON.parse(localStorage.getItem(key) ?? '[]');
         const history: unknown[] = Array.isArray(value) ? value : [];
-        localStorage.setItem(key, JSON.stringify([
+        if (canAccessPrivateDeviceCache(userId)) localStorage.setItem(key, JSON.stringify([
           { foodId: food.id, foodName: getFoodDisplayName(food), weight: submission.grams, lastUsedAt: new Date().toISOString() },
           ...history.filter((row) => !(row && typeof row === 'object' && 'foodId' in row && row.foodId === food.id)),
         ]));

@@ -226,7 +226,7 @@ try {
     await page.keyboard.press('Escape');
     await page.getByRole('dialog',{name:'Общие настройки'}).waitFor({state:'hidden'});
     await toProfile(); await b('Редактировать').click(); await b('Запросить удаление аккаунта').click();
-    await page.getByText('Удаление аккаунта сейчас выполняется через поддержку.',{exact:false}).waitFor();
+    await page.getByText('Чтобы запросить удаление аккаунта, откройте «Данные и права» в профиле. Отправка запроса не удаляет аккаунт автоматически.',{exact:true}).waitFor();
   });
   const enterPin = async (pin, confirmation) => {
     await L('PIN').fill(pin); await L('Подтвердите PIN').fill(confirmation); await b('Сохранить PIN').click();

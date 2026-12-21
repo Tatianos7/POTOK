@@ -18,9 +18,14 @@ const viteEnv =
 const supabaseUrl = viteEnv.VITE_SUPABASE_URL;
 const supabaseAnonKey = viteEnv.VITE_SUPABASE_ANON_KEY;
 
+// Preserve POTOK's bounded, explicit read recovery. Newer PostgREST clients
+// otherwise retry transient failures automatically, delaying account-scoped
+// error handling and changing the established request/recovery contract.
+export const POTOK_POSTGREST_OPTIONS = { retry: false } as const;
+
 export const supabase: SupabaseClient | null = 
   supabaseUrl && supabaseAnonKey
-    ? createClient(supabaseUrl, supabaseAnonKey)
+    ? createClient(supabaseUrl, supabaseAnonKey, { db: POTOK_POSTGREST_OPTIONS })
     : null;
 
 let sessionCache: Promise<{ data: { session: any } | null; error: any } | null> | null = null;

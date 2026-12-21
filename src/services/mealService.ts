@@ -1,3 +1,4 @@
+import { canAccessPrivateDeviceCache } from './privateDeviceCache';
 import { privateOperationDiagnostics } from '../utils/privateOperationDiagnostics';
 import { DIARY_OPTIONAL_WAIT_MS, readDiaryOptional } from '../utils/diaryOptionalRead';
 import { applyDayMetadata, legacyMetadata, metadataFields, parseDayMetadata, parseMetadataCell, type DayMetadata, type MetadataField, type MetadataValue } from './diaryDayMetadata';
@@ -109,7 +110,7 @@ class MealService {
     }
 
     if (userId && userId !== data.user.id) {
-      console.warn('[mealService] Передан userId не совпадает с сессией');
+      throw new Error('Аккаунт изменился. Откройте раздел снова.');
     }
 
     return data.user.id;
@@ -1079,6 +1080,7 @@ class MealService {
 
   // Helper: Save to localStorage
   private saveMealsToLocalStorage(userId: string, meals: DailyMeals): boolean {
+    if (!canAccessPrivateDeviceCache(userId)) return false;
     try {
       const stored = localStorage.getItem(`${this.MEALS_STORAGE_KEY}_${userId}`);
       const allMeals: Record<string, DailyMeals> = stored ? JSON.parse(stored) : {};
@@ -1116,9 +1118,9 @@ class MealService {
     this.reconcileLocalDiaryEntries(sessionUserId, date, mealType, results.map(({ entry }) => ({
       record: entry, idempotencyKey: entry.idempotency_key ?? '',
     })));
-    results.forEach(({ entry, idempotent_replay }, index) => {
+    results.forEach(({ entry, idempotent_replay }) => {
       if (!idempotent_replay) {
-        void this.notifyCanonicalFoodAdded(userId, date, mealType, entries[index], entry).catch((error) => {
+        void this.notifyCanonicalFoodAdded(userId, date, mealType, entry).catch((error) => {
           console.warn('[mealService] Post-save basket notification failed:', privateOperationDiagnostics(error));
         });
       }
@@ -1162,20 +1164,9 @@ class MealService {
     userId: string,
     date: string,
     mealType: 'breakfast' | 'lunch' | 'dinner' | 'snack',
-    entry: MealEntry,
     record: DiaryEntryRecord,
   ): Promise<void> {
-    void trackEvent({
-      name: 'add_food',
-      userId,
-      metadata: {
-        date,
-        meal_type: mealType,
-        food_id: entry.foodId,
-        food_name: entry.food?.name,
-        calories: record.calories,
-      },
-    });
+    void trackEvent({ name: 'add_food', userId });
 
     await coachRuntime.handleUserEvent(
       {
@@ -1226,7 +1217,7 @@ class MealService {
 
       this.reconcileLocalDiaryEntry(sessionUserId, date, mealType, request.idempotency_key ?? '', result.entry);
       if (!result.idempotent_replay) {
-        void this.notifyCanonicalFoodAdded(userId, date, mealType, entry, result.entry).catch(error => {
+        void this.notifyCanonicalFoodAdded(userId, date, mealType, result.entry).catch(error => {
           console.warn('[mealService] Post-save notification failed:', privateOperationDiagnostics(error));
         });
       }
@@ -1622,7 +1613,7 @@ class MealService {
 
     results.forEach(({ entry, idempotent_replay }) => {
       if (!idempotent_replay && !entry.planned) {
-        void this.notifyCanonicalFoodAdded(userId, targetDate, targetMealType, this.mapSupabaseEntryToMealEntry(entry), entry)
+        void this.notifyCanonicalFoodAdded(userId, targetDate, targetMealType, entry)
           .catch((failure) => console.warn('[mealService] Post-copy notification failed:', privateOperationDiagnostics(failure)));
       }
     });
@@ -1692,6 +1683,7 @@ class MealService {
 
   // Чтение из localStorage (приоритет для мгновенного UI)
   private getMealsFromLocalStorage(userId: string, date: string): DailyMeals | null {
+    if (!canAccessPrivateDeviceCache(userId)) return null;
     try {
       const stored = localStorage.getItem(`${this.MEALS_STORAGE_KEY}_${userId}`);
       if (stored) {

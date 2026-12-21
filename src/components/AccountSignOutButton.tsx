@@ -17,7 +17,10 @@ export default function AccountSignOutButton() {
     setError(false);
     try {
       // The protected route replaces this screen with login after the session clears.
-      await logout('local');
+      if (!await logout('local')) {
+        locked.current = false;
+        setBusy(false);
+      }
     } catch {
       locked.current = false;
       setBusy(false);

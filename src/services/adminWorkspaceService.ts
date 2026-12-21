@@ -8,6 +8,10 @@ export type AdminOverview = {
   deletions: number | null; deletionsSince: string | null;
   nutrition: number; workouts: number; goals: number; measurements: number;
 };
+export type AdminAggregateUsage = {
+  textFound: number; textMissed: number; barcodeFound: number; barcodeMissed: number;
+  usage: { addFood: number; saveRecipe: number; createHabit: number; completeHabit: number };
+};
 export type AdminAccount = { code: string; lastSignInDay: string | null; online: boolean | null };
 export type AdminAuditAction = 'corrected' | 'published' | 'rejected' | 'hidden';
 export type AdminAuditEntry = {
@@ -31,6 +35,10 @@ const isOverview = (v: unknown): v is AdminOverview => record(v) &&
   ['registered', 'premiumAccess', 'inactive', 'noSignIn', 'nutrition', 'workouts', 'goals', 'measurements'].every(k => count(v[k])) &&
   (v.online === null || count(v.online)) && (v.deletions === null || count(v.deletions)) &&
   (v.deletionsSince === null || date(v.deletionsSince));
+const isAggregateUsage = (v: unknown): v is AdminAggregateUsage => record(v) &&
+  ['textFound', 'textMissed', 'barcodeFound', 'barcodeMissed'].every(k => count(v[k])) &&
+  record(v.usage) && ['addFood', 'saveRecipe', 'createHabit', 'completeHabit'].every(k =>
+    count((v.usage as Record<string, unknown>)[k]));
 const isAccount = (v: unknown): v is AdminAccount => record(v) && typeof v.code === 'string' &&
   (v.lastSignInDay === null || date(v.lastSignInDay)) && nullableBool(v.online);
 const isOffer = (v: unknown): v is AdminOffer => {
@@ -67,6 +75,7 @@ const run = async <T>(rpc: string, validate: (v: unknown) => v is T, signal: Abo
 
 export const adminWorkspace = {
   overview: (signal: AbortSignal) => run('admin_workspace_overview_v1', isOverview, signal),
+  aggregateUsage: (signal: AbortSignal) => run('admin_aggregate_usage_metrics_v1', isAggregateUsage, signal),
   accounts: (filter: AccountFilter, page: number, signal: AbortSignal) =>
     run('admin_workspace_accounts_v1', isAccountList, signal, { p_filter: filter, p_page: page }),
   offers: (status: OfferStatus, page: number, signal: AbortSignal) =>

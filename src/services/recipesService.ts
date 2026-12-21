@@ -418,8 +418,7 @@ class RecipesService {
     attempt.complete();
     const saved = this.mapRowToRecipe(data);
 
-    void trackEvent({ name: 'save_recipe', userId: sessionUserId,
-      metadata: { recipe_id: saved.id, source: recipe.source ?? 'manual' } });
+    void trackEvent({ name: 'save_recipe', userId: sessionUserId });
     void aiMealPlansService.markMealPlansOutdated(sessionUserId).catch(error =>
       console.warn('[recipesService] Could not mark meal plans outdated after save:', error));
     return saved;

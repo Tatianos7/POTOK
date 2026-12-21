@@ -9,10 +9,10 @@ const pageSource = readFileSync(resolve(currentDir, '../MissingFoodReviewQueue.t
 const appSource = readFileSync(resolve(currentDir, '../../App.tsx'), 'utf8');
 const adminPanelSource = readFileSync(resolve(currentDir, '../AdminPanel.tsx'), 'utf8');
 
-test('Missing Food Review Queue page is admin-only and routed from the unified Admin Panel', () => {
+test('Legacy Missing Food Review Queue remains protected and hidden from the simplified Admin Panel', () => {
   assert.match(appSource, /path="\/admin\/missing-food-review"/);
   assert.match(appSource, /<MissingFoodReviewQueue \/>/);
-  assert.match(adminPanelSource, /navigate\('\/admin\/missing-food-review'\)/);
+  assert.doesNotMatch(adminPanelSource, /\/admin\/missing-food-review/);
   assert.match(pageSource, /useAdminAccess\(\{ authStatus, user, profile \}\)/);
   assert.match(pageSource, /<Navigate to="\/" replace \/>/);
 });

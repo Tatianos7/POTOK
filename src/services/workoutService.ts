@@ -1,3 +1,4 @@
+import { canAccessPrivateDeviceCache } from './privateDeviceCache';
 import { supabase } from '../lib/supabaseClient';
 import {
   WorkoutDay,
@@ -747,6 +748,7 @@ class WorkoutService {
   }
 
   private saveWorkoutsToLocalStorage(userId: string, date: string, entries: WorkoutEntry[]): void {
+    if (!canAccessPrivateDeviceCache(userId)) return;
     try {
       const stored = localStorage.getItem(`${this.WORKOUTS_STORAGE_KEY}_${userId}`);
       const allEntries: Record<string, WorkoutEntry[]> = stored ? JSON.parse(stored) : {};
@@ -761,6 +763,7 @@ class WorkoutService {
   }
 
   private getAllWorkoutsFromLocalStorage(userId: string, date: string): WorkoutEntry[] | null {
+    if (!canAccessPrivateDeviceCache(userId)) return null;
     try {
       const stored = localStorage.getItem(`${this.WORKOUTS_STORAGE_KEY}_${userId}`);
       if (!stored) return null;

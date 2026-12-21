@@ -1,3 +1,4 @@
+import { canAccessPrivateDeviceCache } from './privateDeviceCache';
 import type { CoachSettings, CoachVoiceSettings } from '../types/coachSettings';
 
 export const DEFAULT_COACH_SETTINGS: CoachSettings = { coach_enabled: true, coach_mode: 'support' };
@@ -6,6 +7,7 @@ const DISABLED_VOICE: CoachVoiceSettings = { enabled: false, mode: 'off', style:
 
 let activeAccountId: string | null = null;
 export function bindCoachPreferencesAccount(userId: string | null) {
+  if (activeAccountId !== userId) confirmedInMemory.clear();
   activeAccountId = userId;
 }
 
@@ -27,6 +29,7 @@ function readScoped(key: string, userId: string): unknown {
 
 const confirmedKey = 'potok_coach_settings_confirmed_v1';
 export function readConfirmedCoachSettings(userId: string): CoachSettings | null {
+    if (!canAccessPrivateDeviceCache(userId)) return null;
   return confirmedInMemory.get(userId) ?? parseCoachSettings(readScoped(confirmedKey, userId));
 }
 
@@ -40,6 +43,7 @@ export function acknowledgeCoachWrite(userId: string, settings: CoachSettings) {
   cacheConfirmedCoachSettings(userId, settings);
 }
 export function cacheConfirmedCoachSettings(userId: string, settings: CoachSettings) {
+    if (!canAccessPrivateDeviceCache(userId)) return;
   confirmedInMemory.set(userId, settings);
   try { localStorage.setItem(`${confirmedKey}_${userId}`, JSON.stringify(settings)); }
   catch { /* a successful server write remains confirmed without local storage */ }

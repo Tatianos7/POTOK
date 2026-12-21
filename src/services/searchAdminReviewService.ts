@@ -204,9 +204,13 @@ export class SearchAdminReviewService {
       .order('created_at', { ascending: false })
       .limit(REVIEW_EVENT_LIMIT);
 
+    // Raw searches are no longer collected. New installations deliberately
+    // have no legacy event relation, but the explicit missing-food workflow is separate.
+    if (eventsError?.code === 'PGRST205' || eventsError?.code === '42P01') return [];
     if (eventsError) throw eventsError;
 
     const items = aggregateSearchReviewEvents((events ?? []) as SearchReviewEventRow[]).slice(0, REVIEW_ITEM_LIMIT);
+    if (items.length === 0) return [];
     const queueRows = await this.getReviewQueueRows();
 
     return Promise.all(

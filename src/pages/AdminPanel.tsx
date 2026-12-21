@@ -55,6 +55,8 @@ function Overview() {
   const [version, setVersion] = useState(0);
   const state = useAdminResource(adminWorkspace.overview, 'overview', version);
   const d = state?.data;
+  const metricState = useAdminResource(adminWorkspace.aggregateUsage, 'aggregate-usage', version);
+  const metrics = metricState?.data;
   const cards = d ? [
     ['Зарегистрировано', d.registered, 'Подтверждённые, не удалённые аккаунты'],
     ['Доступ к Premium', d.premiumAccess, 'Активный доступ, не число оплат'],
@@ -85,6 +87,25 @@ function Overview() {
             <div className="h-full rounded-full bg-teal-600" style={{ width: (100 * row.count / Math.max(usage[0].count, 1)) + '%' }} />
           </div>
         </li>)}</ul>
+      </section>
+      <section className={surface + ' mt-5 p-4 sm:p-5'}>
+        <h3 className="font-semibold">Поиск и действия за 30 дней</h3>
+        <p className={'mt-1 text-sm ' + muted}>Общие счётчики событий с начала сбора. Не уникальные пользователи. Запросы и данные дневников не записываются в аналитику.</p>
+        {!metrics ? <p className={'mt-2 text-sm ' + muted}>{metricState?.error ? 'Общие счётчики пока недоступны.' : 'Загружаем счётчики…'}</p> :
+          <dl className="mt-3 grid gap-2 sm:grid-cols-2">
+            {([
+              ['Поиск по названию: найдено', metrics.textFound],
+              ['Поиск по названию: не найдено', metrics.textMissed],
+              ['Штрихкод: найдено', metrics.barcodeFound],
+              ['Штрихкод: не найдено', metrics.barcodeMissed],
+              ['Добавлено продуктов в дневник', metrics.usage.addFood],
+              ['Сохранено рецептов', metrics.usage.saveRecipe],
+              ['Создано привычек', metrics.usage.createHabit],
+              ['Отмечено выполнение привычек', metrics.usage.completeHabit],
+            ] as const).map(([label, total]) => <div key={label} className="flex items-center justify-between gap-2 border-t border-slate-200 pt-2 dark:border-slate-700">
+              <dt className="text-sm">{label}</dt><dd className="font-semibold tabular-nums">{number.format(total)}</dd>
+            </div>)}
+          </dl>}
       </section>
     </>}
   </>;

@@ -155,7 +155,7 @@ const Dashboard = () => {
   const handleLogout = async () => {
     setLogoutError(null);
     try {
-      await logout();
+      if (!await logout()) return;
       navigate('/login', { replace: true });
     } catch {
       setIsMenuOpen(false);

@@ -1,3 +1,4 @@
+import { canAccessPrivateDeviceCache } from '../services/privateDeviceCache';
 import { useMemo, useState, useEffect, useRef, useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Trash2, Check, Plus, Star } from 'lucide-react';
@@ -480,7 +481,7 @@ const FoodSearch = ({ initialTab = 'search' }: { initialTab?: 'search' | 'favori
             
             // Сохраняем дедуплицированные данные обратно в localStorage
             if (deduplicated.length !== converted.length) {
-              localStorage.setItem(`recent_food_searches_${user.id}`, JSON.stringify(deduplicated));
+              if (canAccessPrivateDeviceCache(user.id)) localStorage.setItem(`recent_food_searches_${user.id}`, JSON.stringify(deduplicated));
             }
           } else {
             setRecent([]);
@@ -534,7 +535,7 @@ const FoodSearch = ({ initialTab = 'search' }: { initialTab?: 'search' | 'favori
       
       // Сохраняем в localStorage
       try {
-        localStorage.setItem(`recent_food_searches_${user.id}`, JSON.stringify(updated));
+        if (canAccessPrivateDeviceCache(user.id)) localStorage.setItem(`recent_food_searches_${user.id}`, JSON.stringify(updated));
       } catch {
         // Recent searches are optional; storage failure must not invalidate a saved diary entry.
       }
@@ -560,7 +561,7 @@ const FoodSearch = ({ initialTab = 'search' }: { initialTab?: 'search' | 'favori
         // Если ничего не передано - не удаляем
         return true;
       });
-      try { localStorage.setItem(`recent_food_searches_${user.id}`, JSON.stringify(filtered)); } catch { /* Optional history. */ }
+      try { if (canAccessPrivateDeviceCache(user.id)) localStorage.setItem(`recent_food_searches_${user.id}`, JSON.stringify(filtered)); } catch { /* Optional history. */ }
       return filtered;
     });
   };

@@ -1,3 +1,4 @@
+import { canAccessPrivateDeviceCache } from './privateDeviceCache';
 import { Food, UserCustomFood } from '../types';
 import { CATEGORY_DEFAULTS } from '../data/categoryDefaults';
 import { barcodeLookupService } from './barcodeLookupService';
@@ -416,7 +417,7 @@ class FoodService {
     }
 
     if (userId && userId !== data.user.id) {
-      console.warn('[foodService] Передан userId не совпадает с сессией');
+      throw new Error('Аккаунт изменился. Откройте раздел снова.');
     }
 
     return data.user.id;
@@ -524,6 +525,7 @@ class FoodService {
   }
 
   private loadUserFoods(userId: string): UserCustomFood[] {
+    if (!canAccessPrivateDeviceCache(userId)) return [];
     try {
       const stored = localStorage.getItem(`${USER_CUSTOM_PRODUCTS_KEY}_${userId}`);
       if (!stored) return [];
@@ -541,6 +543,7 @@ class FoodService {
   }
 
   private saveUserFoods(userId: string, foods: UserCustomFood[]) {
+    if (!canAccessPrivateDeviceCache(userId)) return;
     try {
       localStorage.setItem(`${USER_CUSTOM_PRODUCTS_KEY}_${userId}`, JSON.stringify(foods));
     } catch (error) {
@@ -646,6 +649,7 @@ class FoodService {
       product = filterVisibleFoods(this.loadAll()).find(food =>
         food.id === indexedId || food.barcode === cleaned) ?? null;
     }
+    if (supabase) void searchAnalyticsService.recordOutcome('barcode', product !== null);
     return product;
   }
 
@@ -823,16 +827,11 @@ class FoodService {
       // Apply visibility after combining every source, including alias lookups,
       // before deduplication/ranking can let a private row replace a public row.
       const finalResults = finalizeFoodSearchResults(filterVisibleFoods(allResults, userId), q, limit);
-      const normalizedQuery = normalizeFoodText(query);
-      if (!incomplete && !cancel?.aborted) void searchAnalyticsService.logSearchResult({
-        query,
-        context: options?.searchContext ?? 'other',
-        userId,
-        resultCount: finalResults.length,
-        results: finalResults,
-        ambiguous: getFoodSearchDisambiguationPhrases(normalizedQuery).length > 0 && finalResults.length > 1,
-        metadata: { source_surface: options?.searchContext ? `${options.searchContext}_search` : 'food_search' },
-      });
+      // Count only completed searches; do not send the search term, owner,
+      // selected/candidate IDs, or free-form metadata to analytics.
+      if (reportAvailability && ready && !incomplete && !cancel?.aborted && q.length >= 2) {
+        void searchAnalyticsService.recordOutcome('text', finalResults.length > 0);
+      }
 
       return { foods: finalResults, incomplete };
     } finally {

@@ -17,10 +17,10 @@ class ActivityService {
       const { data, error } = await supabase.auth.getUser();
       if (!error && data?.user?.id) {
         if (userId && userId !== data.user.id) {
-          console.warn('[activityService] Передан userId не совпадает с сессией');
+          return;
         }
         sessionUserId = data.user.id;
-      }
+      } else return;
     }
 
     const activities = this.getAllActivities();
