@@ -22,7 +22,7 @@ import Button from '../ui/components/Button';
 import { colors, spacing, typography } from '../ui/theme/tokens';
 import { supportCasesEnabled } from '../services/supportCasesService';
 import { clearPinLock, isPinLockEnabled } from '../services/pinLockService';
-import { supportsFreeDataDownload, requestOwnFreeData, downloadOwnFreeData } from '../services/freeDataExportService';
+import { supportsFreeDataDownload, supportsNativeFreeDataDownload, requestOwnFreeData, downloadOwnFreeData, exportNativeOwnFreeData } from '../services/freeDataExportService';
 
 const PROFILE_GENERIC_TRUST_MESSAGE = 'Произошла ошибка. Мы постарались сохранить данные.';
 const SUPPORT_EMAIL = 'potok_sup@mail.ru';
@@ -66,7 +66,7 @@ const ProfileScreen = () => {
   const mounted = useRef(false);
   const [pinEnabled, setPinEnabled] = useState(false);
   const [pinNotice, setPinNotice] = useState<string | null>(null);
-  const [exportStatus, setExportStatus] = useState<'idle' | 'loading' | 'ready' | 'partial' | 'error'>('idle');
+  const [exportStatus, setExportStatus] = useState<'idle' | 'loading' | 'ready' | 'partial' | 'cancelled' | 'error'>('idle');
   const exportRequest = useRef<AbortController | null>(null);
 
   const handleDataExport = async () => {
@@ -75,16 +75,23 @@ const ProfileScreen = () => {
     const controller = new AbortController();
     exportRequest.current = controller;
     setExportStatus('loading');
-    const timeout = window.setTimeout(() => controller.abort(),30000);
+    const native = supportsNativeFreeDataDownload();
+    const stillCurrent = () => mounted.current && avatarOwner.current === owner && !controller.signal.aborted;
+    const timeout = native ? undefined : window.setTimeout(() => controller.abort(),30000);
     try {
-      const data = await requestOwnFreeData(owner,controller.signal);
-      if (!mounted.current || avatarOwner.current !== owner || controller.signal.aborted) return;
-      downloadOwnFreeData(data);
-      setExportStatus(data.status === 'partial' ? 'partial' : 'ready');
+      if (native) {
+        const status = await exportNativeOwnFreeData(owner,controller.signal,stillCurrent);
+        if (stillCurrent()) setExportStatus(status);
+      } else {
+        const data = await requestOwnFreeData(owner,controller.signal);
+        if (!stillCurrent()) return;
+        downloadOwnFreeData(data);
+        setExportStatus(data.status === 'partial' ? 'partial' : 'ready');
+      }
     } catch {
       if (mounted.current && avatarOwner.current === owner) setExportStatus('error');
     } finally {
-      window.clearTimeout(timeout);
+      if (timeout !== undefined) window.clearTimeout(timeout);
       if (exportRequest.current === controller) {
         exportRequest.current = null;
         if (mounted.current && avatarOwner.current === owner && controller.signal.aborted) setExportStatus('error');
@@ -549,9 +556,10 @@ const ProfileScreen = () => {
                     Для скачивания откройте POTOK в обычном браузере и войдите в свой аккаунт.
                   </p>}
                   {exportStatus !== 'idle' && exportStatus !== 'loading' && <p role="status" className="text-xs text-gray-600 dark:text-gray-400">
-                    {exportStatus === 'ready' && 'Файл сформирован. Проверьте загрузки браузера. Храните его в безопасном месте.'}
+                    {exportStatus === 'ready' && (supportsNativeFreeDataDownload() ? 'Файл сохранён в выбранном месте. Храните его в безопасности.' : 'Файл сформирован. Проверьте загрузки браузера. Храните его в безопасном месте.')}
                     {exportStatus === 'partial' && 'Файл сформирован частично: не все разделы удалось получить. В файле указаны их статусы. Для остальных данных обратитесь в поддержку.'}
-                    {exportStatus === 'error' && 'Не удалось подготовить выгрузку. Попробуйте снова при стабильном соединении или обратитесь в поддержку.'}
+                    {exportStatus === 'cancelled' && 'Сохранение отменено. Данные не выгружены.'}
+                    {exportStatus === 'error' && (supportsNativeFreeDataDownload() ? 'Сохранение не подтверждено. В выбранном месте мог остаться пустой или неполный файл. Попробуйте снова.' : 'Не удалось подготовить выгрузку. Попробуйте снова при стабильном соединении или обратитесь в поддержку.')}
                   </p>}
                   {['Оферта и условия', 'Юридические согласия (РФ)'].map(label => (
                     <p key={label} className={unavailableActionClass}>{label}: недоступно в приложении</p>

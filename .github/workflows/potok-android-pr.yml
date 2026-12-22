@@ -46,6 +46,9 @@ jobs:
       - name: Install locked dependencies
         run: npm ci
 
+      - name: Private native document contract
+        run: node --import tsx --test src/services/__tests__/nativeFreeDataDocument.test.ts
+
       - name: Build web assets for Android validation
         id: build-web
         run: |
@@ -67,6 +70,7 @@ jobs:
           # Both Production-shaped lanes use only isolated fixtures and a dummy key.
           POTOK_DEFAULT_ANDROID_READER: ${{ matrix.mode == 'default-reader' && '1' || '0' }}
           VITE_SUPABASE_URL: ${{ (matrix.mode == 'writer' || matrix.mode == 'default-reader') && 'https://dtsdnhbcwpbfrhcazqkb.supabase.co' || 'https://ozidryfvhkcbtpnulakq.supabase.co' }}
+          VITE_POTOK_ANDROID_FREE_PARITY: ${{ matrix.mode == 'staging-writer' && 'staging' || matrix.mode == 'writer' && 'production' || '' }}
           VITE_NATIVE_MANUAL_DIARY_COMPAT_READ: ${{ matrix.mode == 'writer' && 'production' || matrix.mode == 'reader' && 'staging' || '' }}
           VITE_NATIVE_MANUAL_DIARY_STAGING: ${{ matrix.mode == 'staging-writer' && 'true' || '' }}
           VITE_NATIVE_MANUAL_PROGRESS_STAGING: ${{ matrix.mode == 'staging-writer' && 'true' || '' }}
@@ -131,6 +135,7 @@ jobs:
 
       - name: Verify APK and selected compatibility flow on Android
         env:
+          POTOK_ANDROID_FREE_PARITY_SMOKE: ${{ (matrix.mode == 'writer' || matrix.mode == 'staging-writer') && '1' || '0' }}
           POTOK_ANDROID_WRITER_SMOKE: ${{ (matrix.mode == 'writer' || matrix.mode == 'staging-writer') && '1' || '0' }}
           POTOK_ANDROID_ML_PREVIEW: ${{ matrix.mode == 'staging-writer' && '1' || '0' }}
           POTOK_ANDROID_READER_SMOKE: ${{ (matrix.mode == 'reader' || matrix.mode == 'default-reader') && '1' || '0' }}

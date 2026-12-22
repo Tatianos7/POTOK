@@ -25,6 +25,11 @@ const reuseLabels = process.env.POTOK_TEST_LABEL_REUSE === 'true';
 const androidAssets = process.env.POTOK_TEST_ANDROID_ASSETS === 'true';
 if (rollout && !pilot) throw Error('Free rollout requires the production contract');
 const base = process.env.POTOK_TEST_PAGES === 'true' ? '/POTOK' : '';
+const peerOrigin = process.env.POTOK_TEST_PEER_ORIGIN ? new URL(process.env.POTOK_TEST_PEER_ORIGIN) : null;
+if (peerOrigin && (peerOrigin.hostname !== '127.0.0.1' || peerOrigin.origin === origin.origin || !rollout)) throw Error('Peer must be a separate localhost Free-rollout build');
+const peerBase = process.env.POTOK_TEST_PEER_PAGES === 'true' ? '/POTOK' : '';
+const peerAndroid = process.env.POTOK_TEST_PEER_ANDROID === 'true';
+const pageBases = new WeakMap();
 const later=(d,n)=>new Date(Date.parse(d+'T00:00:00Z')+n*86400000).toISOString().slice(0,10);
 const host = pilot ? 'dtsdnhbcwpbfrhcazqkb.supabase.co' : 'ozidryfvhkcbtpnulakq.supabase.co';
 const owner = '0bdf0804-0bdf-4080-a0bf-08040bdf0804';
@@ -109,6 +114,7 @@ try {
       p => [p.p_day,p.p_entry_id,p.p_expected_amount,p.p_amount]],
   };
   let failGateOnForm = rollout;
+  const gateResponses = [];
   const reuseAttempts = [];
   let loseReuseResponse = true;
   let loseSaveResponse = true;
@@ -118,8 +124,9 @@ try {
   const planEdits = [];
   let unavailableForwardDay;
   let loseMixedResponse = true;
-  const preparePage = async (account) => {
+  const preparePage = async (account, pageOrigin=origin, pageBase=base, isAndroid=androidAssets) => {
     const testPage = await browser.newPage({ viewport: { width: 360, height: 800 }, timezoneId: 'Europe/Moscow' });
+    pageBases.set(testPage,pageBase);
     await testPage.route(/https?:\/\/[^/]+\.supabase\.co\//, async (route) => {
       const request = route.request();
       const url = new URL(request.url());
@@ -129,7 +136,7 @@ try {
         (request.method() === 'GET' || request.method() === 'OPTIONS');
       if (!gramRead && (!spec || !url.pathname.startsWith('/rest/v1/rpc/'))) return route.abort();
       const headers = {
-        'access-control-allow-origin': origin.origin, 'access-control-allow-headers': '*', 'access-control-allow-methods': 'POST,OPTIONS',
+        'access-control-allow-origin': pageOrigin.origin, 'access-control-allow-headers': '*', 'access-control-allow-methods': 'POST,OPTIONS',
       };
       if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
       try {
@@ -152,6 +159,7 @@ try {
         }
         if (key === 'save_native_manual_food_diary_v1') saveAttempts.push([payload.p_food_id, payload.p_entry_id]);
         const result = await db.query(spec[0], spec[1](payload));
+        if (key === 'native_manual_diary_web_pilot_access_v1') gateResponses.push({account,value:result.rows[0].data,path:testPage.url()});
         if (key === 'edit_free_diary_forward_quantity_v1') {
           planEdits.push(payload);
           if (losePlanEditResponse) {
@@ -181,7 +189,7 @@ try {
       }
     });
     await testPage.addInitScript({ content: `
-    if (${androidAssets}) window.androidBridge = {};
+    if (${isAndroid}) window.androidBridge = {};
     const network = window.fetch.bind(window);
     (${installGoalWeightFixture})(${JSON.stringify(host)}, ${JSON.stringify(account)});
     const regular = window.fetch.bind(window);
@@ -201,7 +209,7 @@ try {
     const state = {...history.state, usr, key: Math.random().toString(36), idx: (history.state?.idx??0)+1};
     history.pushState(state,'',path);
     dispatchEvent(new PopStateEvent('popstate',{state}));
-  }, {path: base + path,usr});
+  }, {path: pageBases.get(page) + path,usr});
   const expectText = (locator, string) => locator.filter({ hasText: string }).waitFor({ state: 'visible', timeout: 15_000 });
   await page.goto(origin.origin + base + '/goals');
   await page.getByText('80 кг', { exact: true }).waitFor({ timeout: 15_000 });
@@ -486,11 +494,12 @@ try {
     assert.equal((await db.query('select public.native_manual_diary_web_pilot_access_v1() as a')).rows[0].a,false);
     await assert.rejects(db.query(`select public.${actions[0][0]}(${actions[0][1]})`), {code:'42501'});
     assert.deepEqual((await db.query('select public.read_native_manual_food_diary_day_v1($1::date) as data',[day])).rows[0].data,snapshot);
-    let statusSeen = page.waitForResponse(r => r.url().endsWith('/rpc/native_manual_diary_web_pilot_access_v1') && r.request().method()==='POST');
+    const baselineGateResponses = gateResponses.length;
     await page.reload();
     await go('/nutrition/create-custom-product', { selectedDate: day, mealType: 'lunch' });
-    assert.equal(await (await statusSeen).json(),false);
     await page.getByPlaceholder('Введите название продукта').waitFor();
+    for (let attempt=0;attempt<50 && !gateResponses.slice(baselineGateResponses).some(r=>r.account===owner && r.value===false);attempt++) await new Promise(resolve=>setTimeout(resolve,100));
+    assert.ok(gateResponses.slice(baselineGateResponses).some(r=>r.account===owner && r.value===false),'Paused gate returned false to the account UI');
     assert.equal(await page.getByRole('radio', { name: 'На 100 мл', exact: true }).count(),0);
     console.log('PASS: release gate, separate accounts, denied writes after pause, retained totals and no new controls after pause');
   }
@@ -519,6 +528,70 @@ try {
     await go('/progress/nutrition', null);
     await page.getByText('173 ккал/день',{exact:true}).first().waitFor({timeout:15000});
     console.log('PASS: a second non-pilot account can save and edit both units, sees its own totals only');
+    if (androidAssets && process.env.POTOK_TEST_ANDROID_PARITY === 'true') {
+      await go('/nutrition/create-custom-product',{selectedDate:day,mealType:'lunch'});
+      const section=page.getByRole('region',{name:'КБЖУ с этикетки'});
+      await section.getByRole('button',{name:'Сфотографировать этикетку'}).waitFor();
+      await section.getByRole('button',{name:'Выбрать из галереи'}).waitFor();
+      const png=await page.evaluate(()=>{
+        const canvas=document.createElement('canvas');canvas.width=1600;canvas.height=600;
+        const ctx=canvas.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,canvas.width,canvas.height);
+        ctx.fillStyle='black';ctx.font='52px Arial, sans-serif';
+        ['Пищевая ценность на 100 г','Белки 10 г','Жиры 5 г','Углеводы 20 г','Энергетическая ценность 165 ккал'].forEach((line,i)=>ctx.fillText(line,40,75+i*105));
+        return canvas.toDataURL('image/png').split(',')[1];
+      });
+      const outside=[];
+      const observe=request=>{const url=new URL(request.url()); if (url.protocol.startsWith('http') && url.origin!==origin.origin && url.hostname!==host) outside.push(url.hostname);};
+      page.on('request',observe);
+      try {
+        await section.locator('input[type="file"]:not([capture])').setInputFiles({name:'synthetic-nutrition-label.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
+        await section.getByText('Черновик с фото: на 100 г',{exact:true}).waitFor({timeout:45000});
+        await section.getByRole('button',{name:'Подставить в форму'}).click();
+        for (const [field,value] of [['калории','165'],['белки','10'],['жиры','5'],['углеводы','20']]) assert.equal(await page.getByLabel(field,{exact:true}).inputValue(),value);
+        assert.deepEqual(outside,[]);
+      } finally { page.off('request',observe); }
+      await go('/nutrition',{selectedDate:day,mealType:'lunch'});
+      await expectText(page.getByLabel('Итого за день'),'173');
+      console.log('PASS: Android-mode actual local OCR reads all four numbers from a synthetic Russian label, no external image processing, no implicit save');
+    }
+    // A genuinely fresh browser context with the same ordinary account must
+    // receive the same persisted rows, and its update must reach the first
+    // client on reload. Both contexts use the disposable Postgres backend.
+    const firstDevice = page;
+    await go('/nutrition',{selectedDate:day,mealType:'lunch'});
+    await expectText(page.getByLabel('Итого за день'),'173');
+    const beforeSync = (await db.query('select public.read_native_manual_food_diary_day_v1($1::date) as data',[day])).rows[0].data;
+    page = peerOrigin ? await preparePage(other,peerOrigin,peerBase,peerAndroid) : await preparePage(other);
+    await page.goto((peerOrigin?.origin ?? origin.origin) + (peerOrigin ? peerBase : base) + '/goals');
+    await page.getByText('80 кг', { exact: true }).waitFor({ timeout: 15_000 });
+    assert.equal(await page.evaluate(() => window.Capacitor.getPlatform()), (peerOrigin ? peerAndroid : androidAssets) ? 'android' : 'web');
+    await go('/nutrition',{selectedDate:day,mealType:'lunch'});
+    await expectText(page.getByRole('button',{name:'Изменить: Напиток второго аккаунта'}),'150 мл');
+    await expectText(page.getByRole('button',{name:'Изменить: Порция второго аккаунта'}),'0,75 порц');
+    await expectText(page.getByLabel('Итого за день'),'173');
+    assert.equal(await page.getByText('Пробный напиток',{exact:true}).count(),0);
+    assert.deepEqual((await db.query('select public.read_native_manual_food_diary_day_v1($1::date) as data',[day])).rows[0].data,beforeSync);
+    await page.getByRole('button',{name:'Изменить: Напиток второго аккаунта'}).click();
+    await page.getByLabel('Новое количество').fill('200');
+    await page.getByRole('dialog').getByRole('button',{name:'Сохранить',exact:true}).click();
+    await expectText(page.getByLabel('Итого за день'),'211');
+    const freshDevice = page;
+    page = firstDevice;
+    await page.reload();
+    await go('/nutrition',{selectedDate:day,mealType:'lunch'});
+    await expectText(page.getByRole('button',{name:'Изменить: Напиток второго аккаунта'}),'200 мл');
+    await expectText(page.getByLabel('Итого за день'),'211');
+    await page.getByRole('button',{name:'Изменить: Напиток второго аккаунта'}).click();
+    await page.getByLabel('Новое количество').fill('150');
+    await page.getByRole('dialog').getByRole('button',{name:'Сохранить',exact:true}).click();
+    await expectText(page.getByLabel('Итого за день'),'173');
+    await freshDevice.reload();
+    page = freshDevice;
+    await go('/nutrition',{selectedDate:day,mealType:'lunch'});
+    await expectText(page.getByRole('button',{name:'Изменить: Напиток второго аккаунта'}),'150 мл');
+    await expectText(page.getByLabel('Итого за день'),'173');
+    await firstDevice.close();
+    console.log('PASS: ordinary account, two independent devices, stable rows/units and two-way synchronization after refresh' + (peerOrigin ? ' (Android and Pages assets)' : ''));
   }
   if (reuseLabels) {
     const currentLabel = rollout ? 'Напиток второго аккаунта' : 'Пробный напиток';

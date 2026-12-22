@@ -1,4 +1,5 @@
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, registerPlugin } from '@capacitor/core';
+import { androidFreeParityEnabled } from './androidFreeParity';
 import { supabase } from '../lib/supabaseClient';
 
 export const FREE_EXPORT_SECTIONS = [
@@ -103,17 +104,36 @@ export async function collectOwnFreeData(owner: string, transport: ExportTranspo
   } finally { unsubscribe(); }
 }
 
-export function supportsFreeDataDownload(): boolean {
-  // Native Capacitor WebView has no approved file-save integration. It must not
-  // report success for a click that Android may discard. Mobile browser works.
-  return !Capacitor.isNativePlatform() && typeof document !== 'undefined' &&
-    typeof URL.createObjectURL === 'function' && 'download' in document.createElement('a');
+type NativeDocument = {
+  choose(): Promise<unknown>;
+  write(options: { token: string; text: string }): Promise<unknown>;
+  discard(options: { token: string }): Promise<void>;
+};
+const documentPlugin = registerPlugin<NativeDocument>('FreeDataDocument');
+const documentToken = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const maxExportBytes = 16_000_000;
+
+export function supportsNativeFreeDataDownload(): boolean {
+  return androidFreeParityEnabled && Capacitor.isPluginAvailable('FreeDataDocument');
 }
 
-export async function requestOwnFreeData(owner: string, signal: AbortSignal): Promise<FreeDataExport> {
+export function supportsFreeDataDownload(): boolean {
+  if (Capacitor.isNativePlatform()) return supportsNativeFreeDataDownload();
+  return typeof document !== 'undefined' && typeof URL.createObjectURL === 'function' &&
+    'download' in document.createElement('a');
+}
+
+function serializeFreeExport(data: FreeDataExport) {
+  const text = JSON.stringify(data,null,2);
+  const bytes = new TextEncoder().encode(text).length;
+  if (bytes > maxExportBytes) throw new Error('export_limit');
+  return { text, bytes };
+}
+
+function ownFreeExportTransport(): ExportTransport {
   const client = supabase;
   if (!client) throw new Error('export_unavailable');
-  return collectOwnFreeData(owner, {
+  return {
     async verifyOwner() {
       const { data,error } = await client.auth.getUser();
       return error ? null : data.user?.id ?? null;
@@ -131,13 +151,76 @@ export async function requestOwnFreeData(owner: string, signal: AbortSignal): Pr
       if (error) throw new Error('export_unavailable');
       return data;
     },
-  },signal);
+  };
+}
+
+export async function requestOwnFreeData(owner: string, signal: AbortSignal): Promise<FreeDataExport> {
+  return collectOwnFreeData(owner, ownFreeExportTransport(),signal);
+}
+
+// The outer subscription begins before the picker and remains until the write
+// completes. Even an A -> B -> A account switch invalidates this attempt.
+export async function saveOwnFreeDataToNativeDocument(owner: string, transport: ExportTransport,
+  target: NativeDocument, signal: AbortSignal, stillCurrent: () => boolean): Promise<'ready' | 'partial' | 'cancelled'> {
+  let changed = false;
+  let token: string | undefined;
+  let deadline: ReturnType<typeof setTimeout> | undefined;
+  const network = new AbortController();
+  const abort = () => network.abort();
+  signal.addEventListener('abort', abort, {once:true});
+  if (signal.aborted) abort();
+  const unsubscribe = transport.observeOwnerChange(next => {
+    if (next !== owner) { changed = true; network.abort(); }
+  });
+  const assertCurrent = async () => {
+    if (network.signal.aborted || changed || !stillCurrent() || await transport.currentOwner() !== owner ||
+        network.signal.aborted || changed || !stillCurrent()) throw new Error('export_session_changed');
+  };
+  try {
+    await assertCurrent();
+    const picked = await target.choose(); // no owner, export payload or URI is passed
+    if (isRow(picked) && picked.status === 'cancelled') return 'cancelled';
+    if (!isRow(picked) || picked.status !== 'chosen' || typeof picked.token !== 'string' ||
+        !documentToken.test(picked.token)) throw new Error('export_picker_invalid');
+    token = picked.token;
+    // The user's time in the picker does not consume the network deadline.
+    deadline = setTimeout(abort, 30_000);
+    await assertCurrent();
+    if (await transport.verifyOwner() !== owner) throw new Error('export_session_changed');
+    await assertCurrent();
+    // Never collect data before the picker has returned a valid token.
+    const response = await transport.read(network.signal);
+    await assertCurrent();
+    const data = parseOwnFreeDataExport(response,owner);
+    const {text,bytes} = serializeFreeExport(data);
+    if (await transport.verifyOwner() !== owner) throw new Error('export_session_changed');
+    await assertCurrent();
+    if (network.signal.aborted || changed || !stillCurrent()) throw new Error('export_session_changed');
+    const written = await target.write({token,text});
+    if (!isRow(written) || written.status !== 'saved' || written.bytes !== bytes) {
+      throw new Error('export_write_unconfirmed');
+    }
+    await assertCurrent();
+    return data.status;
+  } finally {
+    if (deadline !== undefined) clearTimeout(deadline);
+    signal.removeEventListener('abort', abort);
+    unsubscribe();
+    // Discard only the opaque token; never delete or modify a provider document
+    // on a failure. The system may have created an empty/partial document.
+    if (token) await target.discard({token}).catch(()=>undefined);
+  }
+}
+
+export async function exportNativeOwnFreeData(owner:string, signal:AbortSignal, stillCurrent:()=>boolean) {
+  if (!supportsNativeFreeDataDownload()) throw new Error('export_download_unavailable');
+  return saveOwnFreeDataToNativeDocument(owner,ownFreeExportTransport(),documentPlugin,signal,stillCurrent);
 }
 
 export function downloadOwnFreeData(data: FreeDataExport): void {
-  if (!supportsFreeDataDownload()) throw new Error('export_download_unavailable');
-  const text = JSON.stringify(data,null,2);
-  if (new Blob([text]).size > 16000000) throw new Error('export_limit');
+  // Native is never allowed to fall back to an unconfirmed browser download.
+  if (Capacitor.isNativePlatform() || !supportsFreeDataDownload()) throw new Error('export_download_unavailable');
+  const {text} = serializeFreeExport(data);
   const blob = new Blob([text],{type:'application/json;charset=utf-8'});
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');

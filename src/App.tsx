@@ -9,7 +9,7 @@ import CoachHistory from './pages/CoachHistory';
 import ForgotPassword from './pages/ForgotPassword';
 import AdminPanel from './pages/AdminPanel';
 import SupportCases from './pages/SupportCases';
-import { supportCasesEnabled, supportMailto } from './services/supportCasesService';
+import { supportCasesEnabled, supportStaffEnabled, supportMailto } from './services/supportCasesService';
 import SearchAnalyticsAdminReview from './pages/SearchAnalyticsAdminReview';
 import MissingFoodReviewQueue from './pages/MissingFoodReviewQueue';
 import Notifications from './pages/Notifications';
@@ -173,7 +173,7 @@ function AppRoutes() {
         }
       />
       {supportCasesEnabled && <Route path="/support" element={<ProtectedRoute><SupportCases /></ProtectedRoute>} />}
-      {supportCasesEnabled && <Route path="/support/workspace" element={<ProtectedRoute><SupportCases staff /></ProtectedRoute>} />}
+      {supportStaffEnabled && <Route path="/support/workspace" element={<ProtectedRoute><SupportCases staff /></ProtectedRoute>} />}
       <Route
         path="/admin/search-review"
         element={

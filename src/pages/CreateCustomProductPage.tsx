@@ -22,14 +22,9 @@ import { clearManualFoodPending, getManualFoodStorage, readManualFoodPending, wr
 import { BottomDockActions } from '../components/AppBottomDock';
 import { ProductEditorBottomActions } from '../components/NutritionBottomActions';
 
-// Opt in only on the matching web backend. Native APK builds are unchanged.
-const NutritionLabelPhoto = ((import.meta.env?.MODE === 'staging-preview' &&
-  import.meta.env.VITE_POTOK_STAGING_PREVIEW === 'true' &&
-  import.meta.env.VITE_POTOK_LABEL_OCR === 'true' &&
-  import.meta.env.VITE_SUPABASE_URL === 'https://ozidryfvhkcbtpnulakq.supabase.co') ||
-  (import.meta.env?.MODE === 'production' &&
-    import.meta.env.VITE_POTOK_LABEL_OCR_WEB === 'true' &&
-    import.meta.env.VITE_SUPABASE_URL === 'https://dtsdnhbcwpbfrhcazqkb.supabase.co'))
+// OCR remains a local-only, explicitly released feature on matching targets.
+import { nutritionLabelPhotoEnabled } from '../services/androidFreeParity';
+const NutritionLabelPhoto = nutritionLabelPhotoEnabled
   ? lazy(() => import('../components/NutritionLabelPhoto')) : null;
 
 export const buildCustomProductCreateData = ({

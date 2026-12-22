@@ -1,7 +1,11 @@
 import { Capacitor } from '@capacitor/core';
 import { supabase } from '../lib/supabaseClient';
+import { androidFreeParityEnabled, supportReleaseAccess } from './androidFreeParity';
 
-export const supportCasesEnabled = import.meta.env.VITE_POTOK_SUPPORT_CASES === 'true' && !Capacitor.isNativePlatform();
+const releaseAccess = supportReleaseAccess({ web: import.meta.env?.VITE_POTOK_SUPPORT_CASES,
+  native: Capacitor.isNativePlatform(), androidParity: androidFreeParityEnabled });
+export const supportCasesEnabled = releaseAccess.personal;
+export const supportStaffEnabled = releaseAccess.staff;
 export const supportEmail = 'potok_sup@mail.ru';
 export const supportMailto = `mailto:${supportEmail}?subject=${encodeURIComponent('POTOK — обращение в поддержку')}`;
 export type SupportLoginAttempt = { at: number; status: 'accepted' | 'limited' | 'failed' };
@@ -94,14 +98,17 @@ const invalid = () => new SupportRequestError('invalid_response');
 
 export const supportCases = {
   async canStaff(signal?: AbortSignal) {
+    if (!supportStaffEnabled) return false;
     return await rpc('support_can_staff_v1', {}, signal) === true;
   },
   async list(staff: boolean, status: SupportFilter, page: number, signal?: AbortSignal): Promise<SupportPage> {
+    if (staff && !supportStaffEnabled) throw new SupportRequestError('unavailable');
     const data = await rpc('support_list_cases_v1', { p_staff: staff, p_status: status, p_page: page }, signal);
     if (!isRecord(data) || !Array.isArray(data.items) || !data.items.every(isCase) || typeof data.hasMore !== 'boolean') throw invalid();
     return { items: data.items, hasMore: data.hasMore };
   },
   async get(id: string, staff: boolean, before: string | null, signal?: AbortSignal): Promise<SupportThread> {
+    if (staff && !supportStaffEnabled) throw new SupportRequestError('unavailable');
     const data = await rpc('support_get_case_v1', { p_case_id: id, p_staff: staff, p_before: before }, signal);
     if (!isRecord(data) || !isCase(data.ticket) || data.ticket.id !== id || !Array.isArray(data.messages) ||
       !data.messages.every(isMessage) || !Array.isArray(data.events) || !data.events.every(isEvent) ||
@@ -120,9 +127,11 @@ export const supportCases = {
     return data;
   },
   async reply(id: string, staff: boolean, message: string) {
+    if (staff && !supportStaffEnabled) throw new SupportRequestError('unavailable');
     await rpc('support_reply_v1', { p_case_id: id, p_staff: staff, p_message: message.trim() });
   },
   async setStatus(id: string, status: SupportStatus) {
+    if (!supportStaffEnabled) throw new SupportRequestError('unavailable');
     await rpc('support_set_status_v1', { p_case_id: id, p_status: status });
   },
 };
