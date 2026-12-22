@@ -3,7 +3,6 @@ import { execFileSync } from 'node:child_process';
 import { createHash, randomUUID, X509Certificate } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { homedir } from 'node:os';
 import { setTimeout as delay } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import { installGoalWeightFixture } from './goal-weight-fixture.mjs';
@@ -110,7 +109,9 @@ function apkMetadata(apk) {
   assertCompiledBackupRules(manifest, legacy, modern, resourceTable);
   const badging = run(binary('aapt'), 'dump', 'badging', apk);
   const cert = run(binary('apksigner'), 'verify', '--verbose', '--print-certs-pem', apk);
-  const expectedCert = execFileSync('keytool', ['-exportcert','-keystore',join(homedir(),'.android','debug.keystore'),'-storepass','android','-alias','androiddebugkey'], {timeout:20_000});
+  const keystore = process.env.POTOK_ANDROID_UPGRADE_DEBUG_KEYSTORE;
+  assert.ok(keystore, 'Dedicated ephemeral debug signing key is required');
+  const expectedCert = execFileSync('keytool', ['-exportcert','-keystore',keystore,'-storepass','android','-alias','androiddebugkey'], {timeout:20_000});
   const signer = assertVerifiedDebugCertificate(cert, createHash('sha256').update(expectedCert).digest('hex'));
   const packageName = badging.match(/^package: name='([^']+)'/m)?.[1];
   const versionCode = Number(badging.match(/^package:.*versionCode='(\d+)'/m)?.[1]);
@@ -198,9 +199,11 @@ async function useOfflineFixture({command, evaluate}) {
 const readPrivate = evaluate => evaluate(`({ draft:localStorage.getItem(${JSON.stringify(draftKey)}),auth:localStorage.getItem(${JSON.stringify(authKey)}),pin:localStorage.getItem(${JSON.stringify(pinKey)}) })`);
 const draftFields = evaluate => evaluate(`({ name:document.querySelector('input[placeholder="Введите название рецепта"]')?.value,ingredients:document.querySelector('textarea')?.value })`);
 
-async function main(oldApk, newApk) {
+async function main(oldApk, newApk, verifyOnly = false) {
   assert.ok(oldApk && newApk, 'Pass exact baseline and candidate paths');
   assertApkPair(apkMetadata(oldApk), apkMetadata(newApk));
+  console.log('PASS: both debug APKs use the identical dedicated CI signing key and compiled backup exclusions');
+  if (verifyOnly) return;
   assert.match(adb('get-serialno'), /^emulator-\d+$/, 'Never run destructive fresh-install tests on a real device');
   assert.equal(adb('shell', 'getprop', 'ro.kernel.qemu'), '1');
   assert.equal(process.env.POTOK_ANDROID_UPGRADE_EMULATOR, '1', 'Explicit disposable emulator opt-in required');
@@ -268,5 +271,6 @@ async function main(oldApk, newApk) {
   }
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  await main(process.argv[2], process.argv[3]);
+  if (process.argv[2] === '--verify-only') await main(process.argv[3], process.argv[4], true);
+  else await main(process.argv[2], process.argv[3]);
 }

@@ -91,3 +91,11 @@ exTO4DZW3dtZAM73PvoNNL0HbnL5qPrVDfUhwfxZsEkp2L6QaPGi2d+EYOylDsr6
     assert.throws(() => assertVerifiedDebugCertificate(invalid,digest));
   }
 });
+
+test('workflow signs both builds using an explicit dedicated key and preflights before emulation', () => {
+  const workflow = readFileSync(new URL('../../.github/workflows/potok-android-upgrade-rehearsal.yml', import.meta.url),'utf8');
+  assert.match(workflow,/RUNNER_TEMP\/potok-upgrade-signing\.jks/);
+  assert.match(workflow,/for checkout in baseline candidate; do[\s\S]*android\.injected\.signing\.store\.file=\$POTOK_ANDROID_UPGRADE_DEBUG_KEYSTORE/);
+  assert.doesNotMatch(workflow,/HOME\/\.android\/debug\.keystore/);
+  assert.ok(workflow.indexOf('--verify-only') > 0 && workflow.indexOf('--verify-only') < workflow.indexOf('Allow Android hardware virtualization'));
+});
