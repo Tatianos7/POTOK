@@ -11,8 +11,10 @@ import { installDiaryFavoritesFixture, verifyDiaryFavorites } from './diary-favo
 import { installNativeDiaryReadFixture, verifyNativeDiaryReader, verifyNativeDiaryWriter } from './native-diary-read-scenario.mjs';
 import { installManualFoodFixture, verifyManualFood } from './manual-food-scenario.mjs';
 
+import { installPrivateMediaPreviewFixture, verifyPrivateMediaPreview } from './private-media-preview-scenario.mjs';
 const preview = process.env.POTOK_ANDROID_ML_PREVIEW === '1';
-const pkg = preview ? 'com.potok.fitness.mlpreview' : 'com.potok.fitness.staging';
+const mediaPreview = process.env.POTOK_ANDROID_MEDIA_PREVIEW_SMOKE === '1';
+const pkg = mediaPreview ? 'com.potok.fitness.mediatrial' : preview ? 'com.potok.fitness.mlpreview' : 'com.potok.fitness.staging';
 const writer = process.env.POTOK_ANDROID_WRITER_SMOKE === '1';
 const defaultReader = process.env.POTOK_ANDROID_DEFAULT_READER_SMOKE === '1';
 const stagingHost = (writer && !preview) || defaultReader ? 'dtsdnhbcwpbfrhcazqkb.supabase.co' : 'ozidryfvhkcbtpnulakq.supabase.co';
@@ -100,7 +102,9 @@ try {
   await command('Page.addScriptToEvaluateOnNewDocument', {
     source: `if (location.origin === 'https://localhost') {
       (${installGoalWeightFixture})(${JSON.stringify(stagingHost)});
-      if (${reader || writer}) {
+      if (${mediaPreview}) {
+        (${installPrivateMediaPreviewFixture})(${JSON.stringify(stagingHost)});
+      } else if (${reader || writer}) {
         (${installNativeDiaryReadFixture})(${JSON.stringify(stagingHost)}, ${writer});
       } else {
       (${installDiaryBasketFixture})(${JSON.stringify(stagingHost)});
@@ -112,6 +116,9 @@ try {
   });
   await command('Page.reload', { ignoreCache: true });
   await waitFor('offline fixture boot', () => evaluate('Boolean(window.__potokAndroidGoalFixture)'));
+  if (mediaPreview) {
+    await verifyPrivateMediaPreview({evaluate,waitFor,go,reload:()=>command('Page.reload',{ignoreCache:true})});
+  } else {
   // AuthContext and its redirects are asynchronous. Reattempt the first route until authenticated.
   await waitFor('goal before new weight', async () => {
     if (await text('80 кг') && await text('10.0 кг')) return true;
@@ -180,6 +187,7 @@ try {
   await verifyDiaryCopy({ evaluate, waitFor, go });
   await verifyDiaryFavorites({ evaluate, waitFor, go });
   await verifyManualFood({ evaluate, waitFor, go, reload: () => command('Page.reload', { ignoreCache: true }) });
+  }
   }
 } finally {
   ws?.close();

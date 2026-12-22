@@ -54,3 +54,12 @@ test('logout and retirement invalidate an in-flight download', async () => {
   assert.equal(await second,null);
   assert.deepEqual(revoked,[]);
 });
+
+test('protected cached preview must reauthorize and revoked read removes prior blob', async () => {
+  const {cache,revoked,image}=fixture();cache.bind(a);
+  const own=await cache.read(a,p(a,'one'),'1',image,true);
+  let asked=0;
+  assert.equal(await cache.read(a,p(a,'one'),'1',async()=>{asked++;return null},true),null);
+  assert.equal(asked,1); assert.deepEqual(revoked,[own]);
+  assert.notEqual(await cache.read(a,p(a,'one'),'1',image,true),own);
+});

@@ -17,14 +17,22 @@ export class PrivatePhotoPreviewCache {
 
   isBound(owner: string) { return this.owner === owner; }
 
-  async read(owner: string, path: string, revision: string, load: () => Promise<Blob | null>): Promise<string | null> {
+  async read(owner: string, path: string, revision: string, load: () => Promise<Blob | null>, reauthorize = false): Promise<string | null> {
     if (!this.isBound(owner) || !path.startsWith(`user/${owner}/measurements/`)) return null;
     const generation = this.generation;
     const key = JSON.stringify([path, revision]);
     const existing = this.entries.get(key);
-    if (existing) return existing.url;
+    if (existing && !reauthorize) return existing.url;
     const blob = await load();
-    if (!blob || !this.isBound(owner) || generation !== this.generation) return null;
+    if (!this.isBound(owner) || generation !== this.generation) return null;
+    if (!blob) {
+      // A protected request was denied. Do not retain a stale preview.
+      if (reauthorize) {
+        const denied = this.entries.get(key);
+        if (denied) { this.revoke(denied.url); this.entries.delete(key); }
+      }
+      return null;
+    }
     const concurrent = this.entries.get(key);
     if (concurrent) return concurrent.url;
     const url = this.create(blob);

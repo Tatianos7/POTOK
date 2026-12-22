@@ -133,3 +133,10 @@ test('pending album and confirmed empty album have distinct messages', () => {
   assert.match(empty, /нет фото или видео/);
   assert.doesNotMatch(empty, /Повторить/);
 });
+
+test('protected media album renders safe selection placeholder and loading viewer without embedded file URL',()=>{
+ const item={...baseProps.mediaGroups[0].items[0],previewUrl:'https://must-not-render.example/old',privateMediaSelection:{owner:'owner',mediaId:'media-1'}};
+ const html=renderToStaticMarkup(<WorkoutExerciseProgressView {...baseProps} mediaGroups={[{date:'2026-04-12',items:[item]}]} viewerItem={item}/>);
+ assert.match(html,/Открыть фото/);assert.match(html,/Загружаем файл/);
+ assert.doesNotMatch(html,/must-not-render|src=""/);
+});

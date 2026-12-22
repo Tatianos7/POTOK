@@ -1,5 +1,5 @@
 import type { RefObject } from 'react';
-import { Calendar, ChevronDown, ChevronUp, X } from 'lucide-react';
+import { Calendar, ChevronDown, ChevronUp, Image as ImageIcon, X } from 'lucide-react';
 import WorkoutProgressMonthPicker from './WorkoutProgressMonthPicker';
 import ExerciseMediaViewerOverlay, { type ExerciseMediaViewerItem } from './ExerciseMediaViewerOverlay';
 import type { PersistedWorkoutExerciseMediaItem } from '../services/userExerciseMediaService';
@@ -58,6 +58,10 @@ function renderProgressMediaTile(
             </span>
             <span className="text-xs text-white/70">Открыть</span>
           </div>
+        </div>
+      ) : item.privateMediaSelection ? (
+        <div className="flex h-24 w-full flex-col items-center justify-center gap-2 bg-gray-100 text-gray-600">
+          <ImageIcon className="h-6 w-6" /><span className="text-xs">Открыть фото</span>
         </div>
       ) : (
         <img src={item.previewUrl} alt="Медиа прогресса упражнения" className="h-24 w-full object-cover" />

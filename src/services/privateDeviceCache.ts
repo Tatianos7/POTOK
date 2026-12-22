@@ -20,6 +20,7 @@ const mixed = [
   'potok_daily_meals_', 'potok_workout_entries_', 'potok_measurements_',
   'goal_', 'potok_goal_macro_draft_v1_', 'profile_pending_v1_', 'potok_user_products_v1_',
   'potok_voice_settings_', 'potok_recipe_notes_', 'potok_recipe_images_',
+  'potok_recipe_local_draft_images_v1_',
   'potok_legacy_day_metadata_', 'payment_history_',
   'potok_progress_daily_goal_preferences_',
   'potok:recipe-analyzer-draft:v1:', 'potok:manual-food:pending:v1:',

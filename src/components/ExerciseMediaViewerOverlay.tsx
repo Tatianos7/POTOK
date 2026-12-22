@@ -1,18 +1,39 @@
 import { X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { openExercisePrivateMediaViewer, type ExercisePrivateMediaSelection, type ExerciseMediaViewerHandle } from '../services/exercisePrivateMediaRollout';
 
 export interface ExerciseMediaViewerItem {
   id: string;
   kind: 'image' | 'video';
   previewUrl: string;
+  privateMediaSelection?: ExercisePrivateMediaSelection;
 }
 
 interface ExerciseMediaViewerOverlayProps {
   item: ExerciseMediaViewerItem | null;
   onClose: () => void;
+  openPrivateMedia?: (selection: ExercisePrivateMediaSelection, kind: 'image' | 'video') => ExerciseMediaViewerHandle;
 }
+type SelectionResult = { key: string; url?: string; failed?: boolean };
 
-const ExerciseMediaViewerOverlay = ({ item, onClose }: ExerciseMediaViewerOverlayProps) => {
+const ExerciseMediaViewerOverlay = ({ item, onClose, openPrivateMedia = openExercisePrivateMediaViewer }: ExerciseMediaViewerOverlayProps) => {
+  const owner=item?.privateMediaSelection?.owner;
+  const mediaId=item?.privateMediaSelection?.mediaId;
+  const kind=item?.kind;
+  const key=owner&&mediaId&&kind?JSON.stringify([owner,mediaId,kind]):'';
+  const [result,setResult]=useState<SelectionResult | null>(null);
+  const [attempt,setAttempt]=useState(0);
+  useEffect(()=>{
+    if(!owner||!mediaId||!kind||!key)return;
+    let active=true;
+    const handle=openPrivateMedia({owner,mediaId},kind);
+    handle.promise.then(url=>{if(active)setResult({key,url})},()=>{if(active)setResult({key,failed:true})});
+    return ()=>{active=false;handle.release();setResult(current=>current?.key===key?null:current)};
+  },[key,owner,mediaId,kind,attempt,openPrivateMedia]);
   if (!item) return null;
+  const isPrivate=Boolean(item.privateMediaSelection);
+  const url=isPrivate?(result?.key===key?result.url:undefined):item.previewUrl;
+  const failed=isPrivate&&result?.key===key&&result.failed;
 
   return (
     <div
@@ -31,16 +52,25 @@ const ExerciseMediaViewerOverlay = ({ item, onClose }: ExerciseMediaViewerOverla
         >
           <X className="h-5 w-5" />
         </button>
-        {item.kind === 'video' ? (
+        {!url ? (
+          <div className="rounded-2xl bg-gray-900 px-10 py-12 text-center text-sm text-white" role="status">
+            {failed ? (
+              <>
+                <p>Не удалось загрузить файл. Проверьте подключение и вход.</p>
+                <button type="button" className="mt-4 rounded-lg bg-white/10 px-4 py-2" onClick={()=>{setResult(null);setAttempt(v=>v+1)}}>Повторить загрузку</button>
+              </>
+            ) : 'Загружаем файл...'}
+          </div>
+        ) : item.kind === 'video' ? (
           <video
-            src={item.previewUrl}
+            src={url}
             controls
             playsInline
             className="max-h-[88vh] w-full rounded-2xl bg-black object-contain"
           />
         ) : (
           <img
-            src={item.previewUrl}
+            src={url}
             alt="Полноэкранный просмотр медиа упражнения"
             className="max-h-[88vh] w-full rounded-2xl object-contain"
           />

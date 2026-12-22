@@ -1,0 +1,46 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const PGlite=process.env.POTOK_PGLITE_MODULE?(await import(process.env.POTOK_PGLITE_MODULE)).PGlite:null;
+const draft=readFileSync(new URL('../../supabase/migration_drafts/20261222_exercise_private_media_candidate_v1.sql',import.meta.url),'utf8');
+const uuid=n=>'99100000-0000-4000-8000-'+String(n).padStart(12,'0');
+const A=uuid(1),B=uuid(2),SA=uuid(3),SB=uuid(4),E=uuid(5),MA=uuid(6),MB=uuid(7),OA=uuid(8),OB=uuid(9);
+const path=(o,m)=>o+'/'+E+'/'+m+'.mp4';
+const exp=4102444800;
+async function fixture(){
+ const db=new PGlite();
+ await db.exec(`
+ create role anon;create role authenticated;create role service_role bypassrls;
+ create schema auth;create schema storage;create schema potok_closure;
+ create table auth.users(id uuid primary key,is_anonymous boolean not null,banned_until timestamptz,deleted_at timestamptz);
+ create table auth.sessions(id uuid primary key,user_id uuid not null,not_after timestamptz);
+ create table potok_closure.accounts_v1(account_id uuid primary key,state text not null);
+ create function auth.jwt() returns jsonb language sql stable as $$select nullif(current_setting('fixture.claims',true),'')::jsonb$$;
+ create function auth.uid() returns uuid language sql stable as $$select (auth.jwt()->>'sub')::uuid$$;
+ create function storage.allow_only_operation(op text) returns boolean language sql stable as $$select current_setting('fixture.operation',true)=op$$;
+ create function storage.allow_any_operation(ops text[]) returns boolean language sql stable as $$select current_setting('fixture.operation',true)=any(ops)$$;
+ create table public.user_exercise_media(id uuid primary key,user_id uuid not null,exercise_id uuid not null,file_path text not null unique,file_type text not null);
+ create table storage.objects(id uuid primary key,bucket_id text not null,name text not null,owner uuid,owner_id text,metadata jsonb,version text,updated_at timestamptz);
+ alter table storage.objects enable row level security;alter table public.user_exercise_media enable row level security;
+ grant usage on schema storage,auth to authenticated,anon,service_role;
+ grant select,insert,update,delete on storage.objects to authenticated,anon,service_role;
+ grant select,insert,delete on public.user_exercise_media to authenticated;
+ create policy own_media on public.user_exercise_media to authenticated using(user_id=auth.uid()) with check(user_id=auth.uid());
+ create policy own_storage on storage.objects to authenticated using(split_part(name,'/',1)=auth.uid()::text) with check(split_part(name,'/',1)=auth.uid()::text);
+ create policy all_anon_legacy on storage.objects to anon using(true) with check(true);
+ create policy public_other on storage.objects to authenticated using(bucket_id='other') with check(bucket_id='other');
+ insert into auth.users values ('${A}',false,null,null),('${B}',false,null,null);
+ insert into auth.sessions values ('${SA}','${A}',null),('${SB}','${B}',null);
+ insert into potok_closure.accounts_v1 values ('${A}','ACTIVE'),('${B}','ACTIVE');
+ insert into public.user_exercise_media values ('${MA}','${A}','${E}','${path(A,MA)}','video'),('${MB}','${B}','${E}','${path(B,MB)}','video');
+ insert into storage.objects values ('${OA}','user-exercise-media','${path(A,MA)}','${A}','${A}','{"size":52428800,"mimetype":"video/mp4","eTag":"${'a'.repeat(32)}"}','v1',now()),('${OB}','user-exercise-media','${path(B,MB)}','${B}','${B}','{"size":4,"mimetype":"video/mp4","eTag":"${'b'.repeat(32)}"}','v2',now()),('${uuid(10)}','other','fixture',null,null,null,null,null);
+ `);
+ await db.exec(draft);
+ const bind=async(owner,session,operation,role='authenticated')=>{await db.exec('reset role');await db.query("select set_config('fixture.claims',$1,false),set_config('fixture.operation',$2,false)",[JSON.stringify({sub:owner,session_id:session,exp,role}),operation]);await db.exec('set role '+role)};
+ const cnt=async()=>Number((await db.query("select count(*) n from storage.objects where bucket_id='user-exercise-media'")).rows[0].n);
+ const grant=async(owner,sid,mid)=>(await db.query('select public.exercise_private_media_read_grant_v1($1,$2,$3,$4) g',[owner,sid,exp,mid])).rows[0].g;
+ return {db,bind,cnt,grant};
+}
+test('local PostgreSQL resolver is service-only and validates exact row, live session and metadata',{skip:!PGlite},async()=>{const f=await fixture();try{await f.db.exec('set role service_role');const g=await f.grant(A,SA,MA);assert.equal(g.bytes,52428800);assert.equal(g.path,path(A,MA));assert.equal(await f.grant(A,SA,MB),null);assert.equal(await f.grant(A,SB,MA),null);await f.bind(A,SA,'storage.s3.object.get');await assert.rejects(f.grant(A,SA,MA),/permission denied/);await f.db.exec('reset role');await f.db.query('update storage.objects set owner_id=$1 where id=$2',[B,OA]);assert.equal(await f.grant(A,SA,MA),null);}finally{await f.db.close()}});
+test('local PostgreSQL operation allowlist denies REST/sign and anonymous even alongside permissive existing policies',{skip:!PGlite},async()=>{const f=await fixture();try{for(const op of ['object.get_authenticated','storage.object.get_authenticated','storage.object.sign','unknown']){await f.bind(A,SA,op);assert.equal(await f.cnt(),0)}await f.bind(A,SA,'storage.s3.object.get');assert.equal(await f.cnt(),1);await f.bind(B,SB,'storage.s3.object.get');assert.equal(await f.cnt(),1);await f.bind(A,SA,'storage.s3.object.get','anon');assert.equal(await f.cnt(),0);await f.db.exec('reset role');await f.db.query('delete from auth.sessions where id=$1',[SA]);await f.bind(A,SA,'storage.s3.object.get');assert.equal(await f.cnt(),0);assert.equal((await f.db.query('select * from public.user_exercise_media')).rows.length,0);await f.bind(B,SB,'storage.s3.object.get');assert.equal(await f.cnt(),1);}finally{await f.db.close()}});
+test('local PostgreSQL upload and delete after row removal remain allowed only for active owner, unrelated bucket unchanged',{skip:!PGlite},async()=>{const f=await fixture();try{await f.bind(A,SA,'storage.object.upload');await f.db.query('insert into storage.objects(id,bucket_id,name) values($1,$2,$3)',[uuid(11),'user-exercise-media',path(A,uuid(12))]);await assert.rejects(f.db.query('insert into storage.objects(id,bucket_id,name) values($1,$2,$3)',[uuid(13),'user-exercise-media',path(B,uuid(14))]),/row-level security/);await f.bind(A,SA,'storage.s3.object.get');assert.equal(await f.cnt(),1);await f.db.query('delete from public.user_exercise_media where id=$1',[MA]);assert.equal(await f.cnt(),0);await f.bind(A,SA,'storage.object.delete_many');assert.equal((await f.db.query('delete from storage.objects where name=$1 returning id',[path(A,MA)])).rows.length,1);assert.equal((await f.db.query("select count(*) n from storage.objects where bucket_id='other'")).rows[0].n,1);}finally{await f.db.close()}});

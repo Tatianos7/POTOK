@@ -17,7 +17,7 @@ jobs:
   validate:
     name: TypeScript, build and nutrition tests
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
 
     steps:
       - name: Checkout proposed code
@@ -89,7 +89,9 @@ jobs:
           export POTOK_PGLITE_MODULE="$RUNNER_TEMP/potok-free-security/node_modules/@electric-sql/pglite/dist/index.js"
           export PGLITE_MODULE="$POTOK_PGLITE_MODULE"
           node scripts/contracts/free-catalog-verified-access-v1.acceptance.mjs
-          node --test --test-concurrency=1 scripts/tests/free-private-analytics-db.test.mjs scripts/tests/free-storage-hardening-db.test.mjs scripts/security/account-lifecycle-inventory.test.mjs scripts/security/account-erasure-fence-inventory.test.mjs scripts/security/account-erasure-storage.test.mjs scripts/security/account-erasure-bounded-fixture.test.mjs scripts/security/account-erasure-schema-coverage.test.mjs scripts/security/isolated-backup-recovery.test.mjs scripts/tests/free-residual-permissions-db.test.mjs scripts/tests/free-data-export-db.test.mjs scripts/tests/free-exercise-link-privacy-db.test.mjs scripts/tests/free-notification-inbox-db.test.mjs
+          node --test --test-concurrency=1 scripts/tests/free-private-analytics-db.test.mjs scripts/tests/free-storage-hardening-db.test.mjs scripts/security/account-lifecycle-inventory.test.mjs scripts/security/account-erasure-fence-inventory.test.mjs scripts/security/account-erasure-storage.test.mjs scripts/security/account-erasure-bounded-fixture.test.mjs scripts/security/account-erasure-schema-coverage.test.mjs scripts/security/account-erasure-durable-rehearsal.test.mjs scripts/security/account-erasure-auth-evidence.test.mjs scripts/security/account-erasure-auth-only-probe.test.mjs scripts/security/account-erasure-auth-only-probe-package.test.mjs scripts/security/account-erasure-restrict-evidence.test.mjs scripts/security/account-catalog-erasure-candidate.test.mjs scripts/security/account-retirement-fence-candidate.test.mjs scripts/security/private-storage-closure-session-candidate.test.mjs scripts/security/account-private-nutrition-cleanup-candidate.test.mjs scripts/security/account-private-free-cleanup-candidate.test.mjs scripts/security/account-service-history-minimization-candidate.test.mjs scripts/security/isolated-backup-recovery.test.mjs scripts/security/independent-deletion-ledger.test.mjs scripts/security/food-reference-scope-guard.test.mjs scripts/security/android-backup-policy.test.mjs scripts/tests/free-residual-permissions-db.test.mjs scripts/tests/free-data-export-db.test.mjs scripts/tests/free-exercise-link-privacy-db.test.mjs scripts/tests/free-notification-inbox-db.test.mjs
+          node --test scripts/security/private-media-stage-cohort-integration.test.mjs scripts/security/exercise-private-media-stage-cohort.test.mjs
+          node --import tsx --test src/services/__tests__/privateMediaStageEnrollment.test.ts src/services/__tests__/recipeStageRolloutContract.test.ts src/services/__tests__/recipePrivateMediaClient.test.ts src/services/__tests__/measurementPrivateMediaClient.test.ts src/services/__tests__/exercisePrivateMediaCandidate.test.ts src/services/__tests__/exercisePrivateMediaRollout.test.ts src/services/__tests__/userExerciseMediaService.test.ts
           node --import tsx --test src/services/__tests__/privateDeviceCache.test.ts src/services/__tests__/freeReleaseHardening.test.ts src/services/__tests__/recipeImagesSaveContract.test.ts src/services/__tests__/searchAnalyticsService.test.ts src/services/__tests__/productUsageMetricService.test.ts src/pages/__tests__/AdminAccessRouteGuard.test.ts src/pages/__tests__/ProfileAccountDeletion.test.ts src/services/__tests__/freeDataExportService.test.ts src/services/__tests__/notificationInbox.test.ts
 
       - name: Native diary mobile browser (local PostgreSQL)
@@ -131,6 +133,22 @@ jobs:
           node scripts/contracts/free-no-maintenance-routes.browser.mjs
           node scripts/contracts/free-notification-inbox.browser.mjs
           node --import tsx --test src/services/__tests__/freeReleaseHardening.test.ts src/services/__tests__/profileService.account-scope.test.ts src/services/__tests__/accountCoachPreferences.test.ts src/pages/__tests__/AuthCallback.test.ts src/utils/__tests__/authRequestGuard.test.ts src/utils/__tests__/profileFieldValidation.test.ts
+
+      - name: Isolated protected Stage media preview (no deployment)
+        shell: bash
+        env:
+          VITE_SUPABASE_URL: https://ozidryfvhkcbtpnulakq.supabase.co
+          VITE_SUPABASE_ANON_KEY: browser-ci-fixture-only
+          VITE_POTOK_STAGING_PREVIEW: 'true'
+          VITE_POTOK_PRIVATE_MEASUREMENT_GATEWAY: 'true'
+          VITE_POTOK_RECIPE_PRIVATE_MEDIA: 'true'
+          VITE_POTOK_EXERCISE_PRIVATE_MEDIA_V1: 'true'
+        run: |
+          export CHROME_PATH="$(node --input-type=module -e "import C from 'file://$RUNNER_TEMP/potok-native-pg/node_modules/@sparticuz/chromium/build/index.js'; console.log(await C.executablePath());")"
+          export POTOK_CHROMIUM="$CHROME_PATH"
+          npm run build -- --mode staging-preview
+          node --test tests/measurement-private-media.browser.test.mjs tests/private-media-stage-preview.browser.test.mjs
+          node scripts/contracts/exercise-private-media-viewer.browser.mjs
 
       - name: Diary metadata in two isolated mobile browser sessions
         shell: bash

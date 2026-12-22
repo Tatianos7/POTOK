@@ -91,6 +91,10 @@ function renderMediaTile(item: ExerciseMediaViewerItem, onOpen?: () => void, onR
                 <span className="text-xs text-white/70">Открыть</span>
               </div>
             </div>
+          ) : item.privateMediaSelection ? (
+            <div className="flex h-28 w-full flex-col items-center justify-center gap-2 bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300">
+              <ImageIcon className="h-6 w-6" /><span className="text-xs">Открыть фото</span>
+            </div>
           ) : (
             <img src={item.previewUrl} alt="Медиа упражнения" className="h-28 w-full object-cover" />
           )}
@@ -226,6 +230,7 @@ const WorkoutExerciseCardSheet = ({ isOpen, entry, onClose }: WorkoutExerciseCar
 
     if (!entry) return;
 
+    setViewerItem(null);
     let cancelled = false;
     setIsLoadingPersisted(true);
     setErrorMessage(null);
@@ -423,6 +428,7 @@ const WorkoutExerciseCardSheet = ({ isOpen, entry, onClose }: WorkoutExerciseCar
                       setViewerItem(item);
                     }, () => {
                       if (deletingPersistedMediaId) return;
+                      setViewerItem(null);
                       setDeletingPersistedMediaId(item.id);
                       setErrorMessage(null);
                       setSuccessMessage(null);
@@ -660,7 +666,7 @@ const WorkoutExerciseCardSheet = ({ isOpen, entry, onClose }: WorkoutExerciseCar
           ) : null}
         </div>
       </div>
-      <ExerciseMediaViewerOverlay item={viewerItem} onClose={() => setViewerItem(null)} />
+      <ExerciseMediaViewerOverlay item={isOpen ? viewerItem : null} onClose={() => setViewerItem(null)} />
     </>
   );
 };

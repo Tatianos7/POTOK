@@ -1,3 +1,4 @@
+import { measurementGatewayEnabled } from '../services/measurementPrivateMediaClient';
 import { parseRecordedMeasurement } from '../utils/measurementValues';
 import { type FC, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -364,7 +365,12 @@ const ProgressMeasurements: FC = () => {
       return;
     }
     const reqId = ++photoReqIdRef.current;
-    const cachedPhotos = measurementsService.getPhotoHistoryCache(user.id);
+    const protectedGateway = measurementGatewayEnabled(import.meta.env);
+    const allCachedPhotos = measurementsService.getPhotoHistoryCache(user.id);
+    // In protected mode show only pending local work until server confirms
+    // access. Never describe old cloud previews as a successful refresh.
+    const cachedPhotos = protectedGateway ? allCachedPhotos?.filter(row => row._pending) : allCachedPhotos;
+    if (protectedGateway) setPhotoRows(sortByDateDesc(cachedPhotos ?? []));
     const hasCachedPhotos = Boolean(cachedPhotos && cachedPhotos.length > 0);
     let startedRefresh = false;
 
@@ -408,6 +414,10 @@ const ProgressMeasurements: FC = () => {
       }
       setPhotoWarning(null);
       setPhotoStatus('success');
+    } else if (protectedGateway) {
+      setPhotoRows(sortByDateDesc((measurementsService.getPhotoHistoryCache(user.id) ?? []).filter(row => row._pending)));
+      setPhotoStatus('error');
+      setPhotoWarning('Не удалось подтвердить доступ к фотографиям. Повторите попытку.');
     } else if (!hasCachedPhotos) {
       const canAutoRetry =
         opts?.allowAutoRetry &&
