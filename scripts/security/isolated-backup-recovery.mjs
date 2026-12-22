@@ -14,7 +14,7 @@ function requireId(id) { if(typeof id!=='string'||!UUID.test(id)) throw Error('I
 const uuid = '[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}';
 const paths = {
  'measurements-photos': new RegExp(`^user/(${uuid})/measurements/[0-9]{4}-[0-9]{2}-[0-9]{2}/(?:v2/(?:thumb_)?(?:main|extra)_[1-3]_${uuid}|(?:thumb_)?(?:main|extra)_[1-3])[.]jpg$`),
- 'recipe-photos': new RegExp(`^user/(${uuid})/recipes/${uuid}/cover[.]jpg$`),
+ 'recipe-photos': new RegExp(`^user/(${uuid})/recipes/${uuid}/cover(?:_${uuid})?[.]jpg$`),
  'user-exercise-media': new RegExp(`^(${uuid})/${uuid}/${uuid}[.](?:jpg|jpeg|png|webp|mp4|mov)$`),
 };
 function scope(row) {
@@ -100,7 +100,8 @@ async function verifyDatabaseMedia(db,expected){
  for(const r of recipes){
   // Inline legacy images are separate DB content; require a distinct
   // retention review instead of claiming this file manifest covers them.
-  if(r.image!==`user/${r.ownerId}/recipes/${r.id}/cover.jpg`)throw Error('Unreviewed recipe media reference.');
+  const prefix=`user/${r.ownerId}/recipes/${r.id}/cover`;
+  if(r.image!==prefix+'.jpg'&&!(r.image.startsWith(prefix+'_')&&r.image.endsWith('.jpg')&&UUID.test(r.image.slice(prefix.length+1,-4))))throw Error('Unreviewed recipe media reference.');
   check('recipe-photos',r.image,r.ownerId);
  }
  // An old retirement task may be replayed against a restored asset. A live
