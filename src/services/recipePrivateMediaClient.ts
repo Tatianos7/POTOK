@@ -1,5 +1,6 @@
 import { supabase } from '../lib/supabaseClient';
 import { canAccessPrivateDeviceCache } from './privateDeviceCache';
+import {PRIVATE_MEDIA_RELEASE_CANDIDATE,getPrivateMediaReleaseMode} from './privateMediaReleaseRuntime';
 
 const STAGING_ORIGIN='https://ozidryfvhkcbtpnulakq.supabase.co';
 const MAX_BYTES=5*1024*1024;
@@ -63,7 +64,7 @@ export class RecipePrivateMediaClient {
 }
 
 const env=import.meta.env;
-export const RECIPE_PRIVATE_MEDIA_PREVIEW=env?.MODE==='staging-preview'&&
+export const RECIPE_PRIVATE_MEDIA_PREVIEW=!PRIVATE_MEDIA_RELEASE_CANDIDATE&&env?.MODE==='staging-preview'&&
  env.VITE_POTOK_STAGING_PREVIEW==='true'&&env.VITE_POTOK_RECIPE_PRIVATE_MEDIA==='true'&&
  env.VITE_SUPABASE_URL===STAGING_ORIGIN;
 
@@ -71,11 +72,13 @@ export const recipePrivateMediaClient=new RecipePrivateMediaClient({
  async session(){
   if(!supabase)return null;
   const {data,error}=await supabase.auth.getSession();
-  return error||!data.session?.access_token?null:{userId:data.session.user.id,token:data.session.access_token};
+  if(error||!data.session?.access_token)return null;
+  if(PRIVATE_MEDIA_RELEASE_CANDIDATE&&await getPrivateMediaReleaseMode(data.session.user.id)!=='protected')return null;
+  return {userId:data.session.user.id,token:data.session.access_token};
  },
  allowed:canAccessPrivateDeviceCache,
  async request(token,recipeId){
-  if(!RECIPE_PRIVATE_MEDIA_PREVIEW||!env.VITE_SUPABASE_ANON_KEY)throw new Error('recipe_media_disabled');
+  if((!RECIPE_PRIVATE_MEDIA_PREVIEW&&!PRIVATE_MEDIA_RELEASE_CANDIDATE)||!env.VITE_SUPABASE_ANON_KEY)throw new Error('recipe_media_disabled');
   return fetch(STAGING_ORIGIN+'/functions/v1/recipe-private-media',{method:'POST',
    headers:{Authorization:'Bearer '+token,apikey:env.VITE_SUPABASE_ANON_KEY,'Content-Type':'application/json'},
    body:JSON.stringify({recipeId}),cache:'no-store',redirect:'error',signal:AbortSignal.timeout(15000)});

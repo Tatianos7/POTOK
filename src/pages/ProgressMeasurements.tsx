@@ -1,4 +1,6 @@
 import { measurementGatewayEnabled } from '../services/measurementPrivateMediaClient';
+import { ProtectedUndatedProgressArchive } from '../components/ProtectedUndatedProgressArchive';
+import {PRIVATE_MEDIA_RELEASE_CANDIDATE} from '../services/privateMediaReleaseRuntime';
 import { parseRecordedMeasurement } from '../utils/measurementValues';
 import { type FC, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -365,7 +367,7 @@ const ProgressMeasurements: FC = () => {
       return;
     }
     const reqId = ++photoReqIdRef.current;
-    const protectedGateway = measurementGatewayEnabled(import.meta.env);
+    const protectedGateway = measurementGatewayEnabled(import.meta.env) || PRIVATE_MEDIA_RELEASE_CANDIDATE;
     const allCachedPhotos = measurementsService.getPhotoHistoryCache(user.id);
     // In protected mode show only pending local work until server confirms
     // access. Never describe old cloud previews as a successful refresh.
@@ -1127,6 +1129,7 @@ const ProgressMeasurements: FC = () => {
             )}
           </>
         )}
+        {isAuthReady && user?.id && <ProtectedUndatedProgressArchive key={user.id} owner={user.id}/>}
       </section>
     </div>
   );

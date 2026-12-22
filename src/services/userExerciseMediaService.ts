@@ -2,6 +2,7 @@ import { canAccessPrivateDeviceCache } from './privateDeviceCache';
 import { privateOperationDiagnostics } from '../utils/privateOperationDiagnostics';
 import { supabase } from '../lib/supabaseClient';
 import type { UserExerciseMedia } from '../types/workout';
+import {PRIVATE_MEDIA_RELEASE_CANDIDATE,getPrivateMediaReleaseMode,type ReleaseMode} from './privateMediaReleaseRuntime';
 import { EXERCISE_PRIVATE_MEDIA_PREVIEW, exercisePrivateMediaPreviewAllowed, clearExercisePrivateMediaViewers, type ExercisePrivateMediaSelection } from './exercisePrivateMediaRollout';
 
 export const USER_EXERCISE_MEDIA_BUCKET = 'user-exercise-media';
@@ -57,6 +58,7 @@ export interface UserExerciseMediaServiceOptions {
   videoUploadTimeoutMs?: number;
   privateMediaPreview?: boolean;
   privateMediaEnrollment?: (owner: string) => Promise<boolean>;
+  privateMediaMode?: (owner:string)=>Promise<ReleaseMode>;
 }
 
 type SupabaseDiagnosticError = {
@@ -463,6 +465,7 @@ export class UserExerciseMediaService {
   private readonly videoUploadTimeoutMs: number;
   private readonly privateMediaPreview: boolean;
   private readonly privateMediaEnrollment: (owner: string) => Promise<boolean>;
+  private readonly privateMediaMode?: (owner:string)=>Promise<ReleaseMode>;
 
   constructor(
     private readonly gateway: UserExerciseMediaGateway,
@@ -472,6 +475,7 @@ export class UserExerciseMediaService {
     this.videoUploadTimeoutMs = options.videoUploadTimeoutMs ?? USER_EXERCISE_MEDIA_VIDEO_UPLOAD_TIMEOUT_MS;
     this.privateMediaPreview = options.privateMediaPreview ?? EXERCISE_PRIVATE_MEDIA_PREVIEW;
     this.privateMediaEnrollment = options.privateMediaEnrollment ?? exercisePrivateMediaPreviewAllowed;
+    this.privateMediaMode=options.privateMediaMode??(PRIVATE_MEDIA_RELEASE_CANDIDATE?getPrivateMediaReleaseMode:undefined);
   }
 
   clearPrivateCache(): void { this.persistedCache.clear(); clearExercisePrivateMediaViewers(); }
@@ -497,7 +501,10 @@ export class UserExerciseMediaService {
 
   private async getSessionUserId(): Promise<string> {
     const owner=await withTimeout(this.gateway.getSessionUserId(), USER_EXERCISE_MEDIA_REQUEST_TIMEOUT_MS, 'user media session timeout');
-    if (this.privateMediaPreview && (!canAccessPrivateDeviceCache(owner)
+    if(this.privateMediaMode){
+      const mode=await withTimeout(this.privateMediaMode(owner),USER_EXERCISE_MEDIA_REQUEST_TIMEOUT_MS,'user media mode timeout');
+      if(mode==='unavailable'||!canAccessPrivateDeviceCache(owner))throw Error('private_media_session');
+    } else if (this.privateMediaPreview && (!canAccessPrivateDeviceCache(owner)
         || await withTimeout(this.privateMediaEnrollment(owner), USER_EXERCISE_MEDIA_REQUEST_TIMEOUT_MS, 'user media enrollment timeout') !== true
         || !canAccessPrivateDeviceCache(owner))) throw Error('private_media_preview_not_enrolled');
     return owner;
@@ -508,17 +515,21 @@ export class UserExerciseMediaService {
   }
 
   private async getPreviews(rows: UserExerciseMedia[], owner: string): Promise<PersistedWorkoutExerciseMediaItem[]> {
-    if (this.privateMediaPreview) {
+    const mode=this.privateMediaMode?await this.privateMediaMode(owner):this.privateMediaPreview?'protected':'legacy';
+    if(mode==='unavailable')throw Error('private_media_session');
+    if (mode==='protected') {
       // Only metadata is loaded in the protected mode. Fetch the selected
       // image/video on demand, never a one-hour URL or an eager file download.
-      if (!canAccessPrivateDeviceCache(owner) || await this.getSessionUserId() !== owner || !canAccessPrivateDeviceCache(owner)) throw Error('private_media_session');
+      if (!canAccessPrivateDeviceCache(owner) || await this.getSessionUserId() !== owner || !canAccessPrivateDeviceCache(owner) || (this.privateMediaMode&&await this.privateMediaMode(owner)!=='protected')) throw Error('private_media_session');
       return rows.filter(row => row.user_id === owner && ['image','video'].includes(row.file_type))
         .map(row => ({...row, kind: row.file_type, previewUrl: '', privateMediaSelection: {owner,mediaId:row.id}}));
     }
-    return mapPersistedWorkoutExerciseMediaItems(
+    const result=await mapPersistedWorkoutExerciseMediaItems(
       rows,
       (path) => this.gateway.createSignedUrl(path, USER_EXERCISE_MEDIA_SIGNED_URL_TTL_SECONDS),
     );
+    if(this.privateMediaMode&&(await this.getSessionUserId()!==owner||await this.privateMediaMode(owner)!=='legacy'))throw Error('private_media_session');
+    return result;
   }
 
   async listWorkoutExerciseMedia(workoutEntryId: string): Promise<PersistedWorkoutExerciseMediaItem[]> {
@@ -530,7 +541,7 @@ export class UserExerciseMediaService {
       if (rows.length > 0 && mapped.length === 0) throw new Error('no media previews available');
       return this.setCachedItems(userId, workoutEntryId, mapped);
     } catch {
-      const cached = !this.privateMediaPreview && userId ? this.getCachedItems(userId, workoutEntryId) : [];
+      const cached = !this.privateMediaPreview && !this.privateMediaMode && userId ? this.getCachedItems(userId, workoutEntryId) : [];
       if (cached.length > 0) return cached;
       throw new Error(toUserExerciseMediaErrorMessage('load'));
     }
@@ -563,7 +574,7 @@ export class UserExerciseMediaService {
       };
     } catch {
       const owner = userId;
-      const cached = !this.privateMediaPreview && owner ? workoutEntryIds.flatMap((entryId) => this.getCachedItems(owner, entryId)) : [];
+      const cached = !this.privateMediaPreview && !this.privateMediaMode && owner ? workoutEntryIds.flatMap((entryId) => this.getCachedItems(owner, entryId)) : [];
       if (cached.length > 0) {
         // Cached previews cannot confirm the requested album is complete.
         return { status: 'partial', items: sortPersistedItems(cached) };
@@ -576,7 +587,7 @@ export class UserExerciseMediaService {
     item: Pick<UserExerciseMedia, 'id' | 'user_id' | 'exercise_id' | 'workout_entry_id' | 'workout_date' | 'file_path' | 'file_type' | 'created_at'>,
   ): Promise<PersistedWorkoutExerciseMediaItem[]> {
     try {
-      if (this.privateMediaPreview && await this.getSessionUserId() !== item.user_id) throw Error('private_media_session');
+      if ((this.privateMediaPreview || this.privateMediaMode) && await this.getSessionUserId() !== item.user_id) throw Error('private_media_session');
       await withTimeout(this.gateway.deleteMediaRow(item.id), USER_EXERCISE_MEDIA_REQUEST_TIMEOUT_MS, 'user media delete row timeout');
 
       try {
@@ -593,7 +604,7 @@ export class UserExerciseMediaService {
         throw new Error('Не удалось удалить файл');
       }
 
-      if (this.privateMediaPreview) clearExercisePrivateMediaViewers();
+      if (this.privateMediaPreview || this.privateMediaMode) clearExercisePrivateMediaViewers();
       const cacheKey = item.workout_entry_id ?? item.exercise_id;
       const next = this.getCachedItems(item.user_id, cacheKey).filter((current) => current.id !== item.id);
       return this.setCachedItems(item.user_id, cacheKey, next);
@@ -626,12 +637,12 @@ export class UserExerciseMediaService {
       if (pending.length === 0) return this.setCachedItems(userId, workoutEntryId, await this.getPreviews(existing, userId));
 
       for (const item of pending) {
-        if (this.privateMediaPreview && await this.getSessionUserId() !== userId) throw Error('private_media_session');
+        if ((this.privateMediaPreview || this.privateMediaMode) && await this.getSessionUserId() !== userId) throw Error('private_media_session');
         const timeout = item.fileType === 'video' ? this.videoUploadTimeoutMs : this.imageUploadTimeoutMs;
         await withTimeout(this.gateway.uploadFile(item.path, item.file), timeout, 'user media upload timeout');
       }
 
-      if (this.privateMediaPreview && await this.getSessionUserId() !== userId) throw Error('private_media_session');
+      if ((this.privateMediaPreview || this.privateMediaMode) && await this.getSessionUserId() !== userId) throw Error('private_media_session');
       try {
         await withTimeout(
           this.gateway.insertMediaRows(pending.map((item) => ({

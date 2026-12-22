@@ -6,10 +6,10 @@ const session='33333333-3333-4333-8333-333333333333',other='44444444-4444-4444-8
 const token='abcdefghijklmnopqrst.abcdefghijklmnop.abcdefghijklmnop';
 const image=Uint8Array.of(255,216,255,1,2);
 const grant={bucket:'recipe-photos',path:`user/${owner}/recipes/${recipe}/cover.jpg`,objectId:other,version:'v',updatedAt:'now',bytes:5,etag:'a'.repeat(32),mime:'image/jpeg'};
-function fixture(){
+function fixture(options={}){
  let claims={role:'authenticated',sub:owner,session_id:session,exp:9999999999};
  let approved=[grant,grant],blob=new Blob([image],{type:'image/jpeg'}),reads=0;
- const handler=createRecipeMediaHandler({verifyClaims:async()=>claims,authorize:async(args)=>{assert.equal(args.owner,owner);assert.equal(args.session,session);return approved.shift()??null;},readTrustedObject:async(g,t)=>{assert.equal(t,token);reads++;return blob;}});
+ const handler=createRecipeMediaHandler({verifyClaims:async()=>claims,authorize:async(args)=>{assert.equal(args.owner,owner);assert.equal(args.session,session);return approved.shift()??null;},readTrustedObject:async(g,t)=>{assert.equal(t,token);reads++;return blob;}},options);
  const request=(body={recipeId:recipe},headers={},url='https://example.test/recipe')=>new Request(url,{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json',...headers},body:JSON.stringify(body)});
  return {handler,request,reads:()=>reads,claims:c=>{claims=c},approved:a=>{approved=a},blob:b=>{blob=b}};
 }
@@ -47,4 +47,14 @@ test('S3 uses fixed Stage host and verified JWT with exact IfMatch, rejects mism
  const ports=createStagingRecipeMediaPorts({origin:'https://ozidryfvhkcbtpnulakq.supabase.co',serviceKey:'other',anonKey:'eyLegacy',userAuth:{},service:{},S3Client,GetObjectCommand});
  assert.equal((await ports.readTrustedObject(grant,token)).size,5);assert.deepEqual(sent,[{Bucket:'recipe-photos',Key:grant.path,IfMatch:'"'+grant.etag+'"'}]);
  await assert.rejects(ports.readTrustedObject({...grant,path:'other/path'},token),/invalid_recipe_media_binding/);
+});
+
+test('versioned path read is explicitly opt-in and still bound to exact owner and recipe',async()=>{
+ const v={...grant,path:`user/${owner}/recipes/${recipe}/cover_${other}.jpg`};
+ let f=fixture();f.approved([v,v]);assert.equal((await f.handler(f.request())).status,403);assert.equal(f.reads(),0);
+ f=fixture({allowVersionedPaths:true});f.approved([v,v]);assert.equal((await f.handler(f.request())).status,200);assert.equal(f.reads(),1);
+ for(const path of [v.path.replace(owner,other),v.path.replace(recipe,other),v.path.replace(other,'../x'),v.path.replace('.jpg','.png'),v.path+'?x=1']){
+  f=fixture({allowVersionedPaths:true});f.approved([{...v,path}]);assert.equal((await f.handler(f.request())).status,403);assert.equal(f.reads(),0);
+ }
+ f=fixture({allowVersionedPaths:true});f.approved([v,grant]);assert.equal((await f.handler(f.request())).status,403);
 });

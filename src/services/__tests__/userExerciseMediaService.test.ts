@@ -763,3 +763,14 @@ test('legacy flag-off does not invoke preview enrollment RPC',async()=>{
  const items=await service.saveWorkoutExerciseMediaDrafts({exerciseId:'exercise-1',workoutEntryId:'entry-1',files:[new File(['img'],'photo.jpg',{type:'image/jpeg'})]});
  assert.match(items[0].previewUrl,/^https:\/\/signed\.example\//);assert.equal(calls,0);
 });
+
+test('successor selects explicit per-owner legacy or protected access and refuses stale cached previews',async()=>{
+ const gateway=new FakeUserExerciseMediaGateway();
+ gateway.rows=[{id:'media-1',user_id:'user-1',exercise_id:'exercise-1',workout_entry_id:'entry-1',workout_date:null,file_path:'user-1/exercise-1/file-1.jpg',file_type:'image',created_at:'2026-04-13T10:00:00Z'}];
+ let mode:'legacy'|'protected'|'unavailable'='legacy';
+ const service=new UserExerciseMediaService(gateway,{privateMediaMode:async()=>mode});
+ const legacy=await service.listWorkoutExerciseMedia('entry-1');assert.match(legacy[0].previewUrl,/^https:\/\/signed.example/);
+ mode='protected';const protectedItems=await service.listWorkoutExerciseMedia('entry-1');assert.equal(protectedItems[0].previewUrl,'');assert.equal(protectedItems[0].privateMediaSelection?.owner,'user-1');
+ mode='unavailable';await assert.rejects(service.listWorkoutExerciseMedia('entry-1'));
+ gateway.listShouldFail=true;mode='legacy';await assert.rejects(service.listWorkoutExerciseMedia('entry-1'));
+});
