@@ -41,3 +41,53 @@ test('numeric compiled manifest references must resolve to the correct rules in 
   assert.throws(() => assertCompiledBackupRules(manifest.replace('0x7f100002','0x7f100003'),legacy,modern,table));
   assert.throws(() => assertCompiledBackupRules(manifest,legacy,modern.replace('domain="file"','domain="root"'),table));
 });
+
+import { createHash, X509Certificate } from 'node:crypto';
+import { assertVerifiedDebugCertificate } from './upgrade-backup-privacy-smoke.mjs';
+test('verified APK PEM must match the exact CI debug keystore certificate', () => {
+  const cert = `-----BEGIN CERTIFICATE-----
+MIIDHzCCAgegAwIBAgIUcALjULKHTfqeeCXgnuSEWZbbMgcwDQYJKoZIhvcNAQEL
+BQAwHzEdMBsGA1UEAwwUUE9UT0sgc3ludGhldGljIHRlc3QwHhcNMjYxMjIyMTIw
+ODI1WhcNMjYxMjIzMTIwODI1WjAfMR0wGwYDVQQDDBRQT1RPSyBzeW50aGV0aWMg
+dGVzdDCCASIwDQYJKoZIhvcNAQEBBQADggEPADCCAQoCggEBANw2Q73kR6IoicNd
+plf94NW1qHi4BBwGCQX+G7+2JDFPlyHaRukY/kh9vTPUTMNoS8IdGyWlZSTv3dz6
+HbQ+4VAwoC7rS2bgH/sAR89PqqDB+rMyrUiESob7+ha68z8cwA1L3UfF4tehdpwt
+v1yePfxVbzfoYm+65X2RZ2WkH5WEdBDJunEZH9FvdPKcte9fB/no59kRfSP2mlqq
+Y9IMKUssfKE2K/dvSbLL1gtrUL53Gg39t/4rpdSP/25f3YfLITNdpppO5c46gR+O
+Jw7K1xxLKtvKhaWFS8ZAXTgU6KHaacYhSiOkcdzrEQX4tmmkjbeMu4cQwDbfObm2
+1mCQw+ECAwEAAaNTMFEwHQYDVR0OBBYEFDQS4d2GT9K59LDEihPRc3oEksvMMB8G
+A1UdIwQYMBaAFDQS4d2GT9K59LDEihPRc3oEksvMMA8GA1UdEwEB/wQFMAMBAf8w
+DQYJKoZIhvcNAQELBQADggEBABM3IZYQ8T1Sn8V2KU/WuKTkcNEJyWIZcs0vkndt
+WCQhOgMDrtjyk+nB63Pi2uHNK9oCka8NIAZsRDYRIf31RzXG+DFuJQ9VSQcNCFpG
+n9M0gAm6rRG1OI7uZkZxvS8kDastvwybppk0sahyj8l1OhxNJFIyV4JcSFXe5EaJ
++EIonqr9RGzG/nDbHudaY36Zd78D56b3+U11ktV57al76hx3RRCLbsx+lF8+Sa6b
+9cB4cjgsljFUqmb7ZZQpDYcfK/pgsi3q8zYvym45i2gmo4OXJZ8sNA+AVIo7zEP9
+eZk1YWNf4dn+CNlEwYB/+rW6p29NlRSGR3FnEip4O8ZWKFY=
+-----END CERTIFICATE-----`;
+  const different = `-----BEGIN CERTIFICATE-----
+MIIDJzCCAg+gAwIBAgIUDMwUVh6vtwOokAk5jH9f/EsdROUwDQYJKoZIhvcNAQEL
+BQAwIzEhMB8GA1UEAwwYRGlmZmVyZW50IHN5bnRoZXRpYyB0ZXN0MB4XDTI2MTIy
+MjEyMDgyNVoXDTI2MTIyMzEyMDgyNVowIzEhMB8GA1UEAwwYRGlmZmVyZW50IHN5
+bnRoZXRpYyB0ZXN0MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAlAvN
+V42CdLieeHkAyhqKCg+vFX3Zm13bFAhiacb9Gyrnknf/o6JGP9FZFqRXXENT1LIG
+DxQuTMCM2FFct8Zm9jlDKan2r43Emhl1rITKAiyAAg6NBQKsn6w0ubWCwk8+tSKD
+2pUDRLY8zEJMFyYb/4PPGAYk2rjCkcaT80HHc5LPZMSc6UiB7xJDq+r10UNwOS5X
+uC2+9CFVEOKd4ICETcXqTkqbaXl9rYURidrkf71UMNccoTWKArJxFnWTjKfznBfT
+3OTNVI4XH2sCA6aZ062vsY4R/0YmmaNFjm1DkynpCcT5asU4MqXcp4wQG4A8nwP6
+5eYyKZ9D0cPJvF23yQIDAQABo1MwUTAdBgNVHQ4EFgQUSJ8j7MZ3Avr/uGPsSBC3
+C9QNTxwwHwYDVR0jBBgwFoAUSJ8j7MZ3Avr/uGPsSBC3C9QNTxwwDwYDVR0TAQH/
+BAUwAwEB/zANBgkqhkiG9w0BAQsFAAOCAQEAeoOggX8KbhRtPeJMkJvlgkKu+3Oh
+sn9cv2QEcymfnj9MpAsc+0HCoh6a3qQJnXJL3w/7ez4fSmWfMbZMbxl4lIzGRG3Y
+EidZ/0oKE/l3eV3nU47ykJnQIaxDLTtt/dTj3W/heOWBU4WXZTAEliB7UnY46haZ
+4lEtqneQ5E3VnzjCUbAksSK1JJ5X3hbvrByE9NrpaqNSwAh2vIVTs0aP/WbywbSV
+exTO4DZW3dtZAM73PvoNNL0HbnL5qPrVDfUhwfxZsEkp2L6QaPGi2d+EYOylDsr6
+4ZU75dGSJZqavoMmXxgJA9sYqRjjxPOWVJ5fBIZdxLf+5l4hzus14rB7rg==
+-----END CERTIFICATE-----`;
+  const digest = createHash('sha256').update(new X509Certificate(cert).raw).digest('hex');
+  const header = 'Verifies\nNumber of signers: 1\n';
+  assert.equal(assertVerifiedDebugCertificate(header + cert,digest),digest);
+  assert.equal(assertVerifiedDebugCertificate(header + cert + '\n' + cert,digest),digest);
+  for (const invalid of [cert,'Number of signers: 2\n'+cert,header,header+different,header+cert+'\n'+different,header+cert.replace('CERTIFICATE','INVALID')]) {
+    assert.throws(() => assertVerifiedDebugCertificate(invalid,digest));
+  }
+});

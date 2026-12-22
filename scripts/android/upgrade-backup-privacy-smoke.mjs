@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, randomUUID, X509Certificate } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { homedir } from 'node:os';
 import { setTimeout as delay } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import { installGoalWeightFixture } from './goal-weight-fixture.mjs';
@@ -81,6 +82,20 @@ export function assertCompiledBackupRules(manifest, legacy, modern, resourceTabl
   }
 }
 
+// Use the verified certificate bytes rather than a version-specific textual digest label.
+export function assertVerifiedDebugCertificate(output, expectedDigest) {
+  const count = output.split(/\r?\n/).map(x => x.trim())
+    .filter(x => /^Number of signers:/.test(x));
+  assert.deepEqual(count, ['Number of signers: 1'], 'Expected exactly one verified APK signer');
+  const certs = [...output.matchAll(/-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----/g)];
+  assert.ok(certs.length > 0, 'APK signer certificate PEM missing');
+  const digests = [...new Set(certs.map(cert =>
+    createHash('sha256').update(new X509Certificate(cert[0]).raw).digest('hex')))];
+  // SDK-range signers may repeat the same certificate; a different key is never accepted.
+  assert.deepEqual(digests, [expectedDigest], 'APK is not signed solely by the disposable CI debug certificate');
+  return digests[0];
+}
+
 function apkMetadata(apk) {
   const sdk = process.env.ANDROID_HOME || process.env.ANDROID_SDK_ROOT;
   assert.ok(sdk, 'Android SDK location is required');
@@ -94,14 +109,14 @@ function apkMetadata(apk) {
   const modern = run('apkanalyzer','resources','xml','--file','/res/xml/potok_no_data_transfer.xml',apk);
   assertCompiledBackupRules(manifest, legacy, modern, resourceTable);
   const badging = run(binary('aapt'), 'dump', 'badging', apk);
-  const cert = run(binary('apksigner'), 'verify', '--print-certs', apk);
+  const cert = run(binary('apksigner'), 'verify', '--verbose', '--print-certs-pem', apk);
+  const expectedCert = execFileSync('keytool', ['-exportcert','-keystore',join(homedir(),'.android','debug.keystore'),'-storepass','android','-alias','androiddebugkey'], {timeout:20_000});
+  const signer = assertVerifiedDebugCertificate(cert, createHash('sha256').update(expectedCert).digest('hex'));
   const packageName = badging.match(/^package: name='([^']+)'/m)?.[1];
   const versionCode = Number(badging.match(/^package:.*versionCode='(\d+)'/m)?.[1]);
   assert.ok(Number.isInteger(versionCode));
-  const signers = [...cert.matchAll(/^Signer #\d+ certificate SHA-256 digest: ([0-9a-f]{64})$/gmi)];
-  assert.equal(signers.length, 1, 'Expected exactly one debug signer');
   assert.match(badging, /^application-debuggable$/m, 'Do not test a release-signed APK');
-  return { packageName, versionCode, signer: signers[0][1].toLowerCase(), sha: createHash('sha256').update(readFileSync(apk)).digest('hex') };
+  return { packageName, versionCode, signer, sha: createHash('sha256').update(readFileSync(apk)).digest('hex') };
 }
 
 async function waitFor(label, check, ms = 65_000) {
