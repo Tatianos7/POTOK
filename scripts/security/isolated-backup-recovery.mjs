@@ -112,7 +112,7 @@ async function verifyDatabaseMedia(db,expected){
 /** Compare a recovered isolated copy with independently trusted manifests.
  * An operator must provide the closure ledger from OUTSIDE the old backup.
  * Metadata and actual bytes are separate inputs. No paths/content in result. */
-export async function verifySyntheticRecovery({db,databaseBytes,manifest,trustedManifestDigest,ledger,trustedLedgerDigest,restoredMetadata,restoredObjects,controlChecks}){
+export async function verifySyntheticRecovery({db,databaseBytes,manifest,trustedManifestDigest,ledger,trustedLedgerDigest,restoredMetadata,restoredObjects,controlChecks,approvedClosureMarkers=null}){
  const m=validatedManifest(manifest);
  if(!HEX.test(trustedManifestDigest??'')||fingerprint(m)!==trustedManifestDigest||sha(bytesOf(databaseBytes))!==m.databaseSha256)
   throw Error('Database backup fingerprint mismatch.');
@@ -132,9 +132,30 @@ export async function verifySyntheticRecovery({db,databaseBytes,manifest,trusted
  const actual=sortedUnique(restoredObjects.map(objectDigest));
  const metadata=sortedUnique(restoredMetadata.map(scope));
  if(fingerprint(actual)!==fingerprint(expected)||fingerprint(metadata)!==fingerprint(expected.map(scope)))throw Error('Storage recovery mismatch.');
+ // Only the independently reviewed terminal fence may retain an account ID.
+ // No arbitrary table/column exceptions: every marker must exactly bind the
+ // external ledger's owner, closure, plan, backup and terminal receipt.
+ const markerRelation='potok_closure.retirement_fences_v1';
+ const markerOwners=new Set();
+ if(approvedClosureMarkers!==null){
+  if(!Array.isArray(approvedClosureMarkers)||approvedClosureMarkers.length!==erased.size)throw Error('Independent retirement marker coverage mismatch.');
+  await db.query('begin isolation level repeatable read read only');
+  try{
+   await db.query('set local row_security=off');
+   const rows=(await db.query('select account_id::text as "accountId",closure_key::text as "closureKey",plan_digest as "planDigest",backup_ledger_digest as "ledgerDigest",authorization_digest as "authorizationDigest",closure_receipt_digest as "receiptDigest",state,revision from potok_closure.retirement_fences_v1')).rows;
+   if(rows.length!==erased.size)throw Error('Independent retirement marker coverage mismatch.');
+   for(const expected of approvedClosureMarkers){
+    const found=rows.find(r=>r.accountId===expected.accountId);
+    if(!erased.has(expected.accountId)||markerOwners.has(expected.accountId)||found?.state!=='VERIFIED'||!(Number(found.revision)>=1)||['closureKey','planDigest','ledgerDigest','authorizationDigest','receiptDigest'].some(k=>found[k]!==expected[k]))throw Error('Independent retirement marker binding mismatch.');
+    markerOwners.add(expected.accountId);
+   }
+  }finally{await db.query('rollback');}
+ }
  for(const owner of erased){
   const inv=await inspectAccountLifecycle(db,owner);
-  if(inv.coverageIncomplete||inv.status!=='no_matches_in_inspected_sql_scope'||inv.totals.directMatches!==0||inv.totals.linkedOnlyMatches!==0)throw Error('Removed account reappeared or inspection is incomplete.');
+  const exception=markerOwners.has(owner)?1:0;
+  if(inv.coverageIncomplete||inv.totals.directMatches!==exception||inv.totals.linkedOnlyMatches!==0||
+    inv.relations.some(r=>r.directMatches!==((exception&&r.relation===markerRelation)?1:0)||r.linkedOnlyMatches!==0))throw Error('Removed account reappeared or inspection is incomplete.');
  }
  await db.query('begin isolation level repeatable read read only');
  try{await db.query('set local row_security=off');await verifyDatabaseMedia(db,expected);}finally{await db.query('rollback');}
