@@ -78,10 +78,10 @@ web/APK remains unchanged. The scope is two new explicitly marked synthetic
 users, with no active sessions at enrollment, no existing real accounts.
 Readiness blocks unknown/inline/orphan/missing files and checks ownership,
 paths, metadata and bindings. Blank legacy placeholders are allowed;
-nonempty inline images are not silently discarded. The six measurement table
+nonempty inline images are not silently discarded. The seven measurement table
 triggers also fence SECURITY DEFINER legacy write RPCs for enrolled stale
 sessions (the real Stage replace/ack functions previously check auth.uid()
-but not the live session). SQL and the initial empty-cohort rollback are
+but not the live session). The album-revision table is also guarded because even an empty legacy replace call advances its revision. SQL and the initial empty-cohort rollback are
 locally verified; rollback deliberately refuses once enrollment exists.
 
 Stage trial approval/sequence:

@@ -23,6 +23,7 @@ test('actual PostgreSQL whole cohort: legacy-format files preserved, enrollment 
  create function auth.uid() returns uuid language sql stable as $$select (auth.jwt()->>'sub')::uuid$$;
  create function storage.allow_only_operation(op text) returns boolean language sql stable as $$select current_setting('fixture.operation',true)=op$$;
  create function storage.allow_any_operation(ops text[]) returns boolean language sql stable as $$select current_setting('fixture.operation',true)=any(ops)$$;
+ create table public.measurement_photo_album_revisions(user_id uuid,day date,revision uuid,primary key(user_id,day));
  create table public.measurement_photo_assets(id uuid primary key,user_id uuid,day date,slot text,storage_path text,thumb_path text);
  create table public.measurement_photo_deletions(id uuid primary key,user_id uuid,day date);
  create table public.measurement_photo_retirements(id uuid primary key,user_id uuid,object_path text);
@@ -40,10 +41,11 @@ test('actual PostgreSQL whole cohort: legacy-format files preserved, enrollment 
  create policy own_storage on storage.objects to authenticated using((case when bucket_id='user-exercise-media' then split_part(name,'/',1) else split_part(name,'/',2) end)=auth.uid()::text) with check((case when bucket_id='user-exercise-media' then split_part(name,'/',1) else split_part(name,'/',2) end)=auth.uid()::text);
  grant select on public.workout_days,public.workout_entries to authenticated;
  `);
- const tables=['measurement_photo_assets','measurement_photo_deletions','measurement_photo_retirements','measurement_photo_history','measurement_history','user_measurements','recipes','user_exercise_media'];
+ const tables=['measurement_photo_album_revisions','measurement_photo_assets','measurement_photo_deletions','measurement_photo_retirements','measurement_photo_history','measurement_history','user_measurements','recipes','user_exercise_media'];
  for(const t of tables)await db.exec('alter table public.'+t+' enable row level security; grant select,insert,update,delete on public.'+t+' to authenticated; create policy own_'+t+' on public.'+t+' to authenticated using(user_id=auth.uid()) with check(user_id=auth.uid());');
  // Existing security-definer operation mimics the actual Stage write bypass.
  await db.exec('create function public.fixture_definer_delete(p uuid) returns void language sql security definer set search_path=pg_catalog as $$ delete from public.measurement_photo_assets where id=p and user_id=auth.uid() $$;grant execute on function public.fixture_definer_delete(uuid) to authenticated;');
+ await db.exec('create function public.fixture_definer_noop(p_day date,p_revision uuid) returns void language sql security definer set search_path=pg_catalog as $$ insert into public.measurement_photo_album_revisions values(auth.uid(),p_day,p_revision) on conflict(user_id,day) do update set revision=excluded.revision $$;grant execute on function public.fixture_definer_noop(date,uuid) to authenticated;');
  for(const [id,side] of [[a,'A'],[b,'B'],[c,'C']]){
   await db.query('insert into auth.users(id,is_anonymous,email,email_confirmed_at,raw_app_meta_data) values($1,false,$2,now(),$3)',[id,'potok-media-trial-'+trial.replaceAll('-','')+'-'+side.toLowerCase()+'@example.com',JSON.stringify({potok_private_media_trial:trial,potok_trial_side:side})]);
   await db.query("insert into potok_closure.accounts_v1 values($1,'ACTIVE')",[id]);
@@ -81,6 +83,7 @@ test('actual PostgreSQL whole cohort: legacy-format files preserved, enrollment 
  await bind(a,sa,'storage.object.get_authenticated');assert.equal(await allowed(),true);assert.equal(await count(),0);
  await bind(a,sa,'storage.object.sign');assert.equal(await count(),0);
  await bind(a,sa,'storage.s3.object.get');assert.equal(await count(),2);
+ await db.query('select public.fixture_definer_noop($1,$2)',['2026-12-22',uuid(45)]);
  const recipePath='user/'+a+'/recipes/'+rec+'/cover.jpg';
  await bind(a,sa,'storage.object.upload');await db.query("insert into public.recipes values($1,$2,'synthetic',null)",[rec,a]);
  await db.query("insert into storage.objects values($1,'recipe-photos',$2,$3::uuid,$3::text,$4,'v1',now(),null,false)",[uuid(30),recipePath,a,meta]);
@@ -95,9 +98,12 @@ test('actual PostgreSQL whole cohort: legacy-format files preserved, enrollment 
  await bind(a,sa,'storage.object.get_authenticated');assert.equal(await allowed(),false);assert.equal(await count(),0);assert.equal((await db.query('select potok_closure.private_media_stage_self_enrolled_v1() e')).rows[0].e,true);
  await bind(a,sa,'storage.s3.object.get');assert.equal(await count(),0);assert.equal(Number((await db.query("select count(*) n from storage.objects where bucket_id='recipe-photos'")).rows[0].n),0);assert.equal(Number((await db.query('select count(*) n from public.recipes')).rows[0].n),0);
  await assert.rejects(db.query('select public.fixture_definer_delete($1)',[aid]),/STAGE_MEDIA_SESSION_REQUIRED/);
+ await assert.rejects(db.query('select public.fixture_definer_noop($1,$2)',['2026-12-22',uuid(46)]),/STAGE_MEDIA_SESSION_REQUIRED/);
+ assert.equal(Number((await db.query('select count(*) n from public.measurement_photo_album_revisions')).rows[0].n),0);
  await bind(b,sb,'storage.s3.object.get');assert.equal(await count(),1);assert.equal(await allowed(),true);
  await bind(c,sc,'storage.object.get_authenticated');assert.equal(await count(),1);
- await db.exec('reset role');assert.equal(Number((await db.query('select count(*) n from public.measurement_photo_assets')).rows[0].n),3);
+ await db.query('select public.fixture_definer_noop($1,$2)',['2026-12-22',uuid(47)]);
+ await db.exec('reset role');assert.equal((await db.query('select revision::text from public.measurement_photo_album_revisions where user_id=$1',[a])).rows[0].revision,uuid(45));assert.equal(Number((await db.query('select count(*) n from public.measurement_photo_assets')).rows[0].n),3);
  await db.exec('set role authenticated');await assert.rejects(db.query('select * from potok_closure.private_media_stage_cohort_v1'),/permission denied/);
  }finally{await db.close()}
 });

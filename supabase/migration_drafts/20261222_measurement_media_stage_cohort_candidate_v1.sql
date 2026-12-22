@@ -77,6 +77,8 @@ for delete to authenticated using (case when bucket_id='measurements-photos' and
 
 -- Enrolled metadata is fenced even for current legacy inline tables.
 -- On other accounts, existing policies continue to operate exactly as before.
+-- A no-op legacy replace still advances the album revision via SECURITY DEFINER.
+create policy measurement_photo_album_revisions_stage_media_cohort_v1 on public.measurement_photo_album_revisions as restrictive for all to authenticated using ((not (select potok_closure.private_media_stage_self_enrolled_v1()) or (select potok_closure.private_media_stage_live_session_v1()))) with check ((not (select potok_closure.private_media_stage_self_enrolled_v1()) or (select potok_closure.private_media_stage_live_session_v1())));
 create policy measurement_photo_assets_stage_media_cohort_v1 on public.measurement_photo_assets as restrictive for all to authenticated using ((not (select potok_closure.private_media_stage_self_enrolled_v1()) or (select potok_closure.private_media_stage_live_session_v1()))) with check ((not (select potok_closure.private_media_stage_self_enrolled_v1()) or (select potok_closure.private_media_stage_live_session_v1())));
 create policy measurement_photo_deletions_stage_media_cohort_v1 on public.measurement_photo_deletions as restrictive for all to authenticated using ((not (select potok_closure.private_media_stage_self_enrolled_v1()) or (select potok_closure.private_media_stage_live_session_v1()))) with check ((not (select potok_closure.private_media_stage_self_enrolled_v1()) or (select potok_closure.private_media_stage_live_session_v1())));
 create policy measurement_photo_retirements_stage_media_cohort_v1 on public.measurement_photo_retirements as restrictive for all to authenticated using ((not (select potok_closure.private_media_stage_self_enrolled_v1()) or (select potok_closure.private_media_stage_live_session_v1()))) with check ((not (select potok_closure.private_media_stage_self_enrolled_v1()) or (select potok_closure.private_media_stage_live_session_v1())));
@@ -111,6 +113,7 @@ begin
  if tg_op='DELETE' then return old; else return new; end if;
 end $$;
 revoke all on function potok_closure.private_media_stage_measurement_write_guard_v1() from public,anon,authenticated,service_role;
+create trigger stage_media_cohort_album_revision_v1 before insert or update or delete on public.measurement_photo_album_revisions for each row execute function potok_closure.private_media_stage_measurement_write_guard_v1();
 create trigger stage_media_cohort_measurement_assets_v1 before insert or update or delete on public.measurement_photo_assets for each row execute function potok_closure.private_media_stage_measurement_write_guard_v1();
 create trigger stage_media_cohort_measurement_deletions_v1 before insert or update or delete on public.measurement_photo_deletions for each row execute function potok_closure.private_media_stage_measurement_write_guard_v1();
 create trigger stage_media_cohort_measurement_retirements_v1 before insert or update or delete on public.measurement_photo_retirements for each row execute function potok_closure.private_media_stage_measurement_write_guard_v1();

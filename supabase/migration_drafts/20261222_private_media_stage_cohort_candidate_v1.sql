@@ -80,7 +80,7 @@ begin
  -- metadata. Locks are taken only after separate authorization, on Stage,
  -- with short lock timeout; the enrolled accounts must be fresh/quiesced.
  lock table potok_closure.private_media_stage_cohort_v1 in share row exclusive mode;
- lock table public.user_measurements,public.measurement_history,public.measurement_photo_history,public.measurement_photo_assets,public.measurement_photo_retirements,public.recipes,public.user_exercise_media in share row exclusive mode;
+ lock table public.user_measurements,public.measurement_history,public.measurement_photo_history,public.measurement_photo_assets,public.measurement_photo_album_revisions,public.measurement_photo_retirements,public.recipes,public.user_exercise_media in share row exclusive mode;
  if exists(select 1 from potok_closure.private_media_stage_cohort_v1) then raise exception 'STAGE_TRIAL_ALREADY_ACTIVE'; end if;
  foreach owner in array ids loop
    side:=case when owner=p_a then 'A' else 'B' end;

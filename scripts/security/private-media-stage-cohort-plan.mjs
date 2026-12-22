@@ -26,7 +26,7 @@ export function privateMediaStageCohortPlan({projectId}){
  const policies=[...body.matchAll(/create policy ([a-z0-9_]+) on ([a-z0-9_.]+)/g)].map(([,p,t])=>'drop policy '+p+' on '+t+';');
  const triggers=[...body.matchAll(/create trigger ([a-z0-9_]+)[^\n]*? on ([a-z0-9_.]+) for each row/g)].map(([,p,t])=>'drop trigger '+p+' on '+t+';');
  const fns=[...new Set([...body.matchAll(/revoke all on function ([a-z0-9_.]+\([^\n]*?\)) from public,anon,authenticated,service_role;/g)].map(([,n])=>n))].reverse();
- if(policies.length<20||triggers.length!==6||fns.length<10)throw Error('cohort_rollback_inventory_drift');
+ if(policies.length<20||triggers.length!==7||fns.length<10)throw Error('cohort_rollback_inventory_drift');
  const rollback="BEGIN; SET LOCAL lock_timeout='3s'; SET LOCAL statement_timeout='30s';\nDO $$ BEGIN IF EXISTS(select 1 from potok_closure.private_media_stage_cohort_v1) THEN RAISE EXCEPTION 'NEVER_REOPEN_ENROLLED_LEGACY_ACCESS'; END IF; END $$;\n"+[...triggers,...policies,...fns.map(n=>'drop function '+n+';'),'drop table potok_closure.private_media_stage_cohort_v1;'].join('\n')+"\nCOMMIT;";
  return {projectId,setup,rollback,setupSha256:digest(setup),rollbackSha256:digest(rollback),counts:{policies:policies.length,triggers:triggers.length,functions:fns.length},explicitEnrollmentRequired:true,productionAllowed:false};
 }
