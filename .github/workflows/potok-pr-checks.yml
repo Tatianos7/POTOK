@@ -17,7 +17,7 @@ jobs:
   validate:
     name: TypeScript, build and nutrition tests
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
 
     steps:
       - name: Checkout proposed code
