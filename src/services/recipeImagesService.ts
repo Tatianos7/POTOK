@@ -2,6 +2,8 @@ import { canAccessPrivateDeviceCache } from './privateDeviceCache';
 import { supabase } from '../lib/supabaseClient';
 import { RECIPE_PRIVATE_MEDIA_PREVIEW, recipePrivateMediaClient } from './recipePrivateMediaClient';
 import { privateMediaStagePreviewAllowed } from './privateMediaStageEnrollment';
+import {PRIVATE_MEDIA_RELEASE_CANDIDATE,getPrivateMediaReleaseMode,getPrivateMediaReleaseSession,recipeCoverCandidateRpc} from './privateMediaReleaseRuntime';
+import {changeRecipeCover,ownedRecipeCoverPath} from './recipeCoverReleaseCandidate';
 import { isOptionalSupabaseResourceMissingError } from '../utils/optionalSupabaseResource';
 
 export class RecipeImageError extends Error {
@@ -68,6 +70,12 @@ class RecipeImagesService {
     }
     await this.requireSessionOwner(userId);
     await this.requireMediaPermission(userId);
+    if(PRIVATE_MEDIA_RELEASE_CANDIDATE&&await getPrivateMediaReleaseMode(userId)==='protected'){
+      const path=await this.changeVersionedImage(userId,recipeId,imageDataUrl?await this.dataUrlToBlob(imageDataUrl):null);
+      const displayUrl=path?await recipePrivateMediaClient.read(userId,recipeId):'';
+      return {displayUrl:displayUrl??'',storagePath:path,persistence:'storage',warning:path&&!displayUrl?'Фото сохранено. Предпросмотр временно недоступен.':undefined};
+    }
+    if(PRIVATE_MEDIA_RELEASE_CANDIDATE&&await getPrivateMediaReleaseMode(userId)!=='legacy')throw Error('recipe_media_unavailable');
     if (!imageDataUrl) {
       await this.deleteImage(userId, recipeId);
       return {
@@ -92,6 +100,7 @@ class RecipeImagesService {
         uploaded = true;
         await this.updateRecipeImagePath(userId, recipeId, storagePath);
         await this.requireSessionOwner(userId);
+        if(PRIVATE_MEDIA_RELEASE_CANDIDATE&&await getPrivateMediaReleaseMode(userId)!=='legacy')throw Error('recipe_media_unavailable');
         if (RECIPE_PRIVATE_MEDIA_PREVIEW) {
           await this.requireMediaPermission(userId);
           recipePrivateMediaClient.retire(userId, recipeId);
@@ -109,6 +118,7 @@ class RecipeImagesService {
       } catch (error) {
         // Once the provider upload succeeded, a failed link/readback is not a
         // confirmed local-only save. Preserve any previous local draft and surface the error.
+        if (PRIVATE_MEDIA_RELEASE_CANDIDATE) throw new RecipeImageError('recipe_cover_unconfirmed','Не удалось подтвердить сохранение фото.');
         if ((RECIPE_PRIVATE_MEDIA_PREVIEW && uploaded) || !this.canFallbackToLocal(error)) {
           throw new RecipeImageError(
             error instanceof Error ? error.message : 'Recipe image storage upload failed',
@@ -120,6 +130,7 @@ class RecipeImagesService {
 
     await this.requireSessionOwner(userId);
     await this.requireMediaPermission(userId);
+    if(PRIVATE_MEDIA_RELEASE_CANDIDATE&&await getPrivateMediaReleaseMode(userId)!=='legacy')throw Error('recipe_media_unavailable');
     this.saveLocalImage(userId, recipeId, imageDataUrl);
     return {
       displayUrl: imageDataUrl,
@@ -132,6 +143,8 @@ class RecipeImagesService {
   async deleteImage(userId: string, recipeId: string, storagePath?: string | null): Promise<void> {
     await this.requireSessionOwner(userId);
     await this.requireMediaPermission(userId);
+    if(PRIVATE_MEDIA_RELEASE_CANDIDATE&&await getPrivateMediaReleaseMode(userId)==='protected'){await this.changeVersionedImage(userId,recipeId,null);return;}
+    if(PRIVATE_MEDIA_RELEASE_CANDIDATE&&await getPrivateMediaReleaseMode(userId)!=='legacy')throw Error('recipe_media_unavailable');
     if (storagePath && !isOwnedRecipeImagePath(storagePath, userId, recipeId)) {
       throw new RecipeImageError('Invalid recipe image path', 'Не удалось удалить фото рецепта');
     }
@@ -141,7 +154,7 @@ class RecipeImagesService {
         if (error && !this.canFallbackToLocal(error)) throw error;
         await this.updateRecipeImagePath(userId, recipeId, null);
       } catch (error) {
-        if (!this.canFallbackToLocal(error)) {
+        if (PRIVATE_MEDIA_RELEASE_CANDIDATE || !this.canFallbackToLocal(error)) {
           throw new RecipeImageError(
             error instanceof Error ? error.message : 'Recipe image storage delete failed',
             'Не удалось удалить фото рецепта из облака'
@@ -167,6 +180,16 @@ class RecipeImagesService {
   }
 
   async getImageByRecipeId(userId: string, recipeId: string, storagePath?: string | null): Promise<string | null> {
+    if(PRIVATE_MEDIA_RELEASE_CANDIDATE){
+      const mode=await getPrivateMediaReleaseMode(userId);
+      if(mode==='unavailable')return null;
+      const image=await this.resolveDisplayUrl(userId,recipeId,storagePath);
+      if(await getPrivateMediaReleaseMode(userId)!==mode){recipePrivateMediaClient.retire(userId,recipeId);return null;}
+      if(image)return image;
+      if(mode==='protected')return null;
+      const draft=this.getLocalStorageImages(userId)[recipeId];
+      return draft&&isPrivateRecipeImageDataUrl(draft)?draft:null;
+    }
     if (!(await this.isSessionOwner(userId)) || !(await this.mediaAllowed(userId))) return null;
     const storageImage = await this.resolveDisplayUrl(userId, recipeId, storagePath);
     if (!(await this.isSessionOwner(userId)) || !(await this.mediaAllowed(userId))) {
@@ -176,6 +199,7 @@ class RecipeImagesService {
     if (storageImage) return storageImage;
     // Cloud-path failures must not resurrect previously downloaded bytes.
     if (RECIPE_PRIVATE_MEDIA_PREVIEW && storagePath) return null;
+    if(PRIVATE_MEDIA_RELEASE_CANDIDATE&&await getPrivateMediaReleaseMode(userId)!=='legacy')return null;
     const localImage = this.getLocalStorageImages(userId)[recipeId];
     return localImage && isPrivateRecipeImageDataUrl(localImage) ? localImage : null;
   }
@@ -185,11 +209,18 @@ class RecipeImagesService {
     recipeIds: string[],
     storagePaths: Record<string, string | null | undefined> = {}
   ): Promise<Record<string, string>> {
+    if(PRIVATE_MEDIA_RELEASE_CANDIDATE){
+      const mode=await getPrivateMediaReleaseMode(userId);
+      if(mode==='unavailable')return {};
+      const pairs=await Promise.all(recipeIds.map(async id=>[id,await this.getImageByRecipeId(userId,id,storagePaths[id])] as const));
+      if(await getPrivateMediaReleaseMode(userId)!==mode){for(const id of recipeIds)recipePrivateMediaClient.retire(userId,id);return {};}
+      return Object.fromEntries(pairs.filter((p):p is readonly [string,string]=>!!p[1]));
+    }
     if (recipeIds.length === 0 || !(await this.isSessionOwner(userId)) || !(await this.mediaAllowed(userId))) {
       return {};
     }
 
-    const localImages = this.getLocalStorageImages(userId);
+    const localImages = PRIVATE_MEDIA_RELEASE_CANDIDATE&&await getPrivateMediaReleaseMode(userId)!=='legacy'?{}:this.getLocalStorageImages(userId);
     const result: Record<string, string> = {};
 
     await Promise.all(
@@ -227,6 +258,7 @@ class RecipeImagesService {
   }
 
   private async mediaAllowed(userId: string): Promise<boolean> {
+    if(PRIVATE_MEDIA_RELEASE_CANDIDATE)return await getPrivateMediaReleaseMode(userId)!=='unavailable';
     if (!RECIPE_PRIVATE_MEDIA_PREVIEW) return true;
     return canAccessPrivateDeviceCache(userId) &&
       await privateMediaStagePreviewAllowed(supabase, userId) && canAccessPrivateDeviceCache(userId);
@@ -238,12 +270,40 @@ class RecipeImagesService {
 
   private async resolveDisplayUrl(userId: string, recipeId: string, storagePath?: string | null): Promise<string | null> {
     if (!storagePath) return null;
+    if(PRIVATE_MEDIA_RELEASE_CANDIDATE){
+      const mode=await getPrivateMediaReleaseMode(userId);
+      if(mode==='protected')return ownedRecipeCoverPath(userId,recipeId,storagePath)?recipePrivateMediaClient.read(userId,recipeId):null;
+      if(mode!=='legacy')return null;
+    }
     // Only the legacy build may show old inline recipe bytes. The Stage
     // enrolled cohort must pass server readiness with zero inline references.
     if (isPrivateRecipeImageDataUrl(storagePath)) return RECIPE_PRIVATE_MEDIA_PREVIEW ? null : storagePath;
     if (!isOwnedRecipeImagePath(storagePath, userId, recipeId)) return null;
     if (RECIPE_PRIVATE_MEDIA_PREVIEW) return recipePrivateMediaClient.read(userId, recipeId);
     return this.createSignedUrl(storagePath);
+  }
+
+  private async changeVersionedImage(owner:string,recipe:string,blob:Blob|null){
+    const client=supabase;
+    if(!client)throw Error('recipe_cover_unavailable');
+    const result=await changeRecipeCover({
+      session:getPrivateMediaReleaseSession,
+      protectedOwner:async id=>await getPrivateMediaReleaseMode(id)==='protected',
+      readPointer:async(id,recipeId)=>{
+        const {data,error}=await client.from('recipes').select('id,image').eq('id',recipeId).eq('user_id',id).single();
+        if(error||data?.id!==recipeId)throw Error('recipe_cover_unavailable');
+        return data.image||null;
+      },
+      reserve:(token,op,recipeId,expected)=>recipeCoverCandidateRpc('recipe_cover_reserve_v1',token,{p_op:op,p_recipe:recipeId,p_expected:expected}),
+      upload:async(path,bytes)=>{
+        const {error}=await client.storage.from(RECIPE_PHOTOS_BUCKET).upload(path,bytes,{upsert:false,contentType:bytes.type,cacheControl:'0'});
+        if(error)throw error;
+      },
+      link:(token,op,recipeId,expected,next)=>recipeCoverCandidateRpc('recipe_cover_link_v1',token,{p_op:op,p_recipe:recipeId,p_expected:expected,p_new:next}),
+      makeId:()=>crypto.randomUUID(),
+    },owner,recipe,blob);
+    recipePrivateMediaClient.retire(owner,recipe);
+    return result;
   }
 
   private async createSignedUrl(storagePath: string): Promise<string | null> {

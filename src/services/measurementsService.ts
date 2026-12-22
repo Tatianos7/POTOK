@@ -3,6 +3,7 @@ import { resolvePhotoMutationMode } from './measurementPhotoRollout';
 import { PrivatePhotoPreviewCache } from './privatePhotoPreviewCache';
 import { measurementGatewayEnabled, readMeasurementPrivateMedia } from './measurementPrivateMediaClient';
 import { privateMediaStagePreviewAllowed } from './privateMediaStageEnrollment';
+import {PRIVATE_MEDIA_RELEASE_CANDIDATE,getPrivateMediaReleaseMode} from './privateMediaReleaseRuntime';
 import { privateOperationDiagnostics } from '../utils/privateOperationDiagnostics';
 import { collectMeasurementHistory, MEASUREMENT_HISTORY_PAGE_SIZE } from '../utils/measurementHistoryPaging';
 import { supabase } from '../lib/supabaseClient';
@@ -1229,9 +1230,17 @@ class MeasurementsService {
   // The protected Stage preview never reads or writes inline legacy images.
   // Enrollment is proved freshly for every media operation; other builds use
   // their unchanged existing path. Pending local drafts are not erased.
-  private async requireStagePhotoAccess(owner: string): Promise<void> {
-    if (!PROTECTED_MEASUREMENT_GATEWAY) return;
-    if (await privateMediaStagePreviewAllowed(supabase, owner) && this.privatePhotoOwner === owner && canAccessPrivateDeviceCache(owner)) return;
+  private async requireStagePhotoAccess(owner: string): Promise<boolean> {
+    if (PRIVATE_MEDIA_RELEASE_CANDIDATE) {
+      const mode=await getPrivateMediaReleaseMode(owner);
+      if(this.privatePhotoOwner===owner&&canAccessPrivateDeviceCache(owner)){
+        if(mode==='legacy')return false;
+        if(mode==='protected')return true;
+      }
+    } else {
+      if (!PROTECTED_MEASUREMENT_GATEWAY) return false;
+      if (await privateMediaStagePreviewAllowed(supabase, owner) && this.privatePhotoOwner === owner && canAccessPrivateDeviceCache(owner)) return true;
+    }
     if (this.privatePhotoOwner === owner && canAccessPrivateDeviceCache(owner)) {
       this.privatePhotoPreviews.bind(null);
       this.privatePhotoPreviews.bind(owner);
@@ -1249,8 +1258,7 @@ class MeasurementsService {
   ): Promise<void> {
     const sessionUserId = await this.getSessionUserId(userId);
     if (!sessionUserId) return;
-    if (PROTECTED_MEASUREMENT_GATEWAY) {
-      await this.requireStagePhotoAccess(sessionUserId);
+    if (await this.requireStagePhotoAccess(sessionUserId)) {
       throw new Error('photo_inline_write_disabled');
     }
 
@@ -1327,8 +1335,7 @@ class MeasurementsService {
       return { photos: ['', '', ''], additionalPhotos: [] };
     }
 
-    if (PROTECTED_MEASUREMENT_GATEWAY) {
-      await this.requireStagePhotoAccess(sessionUserId);
+    if (await this.requireStagePhotoAccess(sessionUserId)) {
       return {photos: ['', '', ''], additionalPhotos: []};
     }
     if (supabase) {
@@ -1346,6 +1353,7 @@ class MeasurementsService {
         } else if (data) {
           const photos = (data.photos as string[]) || [];
           const additionalPhotos = (data.additional_photos as string[]) || [];
+          if (PRIVATE_MEDIA_RELEASE_CANDIDATE && await this.requireStagePhotoAccess(sessionUserId)) throw Error('photo_history_unavailable');
           if (canAccessPrivateDeviceCache(sessionUserId)) this.currentPhotosCache.set(sessionUserId, { photos, additionalPhotos });
           return { photos, additionalPhotos };
         }
@@ -1354,6 +1362,7 @@ class MeasurementsService {
       }
     }
 
+    if(PRIVATE_MEDIA_RELEASE_CANDIDATE)throw Error('photo_history_unavailable');
     return this.currentPhotosCache.get(sessionUserId) ?? { photos: ['', '', ''], additionalPhotos: [] };
   }
 
@@ -1489,7 +1498,7 @@ class MeasurementsService {
       return [];
     }
 
-    await this.requireStagePhotoAccess(sessionUserId);
+    const protectedGateway = await this.requireStagePhotoAccess(sessionUserId);
     const retirementMode = await this.photoRetirementEnabled().catch(() => null);
     if (retirementMode === false) void this.processLegacyCleanupQueue(sessionUserId);
     if (retirementMode === true) void this.processPhotoRetirements(sessionUserId);
@@ -1501,7 +1510,7 @@ class MeasurementsService {
     const assetsResult = await this.readPhotoHistoryFromAssets(sessionUserId);
     // Enrollment rejects all nonempty legacy data, and server guards block
     // new inline writes. Empty historic placeholders must not hide valid assets.
-    const legacyProbeDays = PROTECTED_MEASUREMENT_GATEWAY ? [] : await this.readLegacyPhotoDaysProbe(sessionUserId);
+    const legacyProbeDays = protectedGateway ? [] : await this.readLegacyPhotoDaysProbe(sessionUserId);
     const filteredAssetsRows = assetsResult.rows.filter(
       (row) => !deletedDaysSet.has(this.normalizeHistoryDay(row.date) || row.date)
     );
@@ -1518,13 +1527,13 @@ class MeasurementsService {
     // Legacy URL-only records cannot be safely served by the new gateway.
     // The rollout must prove reconciliation before this flag is enabled.
     const legacyResult = shouldReadLegacy
-      ? PROTECTED_MEASUREMENT_GATEWAY ? { rows: [], failed: true } : await this.readPhotoHistoryFromLegacy(sessionUserId)
+      ? protectedGateway ? { rows: [], failed: true } : await this.readPhotoHistoryFromLegacy(sessionUserId)
       : { rows: [], failed: false };
     const filteredLegacyRows = legacyResult.rows.filter(
       (row) => !deletedDaysSet.has(this.normalizeHistoryDay(row.date) || row.date)
     );
     const cached = this.getPhotoHistoryCache(sessionUserId) ?? [];
-    if (PROTECTED_MEASUREMENT_GATEWAY && (assetsResult.failed || legacyResult.failed)) {
+    if ((protectedGateway || PRIVATE_MEDIA_RELEASE_CANDIDATE) && (assetsResult.failed || legacyResult.failed)) {
       // Do not turn a denied/network failure into a previously cached success.
       this.privatePhotoPreviews.bind(null);
       this.privatePhotoPreviews.bind(sessionUserId);
@@ -1556,7 +1565,7 @@ class MeasurementsService {
       throw new Error('photo_history_unavailable');
     }
 
-    await this.requireStagePhotoAccess(sessionUserId);
+    if(await this.requireStagePhotoAccess(sessionUserId)!==protectedGateway)throw Error('photo_history_unavailable');
     if (PRIVATE_PHOTO_PREVIEWS && (!(await this.getSessionUserId(sessionUserId)) || this.privatePhotoOwner !== sessionUserId)) return [];
     const protectedHistory = this.protectPendingDaysFromServer(merged, cached);
     this.setPhotoHistoryCache(sessionUserId, protectedHistory);
@@ -1812,7 +1821,7 @@ class MeasurementsService {
       if (!sessionUserId) {
         return { rows: [], failed: false };
       }
-      await this.requireStagePhotoAccess(sessionUserId);
+      const protectedGateway=await this.requireStagePhotoAccess(sessionUserId);
       const { data, error } = await supabase
         .from('measurement_photo_assets')
         .select('id, day, slot, storage_path, thumb_path, updated_at')
@@ -1834,12 +1843,12 @@ class MeasurementsService {
         const client = supabase;
         const storage = client.storage.from(this.PHOTO_BUCKET);
         // Keep bounded parallelism: the gateway reads/validates bytes before returning.
-        const batchSize = PROTECTED_MEASUREMENT_GATEWAY ? 4 : rows.length;
+        const batchSize = protectedGateway ? 4 : rows.length;
         for (let i = 0; i < rows.length; i += batchSize) {
           await Promise.all(rows.slice(i, i + batchSize).map(async row => {
             const path = row.thumb_path || row.storage_path;
             const url = await this.privatePhotoPreviews.read(sessionUserId, path, row.updated_at ?? '', async () => {
-              if (PROTECTED_MEASUREMENT_GATEWAY) {
+              if (protectedGateway) {
                 return readMeasurementPrivateMedia({
                   async session() { const {data,error}=await client.auth.getSession(); return error ? null : data.session; },
                   ownerAllowed: owner => canAccessPrivateDeviceCache(owner) && this.privatePhotoOwner === owner,
@@ -1849,14 +1858,14 @@ class MeasurementsService {
               }
               const { data, error } = await storage.download(path);
               return error ? null : data;
-            }, PROTECTED_MEASUREMENT_GATEWAY).catch(() => null);
+            }, protectedGateway || PRIVATE_MEDIA_RELEASE_CANDIDATE).catch(() => null);
             if (url) previewByPath.set(path, url);
           }));
         }
-        if (!(await this.getSessionUserId(sessionUserId)) || !this.privatePhotoPreviews.isBound(sessionUserId)) {
+        if (!(await this.getSessionUserId(sessionUserId)) || !this.privatePhotoPreviews.isBound(sessionUserId) || await this.requireStagePhotoAccess(sessionUserId)!==protectedGateway) {
           return { rows: [], failed: true };
         }
-        if (!previewByPath.size || (PROTECTED_MEASUREMENT_GATEWAY && previewByPath.size !== new Set(rows.map(r => r.thumb_path || r.storage_path)).size)) return { rows: [], failed: true };
+        if (!previewByPath.size || (protectedGateway && previewByPath.size !== new Set(rows.map(r => r.thumb_path || r.storage_path)).size)) return { rows: [], failed: true };
       } else {
         const paths = rows.map(row => row.thumb_path || row.storage_path).filter(Boolean);
         const { data: signedData, error: signedError } = await supabase.storage
@@ -1937,13 +1946,14 @@ class MeasurementsService {
 
   async getPhotoHistoryFromAssets(userId: string): Promise<PhotoHistory[]> {
     const result = await this.readPhotoHistoryFromAssets(userId);
-    if (PROTECTED_MEASUREMENT_GATEWAY && result.failed) throw new Error('photo_history_unavailable');
+    if ((PROTECTED_MEASUREMENT_GATEWAY || PRIVATE_MEDIA_RELEASE_CANDIDATE) && result.failed) throw new Error('photo_history_unavailable');
     return result.rows;
   }
 
   async getPhotoHistoryFromLegacy(userId: string): Promise<PhotoHistory[]> {
-    if (PROTECTED_MEASUREMENT_GATEWAY) throw new Error('photo_history_unavailable');
+    if (await this.requireStagePhotoAccess(userId)) throw new Error('photo_history_unavailable');
     const result = await this.readPhotoHistoryFromLegacy(userId);
+    if(PRIVATE_MEDIA_RELEASE_CANDIDATE && (result.failed || await this.requireStagePhotoAccess(userId)))throw Error('photo_history_unavailable');
     return result.rows;
   }
 
@@ -2004,9 +2014,9 @@ class MeasurementsService {
       );
 
       try {
-        await this.requireStagePhotoAccess(sessionUserId);
+        const protectedGateway=await this.requireStagePhotoAccess(sessionUserId);
         const retirementEnabled = await this.photoRetirementEnabled();
-        if (PROTECTED_MEASUREMENT_GATEWAY && !retirementEnabled) throw new Error('photo_retirement_required');
+        if (protectedGateway && !retirementEnabled) throw new Error('photo_retirement_required');
         const uploadResult = await this.upsertPhotoAssetsForDay({
           retirementEnabled,
           sessionUserId,
@@ -2133,7 +2143,7 @@ class MeasurementsService {
     const isoDay = this.normalizeHistoryDay(day) || day;
     const sessionUserId = await this.getSessionUserId(userId);
     if (!sessionUserId) throw new Error('measurements_user_mismatch');
-    await this.requireStagePhotoAccess(sessionUserId);
+    const protectedGateway=await this.requireStagePhotoAccess(sessionUserId);
     const taskKey = this.makePhotoUploadTaskKey(sessionUserId, isoDay);
     const inFlightTask = this.photoUploadTasks.get(taskKey);
     if (inFlightTask?.status === 'uploading' && inFlightTask.promise) {
@@ -2147,7 +2157,7 @@ class MeasurementsService {
     this.photoUploadTasks.delete(taskKey);
 
     const retirementEnabled = await this.photoRetirementEnabled();
-    if (PROTECTED_MEASUREMENT_GATEWAY && !retirementEnabled) throw new Error('photo_retirement_required');
+    if (protectedGateway && !retirementEnabled) throw new Error('photo_retirement_required');
     const outcome = await this.cleanupPhotoAssetsOnly(sessionUserId, isoDay, retirementEnabled);
     this.addLocalPhotoTombstone(sessionUserId, isoDay);
     this.publishPhotoDayDeleted(sessionUserId, isoDay);
