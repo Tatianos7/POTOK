@@ -49,11 +49,29 @@ function assertNoExport(xml) {
   assert.deepEqual(excludes.sort(), domains);
 }
 
-export function assertCompiledBackupRules(manifest, legacy, modern) {
+function assertBackupReference(app, attribute, expected, resourceTable) {
+  const match = app.match(new RegExp('android:' + attribute + '="([^"]+)"'));
+  assert.ok(match, 'Missing Android backup resource: ' + attribute);
+  const reference = match[1];
+  if (/^@(?:[\w.]+:)?xml\//.test(reference)) {
+    assert.ok(reference === '@xml/' + expected || reference === '@' + pkg + ':xml/' + expected);
+    return;
+  }
+  // apkanalyzer can emit numeric resource references in a real compiled APK.
+  // Resolve each ID through that same APK's table; never accept an arbitrary ID.
+  const id = reference.match(/^@(?:ref\/)?(0x[0-9a-f]{8})$/i)?.[1]?.toLowerCase();
+  assert.ok(id, 'Invalid Android backup resource reference: ' + attribute);
+  const matches = [...resourceTable.matchAll(/^\s*resource (0x[0-9a-f]{8}) (\S+)(?:[ \t].*)?$/gmi)]
+    .filter(row => row[1].toLowerCase() === id);
+  assert.equal(matches.length, 1, 'Resource ID must resolve unambiguously: ' + attribute);
+  assert.equal(matches[0][2], 'xml/' + expected, 'Manifest points to unexpected backup XML');
+}
+
+export function assertCompiledBackupRules(manifest, legacy, modern, resourceTable = '') {
   const app = manifest.match(/<application\b[^>]+>/)?.[0] ?? '';
   assert.match(app, /android:allowBackup="false"/);
-  assert.match(app, /android:fullBackupContent="@(?:[\w.]+:)?xml\/potok_no_backup"/);
-  assert.match(app, /android:dataExtractionRules="@(?:[\w.]+:)?xml\/potok_no_data_transfer"/);
+  assertBackupReference(app, 'fullBackupContent', 'potok_no_backup', resourceTable);
+  assertBackupReference(app, 'dataExtractionRules', 'potok_no_data_transfer', resourceTable);
   assert.match(legacy, /<full-backup-content>[\s\S]*<\/full-backup-content>/);
   assertNoExport(legacy);
   for (const tag of ['cloud-backup','device-transfer']) {
@@ -71,9 +89,10 @@ function apkMetadata(apk) {
   assert.ok(buildTools, 'No installed Android build tools');
   const binary = tool => join(sdk, 'build-tools', buildTools, tool);
   const manifest = run('apkanalyzer', 'manifest', 'print', apk);
+  const resourceTable = execFileSync(binary('aapt2'), ['dump','resources',apk], {encoding:'utf8',timeout:120_000,maxBuffer:16*1024*1024});
   const legacy = run('apkanalyzer','resources','xml','--file','/res/xml/potok_no_backup.xml',apk);
   const modern = run('apkanalyzer','resources','xml','--file','/res/xml/potok_no_data_transfer.xml',apk);
-  assertCompiledBackupRules(manifest, legacy, modern);
+  assertCompiledBackupRules(manifest, legacy, modern, resourceTable);
   const badging = run(binary('aapt'), 'dump', 'badging', apk);
   const cert = run(binary('apksigner'), 'verify', '--print-certs', apk);
   const packageName = badging.match(/^package: name='([^']+)'/m)?.[1];

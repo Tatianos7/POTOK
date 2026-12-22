@@ -28,3 +28,16 @@ test('APK manifest and reconstructed rule validation fail if allowBackup or requ
   assert.throws(() => assertCompiledBackupRules(manifest,legacy.replace('path="."','path="other"'),modern));
   assert.throws(() => assertCompiledBackupRules(manifest.replace('potok_no_backup','another'),legacy,modern));
 });
+
+test('numeric compiled manifest references must resolve to the correct rules in the APK resource table', () => {
+  const source = file => readFileSync(new URL('../../android/app/src/main/'+file, import.meta.url), 'utf8');
+  const manifest = source('AndroidManifest.xml').replace('@xml/potok_no_backup','@ref/0x7f100002').replace('@xml/potok_no_data_transfer','@ref/0x7f100003');
+  const legacy = source('res/xml/potok_no_backup.xml'), modern = source('res/xml/potok_no_data_transfer.xml');
+  const table = 'Package name=com.potok.fitness.staging id=7f\n  type xml id=10 entryCount=3\n    resource 0x7f100001 xml/other\n    resource 0x7f100002 xml/potok_no_backup\n    resource 0x7f100003 xml/potok_no_data_transfer PUBLIC\n';
+  assert.doesNotThrow(() => assertCompiledBackupRules(manifest,legacy,modern,table));
+  for (const bad of ['', table.replace('xml/potok_no_backup','xml/other'), table.replace('0x7f100002','0x7f100004'), table + '    resource 0x7f100002 xml/other\n']) {
+    assert.throws(() => assertCompiledBackupRules(manifest,legacy,modern,bad));
+  }
+  assert.throws(() => assertCompiledBackupRules(manifest.replace('0x7f100002','0x7f100003'),legacy,modern,table));
+  assert.throws(() => assertCompiledBackupRules(manifest,legacy,modern.replace('domain="file"','domain="root"'),table));
+});
