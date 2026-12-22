@@ -24,8 +24,14 @@ function media(x,receipt=false){
  const {ledger}=createSyntheticClosureLedger([],{backupDigest:'0'.repeat(64),deletedObjects:x.objects});
  return {operationKey:x.operationKey,accountId:x.accountId,objects:ledger.deletedObjects,...(receipt?{receiptDigest:x.receiptDigest}:{})};
 }
+function archive(x,receipt=false){
+ fail(exact(x,['operationKey','accountId','archiveId','sourceRevision','byteDigest',...(receipt?['receiptDigest']:[])])
+ &&uuid.test(x.operationKey)&&uuid.test(x.accountId)&&uuid.test(x.archiveId)
+ &&hex.test(x.sourceRevision)&&hex.test(x.byteDigest)&&(!receipt||hex.test(x.receiptDigest)),'invalid_archive_deletion');
+ return Object.fromEntries(['operationKey','accountId','archiveId','sourceRevision','byteDigest',...(receipt?['receiptDigest']:[])].map(k=>[k,x[k]]));
+}
 function canonical(kind,data){
- switch(kind){case 'closure_intent':return binding(data);case 'closure_receipt':return binding(data,true);case 'photo_intent':return media(data);case 'photo_deletion':return media(data,true);default:throw Error('unknown_ledger_event');}
+ switch(kind){case 'closure_intent':return binding(data);case 'closure_receipt':return binding(data,true);case 'photo_intent':return media(data);case 'photo_deletion':return media(data,true);case 'archive_intent':return archive(data);case 'archive_deletion':return archive(data,true);default:throw Error('unknown_ledger_event');}
 }
 function bindEvent(ledgerId,seq,previous,kind,data){return hash({scope,ledgerId,seq,previous,kind,data});}
 const sameHead=(x,y)=>exact(x,['ledgerId','sequence','digest'])&&x.ledgerId===y.ledgerId&&x.sequence===y.sequence&&x.digest===y.digest;
@@ -62,7 +68,7 @@ function handle(db){
   const meta=db.prepare('select ledger_id from metadata').all();fail(meta.length===1&&uuid.test(meta[0].ledger_id),'ledger_identity_invalid');
   const ledgerId=meta[0].ledger_id;let digest=hash({scope,ledgerId,genesis:true}),sequence=0;
   let anchorPresent=anchor!==null&&anchor.ledgerId===ledgerId&&anchor.sequence===0&&anchor.digest===digest;
-  const closures=new Map(),ownerClosures=new Map(),photos=new Map();
+  const closures=new Map(),ownerClosures=new Map(),photos=new Map(),archives=new Map();
   for(const row of db.prepare('select seq,previous,kind,data,digest from events order by seq').all()){
    let data;try{data=canonical(row.kind,JSON.parse(row.data));}catch{throw Error('ledger_event_invalid');}
    fail(row.seq===sequence+1&&row.previous===digest&&row.data===JSON.stringify(data)&&row.digest===bindEvent(ledgerId,row.seq,digest,row.kind,data),'ledger_chain_corrupt');
@@ -73,24 +79,30 @@ function handle(db){
     const c=closures.get(data.closureKey);const {receiptDigest,...claim}=data;
     fail(c&&!c.receipt&&JSON.stringify(c.intent)===JSON.stringify(claim),'closure_receipt_mismatch');c.receipt=data;
    }else if(row.kind==='photo_intent'){
-    fail(!photos.has(data.operationKey),'duplicate_photo_operation');photos.set(data.operationKey,{intent:data,receipt:null});
-   }else{
+    fail(!photos.has(data.operationKey)&&!archives.has(data.operationKey),'duplicate_photo_operation');photos.set(data.operationKey,{intent:data,receipt:null});
+   }else if(row.kind==='photo_deletion'){
     const p=photos.get(data.operationKey);const {receiptDigest,...claim}=data;
     fail(p&&!p.receipt&&JSON.stringify(p.intent)===JSON.stringify(claim),'photo_receipt_mismatch');p.receipt=data;
+   }else if(row.kind==='archive_intent'){
+    fail(!archives.has(data.operationKey)&&!photos.has(data.operationKey),'duplicate_archive_operation');
+    archives.set(data.operationKey,{intent:data,receipt:null});
+   }else{
+    const p=archives.get(data.operationKey);const {receiptDigest,...claim}=data;
+    fail(p&&!p.receipt&&JSON.stringify(p.intent)===JSON.stringify(claim),'archive_receipt_mismatch');p.receipt=data;
    }
    sequence=row.seq;digest=row.digest;
    if(anchor!==null&&anchor.ledgerId===ledgerId&&anchor.sequence===sequence&&anchor.digest===digest)anchorPresent=true;
   }
   if(anchor!==null)fail(anchorPresent,'independent_minimum_checkpoint_missing');
-  return {head:{ledgerId,sequence,digest},closures,photos};
+  return {head:{ledgerId,sequence,digest},closures,photos,archives};
  }
  function checkHead(trustedHead){const found=scan();fail(sameHead(trustedHead,found.head),'independent_ledger_head_missing_or_stale');return found;}
  function append(kind,input,expectedHead){
   const data=canonical(kind,input);db.exec('begin immediate');
   try{
-   const {head,closures,photos}=checkHead(expectedHead);
+   const {head,closures,photos,archives}=checkHead(expectedHead);
    const c=closures.get(data.closureKey);
-   const old=kind==='closure_intent'?c?.intent:kind==='closure_receipt'?c?.receipt:kind==='photo_intent'?photos.get(data.operationKey)?.intent:photos.get(data.operationKey)?.receipt;
+   const old=kind==='closure_intent'?c?.intent:kind==='closure_receipt'?c?.receipt:kind==='photo_intent'?photos.get(data.operationKey)?.intent:kind==='photo_deletion'?photos.get(data.operationKey)?.receipt:kind==='archive_intent'?archives.get(data.operationKey)?.intent:archives.get(data.operationKey)?.receipt;
    if(old){fail(JSON.stringify(old)===JSON.stringify(data),'ledger_replay_binding_conflict');db.exec('commit');return head;}
    const sequence=head.sequence+1,digest=bindEvent(head.ledgerId,sequence,head.digest,kind,data);
    db.prepare('insert into events values(?,?,?,?,?)').run(sequence,head.digest,kind,JSON.stringify(data),digest);
@@ -102,6 +114,8 @@ function handle(db){
   appendClosureReceipt:(event,head)=>append('closure_receipt',event,head),
   appendPhotoIntent:(event,head)=>append('photo_intent',event,head),
   appendPhotoDeletion:(event,head)=>append('photo_deletion',event,head),
+  appendArchiveIntent:(event,head)=>append('archive_intent',event,head),
+  appendArchiveDeletion:(event,head)=>append('archive_deletion',event,head),
   // Only for the independently authenticated operator, never customer output.
   readVerified:checkHead,
   readVerifiedCheckpoint:(trustedHead,minimumHead)=>{
@@ -130,7 +144,8 @@ export function openSyntheticDeletionLedger(filename){return handle(openExisting
  * Any unfinished closure blocks release; a matching mutable key with changed
  * bytes is ambiguous and requires reconciliation, never guessed resurrection. */
 export function projectSyntheticLedger(journal,trustedHead,manifest,manifestDigest){
- const {closures,photos}=journal.readVerified(trustedHead);
+ const {closures,photos,archives}=journal.readVerified(trustedHead);
+ fail(archives.size===0,'archive_aware_recovery_required');
  fail([...closures.values()].every(c=>c.receipt),'unfinished_closure_requires_reconciliation');
  fail([...photos.values()].every(p=>p.receipt),'unfinished_photo_deletion_requires_reconciliation');
  const erasedOwnerIds=[...closures.values()].map(c=>c.intent.accountId);

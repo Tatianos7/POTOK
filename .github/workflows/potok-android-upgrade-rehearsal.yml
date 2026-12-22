@@ -1,0 +1,122 @@
+name: POTOK Android Upgrade and Backup Privacy (isolated)
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - '.github/workflows/potok-android-upgrade-rehearsal.yml'
+      - 'scripts/android/upgrade-backup-privacy-smoke*.mjs'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Debug only. No Supabase credentials, production access, release signing or APK publication.
+jobs:
+  upgrade-privacy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    env:
+      VITE_SUPABASE_URL: https://android-ci-fixture.invalid
+      VITE_SUPABASE_ANON_KEY: android-ci-fixture-only
+      POTOK_ANDROID_UPGRADE_EMULATOR: '1'
+    steps:
+      - name: Checkout candidate
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          path: candidate
+
+      - name: Checkout exact previous baseline
+        uses: actions/checkout@v4
+        with:
+          ref: 08c30c4c0fc0fe62604cb5284e770e87da57d8d9
+          persist-credentials: false
+          path: baseline
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Test assertions and backup policies before building
+        working-directory: candidate
+        run: node --test scripts/android/upgrade-backup-privacy-smoke.test.mjs scripts/security/android-backup-policy.test.mjs
+
+      - name: Build two APKs, same test application ID and debug signer
+        shell: bash
+        run: |
+          set -euo pipefail
+          command -v apkanalyzer
+          mkdir -p "$HOME/.android"
+          if [[ ! -s "$HOME/.android/debug.keystore" ]]; then
+            keytool -genkeypair -keystore "$HOME/.android/debug.keystore" -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname 'CN=Android Debug,O=Android,C=US'
+          fi
+          for checkout in baseline candidate; do
+            (
+              cd "$checkout"
+              git rev-parse HEAD
+              npm ci
+              npm run build -- --mode mobile
+              node --input-type=module -e 'import { readFileSync } from "node:fs"; const html = readFileSync("dist/index.html","utf8"); if (!html.includes("/assets/") || html.includes("/POTOK/assets/")) process.exit(1)'
+              npx --no-install cap sync android
+              cd android
+              bash ./gradlew --no-daemon assembleDebug
+            )
+          done
+
+      - name: Allow Android hardware virtualization
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-potok-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # The emulator binary links libpulse even for headless tests.
+      - name: Install Android emulator runtime dependency
+        shell: bash
+        run: |
+          if ! dpkg-query -W -f='${Status}\n' libpulse0 2>/dev/null | grep -Fxq 'install ok installed'; then
+            sudo apt-get -o Acquire::Retries=3 update
+            sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends libpulse0
+          fi
+
+      # sdkmanager can warn about a truncated archive without failing its exit status.
+      - name: Prepare and verify emulator SDK packages
+        shell: bash
+        run: |
+          image="system-images;android-35;google_apis;x86_64"
+          image_dir="${ANDROID_HOME:?}/system-images/android-35/google_apis/x86_64"
+          emulator="$ANDROID_HOME/emulator/emulator"
+          for attempt in 1 2 3; do
+            if sdkmanager --install emulator "$image" --channel=0 &&
+               [[ -x "$emulator" && -s "$image_dir/package.xml" && -s "$image_dir/system.img" ]] &&
+               "$emulator" -version; then
+              exit 0
+            fi
+            if (( attempt < 3 )); then
+              echo "::warning::Emulator SDK installation incomplete (attempt $attempt of 3). Retrying."
+              sleep "$((attempt * 15))"
+            fi
+          done
+          echo "::error::Android emulator SDK packages could not be installed and verified."
+          exit 1
+
+      - name: Rehearse in-place upgrade and denied OS backup/restore
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-boot-timeout: 360
+          script: cd candidate && node scripts/android/upgrade-backup-privacy-smoke.mjs ../baseline/android/app/build/outputs/apk/debug/app-debug.apk android/app/build/outputs/apk/debug/app-debug.apk
