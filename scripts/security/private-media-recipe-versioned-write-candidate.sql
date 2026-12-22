@@ -52,11 +52,26 @@ returns boolean language sql stable security definer set search_path='pg_catalog
 $$;
 revoke all on function potok_closure.recipe_cover_path_unused_v1(text) from public,anon,authenticated,service_role;
 grant execute on function potok_closure.recipe_cover_path_unused_v1(text) to authenticated;
+-- Preserve the existing fixed path branch byte-for-byte; allow the new
+-- exact owner/recipe versioned path exclusively for live enrolled users.
+-- The separate restrictive insert policy additionally requires reservation.
+alter policy potok_recipe_photo_owner_guard_v1 on storage.objects
+ using(bucket_id<>'recipe-photos' or ((select auth.uid()) is not null and
+ (name ~ ('^user/'||(select auth.uid())::text||'/recipes/[0-9a-f-]{36}/cover[.]jpg$')
+ or ((select potok_closure.private_media_stage_self_enrolled_v1()) is true
+ and (select potok_closure.private_media_stage_live_session_v1()) is true
+ and exists(select from public.recipes r where r.user_id=(select auth.uid())
+ and potok_closure.recipe_versioned_path_v1(r.user_id,r.id,storage.objects.name))))))
+ with check(bucket_id<>'recipe-photos' or ((select auth.uid()) is not null and
+ (name ~ ('^user/'||(select auth.uid())::text||'/recipes/[0-9a-f-]{36}/cover[.]jpg$')
+ or ((select potok_closure.private_media_stage_self_enrolled_v1()) is true
+ and (select potok_closure.private_media_stage_live_session_v1()) is true
+ and exists(select from public.recipes r where r.user_id=(select auth.uid())
+ and potok_closure.recipe_versioned_path_v1(r.user_id,r.id,storage.objects.name))))));
 alter policy recipe_stage_insert_fix_v1 on storage.objects with check (
  bucket_id='recipe-photos' and (select potok_closure.private_media_stage_self_enrolled_v1()) is true
  and (select potok_closure.private_media_stage_live_session_v1()) is true
  and storage.allow_only_operation('storage.object.upload')
- and (owner is not null or owner_id is not null)
  and (owner is null or owner=(select auth.uid())) and (owner_id is null or owner_id=(select auth.uid())::text)
  and potok_closure.recipe_cover_path_unused_v1(name)
  and exists(select from public.recipes r where r.user_id=(select auth.uid())
@@ -64,7 +79,6 @@ alter policy recipe_stage_insert_fix_v1 on storage.objects with check (
 alter policy recipe_stage_insert_only_v1 on storage.objects with check (
  bucket_id is distinct from 'recipe-photos' or (select potok_closure.private_media_stage_self_enrolled_v1()) is false
  or ((select potok_closure.private_media_stage_live_session_v1()) is true and storage.allow_only_operation('storage.object.upload')
- and (owner is not null or owner_id is not null)
  and (owner is null or owner=(select auth.uid())) and (owner_id is null or owner_id=(select auth.uid())::text)
  and potok_closure.recipe_cover_path_unused_v1(name)
  and exists(select from public.recipes r where r.user_id=(select auth.uid())

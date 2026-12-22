@@ -21,7 +21,7 @@ create table potok_closure.undated_progress_archive_v1(
 );
 alter table potok_closure.undated_progress_archive_v1 enable row level security;
 revoke all on potok_closure.undated_progress_archive_v1 from public,anon,authenticated,service_role;
-grant select on potok_closure.undated_progress_archive_v1 to authenticated;
+-- Keep the private schema closed. Public RPCs below enforce live owner explicitly.
 create policy undated_progress_owner_live_v1 on potok_closure.undated_progress_archive_v1
 for select to authenticated using (account_id=(select auth.uid()) and source_retired
  and (select potok_closure.private_media_stage_self_enrolled_v1()) is true
@@ -29,17 +29,19 @@ for select to authenticated using (account_id=(select auth.uid()) and source_ret
 
 -- No path, public URL, date or foreign account identifier is returned.
 create function public.undated_progress_list_v1()
-returns table(id uuid,slot text,mime text,bytes integer) language sql stable security invoker set search_path='pg_catalog' as $$
+returns table(id uuid,slot text,mime text,bytes integer) language sql stable security definer set search_path='pg_catalog' as $$
  select a.id,a.slot,a.mime,octet_length(a.original_bytes)
  from potok_closure.undated_progress_archive_v1 a
+ where a.account_id=auth.uid() and a.source_retired and potok_closure.private_media_stage_self_enrolled_v1() is true and potok_closure.private_media_stage_live_session_v1() is true
  order by a.slot,a.id
 $$;
 revoke all on function public.undated_progress_list_v1() from public,anon,authenticated,service_role;
 grant execute on function public.undated_progress_list_v1() to authenticated;
 create function public.undated_progress_read_v1(p_id uuid)
-returns table(mime text,original_base64 text,bytes integer) language sql stable security invoker set search_path='pg_catalog' as $$
+returns table(mime text,original_base64 text,bytes integer) language sql stable security definer set search_path='pg_catalog' as $$
  select a.mime,encode(a.original_bytes,'base64'),octet_length(a.original_bytes)
- from potok_closure.undated_progress_archive_v1 a where a.id=p_id
+ from potok_closure.undated_progress_archive_v1 a where a.id=p_id and a.account_id=auth.uid() and a.source_retired
+ and potok_closure.private_media_stage_self_enrolled_v1() is true and potok_closure.private_media_stage_live_session_v1() is true
 $$;
 revoke all on function public.undated_progress_read_v1(uuid) from public,anon,authenticated,service_role;
 grant execute on function public.undated_progress_read_v1(uuid) to authenticated;

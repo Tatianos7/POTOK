@@ -111,6 +111,16 @@ test('actual PostgreSQL whole cohort: legacy-format files preserved, enrollment 
  assert.deepEqual(undated,[{id:archiveId,slot:'main_1',mime:'image/png',bytes:originalPng.length}]);
  const original=(await db.query('select * from public.undated_progress_read_v1($1)',[archiveId])).rows[0];
  assert.deepEqual(Buffer.from(original.original_base64,'base64'),originalPng);
+ // Real Stage does not give authenticated USAGE on private schema.
+ await db.exec('reset role');await db.exec('revoke usage on schema potok_closure from authenticated,anon');
+ await bind(a,sa,'storage.object.get_authenticated');
+ assert.equal(await releaseMode(),'protected');
+ assert.equal((await db.query('select * from public.undated_progress_list_v1()')).rows.length,1);
+ assert.equal((await db.query('select * from public.undated_progress_read_v1($1)',[archiveId])).rows.length,1);
+ await assert.rejects(db.query('select * from potok_closure.undated_progress_archive_v1'),/permission denied/);
+ await bind(b,sb,'storage.object.get_authenticated');
+ assert.equal((await db.query('select * from public.undated_progress_read_v1($1)',[archiveId])).rows.length,0);
+ await db.exec('reset role');await db.exec('grant usage on schema potok_closure to authenticated,anon');await bind(a,sa,'storage.object.get_authenticated');
  await assert.rejects(db.query('delete from potok_closure.undated_progress_archive_v1 where id=$1',[archiveId]),/permission denied/);
  await assert.rejects(copy(a,archiveId),/permission denied/);await assert.rejects(retire(),/permission denied/);
  await bind(b,sb,'storage.object.get_authenticated');
@@ -140,6 +150,8 @@ test('actual PostgreSQL whole cohort: legacy-format files preserved, enrollment 
  await bind(a,sa,'storage.s3.object.get');assert.equal(Number((await db.query("select count(*) n from storage.objects where bucket_id='recipe-photos'")).rows[0].n),1);
  await bind(a,sa,'storage.object.sign');assert.equal(Number((await db.query("select count(*) n from storage.objects where bucket_id='recipe-photos'")).rows[0].n),0);
  await db.exec('reset role');assert.equal(Number((await db.query("select count(*) n from storage.objects where bucket_id='recipe-photos'")).rows[0].n),2);
+ // Production-equivalent restrictive guard originally only permits fixed paths.
+ await db.exec("create policy potok_recipe_photo_owner_guard_v1 on storage.objects as restrictive for all to authenticated using(bucket_id<>'recipe-photos' or (auth.uid() is not null and name ~ ('^user/'||auth.uid()::text||'/recipes/[0-9a-f-]{36}/cover[.]jpg$'))) with check(bucket_id<>'recipe-photos' or (auth.uid() is not null and name ~ ('^user/'||auth.uid()::text||'/recipes/[0-9a-f-]{36}/cover[.]jpg$')))");
  // New writer is an isolated successor, never applied to the live cohort.
  await db.exec(readFileSync(new URL('./private-media-recipe-versioned-write-candidate.sql',import.meta.url),'utf8'));
  const op=uuid(54);const newVersion='user/'+a+'/recipes/'+rec+'/cover_'+op+'.jpg';
