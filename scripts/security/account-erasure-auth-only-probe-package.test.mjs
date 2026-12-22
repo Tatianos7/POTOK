@@ -36,3 +36,10 @@ test('package lifetime and unique fixed identities fail closed',async()=>{
  await assert.rejects(makeAuthOnlyProbePackage({...fixture(),minutes:14}),/invalid_package_lifetime/);
  await assert.rejects(makeAuthOnlyProbePackage({...fixture(),idFactory:()=>id(1)}),/invalid_fixed_config/);
 });
+test('storage extension binds same new identities, expiry, explicit action and exact policy cleanup',async()=>{
+ const p=await makeAuthOnlyProbePackage({...fixture(),storageDiagnostic:true});
+ assert.equal(p.metadata.action,'auth-storage');assert.equal(p.metadata.a,p.storagePlan.a);assert.equal(p.metadata.b,p.storagePlan.b);
+ assert.equal(p.metadata.run,p.storagePlan.run);assert.equal(p.metadata.expiresAt,p.storagePlan.expiresAt);
+ assert.match(p.deployment.name,/potok-erasure-storage-probe/);assert.match(p.storagePlan.sql,/PROBE_IDENTITIES_ALREADY_EXIST/);
+ assert.ok(!JSON.stringify(p.storagePlan).includes(p.operatorToken));assert.ok(!p.deployment.files[0].content.includes(p.operatorToken));
+});

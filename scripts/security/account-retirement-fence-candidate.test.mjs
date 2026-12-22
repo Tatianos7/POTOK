@@ -4,23 +4,24 @@ import {readFileSync} from 'node:fs';
 const PGlite=process.env.POTOK_PGLITE_MODULE?(await import(process.env.POTOK_PGLITE_MODULE)).PGlite:null;
 import {stagingRestrictManifest} from './account-erasure-restrict-evidence.mjs';
 const draft=readFileSync(new URL('../../supabase/migration_drafts/20261221_account_retirement_fence_candidate_v1.sql',import.meta.url),'utf8');
+const canonical=readFileSync(new URL('./private-storage-closure-canonical-fixture.sql',import.meta.url),'utf8');
+const storageDraft=readFileSync(new URL('../../supabase/migration_drafts/20261222_private_storage_closure_session_candidate_v1.sql',import.meta.url),'utf8');
 const id=n=>'12000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const A=id(1),B=id(2),K=id(3),SA=id(4),SB=id(5),PA=id(6),PB=id(7),D='a'.repeat(64),R='b'.repeat(64),DATE='2026-01-01T00:00:00Z';
 async function fixture(){
  const db=new PGlite();
  await db.exec(`
  create role anon;create role authenticated;create role service_role;
- create schema auth;create schema potok_closure;
- create table auth.users(id uuid primary key, created_at timestamptz not null,is_anonymous boolean not null default false);
- create table auth.sessions(id uuid primary key,user_id uuid not null references auth.users(id) on delete cascade);
+ create schema auth;create schema potok_closure;create schema potok_food_evidence;
+ create table auth.users(id uuid primary key, created_at timestamptz not null,is_anonymous boolean not null default false,banned_until timestamptz,deleted_at timestamptz);
+ create table auth.sessions(id uuid primary key,user_id uuid not null references auth.users(id) on delete cascade,not_after timestamptz);
  create table auth.refresh_tokens(id int primary key,user_id text not null,revoked boolean);
  create table potok_closure.accounts_v1(account_id uuid primary key references auth.users(id) on delete restrict,state text not null,revision bigint not null default 1,closure_key uuid);
  create table potok_closure.registration_permits_v1(permit_id uuid primary key,account_id uuid not null references auth.users(id) on delete restrict,expected_created_at timestamptz not null,reviewed_source_sha256 text not null,expires_at timestamptz not null);
  create table potok_closure.registration_records_v1(account_id uuid primary key references auth.users(id) on delete restrict,origin text not null,auth_created_at timestamptz not null,permit_id uuid references potok_closure.registration_permits_v1(permit_id) on delete restrict);
- create function potok_closure.owner_v1() returns uuid language plpgsql set search_path='pg_catalog' as $$declare actor uuid:=current_setting('fixture.uid',true)::uuid;begin
- perform pg_advisory_xact_lock(hashtextextended('potok-entitlement-v2:'||actor::text||':admin',0));
- if not exists(select 1 from auth.sessions where user_id=actor and id=current_setting('fixture.sid',true)::uuid) then raise exception 'LIVE_AUTH_SESSION_REQUIRED';end if;return actor;end$$;
- create function potok_closure.assert_active_v1() returns bigint language plpgsql set search_path='pg_catalog' as $$declare a uuid;v potok_closure.accounts_v1%rowtype;begin a:=potok_closure.owner_v1();perform pg_advisory_xact_lock(hashtextextended('potok-closure-v1:'||a::text,0));select * into v from potok_closure.accounts_v1 where account_id=a for update;if not found or v.state<>'ACTIVE' then raise exception 'ACCOUNT_NOT_ACTIVE';end if;return v.revision;end$$;
+ create function auth.jwt() returns jsonb language sql stable as $$select jsonb_build_object('sub',current_setting('fixture.uid',true),'session_id',current_setting('fixture.sid',true),'role','authenticated','exp',4102444800)$$;
+ create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('fixture.uid',true),'')::uuid$$;
+ ${canonical}
  create function potok_closure.guard_transition_v1() returns trigger language plpgsql as $$begin if tg_op<>'UPDATE' then raise exception 'CLOSURE_STATE_RETIREMENT_NOT_REVIEWED';end if; if old.state<>'ACTIVE' or new.state<>'CLOSING' or new.revision<>old.revision+1 or new.closure_key is null then raise exception 'CLOSURE_TRANSITION_INVALID';end if;return new;end$$;
  create function potok_closure.commit_owner_v1() returns trigger language plpgsql as $$begin if new.account_id is distinct from potok_closure.owner_v1() then raise exception 'CLOSURE_OWNER_MISMATCH';end if;return null;end$$;
  create function potok_closure.reject_registration_mutation_v1() returns trigger language plpgsql as $$begin raise exception 'IMMUTABLE_ACCOUNT_REGISTRATION';end$$;
@@ -29,14 +30,14 @@ async function fixture(){
  create constraint trigger commit_owner_v1 after update on potok_closure.accounts_v1 deferrable initially deferred for each row execute function potok_closure.commit_owner_v1();
  create trigger immutable_registration_permit_v1 before delete or update or truncate on potok_closure.registration_permits_v1 for each statement execute function potok_closure.reject_registration_mutation_v1();
  create trigger immutable_registration_record_v1 before delete or update or truncate on potok_closure.registration_records_v1 for each statement execute function potok_closure.reject_registration_mutation_v1();
- insert into auth.users values('${A}','${DATE}',false),('${B}','${DATE}',false);
- insert into auth.sessions values('${SA}','${A}'),('${SB}','${B}');
+ insert into auth.users(id,created_at,is_anonymous) values('${A}','${DATE}',false),('${B}','${DATE}',false);
+ insert into auth.sessions(id,user_id) values('${SA}','${A}'),('${SB}','${B}');
  insert into auth.refresh_tokens values(1,'${A}',false),(2,'${B}',false);
  insert into potok_closure.accounts_v1(account_id,state) values('${A}','ACTIVE'),('${B}','ACTIVE');
  insert into potok_closure.registration_permits_v1 values('${PA}','${A}','${DATE}','${D}',now()+interval '1 day'),('${PB}','${B}','${DATE}','${D}',now()+interval '1 day');
  insert into potok_closure.registration_records_v1 values('${A}','REVIEWED_EXISTING','${DATE}','${PA}'),('${B}','REVIEWED_EXISTING','${DATE}','${PB}');
  `);
- for(const schema of new Set(stagingRestrictManifest.map(x=>x.relation.split('.')[0])))if(!['public','potok_closure'].includes(schema)) await db.exec("create schema "+schema);
+ for(const schema of new Set(stagingRestrictManifest.map(x=>x.relation.split('.')[0])))if(!['public','potok_closure','potok_food_evidence'].includes(schema)) await db.exec("create schema "+schema);
  for(const x of stagingRestrictManifest.filter(x=>!x.relation.startsWith('potok_closure.'))){
   await db.exec(`create table ${x.relation}(id int primary key,${x.ownerColumn} uuid not null constraint ${x.constraint} references auth.users(id)${x.deleteAction==='r'?' on delete restrict':''});`);
   await db.query(`insert into ${x.relation} values(2,$1)`,[B]);
@@ -175,5 +176,31 @@ test('private nutrition inventory follows actual indirect FK chain in dependency
   assert.throws(()=>{if(rows.some(r=>Number(r.remaining)>0))throw Error('immutable_nutrition_requires_review');},/immutable_nutrition_requires_review/);
   await assert.rejects(f.db.query('select * from potok_closure.retirement_nutrition_inventory_v1($1,$2)',[B,K]),/RETIREMENT_FENCE_REQUIRED/);
   assert.equal((await f.db.query('select count(*)::int n from potok_nutrition.generation_validation_inputs_v1')).rows[0].n,2);
+ }finally{await f.db.close();}
+});
+
+test('actual canonical owner check and retirement freeze compose with candidate private Storage policy on both accounts', {skip:!PGlite},async()=>{
+ const f=await fixture();try{
+  await f.db.exec(`
+   create schema storage;
+   create table storage.objects(id serial primary key,bucket_id text not null,name text not null);
+   alter table storage.objects enable row level security;
+   grant usage on schema auth,storage to authenticated,anon;
+   grant select,insert,update,delete on storage.objects to authenticated,anon;
+   grant usage on sequence storage.objects_id_seq to authenticated;
+   create policy fixture_owner on storage.objects to authenticated using (name like 'user/'||auth.uid()::text||'/%') with check (name like 'user/'||auth.uid()::text||'/%');
+   `);
+  await f.db.exec(storageDraft);
+  const own=owner=>'user/'+owner+'/recipes/fixture/cover.jpg';
+  await f.db.query("insert into storage.objects(bucket_id,name) values('recipe-photos',$1),('recipe-photos',$2)",[own(A),own(B)]);
+  const visible=async()=>Number((await f.db.query('select count(*) n from storage.objects')).rows[0].n);
+  await f.db.exec('set role authenticated');assert.equal(await visible(),1);await f.db.exec('reset role');
+  await f.auth();await f.freeze(); // actual candidate freeze, canonical owner and commit guard
+  await f.db.exec('set role authenticated');assert.equal(await visible(),0);
+  await assert.rejects(f.db.query("insert into storage.objects(bucket_id,name) values('recipe-photos',$1)",[own(A)+'-new']),/row-level security/);
+  await f.db.exec('reset role');await f.revoke();await f.db.exec('set role authenticated');assert.equal(await visible(),0);
+  await f.db.exec('reset role');await f.bind(B,SB);await f.db.exec('set role authenticated');assert.equal(await visible(),1);
+  await f.db.query("insert into storage.objects(bucket_id,name) values('recipe-photos',$1)",[own(B)+'-new']);assert.equal(await visible(),2);
+  await f.db.exec('reset role');assert.equal(await visible(),3);
  }finally{await f.db.close();}
 });

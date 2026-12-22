@@ -1,5 +1,6 @@
 import { canAccessPrivateDeviceCache } from './privateDeviceCache';
 import { supabase } from '../lib/supabaseClient';
+import { RECIPE_PRIVATE_MEDIA_PREVIEW, recipePrivateMediaClient } from './recipePrivateMediaClient';
 import { isOptionalSupabaseResourceMissingError } from '../utils/optionalSupabaseResource';
 
 export class RecipeImageError extends Error {
@@ -39,6 +40,8 @@ export interface RecipeImageSaveResult {
 }
 
 class RecipeImagesService {
+  clearPrivateCache(): void { recipePrivateMediaClient.clear(); }
+
   validateImageFile(file: File): void {
     if (!RECIPE_IMAGE_MIME_TYPES.has(file.type)) {
       throw new RecipeImageError('Invalid recipe image type', 'Выберите фото JPG, PNG или WebP');
@@ -85,6 +88,13 @@ class RecipeImagesService {
         await this.uploadStorageImage(storagePath, imageDataUrl);
         await this.updateRecipeImagePath(userId, recipeId, storagePath);
         await this.requireSessionOwner(userId);
+        if (RECIPE_PRIVATE_MEDIA_PREVIEW) {
+          recipePrivateMediaClient.retire(userId, recipeId);
+          this.removeLocalImage(userId, recipeId);
+          const displayUrl = await recipePrivateMediaClient.read(userId, recipeId);
+          return { displayUrl: displayUrl ?? '', storagePath, persistence: 'storage',
+            warning: displayUrl ? undefined : 'Фото сохранено. Предпросмотр временно недоступен.' };
+        }
         this.saveLocalImage(userId, recipeId, imageDataUrl);
         return {
           displayUrl: (await this.createSignedUrl(storagePath)) ?? imageDataUrl,
@@ -131,6 +141,11 @@ class RecipeImagesService {
       }
     }
 
+    recipePrivateMediaClient.retire(userId, recipeId);
+    this.removeLocalImage(userId, recipeId);
+  }
+
+  private removeLocalImage(userId: string, recipeId: string): void {
     const images = this.getLocalStorageImages(userId);
     delete images[recipeId];
 
@@ -146,6 +161,8 @@ class RecipeImagesService {
     const storageImage = await this.resolveDisplayUrl(userId, recipeId, storagePath);
     if (!(await this.isSessionOwner(userId))) return null;
     if (storageImage) return storageImage;
+    // Cloud-path failures must not resurrect previously downloaded bytes.
+    if (RECIPE_PRIVATE_MEDIA_PREVIEW && storagePath) return null;
     const localImage = this.getLocalStorageImages(userId)[recipeId];
     return localImage && isPrivateRecipeImageDataUrl(localImage) ? localImage : null;
   }
@@ -165,7 +182,8 @@ class RecipeImagesService {
     await Promise.all(
       recipeIds.map(async (recipeId) => {
         const storageImage = await this.resolveDisplayUrl(userId, recipeId, storagePaths[recipeId]);
-        const localImage = localImages[recipeId];
+        const localImage = RECIPE_PRIVATE_MEDIA_PREVIEW && storagePaths[recipeId]
+          ? null : localImages[recipeId];
         const image = storageImage ?? (localImage && isPrivateRecipeImageDataUrl(localImage) ? localImage : null);
         if (image) {
           result[recipeId] = image;
@@ -197,6 +215,7 @@ class RecipeImagesService {
     if (!storagePath) return null;
     if (isPrivateRecipeImageDataUrl(storagePath)) return storagePath;
     if (!isOwnedRecipeImagePath(storagePath, userId, recipeId)) return null;
+    if (RECIPE_PRIVATE_MEDIA_PREVIEW) return recipePrivateMediaClient.read(userId, recipeId);
     return this.createSignedUrl(storagePath);
   }
 
@@ -249,13 +268,19 @@ class RecipeImagesService {
     if (userId !== user.id || !canAccessPrivateDeviceCache(userId)) {
       throw new RecipeImageError('account_changed', 'Аккаунт изменился.');
     }
-    const { error } = await supabase
+    const query = supabase
       .from('recipes')
       .update({ image: storagePath })
       .eq('id', recipeId)
       .eq('user_id', user.id);
 
-    if (error) throw error;
+    if (RECIPE_PRIVATE_MEDIA_PREVIEW) {
+      const { data, error } = await query.select('id,image').single();
+      if (error || data?.id !== recipeId || data?.image !== storagePath) throw new RecipeImageError('recipe_image_update_unconfirmed');
+    } else {
+      const { error } = await query;
+      if (error) throw error;
+    }
 
   }
 

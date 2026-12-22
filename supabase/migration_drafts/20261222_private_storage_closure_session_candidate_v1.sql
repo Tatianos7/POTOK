@@ -1,7 +1,7 @@
 -- CANDIDATE ONLY: private Storage user-session fence for a future approved
 -- account-retirement rollout. Never apply automatically. Staging inventory
--- 22 Dec: three private buckets; one nonanonymous legacy account lacks
--- canonical registration. Registration reconciliation is a release blocker.
+-- 22 Dec: three private buckets; all 13 nonanonymous Staging accounts now
+-- have canonical registration. Repeat the inventory before candidate deployment.
 -- No Storage metadata DML, provider-owned table triggers, or service-role
 -- modifications. Service-role bypass, already-issued signed URLs, pre-freeze
 -- inflight reads/uploads, and actual provider bytes remain separate proofs.
@@ -19,7 +19,7 @@ begin
  if current_setting('transaction_isolation')<>'read committed' then return false; end if;
  if a is null or claims->>'role' is distinct from 'authenticated'
     or claims->>'sub' is distinct from a::text then return false; end if;
- if coalesce(claims->>'session_id','') !~ '^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$'
+ if coalesce(claims->>'session_id','') !~ '^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$'
     or coalesce(claims->>'exp','') !~ '^[0-9]{1,12}$' then return false; end if;
  sid:=(claims->>'session_id')::uuid; now_at:=statement_timestamp();
  if (claims->>'exp')::numeric<=extract(epoch from now_at) then return false; end if;
@@ -27,6 +27,7 @@ begin
                 join auth.sessions s on s.user_id=u.id and s.id=sid
                 join potok_closure.accounts_v1 c on c.account_id=u.id
                 where u.id=a and u.is_anonymous is false
+                  and u.deleted_at is null
                   and (u.banned_until is null or u.banned_until<=now_at)
                   and (s.not_after is null or s.not_after>now_at)
                   and c.state='ACTIVE')

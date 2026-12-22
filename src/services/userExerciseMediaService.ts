@@ -1,6 +1,8 @@
 import { canAccessPrivateDeviceCache } from './privateDeviceCache';
+import { privateOperationDiagnostics } from '../utils/privateOperationDiagnostics';
 import { supabase } from '../lib/supabaseClient';
 import type { UserExerciseMedia } from '../types/workout';
+import { EXERCISE_PRIVATE_MEDIA_PREVIEW, clearExercisePrivateMediaViewers, type ExercisePrivateMediaSelection } from './exercisePrivateMediaRollout';
 
 export const USER_EXERCISE_MEDIA_BUCKET = 'user-exercise-media';
 const USER_EXERCISE_MEDIA_SIGNED_URL_TTL_SECONDS = 60 * 60;
@@ -15,6 +17,7 @@ export const USER_EXERCISE_MEDIA_ALLOWED_VIDEO_TYPES = ['video/mp4', 'video/quic
 export interface PersistedWorkoutExerciseMediaItem extends UserExerciseMedia {
   kind: 'image' | 'video';
   previewUrl: string;
+  privateMediaSelection?: ExercisePrivateMediaSelection;
 }
 
 export interface WorkoutExerciseMediaReadResult {
@@ -52,6 +55,7 @@ export interface UserExerciseMediaGateway {
 export interface UserExerciseMediaServiceOptions {
   imageUploadTimeoutMs?: number;
   videoUploadTimeoutMs?: number;
+  privateMediaPreview?: boolean;
 }
 
 type SupabaseDiagnosticError = {
@@ -285,24 +289,11 @@ class SupabaseUserExerciseMediaGateway implements UserExerciseMediaGateway {
       .order('id', { ascending: false });
 
     if (error) {
-      console.error('[userExerciseMediaService] media row list error', {
-        table: 'user_exercise_media',
-        userId,
-        workoutEntryId,
-        error: getUserExerciseMediaErrorDiagnostics(error),
-      });
+      console.error('[userExerciseMediaService] media row list error', privateOperationDiagnostics(error));
       throw new Error(error.message || 'Не удалось загрузить медиа упражнения');
     }
 
     const rows = (data ?? []) as UserExerciseMedia[];
-    console.info('[userExerciseMediaService] media row list result', {
-      table: 'user_exercise_media',
-      userId,
-      workoutEntryId,
-      rowCount: rows.length,
-      paths: rows.map((row) => row.file_path),
-      workoutEntryIds: Array.from(new Set(rows.map((row) => row.workout_entry_id ?? null))),
-    });
 
     return rows;
   }
@@ -325,24 +316,11 @@ class SupabaseUserExerciseMediaGateway implements UserExerciseMediaGateway {
       .order('id', { ascending: false });
 
     if (error) {
-      console.error('[userExerciseMediaService] media rows multi-list error', {
-        table: 'user_exercise_media',
-        userId,
-        workoutEntryIds,
-        error: getUserExerciseMediaErrorDiagnostics(error),
-      });
+      console.error('[userExerciseMediaService] media rows multi-list error', privateOperationDiagnostics(error));
       throw new Error(error.message || 'Не удалось загрузить медиа упражнения');
     }
 
     const rows = (data ?? []) as UserExerciseMedia[];
-    console.info('[userExerciseMediaService] media rows multi-list result', {
-      table: 'user_exercise_media',
-      userId,
-      requestedWorkoutEntryIds: workoutEntryIds,
-      rowCount: rows.length,
-      paths: rows.map((row) => row.file_path),
-      workoutEntryIds: Array.from(new Set(rows.map((row) => row.workout_entry_id ?? null))),
-    });
 
     return rows;
   }
@@ -363,41 +341,14 @@ class SupabaseUserExerciseMediaGateway implements UserExerciseMediaGateway {
       upsert: false,
     };
 
-    console.info('[userExerciseMediaService] storage upload start', {
-      bucket: USER_EXERCISE_MEDIA_BUCKET,
-      path,
-      pathUserId,
-      hasSession: Boolean(session),
-      sessionUserId,
-      tokenSub,
-      pathUserMatchesSession: Boolean(pathUserId && sessionUserId && pathUserId === sessionUserId),
-      pathUserMatchesTokenSub: Boolean(pathUserId && tokenSub && pathUserId === tokenSub),
-      fileType: file.type,
-      fileSize: file.size,
-      uploadOptions,
-    });
 
     if (sessionResult.error || !session?.access_token || !sessionUserId) {
-      console.error('[userExerciseMediaService] storage upload auth missing', {
-        bucket: USER_EXERCISE_MEDIA_BUCKET,
-        path,
-        pathUserId,
-        hasSession: Boolean(session),
-        sessionUserId,
-        tokenSub,
-        error: getUserExerciseMediaErrorDiagnostics(sessionResult.error),
-      });
+      console.error('[userExerciseMediaService] storage upload auth missing', privateOperationDiagnostics(sessionResult.error));
       throw new Error('Пользователь не авторизован');
     }
 
     if (pathUserId !== sessionUserId || pathUserId !== tokenSub) {
-      console.error('[userExerciseMediaService] storage upload auth/path mismatch', {
-        bucket: USER_EXERCISE_MEDIA_BUCKET,
-        path,
-        pathUserId,
-        sessionUserId,
-        tokenSub,
-      });
+      console.error('[userExerciseMediaService] storage upload auth/path mismatch');
       throw new Error('Пользователь не авторизован');
     }
 
@@ -409,39 +360,10 @@ class SupabaseUserExerciseMediaGateway implements UserExerciseMediaGateway {
       // Uploads are non-overwriting. A duplicate on this content-addressed path
       // is a committed upload whose previous reply may have been lost.
       if (isExistingStorageObject(error)) return;
-      const diagnostics = getUserExerciseMediaErrorDiagnostics(error);
-      console.error('[userExerciseMediaService] storage upload error', {
-        bucket: USER_EXERCISE_MEDIA_BUCKET,
-        path,
-        pathUserId,
-        sessionUserId,
-        tokenSub,
-        pathUserMatchesSession: pathUserId === sessionUserId,
-        pathUserMatchesTokenSub: pathUserId === tokenSub,
-        fileType: file.type,
-        fileSize: file.size,
-        uploadOptions,
-        code: diagnostics.code,
-        message: diagnostics.message,
-        details: diagnostics.details,
-        hint: diagnostics.hint,
-        status: diagnostics.status,
-        name: diagnostics.name,
-        cause: diagnostics.cause,
-        error: diagnostics,
-      });
+      console.error('[userExerciseMediaService] storage upload error', privateOperationDiagnostics(error));
       throw new Error(error.message || 'Не удалось загрузить файл');
     }
 
-    console.info('[userExerciseMediaService] storage upload success', {
-      bucket: USER_EXERCISE_MEDIA_BUCKET,
-      path,
-      pathUserId,
-      sessionUserId,
-      tokenSub,
-      fileType: file.type,
-      fileSize: file.size,
-    });
   }
 
   async insertMediaRows(rows: Array<{
@@ -462,24 +384,11 @@ class SupabaseUserExerciseMediaGateway implements UserExerciseMediaGateway {
       .upsert(rows, { onConflict: 'id', ignoreDuplicates: true })
       .select('id, user_id, exercise_id, workout_entry_id, workout_date, file_path, file_type, created_at');
     if (error) {
-      console.error('[userExerciseMediaService] media row insert error', {
-        table: 'user_exercise_media',
-        rowCount: rows.length,
-        paths: rows.map((row) => row.file_path),
-        error: getUserExerciseMediaErrorDiagnostics(error),
-      });
+      console.error('[userExerciseMediaService] media row insert error', privateOperationDiagnostics(error));
       throw new Error(error.message || 'Не удалось сохранить медиа упражнения');
     }
 
     const insertedRows = (data ?? []) as UserExerciseMedia[];
-    console.info('[userExerciseMediaService] media row insert result', {
-      table: 'user_exercise_media',
-      requestedRowCount: rows.length,
-      insertedRowCount: insertedRows.length,
-      requestedPaths: rows.map((row) => row.file_path),
-      insertedPaths: insertedRows.map((row) => row.file_path),
-      workoutEntryIds: Array.from(new Set(insertedRows.map((row) => row.workout_entry_id ?? null))),
-    });
 
     return insertedRows;
   }
@@ -491,11 +400,7 @@ class SupabaseUserExerciseMediaGateway implements UserExerciseMediaGateway {
 
     const { error } = await supabase.from('user_exercise_media').delete().eq('id', mediaId);
     if (error) {
-      console.error('[userExerciseMediaService] media row delete error', {
-        table: 'user_exercise_media',
-        mediaId,
-        error: getUserExerciseMediaErrorDiagnostics(error),
-      });
+      console.error('[userExerciseMediaService] media row delete error', privateOperationDiagnostics(error));
       throw new Error(error.message || 'Не удалось удалить медиа упражнения');
     }
   }
@@ -531,11 +436,7 @@ class SupabaseUserExerciseMediaGateway implements UserExerciseMediaGateway {
       .createSignedUrl(path, expiresIn);
 
     if (error || !data?.signedUrl) {
-      console.error('[userExerciseMediaService] storage signed url error', {
-        bucket: USER_EXERCISE_MEDIA_BUCKET,
-        path,
-        error: getUserExerciseMediaErrorDiagnostics(error),
-      });
+      console.error('[userExerciseMediaService] storage signed url error', privateOperationDiagnostics(error));
       throw new Error(error?.message || 'Не удалось подписать ссылку на медиа');
     }
 
@@ -549,11 +450,7 @@ class SupabaseUserExerciseMediaGateway implements UserExerciseMediaGateway {
 
     const { error } = await supabase.storage.from(USER_EXERCISE_MEDIA_BUCKET).remove(paths);
     if (error) {
-      console.error('[userExerciseMediaService] storage remove error', {
-        bucket: USER_EXERCISE_MEDIA_BUCKET,
-        paths,
-        error: getUserExerciseMediaErrorDiagnostics(error),
-      });
+      console.error('[userExerciseMediaService] storage remove error', privateOperationDiagnostics(error));
       throw new Error(error.message || 'Не удалось удалить медиа из storage');
     }
   }
@@ -563,6 +460,7 @@ export class UserExerciseMediaService {
   private readonly persistedCache = new Map<string, PersistedWorkoutExerciseMediaItem[]>();
   private readonly imageUploadTimeoutMs: number;
   private readonly videoUploadTimeoutMs: number;
+  private readonly privateMediaPreview: boolean;
 
   constructor(
     private readonly gateway: UserExerciseMediaGateway,
@@ -570,9 +468,10 @@ export class UserExerciseMediaService {
   ) {
     this.imageUploadTimeoutMs = options.imageUploadTimeoutMs ?? USER_EXERCISE_MEDIA_IMAGE_UPLOAD_TIMEOUT_MS;
     this.videoUploadTimeoutMs = options.videoUploadTimeoutMs ?? USER_EXERCISE_MEDIA_VIDEO_UPLOAD_TIMEOUT_MS;
+    this.privateMediaPreview = options.privateMediaPreview ?? EXERCISE_PRIVATE_MEDIA_PREVIEW;
   }
 
-  clearPrivateCache(): void { this.persistedCache.clear(); }
+  clearPrivateCache(): void { this.persistedCache.clear(); clearExercisePrivateMediaViewers(); }
 
   private mediaCacheKey(userId: string, workoutEntryId: string): string {
     return JSON.stringify([userId, workoutEntryId]);
@@ -601,7 +500,14 @@ export class UserExerciseMediaService {
     return withTimeout(this.gateway.listMediaRows(userId, workoutEntryId), USER_EXERCISE_MEDIA_REQUEST_TIMEOUT_MS, 'user media list timeout');
   }
 
-  private getPreviews(rows: UserExerciseMedia[]): Promise<PersistedWorkoutExerciseMediaItem[]> {
+  private async getPreviews(rows: UserExerciseMedia[], owner: string): Promise<PersistedWorkoutExerciseMediaItem[]> {
+    if (this.privateMediaPreview) {
+      // Only metadata is loaded in the protected mode. Fetch the selected
+      // image/video on demand, never a one-hour URL or an eager file download.
+      if (!canAccessPrivateDeviceCache(owner) || await this.getSessionUserId() !== owner || !canAccessPrivateDeviceCache(owner)) throw Error('private_media_session');
+      return rows.filter(row => row.user_id === owner && ['image','video'].includes(row.file_type))
+        .map(row => ({...row, kind: row.file_type, previewUrl: '', privateMediaSelection: {owner,mediaId:row.id}}));
+    }
     return mapPersistedWorkoutExerciseMediaItems(
       rows,
       (path) => this.gateway.createSignedUrl(path, USER_EXERCISE_MEDIA_SIGNED_URL_TTL_SECONDS),
@@ -613,11 +519,11 @@ export class UserExerciseMediaService {
     try {
       userId = await this.getSessionUserId();
       const rows = await this.readEntryRows(userId, workoutEntryId);
-      const mapped = await this.getPreviews(rows);
+      const mapped = await this.getPreviews(rows, userId);
       if (rows.length > 0 && mapped.length === 0) throw new Error('no media previews available');
       return this.setCachedItems(userId, workoutEntryId, mapped);
     } catch {
-      const cached = userId ? this.getCachedItems(userId, workoutEntryId) : [];
+      const cached = !this.privateMediaPreview && userId ? this.getCachedItems(userId, workoutEntryId) : [];
       if (cached.length > 0) return cached;
       throw new Error(toUserExerciseMediaErrorMessage('load'));
     }
@@ -634,7 +540,7 @@ export class UserExerciseMediaService {
         USER_EXERCISE_MEDIA_REQUEST_TIMEOUT_MS,
         'user media multi list timeout',
       );
-      const mapped = await this.getPreviews(rows);
+      const mapped = await this.getPreviews(rows, userId);
       if (rows.length > 0 && mapped.length === 0) throw new Error('no media previews available');
       const byEntry = new Map<string, PersistedWorkoutExerciseMediaItem[]>();
       for (const item of mapped) {
@@ -650,7 +556,7 @@ export class UserExerciseMediaService {
       };
     } catch {
       const owner = userId;
-      const cached = owner ? workoutEntryIds.flatMap((entryId) => this.getCachedItems(owner, entryId)) : [];
+      const cached = !this.privateMediaPreview && owner ? workoutEntryIds.flatMap((entryId) => this.getCachedItems(owner, entryId)) : [];
       if (cached.length > 0) {
         // Cached previews cannot confirm the requested album is complete.
         return { status: 'partial', items: sortPersistedItems(cached) };
@@ -668,27 +574,18 @@ export class UserExerciseMediaService {
       try {
         await withTimeout(this.gateway.removeFiles([item.file_path]), USER_EXERCISE_MEDIA_REQUEST_TIMEOUT_MS, 'user media delete file timeout');
       } catch (error) {
-        console.error('[userExerciseMediaService] persisted media storage delete failed after db delete', {
-          mediaId: item.id,
-          filePath: item.file_path,
-          exerciseId: item.exercise_id,
-          error,
-        });
+        console.error('[userExerciseMediaService] persisted media storage delete failed after db delete', privateOperationDiagnostics(error));
 
         try {
           await withTimeout(this.gateway.restoreMediaRow(item), USER_EXERCISE_MEDIA_REQUEST_TIMEOUT_MS, 'user media restore row timeout');
         } catch (restoreError) {
-          console.error('[userExerciseMediaService] failed to restore media row after storage delete error', {
-            mediaId: item.id,
-            filePath: item.file_path,
-            exerciseId: item.exercise_id,
-            restoreError,
-          });
+          console.error('[userExerciseMediaService] failed to restore media row after storage delete error', privateOperationDiagnostics(restoreError));
         }
 
         throw new Error('Не удалось удалить файл');
       }
 
+      if (this.privateMediaPreview) clearExercisePrivateMediaViewers();
       const cacheKey = item.workout_entry_id ?? item.exercise_id;
       const next = this.getCachedItems(item.user_id, cacheKey).filter((current) => current.id !== item.id);
       return this.setCachedItems(item.user_id, cacheKey, next);
@@ -718,7 +615,7 @@ export class UserExerciseMediaService {
       if (existing.length + pending.length > 9) {
         throw new Error('Можно сохранить не более 9 фото/видео для одного упражнения');
       }
-      if (pending.length === 0) return this.setCachedItems(userId, workoutEntryId, await this.getPreviews(existing));
+      if (pending.length === 0) return this.setCachedItems(userId, workoutEntryId, await this.getPreviews(existing, userId));
 
       for (const item of pending) {
         const timeout = item.fileType === 'video' ? this.videoUploadTimeoutMs : this.imageUploadTimeoutMs;
@@ -750,7 +647,7 @@ export class UserExerciseMediaService {
         throw new Error('user media save not confirmed');
       }
       // Preview availability is independent of persistence; keep every saved file.
-      return this.setCachedItems(userId, workoutEntryId, await this.getPreviews(confirmed));
+      return this.setCachedItems(userId, workoutEntryId, await this.getPreviews(confirmed, userId));
     } catch (error) {
       if (error instanceof Error && isPreservedUserExerciseMediaErrorMessage(error.message)) throw error;
       throw new Error(toUserExerciseMediaErrorMessage('save'));

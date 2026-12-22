@@ -7,8 +7,8 @@ const now=Date.parse('2026-12-22T00:00:00Z'),run=id(1),a=id(2),b=id(3),token='f'
 const config={run,a,b,issuedAt:now-1000,expiresAt:now+20*60_000,tokenDigest:digest}, c=defineAuthOnlyProbe(config);
 const env=n=>({SUPABASE_URL:STAGING_ORIGIN,SUPABASE_ANON_KEY:'synthetic-anon-key',SUPABASE_SERVICE_ROLE_KEY:'synthetic-service-key'}[n]);
 const encode=o=>Buffer.from(JSON.stringify(o)).toString('base64url');
-function mock({denial='legacy',initialIds=false,duplicateSession=false,controlRefreshFailure=false,banFailure=false,logoutFailure=false}={}){
- const users=new Map(), sessions=new Map(),refreshToSession=new Map(),calls=[];let counter=10;
+function mock({denial='legacy',initialIds=false,duplicateSession=false,controlRefreshFailure=false,banFailure=false,logoutFailure=false,storageMode=false,storageLeak=false,ambiguousStorageDenial=false,directDenied=false}={}){
+ const users=new Map(), sessions=new Map(),refreshToSession=new Map(),calls=[],objects=new Map();let counter=10;
  if(initialIds)users.set(a,{id:a});
  const json=(status,x)=>new Response(JSON.stringify(x),{status,headers:{'content-type':'application/json'}});
  const getBearer=init=>init.headers.Authorization.substring(7);
@@ -21,7 +21,20 @@ function mock({denial='legacy',initialIds=false,duplicateSession=false,controlRe
  }
  async function fetchImpl(url,init){
   assert.equal(url.origin,STAGING_ORIGIN);assert.equal(init.redirect,'error');
-  const path=url.pathname, method=init.method, body=init.body===undefined?undefined:JSON.parse(init.body);
+  const path=url.pathname, method=init.method;
+  if(path.startsWith('/storage/v1/object/')){
+   assert.equal(storageMode,true);const admin=getBearer(init)==='synthetic-service-key',s=sessions.get(getBearer(init));
+   calls.push({path,method,query:url.search});
+   const key=method==='DELETE'?JSON.parse(init.body).prefixes[0]:path.split('/measurements-photos/')[1];
+   assert.ok(key&&[a,b].some(x=>key.startsWith('user/'+x+'/measurements/2026-12-22/v2/')));
+   if(method==='DELETE'){assert.ok(admin);objects.delete(key);return json(200,[]);}
+   if(!admin){assert.ok(s);assert.ok(key.startsWith('user/'+s.owner+'/'));
+    if(directDenied&&method==='GET')return json(400,{statusCode:'404',message:'Object not found'});
+    if(s.revoked&&!storageLeak)return ambiguousStorageDenial?json(400,{error:'unknown'}):method==='GET'?json(400,{statusCode:'404',message:'Object not found'}):json(400,{statusCode:'403',message:'new row violates row-level security policy'});}
+   if(method==='POST'){assert.equal(init.headers['x-upsert'],'false');assert.ok(init.body instanceof Uint8Array);objects.set(key,init.body);return json(200,{key});}
+   assert.equal(method,'GET');return objects.has(key)?new Response(objects.get(key),{status:200,headers:{'content-type':'image/jpeg'}}):json(400,{statusCode:'404',message:'Object not found'});
+  }
+  const body=init.body===undefined?undefined:JSON.parse(init.body);
   calls.push({path,method,query:url.search});
   if(path==='/auth/v1/admin/users'&&method==='POST'){
    assert.equal(getBearer(init),'synthetic-service-key');
@@ -68,7 +81,7 @@ function mock({denial='legacy',initialIds=false,duplicateSession=false,controlRe
   }
   throw Error('unexpected path '+path);
  }
- return {fetchImpl,calls,users};
+ return {fetchImpl,calls,users,objects,sessions};
 }
 const request=(opts={})=>new Request(opts.url??STAGING_ORIGIN+'/functions/v1/'+c.name,{method:opts.method??'POST',headers:{'x-potok-probe-token':opts.token??token,'x-potok-probe-action':opts.action??'auth-only'},body:opts.body});
 const invoke=async (m,opts={},ena=env,clock=()=>now)=>{const handler=createAuthOnlyProbeHandler(config,{env:ena,fetchImpl:m.fetchImpl,now:clock});const r=await handler(request(opts));return {status:r.status,data:await r.json()};};
@@ -113,4 +126,43 @@ test('B refresh failure is blocked rather than claiming isolation; only A may be
 test('ban failure or logout failure remains incomplete; no hidden retry except verified A safety action',async()=>{
  let m=mock({banFailure:true}),r=await invoke(m);assert.equal(r.status,409);assert.equal(r.data.checks.ADisabled,false);assert.equal(m.calls.filter(x=>x.method==='PUT').length,1);
  m=mock({logoutFailure:true});r=await invoke(m);assert.equal(r.status,409);assert.equal(r.data.step,'global_signout_A');assert.equal(r.data.checks.ADisabled,true);assert.equal(m.calls.filter(x=>x.path==='/auth/v1/logout').length,1);
+});
+
+test('storage extension tests old tokens and B control, deletes exactly verified synthetic files only',async()=>{
+ const sc={...config,storageDiagnostic:true},name=defineAuthOnlyProbe(sc).name;
+ const m=mock({storageMode:true}),handler=createAuthOnlyProbeHandler(sc,{env,fetchImpl:m.fetchImpl,now:()=>now});
+ const r=await handler(request({url:STAGING_ORIGIN+'/functions/v1/'+name,action:'auth-storage'})),data=await r.json();
+ assert.equal(r.status,200);assert.equal(data.checks.storageSessionFenceObserved,true);assert.equal(data.checks.syntheticPicturesAbsent,true);assert.equal(data.fullErasureVerified,false);
+ assert.equal(m.objects.size,0);assert.equal(m.calls.filter(x=>x.method==='DELETE').length,3);assert.ok(m.calls.filter(x=>x.method==='DELETE').every(x=>x.path==='/storage/v1/object/measurements-photos'));
+});
+test('storage extension does not claim safety after accepted old token or ambiguous refusal',async()=>{
+ for(const options of [{storageLeak:true},{ambiguousStorageDenial:true}]){
+  const sc={...config,storageDiagnostic:true},m=mock({storageMode:true,...options}),handler=createAuthOnlyProbeHandler(sc,{env,fetchImpl:m.fetchImpl,now:()=>now});
+  const r=await handler(request({url:STAGING_ORIGIN+'/functions/v1/'+defineAuthOnlyProbe(sc).name,action:'auth-storage'})),data=await r.json();
+  assert.equal(r.status,409);assert.equal(data.checks.storageSessionFenceObserved,false);assert.equal(data.checks.syntheticPicturesAbsent,true);assert.equal(data.fullErasureVerified,false);assert.equal(m.objects.size,0);
+ }
+});
+
+test('gateway extension proves active A/B and cross-account denial, stale gateway and direct denial, cleans exact assets and files',async()=>{
+ const sc={...config,storageDiagnostic:true,gatewayDiagnostic:true},m=mock({storageMode:true,directDenied:true}),assets=new Set();
+ const hooks={createAsset:async side=>{assets.add(side)},read:async(side,t)=>{const s=m.sessions.get(t);return s&&!s.revoked&&s.owner===(side==='A'?a:b)&&assets.has(side)?{status:200,present:true,denied:false}:{status:403,present:false,denied:true}},signDirect:async()=>({denied:true}),cleanupAssets:async()=>{assets.clear();return true}};
+ const handler=createAuthOnlyProbeHandler(sc,{env,fetchImpl:m.fetchImpl,now:()=>now,gatewayHooks:hooks});
+ const r=await handler(request({url:STAGING_ORIGIN+'/functions/v1/'+defineAuthOnlyProbe(sc).name,action:'auth-gateway'})),d=await r.json();
+ assert.equal(r.status,200);assert.equal(d.status,'gateway_session_diagnostic_observed');assert.equal(d.checks.crossAccountGatewayDenied,true);assert.equal(d.checks.oldDirectReadsDenied,true);assert.equal(d.checks.syntheticAssetsAbsent,true);assert.equal(d.checks.syntheticPicturesAbsent,true);assert.equal(assets.size,0);assert.equal(m.objects.size,0);assert.equal(d.fullErasureVerified,false);
+});
+test('gateway extension refuses to proceed when direct URL remains available while active',async()=>{
+ const sc={...config,storageDiagnostic:true,gatewayDiagnostic:true},m=mock({storageMode:true}),assets=new Set();
+ const hooks={createAsset:async side=>{assets.add(side)},read:async(side,t)=>({present:m.sessions.get(t)?.owner===(side==='A'?a:b),denied:m.sessions.get(t)?.owner!==(side==='A'?a:b)}),signDirect:async()=>({denied:true}),cleanupAssets:async()=>{assets.clear();return true}};
+ const r=await createAuthOnlyProbeHandler(sc,{env,fetchImpl:m.fetchImpl,now:()=>now,gatewayHooks:hooks})(request({url:STAGING_ORIGIN+'/functions/v1/'+defineAuthOnlyProbe(sc).name,action:'auth-gateway'})),d=await r.json();
+ assert.equal(r.status,409);assert.equal(d.reason,'gateway_direct_or_foreign_access_not_denied');assert.equal(d.checks.syntheticPicturesAbsent,true);assert.equal(assets.size,0);assert.equal(m.objects.size,0);
+});
+
+test('S3 diagnostic observes direct uncached old-token denials as well as gateway and avoids declaring success on ambiguous S3 read',async()=>{
+ for(const oldAllowed of [false,true]){
+  const sc={...config,storageDiagnostic:true,gatewayDiagnostic:true,s3Diagnostic:true},m=mock({storageMode:true,directDenied:true}),assets=new Set();
+  const read=async(side,t)=>{const s=m.sessions.get(t);return s&&(!s.revoked||oldAllowed)&&s.owner===(side==='A'?a:b)&&assets.has(side)?{status:200,present:true,denied:false}:{status:403,present:false,denied:true}};
+  const hooks={createAsset:async side=>{assets.add(side)},read:async(side,t)=>{const s=m.sessions.get(t);return s&&!s.revoked&&s.owner===(side==='A'?a:b)&&assets.has(side)?{status:200,present:true,denied:false}:{status:403,present:false,denied:true}},readDirectS3:read,signDirect:async()=>({denied:true}),cleanupAssets:async()=>{assets.clear();return true}};
+  const r=await createAuthOnlyProbeHandler(sc,{env,fetchImpl:m.fetchImpl,now:()=>now,gatewayHooks:hooks})(request({url:STAGING_ORIGIN+'/functions/v1/'+defineAuthOnlyProbe(sc).name,action:'auth-s3'})),d=await r.json();
+  assert.equal(r.status,oldAllowed?409:200);assert.equal(d.checks.storageSessionFenceObserved,!oldAllowed);assert.equal(d.checks.syntheticPicturesAbsent,true);assert.equal(d.checks.syntheticAssetsAbsent,true);assert.equal(m.objects.size,0);
+ }
 });

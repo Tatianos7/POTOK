@@ -1,6 +1,7 @@
 import { canAccessPrivateDeviceCache } from './privateDeviceCache';
 import { resolvePhotoMutationMode } from './measurementPhotoRollout';
 import { PrivatePhotoPreviewCache } from './privatePhotoPreviewCache';
+import { measurementGatewayEnabled, readMeasurementPrivateMedia } from './measurementPrivateMediaClient';
 import { privateOperationDiagnostics } from '../utils/privateOperationDiagnostics';
 import { collectMeasurementHistory, MEASUREMENT_HISTORY_PAGE_SIZE } from '../utils/measurementHistoryPaging';
 import { supabase } from '../lib/supabaseClient';
@@ -123,6 +124,7 @@ const STAGING_PHOTO_RETIREMENT = (import.meta.env?.MODE === 'staging-preview' &&
   && import.meta.env.VITE_SUPABASE_URL === 'https://ozidryfvhkcbtpnulakq.supabase.co';
 const PRODUCTION_PHOTO_CLIENT = (import.meta.env?.MODE === 'production' || import.meta.env?.MODE === 'mobile')
   && import.meta.env.VITE_SUPABASE_URL === 'https://dtsdnhbcwpbfrhcazqkb.supabase.co';
+const PROTECTED_MEASUREMENT_GATEWAY = measurementGatewayEnabled(import.meta.env);
 const PRIVATE_PHOTO_PREVIEWS = STAGING_PHOTO_RETIREMENT || PRODUCTION_PHOTO_CLIENT;
 
 
@@ -1485,13 +1487,22 @@ class MeasurementsService {
         shouldReadLegacy,
       });
     }
+    // Legacy URL-only records cannot be safely served by the new gateway.
+    // The rollout must prove reconciliation before this flag is enabled.
     const legacyResult = shouldReadLegacy
-      ? await this.readPhotoHistoryFromLegacy(sessionUserId)
+      ? PROTECTED_MEASUREMENT_GATEWAY ? { rows: [], failed: true } : await this.readPhotoHistoryFromLegacy(sessionUserId)
       : { rows: [], failed: false };
     const filteredLegacyRows = legacyResult.rows.filter(
       (row) => !deletedDaysSet.has(this.normalizeHistoryDay(row.date) || row.date)
     );
     const cached = this.getPhotoHistoryCache(sessionUserId) ?? [];
+    if (PROTECTED_MEASUREMENT_GATEWAY && (assetsResult.failed || legacyResult.failed)) {
+      // Do not turn a denied/network failure into a previously cached success.
+      this.privatePhotoPreviews.bind(null);
+      this.privatePhotoPreviews.bind(sessionUserId);
+      this.setPhotoHistoryCache(sessionUserId, cached.filter(row => row._pending));
+      throw new Error('photo_history_unavailable');
+    }
 
     const byDay = new Map<string, PhotoHistory>();
     for (const row of filteredLegacyRows) {
@@ -1790,21 +1801,32 @@ class MeasurementsService {
 
       const previewByPath = new Map<string, string>();
       if (PRIVATE_PHOTO_PREVIEWS) {
-        const storage = supabase.storage.from(this.PHOTO_BUCKET);
-        // Download only as the authenticated owner; browser object URLs are session-local.
-        // Each read is independently scoped and a logout/deletion invalidates late responses.
-        await Promise.all(rows.map(async row => {
-          const path = row.thumb_path || row.storage_path;
-          const url = await this.privatePhotoPreviews.read(sessionUserId, path, row.updated_at ?? '', async () => {
-            const { data, error } = await storage.download(path);
-            return error ? null : data;
-          }).catch(() => null);
-          if (url) previewByPath.set(path, url);
-        }));
+        const client = supabase;
+        const storage = client.storage.from(this.PHOTO_BUCKET);
+        // Keep bounded parallelism: the gateway reads/validates bytes before returning.
+        const batchSize = PROTECTED_MEASUREMENT_GATEWAY ? 4 : rows.length;
+        for (let i = 0; i < rows.length; i += batchSize) {
+          await Promise.all(rows.slice(i, i + batchSize).map(async row => {
+            const path = row.thumb_path || row.storage_path;
+            const url = await this.privatePhotoPreviews.read(sessionUserId, path, row.updated_at ?? '', async () => {
+              if (PROTECTED_MEASUREMENT_GATEWAY) {
+                return readMeasurementPrivateMedia({
+                  async session() { const {data,error}=await client.auth.getSession(); return error ? null : data.session; },
+                  ownerAllowed: owner => canAccessPrivateDeviceCache(owner) && this.privatePhotoOwner === owner,
+                  fetch: globalThis.fetch.bind(globalThis),
+                  anonKey: import.meta.env.VITE_SUPABASE_ANON_KEY ?? '',
+                }, sessionUserId, row.id, row.thumb_path ? 'thumbnail' : 'original');
+              }
+              const { data, error } = await storage.download(path);
+              return error ? null : data;
+            }, PROTECTED_MEASUREMENT_GATEWAY).catch(() => null);
+            if (url) previewByPath.set(path, url);
+          }));
+        }
         if (!(await this.getSessionUserId(sessionUserId)) || !this.privatePhotoPreviews.isBound(sessionUserId)) {
           return { rows: [], failed: true };
         }
-        if (!previewByPath.size) return { rows: [], failed: true };
+        if (!previewByPath.size || (PROTECTED_MEASUREMENT_GATEWAY && previewByPath.size !== new Set(rows.map(r => r.thumb_path || r.storage_path)).size)) return { rows: [], failed: true };
       } else {
         const paths = rows.map(row => row.thumb_path || row.storage_path).filter(Boolean);
         const { data: signedData, error: signedError } = await supabase.storage
@@ -1889,6 +1911,7 @@ class MeasurementsService {
   }
 
   async getPhotoHistoryFromLegacy(userId: string): Promise<PhotoHistory[]> {
+    if (PROTECTED_MEASUREMENT_GATEWAY) throw new Error('photo_history_unavailable');
     const result = await this.readPhotoHistoryFromLegacy(userId);
     return result.rows;
   }

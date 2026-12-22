@@ -1,4 +1,5 @@
 import { userExerciseMediaService } from '../services/userExerciseMediaService';
+import { recipeImagesService } from '../services/recipeImagesService';
 import { measurementsService } from '../services/measurementsService';
 import { clearCatalogProductOffer } from '../services/catalogProductOffer';
 import React, { createContext, useContext, useState, useEffect, useRef, ReactNode } from 'react';
@@ -71,7 +72,10 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const authRequests = useRef(createAuthRequestGuard());
   const currentDeviceOwner = useRef<string | null>(null);
   const bindDeviceOwner = (nextOwner: string | null) => {
-    if (currentDeviceOwner.current !== nextOwner) userExerciseMediaService.clearPrivateCache();
+    if (currentDeviceOwner.current !== nextOwner) {
+      userExerciseMediaService.clearPrivateCache();
+      recipeImagesService.clearPrivateCache();
+    }
     bindPrivateDeviceAccount(nextOwner);
     currentDeviceOwner.current = nextOwner;
   };

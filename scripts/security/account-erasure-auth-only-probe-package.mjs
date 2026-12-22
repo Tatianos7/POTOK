@@ -6,13 +6,15 @@ import {readFile,mkdtemp,writeFile,chmod} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
+import {planStagingStorageProbe} from './staging-storage-session-probe-plan.mjs';
 import {defineAuthOnlyProbe} from './account-erasure-auth-only-probe.mjs';
 const sha=s=>createHash('sha256').update(s).digest('hex');
-export async function makeAuthOnlyProbePackage({now=Date.now(),minutes=20,idFactory=randomUUID,tokenFactory=()=>randomBytes(32).toString('hex')}={}){
+export async function makeAuthOnlyProbePackage({now=Date.now(),minutes=20,storageDiagnostic=false,idFactory=randomUUID,tokenFactory=()=>randomBytes(32).toString('hex')}={}){
  if(!Number.isSafeInteger(now)||!Number.isInteger(minutes)||minutes<15||minutes>30)throw Error('invalid_package_lifetime');
  const token=tokenFactory();
  const config={run:idFactory(),a:idFactory(),b:idFactory(),issuedAt:now,expiresAt:now+minutes*60_000,tokenDigest:sha(token)};
  if(!/^[a-f0-9]{64}$/.test(token))throw Error('invalid_local_operator_token');
+ if(storageDiagnostic===true)config.storageDiagnostic=true;
  const c=defineAuthOnlyProbe(config);
  const evidence=await readFile(new URL('./account-erasure-auth-evidence.mjs',import.meta.url),'utf8');
  const probe=await readFile(new URL('./account-erasure-auth-only-probe.mjs',import.meta.url),'utf8');
@@ -23,7 +25,8 @@ export async function makeAuthOnlyProbePackage({now=Date.now(),minutes=20,idFact
  return {
   // Public/package metadata contains no credentials.
   deployment:{project_id:'ozidryfvhkcbtpnulakq',name:c.name,verify_jwt:true,entrypoint_path:'index.ts',files:[{name:'index.ts',content:source}]},
-  metadata:{run:c.run,a:c.a,b:c.b,issuedAt:c.issuedAt,expiresAt:c.expiresAt,sourceSHA256:sha(source),action:'auth-only',invocationPath:'/functions/v1/'+c.name,sessionReadbackRequired:true,fullErasureVerified:false},
+  storagePlan:c.storage?planStagingStorageProbe({projectId:'ozidryfvhkcbtpnulakq',run:c.run,a:c.a,b:c.b,expiresAt:c.expiresAt,now}):undefined,
+  metadata:{run:c.run,a:c.a,b:c.b,issuedAt:c.issuedAt,expiresAt:c.expiresAt,sourceSHA256:sha(source),action:c.storage?'auth-storage':'auth-only',invocationPath:'/functions/v1/'+c.name,sessionReadbackRequired:true,fullErasureVerified:false},
   operatorToken:token,
  };
 }
@@ -35,6 +38,7 @@ export async function writeLocalAuthOnlyProbePackage(options){
  await writeFile(join(dir,'deployment.json'),JSON.stringify(p.deployment),opts);
  await writeFile(join(dir,'operator-token.txt'),p.operatorToken+'\n',opts);
  await writeFile(join(dir,'metadata.json'),JSON.stringify(p.metadata),opts);
+ if(p.storagePlan)await writeFile(join(dir,'storage-plan.json'),JSON.stringify(p.storagePlan),opts);
  return {dir,metadata:p.metadata};
 }
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){

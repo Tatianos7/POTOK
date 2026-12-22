@@ -704,3 +704,29 @@ test('a successful empty album is complete, unlike a failed fetch with no cached
   gateway.listShouldFail = true;
   await assert.rejects(() => service.listWorkoutExerciseMediaForEntries(['entry-1']), /Не удалось загрузить/);
 });
+
+test('protected workout preview returns metadata for images/videos without signing or prefetching', async () => {
+  const gateway = new FakeUserExerciseMediaGateway();
+  const service = new UserExerciseMediaService(gateway, { privateMediaPreview: true });
+  let signed=0;gateway.createSignedUrl=async()=>{signed++;throw Error('must not sign')};
+  const items=await service.saveWorkoutExerciseMediaDrafts({exerciseId:'exercise-1',workoutEntryId:'entry-1',files:[
+    new File(['image'], 'photo.jpg', {type:'image/jpeg'}),
+    new File(['video'], 'video.mp4', {type:'video/mp4'}),
+  ]});
+  assert.equal(items.length,2);assert.equal(signed,0);
+  for(const item of items){assert.equal(item.previewUrl,'');assert.deepEqual(item.privateMediaSelection,{owner:'user-1',mediaId:item.id})}
+  const multi=await service.listWorkoutExerciseMediaForEntries(['entry-1']);
+  assert.equal(multi.status,'complete');assert.equal(multi.items.length,2);assert.equal(signed,0);
+  gateway.listShouldFail=true;
+  await assert.rejects(service.listWorkoutExerciseMedia('entry-1'),/Не удалось загрузить сохранённые файлы/);
+  await assert.rejects(service.listWorkoutExerciseMediaForEntries(['entry-1']),/Не удалось загрузить сохранённые файлы/);
+});
+
+test('protected workout metadata does not return stale data if owner changes during read',async()=>{
+ const gateway=new FakeUserExerciseMediaGateway();
+ const service=new UserExerciseMediaService(gateway,{privateMediaPreview:true});
+ await service.saveWorkoutExerciseMediaDrafts({exerciseId:'exercise-1',workoutEntryId:'entry-1',files:[new File(['image'],'photo.jpg',{type:'image/jpeg'})]});
+ const read=gateway.listMediaRows.bind(gateway);
+ gateway.listMediaRows=async(...args)=>{const rows=await read(...args);gateway.owner='user-2';return rows};
+ await assert.rejects(service.listWorkoutExerciseMedia('entry-1'),/Не удалось загрузить сохранённые файлы/);
+});
