@@ -1,6 +1,7 @@
 import { supabase } from '../lib/supabaseClient';
 import { canAccessPrivateDeviceCache } from './privateDeviceCache';
 import { ExercisePrivateMediaCandidate } from './exercisePrivateMediaCandidate';
+import { privateMediaStagePreviewAllowed } from './privateMediaStageEnrollment';
 
 // Only an explicitly opted-in staging preview against the test project.
 // Never activates in the normal production web or mobile builds.
@@ -12,6 +13,13 @@ export function isExercisePrivateMediaPreview(e: Env): boolean {
     && e.VITE_SUPABASE_URL === 'https://ozidryfvhkcbtpnulakq.supabase.co';
 }
 export const EXERCISE_PRIVATE_MEDIA_PREVIEW = isExercisePrivateMediaPreview(env);
+
+// The preview is exclusively for enrolled synthetic users; a failed check
+// cannot fall back to legacy signed URLs or reveal an apparently empty album.
+export async function exercisePrivateMediaPreviewAllowed(owner: string): Promise<boolean> {
+  if (!EXERCISE_PRIVATE_MEDIA_PREVIEW || !supabase || !canAccessPrivateDeviceCache(owner)) return false;
+  return await privateMediaStagePreviewAllowed(supabase, owner) && canAccessPrivateDeviceCache(owner);
+}
 
 export interface ExercisePrivateMediaSelection { owner: string; mediaId: string; }
 export interface ExerciseMediaViewerHandle { promise: Promise<string>; release: () => void; }
@@ -29,7 +37,7 @@ export function openExercisePrivateMediaViewer(selection: ExercisePrivateMediaSe
     origin:env.VITE_SUPABASE_URL!,
     publicKey:env.VITE_SUPABASE_ANON_KEY,
     getSession:async()=>{
-      if (!canAccessPrivateDeviceCache(selection.owner))return null;
+      if (!await exercisePrivateMediaPreviewAllowed(selection.owner))return null;
       const {data,error}=await client.auth.getSession();
       const session=data.session;
       if(error||!session?.access_token||session.user.id!==selection.owner||!canAccessPrivateDeviceCache(selection.owner))return null;

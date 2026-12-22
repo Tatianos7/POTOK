@@ -21,6 +21,7 @@ test('actual measurement service loads a fresh protected image in browser and fa
  b.onResolve({filter:/\/lib\/supabaseClient$/},()=>({path:'provider',namespace:'fixture'}));
  b.onLoad({filter:/.*/,namespace:'fixture'},()=>({loader:'js',contents:`
  export const supabase={auth:{getSession:async()=>({data:{session:{user:{id:'${owner}'},access_token:'synthetic-jwt'}},error:null})},
+ rpc(name){if(name!=='private_media_stage_preview_allowed_v1')throw Error('unexpected_rpc');return Promise.resolve({data:window.enrolled===true,error:null});},
  from(table){if(table!=='measurement_photo_assets')throw Error('unexpected_table');return {select(){return this},eq(){return this},order(){return Promise.resolve({data:[{id:'${asset}',day:'2026-12-22',slot:'main_1',storage_path:'user/${owner}/measurements/2026-12-22/main_1.jpg',thumb_path:null,updated_at:'2026-12-22T00:00:00Z'}],error:null})}}},
  storage:{from(){return {download(){throw Error('unsafe direct download')},createSignedUrls(){throw Error('unsafe signing')}}}}};
  export const getSessionCached=async()=>supabase.auth.getSession();`}));
@@ -34,7 +35,7 @@ test('actual measurement service loads a fresh protected image in browser and fa
   const canvas=document.createElement('canvas');canvas.width=2;canvas.height=2;
   const c=canvas.getContext('2d');c.fillStyle='#336699';c.fillRect(0,0,2,2);
   const bytes=Uint8Array.from(atob(canvas.toDataURL('image/jpeg').split(',')[1]),x=>x.charCodeAt(0));
-  window.calls=0;window.denied=false;
+  window.calls=0;window.denied=false;window.enrolled=true;
   window.fetch=async(url,init)=>{
    if(String(url)!==origin+'/functions/v1/measurement-private-media-v1'||JSON.parse(init.body).assetId!==asset||init.cache!=='no-store')throw Error('unexpected route');
    window.calls++;
@@ -47,9 +48,11 @@ test('actual measurement service loads a fresh protected image in browser and fa
   return {url:img.src,width:img.naturalWidth,calls:window.calls};
  });
  assert.match(loaded.url,/^blob:/);assert.equal(loaded.width,2);assert.equal(loaded.calls,1);
- const denied=await page.evaluate(async()=>{window.denied=true;const rows=await window.mediaTest.read();return {length:rows.length,calls:window.calls}});
- assert.deepEqual(denied,{length:0,calls:2});
- const switched=await page.evaluate(async()=>{window.mediaTest.switchOwner();return (await window.mediaTest.read()).length});
+ const denied=await page.evaluate(async()=>{window.denied=true;try{await window.mediaTest.read();return {failed:false,calls:window.calls}}catch{return {failed:true,calls:window.calls}}});
+ assert.deepEqual(denied,{failed:true,calls:2});
+ const unenrolled=await page.evaluate(async()=>{window.denied=false;window.enrolled=false;try{await window.mediaTest.read();return {failed:false,calls:window.calls}}catch{return {failed:true,calls:window.calls}}});
+ assert.deepEqual(unenrolled,{failed:true,calls:2});
+ const switched=await page.evaluate(async()=>{window.enrolled=true;window.mediaTest.switchOwner();try{return (await window.mediaTest.read()).length}catch{return 0}});
  assert.equal(switched,0);
  }finally{await browser.close();}
 });

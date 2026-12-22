@@ -2,7 +2,7 @@ import { canAccessPrivateDeviceCache } from './privateDeviceCache';
 import { privateOperationDiagnostics } from '../utils/privateOperationDiagnostics';
 import { supabase } from '../lib/supabaseClient';
 import type { UserExerciseMedia } from '../types/workout';
-import { EXERCISE_PRIVATE_MEDIA_PREVIEW, clearExercisePrivateMediaViewers, type ExercisePrivateMediaSelection } from './exercisePrivateMediaRollout';
+import { EXERCISE_PRIVATE_MEDIA_PREVIEW, exercisePrivateMediaPreviewAllowed, clearExercisePrivateMediaViewers, type ExercisePrivateMediaSelection } from './exercisePrivateMediaRollout';
 
 export const USER_EXERCISE_MEDIA_BUCKET = 'user-exercise-media';
 const USER_EXERCISE_MEDIA_SIGNED_URL_TTL_SECONDS = 60 * 60;
@@ -56,6 +56,7 @@ export interface UserExerciseMediaServiceOptions {
   imageUploadTimeoutMs?: number;
   videoUploadTimeoutMs?: number;
   privateMediaPreview?: boolean;
+  privateMediaEnrollment?: (owner: string) => Promise<boolean>;
 }
 
 type SupabaseDiagnosticError = {
@@ -461,6 +462,7 @@ export class UserExerciseMediaService {
   private readonly imageUploadTimeoutMs: number;
   private readonly videoUploadTimeoutMs: number;
   private readonly privateMediaPreview: boolean;
+  private readonly privateMediaEnrollment: (owner: string) => Promise<boolean>;
 
   constructor(
     private readonly gateway: UserExerciseMediaGateway,
@@ -469,6 +471,7 @@ export class UserExerciseMediaService {
     this.imageUploadTimeoutMs = options.imageUploadTimeoutMs ?? USER_EXERCISE_MEDIA_IMAGE_UPLOAD_TIMEOUT_MS;
     this.videoUploadTimeoutMs = options.videoUploadTimeoutMs ?? USER_EXERCISE_MEDIA_VIDEO_UPLOAD_TIMEOUT_MS;
     this.privateMediaPreview = options.privateMediaPreview ?? EXERCISE_PRIVATE_MEDIA_PREVIEW;
+    this.privateMediaEnrollment = options.privateMediaEnrollment ?? exercisePrivateMediaPreviewAllowed;
   }
 
   clearPrivateCache(): void { this.persistedCache.clear(); clearExercisePrivateMediaViewers(); }
@@ -492,8 +495,12 @@ export class UserExerciseMediaService {
     return sorted;
   }
 
-  private getSessionUserId(): Promise<string> {
-    return withTimeout(this.gateway.getSessionUserId(), USER_EXERCISE_MEDIA_REQUEST_TIMEOUT_MS, 'user media session timeout');
+  private async getSessionUserId(): Promise<string> {
+    const owner=await withTimeout(this.gateway.getSessionUserId(), USER_EXERCISE_MEDIA_REQUEST_TIMEOUT_MS, 'user media session timeout');
+    if (this.privateMediaPreview && (!canAccessPrivateDeviceCache(owner)
+        || await withTimeout(this.privateMediaEnrollment(owner), USER_EXERCISE_MEDIA_REQUEST_TIMEOUT_MS, 'user media enrollment timeout') !== true
+        || !canAccessPrivateDeviceCache(owner))) throw Error('private_media_preview_not_enrolled');
+    return owner;
   }
 
   private readEntryRows(userId: string, workoutEntryId: string): Promise<UserExerciseMedia[]> {
@@ -569,6 +576,7 @@ export class UserExerciseMediaService {
     item: Pick<UserExerciseMedia, 'id' | 'user_id' | 'exercise_id' | 'workout_entry_id' | 'workout_date' | 'file_path' | 'file_type' | 'created_at'>,
   ): Promise<PersistedWorkoutExerciseMediaItem[]> {
     try {
+      if (this.privateMediaPreview && await this.getSessionUserId() !== item.user_id) throw Error('private_media_session');
       await withTimeout(this.gateway.deleteMediaRow(item.id), USER_EXERCISE_MEDIA_REQUEST_TIMEOUT_MS, 'user media delete row timeout');
 
       try {
@@ -618,10 +626,12 @@ export class UserExerciseMediaService {
       if (pending.length === 0) return this.setCachedItems(userId, workoutEntryId, await this.getPreviews(existing, userId));
 
       for (const item of pending) {
+        if (this.privateMediaPreview && await this.getSessionUserId() !== userId) throw Error('private_media_session');
         const timeout = item.fileType === 'video' ? this.videoUploadTimeoutMs : this.imageUploadTimeoutMs;
         await withTimeout(this.gateway.uploadFile(item.path, item.file), timeout, 'user media upload timeout');
       }
 
+      if (this.privateMediaPreview && await this.getSessionUserId() !== userId) throw Error('private_media_session');
       try {
         await withTimeout(
           this.gateway.insertMediaRows(pending.map((item) => ({

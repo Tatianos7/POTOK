@@ -707,7 +707,7 @@ test('a successful empty album is complete, unlike a failed fetch with no cached
 
 test('protected workout preview returns metadata for images/videos without signing or prefetching', async () => {
   const gateway = new FakeUserExerciseMediaGateway();
-  const service = new UserExerciseMediaService(gateway, { privateMediaPreview: true });
+  const service = new UserExerciseMediaService(gateway, { privateMediaPreview: true, privateMediaEnrollment:async()=>true });
   let signed=0;gateway.createSignedUrl=async()=>{signed++;throw Error('must not sign')};
   const items=await service.saveWorkoutExerciseMediaDrafts({exerciseId:'exercise-1',workoutEntryId:'entry-1',files:[
     new File(['image'], 'photo.jpg', {type:'image/jpeg'}),
@@ -724,9 +724,42 @@ test('protected workout preview returns metadata for images/videos without signi
 
 test('protected workout metadata does not return stale data if owner changes during read',async()=>{
  const gateway=new FakeUserExerciseMediaGateway();
- const service=new UserExerciseMediaService(gateway,{privateMediaPreview:true});
+ const service=new UserExerciseMediaService(gateway,{privateMediaPreview:true,privateMediaEnrollment:async()=>true});
  await service.saveWorkoutExerciseMediaDrafts({exerciseId:'exercise-1',workoutEntryId:'entry-1',files:[new File(['image'],'photo.jpg',{type:'image/jpeg'})]});
  const read=gateway.listMediaRows.bind(gateway);
  gateway.listMediaRows=async(...args)=>{const rows=await read(...args);gateway.owner='user-2';return rows};
  await assert.rejects(service.listWorkoutExerciseMedia('entry-1'),/Не удалось загрузить сохранённые файлы/);
+});
+
+test('protected preview denied or unavailable enrollment fails closed before any metadata or storage access', async()=>{
+ for(const enrollment of [async()=>false,async()=>{throw Error('offline')}]) {
+  const gateway=new FakeUserExerciseMediaGateway();
+  const service=new UserExerciseMediaService(gateway,{privateMediaPreview:true,privateMediaEnrollment:enrollment});
+  await assert.rejects(service.listWorkoutExerciseMedia('entry-1'),/Не удалось загрузить сохранённые файлы/);
+  await assert.rejects(service.listWorkoutExerciseMediaForEntries(['entry-1']),/Не удалось загрузить сохранённые файлы/);
+  await assert.rejects(service.saveWorkoutExerciseMediaDrafts({exerciseId:'exercise-1',workoutEntryId:'entry-1',files:[new File(['image'],'photo.jpg',{type:'image/jpeg'})]}),/Не удалось сохранить файлы/);
+  const item:UserExerciseMedia={id:'media-1',user_id:'user-1',exercise_id:'exercise-1',workout_entry_id:'entry-1',workout_date:null,file_path:'user-1/exercise-1/media-1.jpg',file_type:'image',created_at:'2026-12-22'};
+  gateway.rows=[item];await assert.rejects(service.deleteWorkoutExerciseMedia(item),/Не удалось удалить файл/);
+  assert.equal(gateway.listCalls,0);assert.equal(gateway.uploadedPaths.length,0);assert.equal(gateway.insertedRows.length,0);assert.equal(gateway.removedPaths.length,0);assert.equal(gateway.rows.length,1);
+ }
+});
+
+test('enrollment lost after successful metadata read cannot expose cached protected album or write pending media',async()=>{
+ const gateway=new FakeUserExerciseMediaGateway();let allowed=true;
+ const service=new UserExerciseMediaService(gateway,{privateMediaPreview:true,privateMediaEnrollment:async()=>allowed});
+ const items=await service.saveWorkoutExerciseMediaDrafts({exerciseId:'exercise-1',workoutEntryId:'entry-1',files:[new File(['img'],'photo.jpg',{type:'image/jpeg'})]});
+ assert.equal(items.length,1);
+ const read=gateway.listMediaRows.bind(gateway);
+ gateway.listMediaRows=async(...args)=>{const rows=await read(...args);allowed=false;return rows};
+ await assert.rejects(service.listWorkoutExerciseMedia('entry-1'),/Не удалось загрузить сохранённые файлы/);
+ allowed=true;
+ await assert.rejects(service.saveWorkoutExerciseMediaDrafts({exerciseId:'exercise-1',workoutEntryId:'entry-1',files:[new File(['second'],'other.jpg',{type:'image/jpeg'})]}),/Не удалось сохранить файлы/);
+ assert.equal(gateway.uploadedPaths.length,1);assert.equal(gateway.rows.length,1);
+});
+
+test('legacy flag-off does not invoke preview enrollment RPC',async()=>{
+ const gateway=new FakeUserExerciseMediaGateway();let calls=0;
+ const service=new UserExerciseMediaService(gateway,{privateMediaPreview:false,privateMediaEnrollment:async()=>{calls++;return false}});
+ const items=await service.saveWorkoutExerciseMediaDrafts({exerciseId:'exercise-1',workoutEntryId:'entry-1',files:[new File(['img'],'photo.jpg',{type:'image/jpeg'})]});
+ assert.match(items[0].previewUrl,/^https:\/\/signed\.example\//);assert.equal(calls,0);
 });

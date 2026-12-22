@@ -60,3 +60,89 @@ canonical account registrations. Test production metadata separately, no
 production mutation authorized. No new paid service or generated S3 key. The local browser test exercises
 actual viewer selection/close/retry and chunk loader with a synthetic
 transport; it does not validate provider Range or actual video decoding.
+
+## Cohort cutover preparation (exact PR 442 head b57c169f)
+
+Read-only metadata check after temporary diagnostics and cleanup:
+
+- Stage: 0 workout media rows, 0 objects, 21 active canonical accounts
+  and 21 nonanonymous Auth users. No existing Stage workout photos/videos
+  need to be migrated for the isolated trial. Existing accounts must not
+  be enrolled automatically.
+- Production: 16 linked rows (13 images, 3 videos); all 16 pass the current
+  exact path/owner/version/ETag/MIME/size binding; no linked object missing
+  and no foreign workout entry owner/exercise. **15** filenames differ
+  from metadata row UUID: this is legitimate before deterministic UUIDv8
+  upload identity; do not rename, copy, or insist filename equals row ID.
+  One row lacks a workout-entry link and is already hidden by entry-based
+  UI. Preserve it; require a reviewed decision before broad enrollment.
+  **23 unlinked storage objects** are not safely attributable to a visible
+  row; no automatic deletion, publication or guessing a workout entry.
+  Production canonical account table is absent. Metadata check does not
+  prove byte content/decoding, current access policies, backups or cleanup.
+- Both environments currently have legacy path-owner policies. The existing
+  Android source uses versionCode 1/versionName 1.0, bundled web mode
+  mobile, and the protected exercise flag is deliberately disabled in
+  that mode. The actually installed APK build(s) and update uptake are
+  unverified. No existing APK should be enrolled or assumed compatible.
+
+The new **Staging-only cohort draft** is
+supabase/migration_drafts/20261222_exercise_private_media_stage_cohort_candidate_v1.sql.
+It is an alternative to, not an addition to, the original all-owner
+candidate. The service-only resolver takes a media ID, verifies enrollment
+and real live session, then exact byte metadata. Restrictive policies apply
+only to enrolled *callers* and compose with existing owner policies. A
+nonenrolled caller continues legacy access; an enrolled caller's old REST
+or signed URL request is denied at origin even after logout. Membership
+must remain sticky while access protection is needed; revocation, closing,
+unknown live state, or an expired session must never turn membership off.
+The actual helper's session-independent membership predicate is essential.
+
+The owner-specific enrollment readiness function is metadata-only. It
+rejects missing/orphan/duplicate/foreign/unknown object metadata and
+null/foreign workout entries, without touching bytes or editing rows.
+Call only at enrollment, **not each upload** (uploads precede row attach).
+The protected browser build additionally requires an affirmative fresh
+own-account enrollment+live-session RPC before listing, uploading,
+deleting or opening any media; false, errors or account changes cannot
+fall back to legacy or present a misleading empty album.
+
+### Proposed safe deployment order, subject to a separate approval
+
+1. Verify exact Stage schema and common enrollment/live helpers, keep the
+   cohort empty, deploy only the staged gateway and scoped exercise rules
+   (no all-owner rule). Confirm ordinary legacy access for a separate
+   synthetic nonenrolled control. Confirm no Production changes.
+2. Enroll only newly authorized synthetic IDs with the common readiness
+   gate; never existing accounts or a caller selected through an
+   untrusted device-side flag. Start from known-empty media so no prior
+   signed URL/CDN object cache can precede the protected path.
+3. Build a separate Stage preview with explicit flag and exact Stage
+   project, not the normal site or released Android mode. Confirm both
+   workout-card and progress screens with real valid image/video uploads,
+   open and play, seek, close, reopen, duplicate retry, delete, error
+   recovery, stale sessions and other-owner isolation. Confirm enrolled
+   old API requests denied and nonenrolled control unchanged; inspect
+   exact synthetic object/row inventories and no CDN HIT.
+4. The present user exercise delete flow removes row then object, with
+   a best-effort restore if storage removal errors. Session revocation
+   or uncertain replies can leave an orphan. In the trial verify physical
+   object absence independently after each synthetic delete; do not
+   claim verified physical deletion from a UI success alone. A durable
+   delete/retirement protocol is needed before general release.
+5. For any future Android rollout, build/test the actual updated native
+   APK with an explicit Stage-only configuration, validate real WebView
+   playback (H.264/MP4 and supported formats), memory/network behavior,
+   account switching, permission/recovery paths; identify installed APK
+   versions and prepare enforceable upgrade behavior first. Existing
+   APKs sign one-hour URLs; enabling strict policies for their account
+   breaks media access (old saves may persist rows but fail preview).
+   Do not enroll them. Browser cache/direct CDN and already issued signed
+   links need verified expiry/purge before broad cutover. No client can
+   revoke bytes already delivered while authorized.
+6. Only after explicit separate approval, a reviewed architecture for
+   canonical accounts in Production, legacy/null-entry and orphan
+   reconciliation and actual mobile rollout, consider broad protection.
+   Keep the 16 linked files and 23 unlinked objects unchanged until
+   provenance and retention are independently resolved; do not use
+   destructive repair as a cutover shortcut.
