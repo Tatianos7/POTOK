@@ -34,7 +34,7 @@ export function selectExerciseIllustration(
     return path ? {url:ownAssetUrl(path),isPersonalized:Boolean(preference),isUnreviewedFallback:false} : {url:'',isPersonalized:false,isUnreviewedFallback:false};
   }
   const pair = Object.prototype.hasOwnProperty.call(exerciseIllustrationVariants,contentId) ? exerciseIllustrationVariants[contentId] : undefined;
-  if (!preference) return !originalUrl && pair?.male ? {url:ownAssetUrl(pair.male),isPersonalized:false,isUnreviewedFallback:false} : original;
+  if (!preference) return pair?.male && (!originalUrl || pair.male.startsWith('/exercises-variants/')) ? {url:ownAssetUrl(pair.male),isPersonalized:false,isUnreviewedFallback:false} : original;
   const path = pair?.[preference];
   if (!path) return { ...original, isUnreviewedFallback: Boolean(originalUrl) };
   return { url: ownAssetUrl(path), isPersonalized: true, isUnreviewedFallback: false };
