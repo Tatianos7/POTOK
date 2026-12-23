@@ -3,7 +3,7 @@ import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { Activity, ArrowLeft, ChevronLeft, ChevronRight, History, LayoutDashboard, PackageCheck, RefreshCw, Users } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useAdminAccess } from '../hooks/useAdminAccess';
-import { supportCasesEnabled } from '../services/supportCasesService';
+import { supportStaffEnabled } from '../services/supportCasesService';
 import AccountSignOutButton from '../components/AccountSignOutButton';
 import AdminOfferEditDialog from '../components/AdminOfferEditDialog';
 import { adminWorkspace, eligibleOfferKeys, type AccountFilter, type AdminAuditAction, type AdminOffer, type OfferIssue, type OfferStatus } from '../services/adminWorkspaceService';
@@ -383,7 +383,7 @@ function AdminPanelSession() {
           className={button + (tab === id ? ' bg-teal-100 text-teal-950 dark:bg-teal-900 dark:text-teal-100' : ' bg-white dark:bg-slate-800')}
           onClick={() => setParams(id === 'overview' ? {} : { section: id })}><Icon size={16} aria-hidden="true" />{label}</button>)}
       </nav>
-      {supportCasesEnabled && <Link className={button + ' mb-4 bg-white dark:bg-slate-800'} to="/support/workspace">Обращения</Link>}
+      {supportStaffEnabled && <Link className={button + ' mb-4 bg-white dark:bg-slate-800'} to="/support/workspace">Обращения</Link>}
       {tab === 'overview' ? <Overview /> : tab === 'users' ? <Accounts /> : tab === 'audit' ? <AdminAudit /> : <Offers />}
     </div>
   </main>;

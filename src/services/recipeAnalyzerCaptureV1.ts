@@ -3,12 +3,14 @@ import type { NativeManualDiaryTransportV1 } from './nativeManualFoodDiaryV1';
 import { supabase } from '../lib/supabaseClient';
 import type { CalculatedIngredient } from '../utils/nutritionCalculator';
 import { isNativeManualFoodStaging } from './nativeManualFoodStaging';
+import { androidFreeParityEnabled } from './androidFreeParity';
 
 const env = (import.meta as unknown as { env?: Record<string, unknown> }).env;
 export function isRecipeAnalyzerCaptureEnabled(input: {
-  staging: unknown; web: unknown; backend: unknown; native: boolean;
+  staging: unknown; web: unknown; backend: unknown; native: boolean; androidParity?: boolean;
 }) {
-  return !input.native && (isNativeManualFoodStaging(input.staging, input.backend) ||
+  if (input.native) return input.androidParity === true;
+  return (isNativeManualFoodStaging(input.staging, input.backend) ||
     (input.web === 'true' && input.backend === 'https://dtsdnhbcwpbfrhcazqkb.supabase.co'));
 }
 
@@ -16,7 +18,7 @@ export const recipeAnalyzerCaptureEnabled = isRecipeAnalyzerCaptureEnabled({
   staging: env?.VITE_RECIPE_ANALYZER_CAPTURE_STAGING,
   web: env?.VITE_RECIPE_ANALYZER_CAPTURE_WEB,
   backend: env?.VITE_SUPABASE_URL,
-  native: Capacitor.isNativePlatform(),
+  native: Capacitor.isNativePlatform(), androidParity: androidFreeParityEnabled,
 });
 
 type Meal = 'breakfast' | 'lunch' | 'dinner' | 'snack';

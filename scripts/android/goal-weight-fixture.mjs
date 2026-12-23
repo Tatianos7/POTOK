@@ -14,7 +14,7 @@ export function installGoalWeightFixture(stagingHost, id = '0bdf0804-0bdf-4080-a
   const dayKey = [day.getFullYear(), String(day.getMonth() + 1).padStart(2, '0'), String(day.getDate()).padStart(2, '0')].join('-');
   const waist = { id: 'waist', name: 'ТАЛИЯ', value: '81.25' };
   const existing = { id: 'fa15c091-26b8-4844-a9c5-c3a53381fb44', user_id: id, date: dayKey, day: dayKey, measurements: [waist] };
-  const state = { current: [waist], history: [existing], rpcWrites: 0, currentWrites: 0, historyWrites: 0, goalWrites: 0 };
+  const state = { current: [waist], history: [existing], rpcWrites: 0, currentWrites: 0, historyWrites: 0, goalWrites: 0, exportReads: 0 };
   window.__potokAndroidGoalFixture = state;
   const goal = {
     user_id: id, goal_type: 'Похудение', current_weight: 80, target_weight: 70, start_date: '2020-01-01',
@@ -45,6 +45,19 @@ export function installGoalWeightFixture(stagingHost, id = '0bdf0804-0bdf-4080-a
       return reply([]);
     }
 
+    if (table === 'rpc/export_own_free_data_v1' && req.method === 'POST') {
+      state.exportReads++;
+      const sections = Object.fromEntries([
+        'profile', 'goals', 'food_diary', 'native_food_diary', 'native_personal_labels',
+        'future_diary', 'day_water_and_notes', 'food_entry_notes', 'personal_foods',
+        'favorite_products', 'favorite_recipes', 'recipes', 'recipe_ingredients', 'recipe_notes',
+        'workout_days', 'workout_entries', 'planned_workouts', 'workout_day_notes', 'workout_entry_notes',
+        'personal_exercises', 'measurements', 'measurement_history', 'progress_photo_metadata',
+        'exercise_media_metadata', 'habits', 'habit_history', 'support_cases', 'support_messages',
+      ].map(section=>[section,{status:'ready',rows:[]}]));
+      sections.profile.rows=[{name:'Проверка экспорта Android ★',fixture:'potok_android_export_fixture_v1'}];
+      return json({version:1,ownerId:id,generatedAt:'2026-12-22T00:00:00Z',status:'ready',sections});
+    }
     if (table === 'user_goals') state.goalWrites++;
     if (req.method === 'POST' && table === 'rpc/mutate_measurement_day_v1') {
       const row = await req.json();

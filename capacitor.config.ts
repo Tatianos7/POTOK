@@ -4,6 +4,9 @@ const config: CapacitorConfig = {
   appId: 'com.potok.fitness',
   appName: 'ПОТОК',
   webDir: 'dist',
+  // The Capacitor debug logger includes complete plugin arguments. An export
+  // contains private user data and must never be written to Android logs.
+  loggingBehavior: 'none',
   server: {
     androidScheme: 'https'
   },

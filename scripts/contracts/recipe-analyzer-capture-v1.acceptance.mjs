@@ -28,7 +28,7 @@ insert into public.foods values
   ('${foreignFood}','${foreignFood}','user','${other}','Чужой продукт',75.5,2,3,4,0.5),
   ('${midpoint}','${midpoint}','core',null,'Граница округления',0.5,0,0,0,null);
 `;
-export async function makeRecipeCaptureFixture(PGlite, { hostedRecompute = false } = {}) {
+export async function makeRecipeCaptureFixture(PGlite, { hostedRecompute = false, productionNative = false } = {}) {
   const db = await PGlite.create();
   await db.exec(`create role anon; create role authenticated; create role service_role;
     create schema auth; create table auth.users(id uuid primary key);
@@ -40,10 +40,17 @@ export async function makeRecipeCaptureFixture(PGlite, { hostedRecompute = false
   for (const migration of [
     'migrations/20260304_recipe_ingredients_and_recompute.sql',
     'migrations/20260311_recipe_ingredients_recompute_trigger.sql',
-    'migration_drafts/20261203_native_manual_food_diary_v1.sql',
-    'migration_drafts/20261204_native_manual_diary_progress_v1.sql',
-    'migration_drafts/20261204_native_manual_food_diary_copy_v1.sql',
-    'migration_drafts/20261204_mixed_food_diary_copy_v1.sql',
+    ...(productionNative ? [
+      'migration_drafts/20261204_native_diary_reader_only_v1.sql',
+      'migration_drafts/20261204_native_diary_web_pilot_v1.sql',
+      'migration_drafts/20261206_native_diary_free_rollout_v1.sql',
+      'migration_drafts/20261207_native_manual_food_label_reuse_v1.sql',
+    ] : [
+      'migration_drafts/20261203_native_manual_food_diary_v1.sql',
+      'migration_drafts/20261204_native_manual_diary_progress_v1.sql',
+      'migration_drafts/20261204_native_manual_food_diary_copy_v1.sql',
+      'migration_drafts/20261204_mixed_food_diary_copy_v1.sql',
+    ]),
     'migration_drafts/20261204_recipe_analyzer_capture_v1.sql',
     'migration_drafts/20261204_recipe_analyzer_capture_graph_compat_v1.sql',
     'migration_drafts/20261204_free_diary_forward_copy_v1.sql',

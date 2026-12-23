@@ -9,6 +9,8 @@ import { makeRecipeCaptureFixture, runRecipeCapture, prepareRecipeCaptureOwner, 
 const origin=new URL(process.env.POTOK_TEST_ORIGIN ?? 'http://127.0.0.1:4659');
 assert.equal(origin.hostname,'127.0.0.1');
 const pages=process.env.POTOK_TEST_PAGES==='true';
+const android=process.env.POTOK_TEST_ANDROID_PARITY==='true';
+if (pages && android) throw Error('Android capture test requires a mobile-mode staging build');
 const base=pages?'/POTOK':'';
 const host=pages?'dtsdnhbcwpbfrhcazqkb.supabase.co':'ozidryfvhkcbtpnulakq.supabase.co';
 const expectedTotal=pages?'113':'264';
@@ -123,6 +125,7 @@ try {
     return route.abort();
   });
   await page.addInitScript({content:`
+    if (${android}) window.androidBridge = {};
     const network = window.fetch.bind(window);
     (${session})(${JSON.stringify(host)});
     const regular = window.fetch.bind(window);
@@ -139,6 +142,7 @@ try {
   },{path:base+path,usr});
   await page.goto(origin.origin+base+'/goals');
   await page.getByText('80 кг',{exact:true}).waitFor({timeout:15000});
+  if (android) assert.equal(await page.evaluate(()=>window.Capacitor.getPlatform()),'android');
   await go('/nutrition/recipe-analyzer',{selectedDate:day,mealType:'lunch'});
   await page.getByPlaceholder('Введите название рецепта').fill('Новый рецепт QA');
   await page.locator('textarea').fill('Черновик QA: 100 г яблока');
