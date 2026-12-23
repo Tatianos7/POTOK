@@ -55,3 +55,10 @@ test('resolveWorkoutMuscleKeys maps middle delt labels and ids to side_delts', (
     assert.deepEqual(resolveWorkoutMuscleKeys([alias]), ['side_delts'], `${alias} should resolve to side_delts`);
   });
 });
+
+test('explicit detailed muscle names resolve without changing legacy aliases', () => {
+  assert.deepEqual(
+    resolveWorkoutMuscleKeys(['Большая ягодичная', 'Большая ягодичная мышца', 'gluteus_medius', 'Малая ягодичная мышца', 'Поперечная мышца живота', 'Камбаловидная мышца']),
+    ['glutes', 'gluteus_maximus', 'gluteus_medius', 'gluteus_minimus', 'transversus_abdominis', 'soleus'],
+  );
+});

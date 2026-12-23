@@ -27,6 +27,13 @@ const exercise = {
   id: 'f4700449-7029-4eba-97d9-33430e0640d6',
   name: 'Жим проверочный', is_custom: false, category_id: category.id, category, exercise_muscles: [{ muscle }],
 };
+const legs = {id:'f17c7849-d83f-45c4-96fb-a5b69133c609',name:'Ноги',order:2};
+const expansionExercises = [
+  {id:'f4700449-7029-4eba-97d9-33430e0640d7',name:'Ягодичный мост со штангой на скамье',catalog_content_id:'barbell_hip_thrust',muscleNames:['Большая ягодичная мышца']},
+  {id:'f4700449-7029-4eba-97d9-33430e0640d8',name:'Отведение прямой ноги лёжа на боку',catalog_content_id:'side_lying_hip_abduction',muscleNames:['Средняя ягодичная мышца','Малая ягодичная мышца']},
+].map(x=>({...x,canonical_exercise_id:x.id,is_custom:false,category:legs,category_id:legs.id,
+  exercise_muscles:x.muscleNames.map(name=>({muscle:{id:name,name}})),
+}));
 const legacyExercise = { ...exercise, id: '60ad7806-7cc2-4c62-8cb9-14532e46a137',
   canonical_exercise_id: exercise.id };
 const separateExercise = { ...exercise, id: '1c406b2c-08df-4e31-befe-4f686c654522',
@@ -49,7 +56,7 @@ const addRow = (date, weight, exerciseId = exercise.id) => entries.push({
 const getRows = (date) => entries.filter((row) => row.workout_day_id === days.get(date)?.id);
 const hydrate = (row) => ({
   ...row, workout_day: [...days.values()].find((day) => day.id === row.workout_day_id),
-  exercise: [exercise, legacyExercise, separateExercise].find((item) => item.id === row.exercise_id),
+  exercise: [exercise, legacyExercise, separateExercise,...expansionExercises].find((item) => item.id === row.exercise_id),
   // PostgREST embeds the inner join on the actual source for history aggregation.
   workout_days: [...days.values()].find((day) => day.id === row.workout_day_id),
 });
@@ -78,14 +85,16 @@ await context.exposeFunction('__workoutBackend', async ({ url, method, data, sin
   });
   let rows = [];
   if (method !== 'GET') writes.push({ table, method, data, query: String(searchParams), prefer });
-  if (table === 'exercise_categories') rows = [category];
+  if (table === 'exercise_categories') rows = [category,legs].filter(row=>match(row,'id'));
   if (table === 'muscles') rows = [muscle];
   if (table === 'exercises_full_view') rows = [{
     id: exercise.id, exercise_id: exercise.id, exercise_name: exercise.name, category: category.name,
     muscle_name: muscle.name, muscles: [muscle],
-  }];
+  },...expansionExercises.map(e=>({id:e.id, exercise_name:e.name,category:legs.name,
+    muscles:e.muscleNames,canonical_exercise_id:e.id,catalog_content_id:e.catalog_content_id}))].filter(row=>match(row,'category'));
+  if (table === 'exercise_definition_cards') rows = [];
   if (table === 'exercises') rows = searchParams.has('id')
-    ? [exercise, legacyExercise, separateExercise].filter((row) => match(row, 'id')) : [];
+    ? [exercise, legacyExercise, separateExercise,...expansionExercises].filter((row) => match(row, 'id')) : [];
   if (table === 'user_exercise_media') {
     if (method === 'POST') {
       rows = data.filter((item) => !media.some((existing) => existing.id === item.id))
@@ -215,6 +224,33 @@ async function openEditor() {
   await button(/далее/i).click();
 }
 try {
+  await go('workouts');
+  await button('ДОБАВИТЬ').click();
+  await button('НОГИ').click();
+  await button('Фильтр по мышцам').click();
+  await button('Малая ягодичная мышца').click();
+  await button('ОК').click();
+  await button('Выбрать Отведение прямой ноги лёжа на боку').waitFor();
+  assert.equal(await button('Выбрать Ягодичный мост со штангой на скамье').count(),0);
+  await page.getByPlaceholder('Поиск упражнений...').fill('подъём ноги лёжа на боку');
+  await button('Открыть карточку упражнения Отведение прямой ноги лёжа на боку').click();
+  await page.locator('[data-deep-muscles]').waitFor();
+  await page.waitForFunction(()=>[...document.images].some(img=>img.src.includes('side_lying_hip_abduction.png') && img.naturalWidth>0));
+  await visible('Без оборудования');
+  await button('Добавить в тренировку').click();
+  await button(/далее/i).click();
+  await button('СОХРАНИТЬ').click();
+  await visible('Отведение прямой ноги лёжа на боку');
+  assert.equal(getRows(today).length,1);
+  assert.equal(getRows(today)[0].exercise_id,expansionExercises[1].id);
+  assert.equal(getRows(today)[0].metric_type,'bodyweight');
+  await page.reload();
+  await visible('Отведение прямой ноги лёжа на боку');
+  await button('История тренировок').click();
+  await visible('Отведение прямой ноги лёжа на боку');
+  await button('Закрыть').click();
+  console.log('PASS new exercise: specific muscle filter, alias search, actual image/card/deep muscle, bodyweight save, reload and history');
+  entries.length=0; days.clear();
   await go('workouts');
   await openEditor();
   assert.equal(getRows(today).length, 0);

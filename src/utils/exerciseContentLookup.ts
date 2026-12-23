@@ -436,6 +436,8 @@ for (const { entryKey, item } of indexedEntries) {
     }
   }
 
+  // New cards require the canonical server binding, so their aliases cannot shadow legacy lookup.
+  if (item.default_metric_type !== undefined) continue;
   const aliases = RUNTIME_ALIASES[item.exercise_id] ?? RUNTIME_ALIASES[entryKey] ?? [];
 
   for (const candidate of uniqueValues([item.exercise_name, ...(item.aliases ?? []), ...aliases])) {

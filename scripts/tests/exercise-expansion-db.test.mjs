@@ -1,0 +1,99 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+const { PGlite } = await import(process.env.POTOK_PGLITE_MODULE || '@electric-sql/pglite');
+const read = file=>readFile(new URL('../../supabase/'+file,import.meta.url),'utf8');
+const schema=(await read('workout_schema.sql')).replace(/CREATE EXTENSION IF NOT EXISTS "pgcrypto";/i,'');
+const identity=await read('migrations/20261209143519_workout_catalog_identity_v1.sql');
+const privacy=await read('migration_drafts/20261221_free_exercise_link_privacy_v1.sql');
+const draft=await read('migration_drafts/20261223_exercise_expansion_v1.sql');
+const expected=[...draft.matchAll(/\('([0-9a-f-]{36})'::uuid, '([a-z0-9_]+)'/g)].map(m=>({id:m[1],slug:m[2]}));
+const A='ab100000-0000-4000-8000-000000000001', B='ab100000-0000-4000-8000-000000000002';
+const DAY='ab100000-0000-4000-8000-000000000003', CUSTOM='ab100000-0000-4000-8000-000000000004';
+const rows=async(db,sql,params=[]) => (await db.query(sql,params)).rows;
+const count=async(db,sql,params=[]) => (await rows(db,sql,params))[0].n;
+async function setup(db){
+  await db.exec(`create role authenticated nologin; create role anon nologin;
+    create schema auth; create table auth.users(id uuid primary key);
+    create function auth.uid() returns uuid language sql stable as $$
+      select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
+    grant usage on schema auth to authenticated,anon;
+    insert into auth.users values ('${A}'),('${B}');`);
+  await db.exec(schema);
+  await db.exec(`alter table public.exercises add column archived_at timestamptz;
+      grant select on public.exercise_categories,public.muscles to authenticated;
+      grant select,insert,update,delete on public.exercises,public.exercise_muscles,public.workout_days,public.workout_entries to authenticated;`);
+  await db.exec('begin;'+identity+'\ncommit;');
+  await db.exec(privacy);
+  const old=(await rows(db,'select id,category_id from public.exercises where is_custom=false order by id limit 1'))[0];
+  await db.query('insert into public.exercises(id,category_id,name,is_custom,created_by_user_id) values($1,$2,$3,true,$4)',[CUSTOM,old.category_id,'Personal - A',A]);
+  const m=(await rows(db,'select id from public.muscles order by id limit 1'))[0].id;
+  await db.query('insert into public.exercise_muscles values($1,$2)',[CUSTOM,m]);
+  await db.query('insert into public.workout_days(id,user_id,date) values($1,$2,$3)',[DAY,A,'2026-12-01']);
+  await db.query('insert into public.workout_entries(workout_day_id,exercise_id,sets,reps,weight) values($1,$2,3,7,17.5)',[DAY,old.id]);
+  return old;
+}
+async function actor(db,user){
+  await db.exec('reset role');
+  await db.query("select set_config('request.jwt.claim.sub',$1,false)",[user]);
+  await db.exec('set role authenticated');
+}
+const snapshot=async db => {
+  const values={};
+  for(const name of ['exercises','muscles','exercise_muscles','workout_days','workout_entries']){
+    const tableRows=await rows(db,'select to_jsonb(t) as data from public.'+name+' t order by to_jsonb(t)::text');
+    values[name]=tableRows.map(r=>r.data);
+  }
+  return values;
+};
+
+test('add-only draft, exact idempotency, ordinary accounts see same new exercises and history is unchanged',async t=>{
+  const db=new PGlite(); t.after(()=>db.close());
+  await setup(db);
+  assert.ok(expected.length>=15);
+  const before=await snapshot(db);
+  await db.exec(draft);
+  const after=await snapshot(db);
+  assert.equal(after.exercises.length,before.exercises.length+expected.length);
+  for(const name of Object.keys(before)) {
+    const afterSet=new Set(after[name].map(JSON.stringify));
+    assert.ok(before[name].every(row=>afterSet.has(JSON.stringify(row))),name+' preserved byte-for-byte JSON values');
+  }
+  assert.deepEqual(after.workout_days,before.workout_days);
+  assert.deepEqual(after.workout_entries,before.workout_entries);
+  await db.exec(draft);
+  assert.deepEqual(await snapshot(db),after,'replaying exact draft changes no rows');
+  for(const owner of [A,B]){
+    await actor(db,owner);
+    const v=await rows(db,'select catalog_content_id, id, muscles from public.exercises_full_view where id=any($1::uuid[]) order by id',[expected.map(x=>x.id)]);
+    assert.equal(v.length,expected.length);
+    assert.ok(v.every(x=>x.muscles.length>0));
+    assert.equal(await count(db,'select count(*)::int as n from public.exercise_muscles where exercise_id=$1',[CUSTOM]),owner===A?1:0);
+    const sample=v[0]; const muscle=(await rows(db,'select id from public.muscles where name=$1',[sample.muscles[0]]))[0];
+    assert.equal((await rows(db,'update public.exercises set name=$2 where id=$1 returning id',[sample.id,'unapproved edit'])).length,0);
+    assert.equal((await rows(db,'delete from public.exercise_muscles where exercise_id=$1 returning exercise_id',[sample.id])).length,0);
+    await assert.rejects(db.query('insert into public.exercise_muscles values($1,$2)',[sample.id,muscle.id]),/row-level security|duplicate/);
+    if(owner===B) {
+      // Independent ordinary account can log the new exact server row without affecting A.
+      const d=(await rows(db,'insert into public.workout_days(user_id,date) values($1,$2) returning id',[B,'2026-12-23']))[0].id;
+      await db.query('insert into public.workout_entries(workout_day_id,exercise_id,sets,reps,weight) values($1,$2,2,12,0)',[d,sample.id]);
+      assert.equal(await count(db,'select count(*)::int as n from public.workout_entries where workout_day_id=$1',[DAY]),0);
+    }
+  }
+  await db.exec('reset role');
+  assert.equal(await count(db,'select count(*)::int as n from public.workout_entries where workout_day_id=$1',[DAY]),1);
+});
+
+test('colliding existing standard name aborts the complete package rather than touching any prior exercise or history',async t=>{
+  const db=new PGlite(); t.after(()=>db.close());
+  await setup(db);
+  const slug=expected.at(-1).slug;
+  const line=draft.split('\n').find(x=>x.includes("'"+slug+"'"));
+  const candidateName=line.match(/::uuid, '[^']+', '([^']+)'/)[1];
+  const cat=(await rows(db,'select id from public.exercise_categories order by id limit 1'))[0].id;
+  await db.query('insert into public.exercises(name,category_id,is_custom) values($1,$2,false)',[candidateName,cat]);
+  const before=await snapshot(db);
+  await assert.rejects(db.exec(draft),/exercise expansion duplicate/);
+  await db.exec('rollback');
+  assert.deepEqual(await snapshot(db),before);
+});

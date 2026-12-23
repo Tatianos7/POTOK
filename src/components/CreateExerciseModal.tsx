@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { X } from 'lucide-react';
 import { ExerciseCategory, Muscle, CreateExerciseData, Exercise } from '../types/workout';
 import { exerciseService } from '../services/exerciseService';
+import { DETAILED_MUSCLE_KEYS } from '../data/muscles/types';
 import { muscleLabels } from '../data/muscles/muscleLabels';
 import { normalizeMuscleName } from '../utils/muscleNormalizer';
 import type { CreateExerciseModalCloseReason } from '../utils/workoutAddFlowNavigation';
@@ -129,6 +130,12 @@ function getTargetMuscleOptionCandidates(muscle: Muscle, rawName: string): strin
 }
 
 function getTargetMuscleOptionDisplayName(muscle: Muscle, rawName: string): string | null {
+  // Only surface detailed options actually supplied by the catalog. Keep
+  // legacy short aliases collapsed exactly as before.
+  const detailed = DETAILED_MUSCLE_KEYS.find((key) =>
+    rawName === muscleLabels[key] || rawName === key || muscle.canonical_muscle_id === key,
+  );
+  if (detailed) return muscleLabels[detailed];
   const candidates = getTargetMuscleOptionCandidates(muscle, rawName);
 
   for (const candidate of candidates) {

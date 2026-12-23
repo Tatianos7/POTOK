@@ -24,7 +24,8 @@ import { getMuscleLabel } from '../utils/muscleLabels';
 import ExerciseMediaViewerOverlay, { type ExerciseMediaViewerItem } from './ExerciseMediaViewerOverlay';
 import MuscleMap from './muscle-map/MuscleMap';
 import { normalizeMuscleKeys } from '../data/muscles/types';
-import { muscleMapRegions } from '../data/muscles/muscleMapRegions';
+import { resolveWorkoutMuscleKeys } from '../utils/workoutMuscleKeyResolver';
+import { hasMuscleMapPresentation } from '../data/muscles/muscleMapRegions';
 
 export const WORKOUT_EXERCISE_CARD_SUCCESS_MESSAGE = 'Сохранено';
 const WORKOUT_EXERCISE_CARD_ANIMATION_MS = 180;
@@ -288,13 +289,11 @@ const WorkoutExerciseCardSheet = ({ isOpen, entry, onClose }: WorkoutExerciseCar
   const secondaryMuscles = techniqueContent
     ? techniqueContent.secondary_muscles
     : (exercise?.secondary_muscles ?? []).filter((value): value is string => Boolean(value?.trim()));
-  const primaryMuscleKeys = normalizeMuscleKeys(primaryMuscles);
-  const secondaryMuscleKeys = normalizeMuscleKeys(secondaryMuscles);
-  const shouldRenderMuscleMap = [...primaryMuscleKeys, ...secondaryMuscleKeys].some((muscleKey) => {
-    const regions = muscleMapRegions[muscleKey];
-    return Boolean(regions.front?.length || regions.back?.length);
-  });
+  const primaryMuscleKeys = normalizeMuscleKeys(resolveWorkoutMuscleKeys(primaryMuscles));
+  const secondaryMuscleKeys = normalizeMuscleKeys(resolveWorkoutMuscleKeys(secondaryMuscles));
+  const shouldRenderMuscleMap = [...primaryMuscleKeys, ...secondaryMuscleKeys].some(hasMuscleMapPresentation);
   const techniqueSections = [
+    { label: 'Оборудование', value: techniqueContent?.equipment },
     { label: 'Исходное положение', value: techniqueContent?.start_position },
     { label: 'Выполнение', value: techniqueContent?.execution },
     { label: 'Верхняя точка', value: techniqueContent?.top_position },

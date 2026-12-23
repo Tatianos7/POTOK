@@ -1,3 +1,10 @@
+// Only explicit detailed keys are new; legacy Russian aliases continue to
+// resolve through the existing broad muscle-group mapping.
+export const DETAILED_MUSCLE_KEYS = [
+  'gluteus_maximus', 'gluteus_medius', 'gluteus_minimus', 'gastrocnemius',
+  'soleus', 'brachialis', 'transversus_abdominis', 'rotator_cuff',
+] as const;
+
 export const MUSCLE_KEYS = [
   'front_neck',
   'front_delts',
@@ -39,6 +46,7 @@ export const MUSCLE_KEYS = [
   'supraspinatus',
   'rhomboids',
   'cardio',
+  ...DETAILED_MUSCLE_KEYS,
 ] as const;
 
 export type MuscleKey = (typeof MUSCLE_KEYS)[number];

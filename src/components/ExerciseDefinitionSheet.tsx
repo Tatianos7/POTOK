@@ -19,7 +19,8 @@ import { getExerciseContentForExercise } from '../utils/exerciseContentLookup';
 import { getMuscleLabel } from '../utils/muscleLabels';
 import MuscleMap from './muscle-map/MuscleMap';
 import { normalizeMuscleKeys } from '../data/muscles/types';
-import { muscleMapRegions } from '../data/muscles/muscleMapRegions';
+import { resolveWorkoutMuscleKeys } from '../utils/workoutMuscleKeyResolver';
+import { hasMuscleMapPresentation } from '../data/muscles/muscleMapRegions';
 
 const EXERCISE_DEFINITION_SHEET_ANIMATION_MS = 180;
 const SECTION_ICON_CLASS = 'h-4 w-4';
@@ -110,6 +111,7 @@ const ExerciseDefinitionSheet = ({
     ? undefined
     : getExerciseContentForExercise(renderExercise);
   const techniqueSections = [
+    { label: 'Оборудование', value: techniqueContent?.equipment },
     { label: 'Исходное положение', value: techniqueContent?.start_position },
     { label: 'Выполнение', value: techniqueContent?.execution },
     { label: 'Верхняя точка', value: techniqueContent?.top_position },
@@ -141,12 +143,9 @@ const ExerciseDefinitionSheet = ({
   const secondaryMuscles = techniqueContent
     ? techniqueContent.secondary_muscles
     : exerciseSecondaryMuscles;
-  const primaryMuscleKeys = normalizeMuscleKeys(primaryMuscles);
-  const secondaryMuscleKeys = normalizeMuscleKeys(secondaryMuscles);
-  const shouldRenderMuscleMap = [...primaryMuscleKeys, ...secondaryMuscleKeys].some((muscleKey) => {
-    const regions = muscleMapRegions[muscleKey];
-    return Boolean(regions.front?.length || regions.back?.length);
-  });
+  const primaryMuscleKeys = normalizeMuscleKeys(resolveWorkoutMuscleKeys(primaryMuscles));
+  const secondaryMuscleKeys = normalizeMuscleKeys(resolveWorkoutMuscleKeys(secondaryMuscles));
+  const shouldRenderMuscleMap = [...primaryMuscleKeys, ...secondaryMuscleKeys].some(hasMuscleMapPresentation);
   const exerciseDescription = renderExercise?.description?.trim() ?? '';
   const exerciseMistakesText = renderExercise?.mistakes?.trim() ?? '';
   const shouldRenderPrimaryMuscles = !isUserCreatedExercise || primaryMuscles.length > 0;

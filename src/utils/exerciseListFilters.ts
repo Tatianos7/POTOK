@@ -1,7 +1,7 @@
 import type { Exercise, Muscle } from '../types/workout';
 import type { ExerciseCategory } from '../types/workout';
 import { getExerciseContentForExercise } from './exerciseContentLookup';
-import { normalizeMuscleName, normalizeMuscleNames } from './muscleNormalizer';
+import { normalizeExerciseMuscleName, normalizeExerciseMuscleNames } from './muscleNormalizer';
 
 type CategoryMuscleFilter = {
   id: string;
@@ -17,6 +17,8 @@ type ExerciseListFilterOptions = {
 const CATEGORY_MUSCLE_FILTERS: Record<string, readonly CategoryMuscleFilter[]> = {
   arms: [
     { id: 'arms-biceps', name: 'Бицепс', muscleKeys: ['biceps'], muscleNames: ['Бицепс', 'Бицепсы'] },
+    { id: 'arms-forearms', name: 'Предплечья', muscleKeys: ['forearms', 'forearms_back'], muscleNames: ['Предплечья'] },
+    { id: 'arms-brachialis', name: 'Плечевая мышца (брахиалис)', muscleKeys: ['brachialis'], muscleNames: ['Плечевая мышца (брахиалис)'] },
     { id: 'arms-triceps', name: 'Трицепс', muscleKeys: ['triceps'], muscleNames: ['Трицепс', 'Трицепсы'] },
   ],
   chest: [
@@ -93,9 +95,12 @@ const CATEGORY_MUSCLE_FILTERS: Record<string, readonly CategoryMuscleFilter[]> =
     {
       id: 'legs-glutes',
       name: 'Ягодичные мышцы',
-      muscleKeys: ['glutes'],
+      muscleKeys: ['glutes', 'gluteus_maximus', 'gluteus_medius', 'gluteus_minimus'],
       muscleNames: ['Ягодичные мышцы', 'Ягодицы', 'Ягодичная'],
     },
+    { id: 'legs-glute-max', name: 'Большая ягодичная мышца', muscleKeys: ['gluteus_maximus'], muscleNames: ['Большая ягодичная мышца'] },
+    { id: 'legs-glute-med', name: 'Средняя ягодичная мышца', muscleKeys: ['gluteus_medius'], muscleNames: ['Средняя ягодичная мышца'] },
+    { id: 'legs-glute-min', name: 'Малая ягодичная мышца', muscleKeys: ['gluteus_minimus'], muscleNames: ['Малая ягодичная мышца'] },
     {
       id: 'legs-adductors',
       name: 'Приводящие мышцы',
@@ -105,15 +110,17 @@ const CATEGORY_MUSCLE_FILTERS: Record<string, readonly CategoryMuscleFilter[]> =
     {
       id: 'legs-abductors',
       name: 'Отводящие мышцы бедра',
-      muscleKeys: ['abductors'],
+      muscleKeys: ['abductors', 'gluteus_medius', 'gluteus_minimus'],
       muscleNames: ['Отводящие мышцы бедра', 'Отводящие мышцы'],
     },
     {
       id: 'legs-calves',
       name: 'Икроножные мышцы',
-      muscleKeys: ['calves'],
+      muscleKeys: ['calves', 'gastrocnemius', 'soleus'],
       muscleNames: ['Икроножные мышцы', 'Икроножные'],
     },
+    { id: 'legs-gastrocnemius', name: 'Икроножная мышца', muscleKeys: ['gastrocnemius'], muscleNames: ['Икроножная мышца'] },
+    { id: 'legs-soleus', name: 'Камбаловидная мышца', muscleKeys: ['soleus'], muscleNames: ['Камбаловидная мышца'] },
   ],
   abs: [
     {
@@ -122,6 +129,7 @@ const CATEGORY_MUSCLE_FILTERS: Record<string, readonly CategoryMuscleFilter[]> =
       muscleKeys: ['abs', 'core', 'core_muscles', 'core_front', 'lower_abs', 'lower_core'],
       muscleNames: ['Пресс', 'Прямая мышца живота', 'Прямая — верх', 'Прямая — низ', 'Кор', 'Нижний кор'],
     },
+    { id: 'abs-deep', name: 'Поперечная мышца живота', muscleKeys: ['transversus_abdominis'], muscleNames: ['Поперечная мышца живота'] },
     {
       id: 'abs-obliques',
       name: 'Косые мышцы живота',
@@ -172,8 +180,8 @@ function exerciseMatchesCuratedFilter(exercise: Exercise, filter: CategoryMuscle
     return primaryKeys.some((key) => filterKeys.has(key));
   }
 
-  const filterNames = new Set([filter.name, ...(filter.muscleNames ?? [])].map(normalizeMuscleName));
-  return (exercise.muscles ?? []).some((muscle) => filterNames.has(normalizeMuscleName(muscle.name || '')));
+  const filterNames = new Set([filter.name, ...(filter.muscleNames ?? [])].map(normalizeExerciseMuscleName));
+  return (exercise.muscles ?? []).some((muscle) => filterNames.has(normalizeExerciseMuscleName(muscle.name || '')));
 }
 
 export function deriveAvailableMuscles(
@@ -194,7 +202,7 @@ export function deriveAvailableMuscles(
 
   activeExercises.forEach((exercise) => {
     exercise.muscles?.forEach((muscle) => {
-      const normalizedName = normalizeMuscleName(muscle.name || '');
+      const normalizedName = normalizeExerciseMuscleName(muscle.name || '');
       if (!normalizedName) return;
       if (!musclesMap.has(normalizedName)) {
         musclesMap.set(normalizedName, { id: normalizedName, name: normalizedName });
@@ -235,7 +243,7 @@ export function dedupeExercisesForList(exercises: Exercise[]): Exercise[] {
       return;
     }
 
-    const mergedMuscles = normalizeMuscleNames([
+    const mergedMuscles = normalizeExerciseMuscleNames([
       ...existingMuscles.map((muscle) => muscle.name),
       ...currentMuscles.map((muscle) => muscle.name),
     ]).map((name) => ({ id: name, name }));
@@ -265,6 +273,8 @@ export function filterExercisesForList(
     filtered = filtered.filter(
       (exercise) =>
         normalizeExerciseSearch(exercise.name).includes(term) ||
+        (Boolean(exercise.catalog_content_id) && !exercise.is_custom
+          && getExerciseContentForExercise(exercise)?.aliases?.some((alias) => normalizeExerciseSearch(alias).includes(term))) ||
         exercise.muscles?.some((muscle) => normalizeExerciseSearch(muscle.name || '').includes(term)),
     );
   }
@@ -281,7 +291,7 @@ export function filterExercisesForList(
       filtered = filtered.filter((exercise) => {
         if (!exercise.muscles || exercise.muscles.length === 0) return false;
         return exercise.muscles.some((muscle) => {
-          const normalizedName = normalizeMuscleName(muscle.name || '');
+          const normalizedName = normalizeExerciseMuscleName(muscle.name || '');
           return selectedMuscles.has(muscle.name) || selectedMuscles.has(normalizedName);
         });
       });

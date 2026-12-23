@@ -129,3 +129,17 @@ test('custom exercise category options include real full body category when prov
   );
   assert.equal(options.find((category) => category.name === FULL_BODY_CATEGORY_NAME)?.id, 'full-body-category');
 });
+
+test('detailed target muscles coexist with the broad glutes group, sourced from real rows', () => {
+  assert.deepEqual(buildTargetMuscleOptions([
+    createMuscle('Ягодицы', 'legacy-glutes'),
+    createMuscle(muscleLabels.gluteus_maximus, 'maximus'),
+    createMuscle(muscleLabels.gluteus_medius, 'medius'),
+    createMuscle(muscleLabels.transversus_abdominis, 'transversus'),
+  ]).map(({ id, name }) => [id, name]), [
+    ['legacy-glutes', muscleLabels.glutes],
+    ['maximus', muscleLabels.gluteus_maximus],
+    ['medius', muscleLabels.gluteus_medius],
+    ['transversus', muscleLabels.transversus_abdominis],
+  ]);
+});

@@ -1,0 +1,58 @@
+name: POTOK Exercise Catalog Checks
+
+on:
+  pull_request:
+    paths:
+      - 'src/data/exercise**'
+      - 'src/data/muscles/**'
+      - 'src/components/**'
+      - 'src/utils/**'
+      - 'src/services/exerciseService.ts'
+      - 'public/exercises/**'
+      - 'scripts/catalog/**'
+      - 'scripts/qa/workout-reliability-web.mjs'
+      - 'scripts/tests/exercise-expansion-db.test.mjs'
+      - 'supabase/migration_drafts/20261223_exercise_expansion_v1.sql'
+      - '.github/workflows/potok-exercise-catalog-pr.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: potok-exercise-catalog-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Validate exact cards, muscles, filters, illustrations and generated draft
+        run: |
+          node --import tsx scripts/catalog/build-exercise-expansion-v1.ts --check
+          node --import tsx scripts/validateExerciseMedia.ts
+          node --import tsx --test src/utils/__tests__/exerciseExpansion.test.ts src/utils/__tests__/exerciseListFilters.test.ts src/utils/__tests__/exerciseContentLookup.test.ts src/utils/__tests__/workoutMuscleKeyResolver.test.ts src/components/__tests__/MuscleMap.test.tsx src/components/__tests__/CreateExerciseModal.test.tsx
+      - name: Exercise catalog changes in disposable PostgreSQL
+        run: |
+          npm install --prefix "$RUNNER_TEMP/potok-exercise-pg" --no-audit --no-fund @electric-sql/pglite@0.3.15 @sparticuz/chromium@131.0.1
+          export POTOK_PGLITE_MODULE="$RUNNER_TEMP/potok-exercise-pg/node_modules/@electric-sql/pglite/dist/index.js"
+          node --test scripts/tests/exercise-expansion-db.test.mjs
+      - name: Exercise card, save, reload, history and regression browser
+        env:
+          VITE_SUPABASE_URL: https://potok-workout-fixture.supabase.co
+          VITE_SUPABASE_ANON_KEY: fixture-public-key
+        run: |
+          export POTOK_CHROMIUM_MODULE="$RUNNER_TEMP/potok-exercise-pg/node_modules/@sparticuz/chromium/build/index.js"
+          npm run build
+          npx --no-install vite preview --host 127.0.0.1 --port 4217 --strictPort &
+          PREVIEW_PID=$!
+          trap 'kill "$PREVIEW_PID" 2>/dev/null || true' EXIT
+          for i in {1..25}; do curl -fsS http://127.0.0.1:4217/POTOK/ >/dev/null 2>&1 && break; sleep .3; done
+          node scripts/qa/workout-reliability-web.mjs

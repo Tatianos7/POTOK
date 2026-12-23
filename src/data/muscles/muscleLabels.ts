@@ -41,6 +41,14 @@ export const muscleLabels: Record<MuscleKey, string> = {
   supraspinatus: 'Надостная мышца',
   rhomboids: 'Ромбовидные мышцы',
   cardio: 'Кардио',
+  gluteus_maximus: 'Большая ягодичная мышца',
+  gluteus_medius: 'Средняя ягодичная мышца',
+  gluteus_minimus: 'Малая ягодичная мышца',
+  gastrocnemius: 'Икроножная мышца',
+  soleus: 'Камбаловидная мышца',
+  brachialis: 'Плечевая мышца (брахиалис)',
+  transversus_abdominis: 'Поперечная мышца живота',
+  rotator_cuff: 'Вращательная манжета плеча',
 };
 
 export function getMuscleLabel(key: string): string {

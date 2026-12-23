@@ -1,0 +1,67 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { exerciseExpansionCandidates as candidates } from '../../data/exerciseExpansion/candidates';
+import { exerciseContentMap } from '../../data/exerciseContent';
+import { getExerciseContentForExercise } from '../exerciseContentLookup';
+import { deriveAvailableMuscles, filterExercisesForList } from '../exerciseListFilters';
+import { createDefaultSelectedExercise } from '../../components/SelectedExercisesEditor';
+import { normalizeExerciseMuscleNames, normalizeMuscleNames } from '../muscleNormalizer';
+import type { Exercise } from '../../types/workout';
+import { hasMuscleMapPresentation } from '../../data/muscles/muscleMapRegions';
+import { isMuscleKey } from '../../data/muscles/types';
+
+function bound(id: string): Exercise {
+  const c=candidates.find(x=>x.id===id)!;
+  return {id:'01234567-1111-4111-8111-'+String(candidates.indexOf(c)).padStart(12,'0'),
+    name:c.name, category_id:c.category, catalog_content_id:c.id, is_custom:false, muscles:[]};
+}
+
+test('every expansion card bound, unique, deliberately does not claim names in legacy lookup, images and muscles supported',()=>{
+  assert.equal(new Set(candidates.map(c=>c.id)).size,candidates.length);
+  for(const c of candidates) {
+    const card = getExerciseContentForExercise(bound(c.id));
+    assert.equal(card?.exercise_id,c.id);
+    assert.deepEqual(card.primary_muscles,c.primaryMuscles);
+    assert.deepEqual(card.secondary_muscles,c.secondaryMuscles);
+    assert.equal(card.default_metric_type,c.metricType);
+    assert.ok(card.equipment && card.equipment!==c.equipment);
+    assert.ok(c.sourceUrls.every(url=>url.startsWith('https://')));
+    assert.ok(readFileSync('public'+c.techniqueImageUrl).subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])));
+    assert.ok([...c.primaryMuscles,...c.secondaryMuscles].every(key=>isMuscleKey(key)&&hasMuscleMapPresentation(key)));
+    const wrong={...bound(c.id), catalog_content_id:null};
+    assert.equal(getExerciseContentForExercise(wrong),undefined);
+    assert.equal(getExerciseContentForExercise({...bound(c.id), is_custom:true}),undefined);
+  }
+  assert.equal(exerciseContentMap.glute_bridge.exercise_id,'glute_bridge');
+});
+
+test('general grouping includes specific glutes and exact filters distinguish them without assigning old group',()=>{
+  const ex=bound('side_lying_hip_abduction'), clamshell=bound('side_lying_clamshell'), thrust=bound('barbell_hip_thrust');
+  const old:Exercise={id:'legacy',name:'Ягодичный мост',category_id:'legs',is_custom:false,catalog_content_id:'glute_bridge',muscles:[]};
+  const items=[ex,clamshell,thrust,old];
+  const cat={id:'legs',name:'Ноги',order:0};
+  const names=deriveAvailableMuscles(items,cat).map(x=>x.name);
+  assert.ok(names.includes('Большая ягодичная мышца') && names.includes('Средняя ягодичная мышца') && names.includes('Малая ягодичная мышца'));
+  assert.deepEqual(filterExercisesForList(items,'',new Set(['Ягодичные мышцы']),cat).map(x=>x.id),items.map(x=>x.id));
+  assert.deepEqual(filterExercisesForList(items,'',new Set(['Средняя ягодичная мышца']),cat).map(x=>x.id),[ex.id,clamshell.id]);
+  assert.deepEqual(filterExercisesForList(items,'',new Set(['Большая ягодичная мышца']),cat).map(x=>x.id),[thrust.id]);
+  assert.deepEqual(filterExercisesForList(items,'',new Set(['Малая ягодичная мышца']),cat).map(x=>x.id),[ex.id]);
+});
+
+test('explicit alias search and safe default metrics for new rows, no custom borrowing',()=>{
+  const hip=bound('barbell_hip_thrust'), clam=bound('side_lying_clamshell'), press=bound('supine_single_leg_abdominal_press');
+  assert.deepEqual(filterExercisesForList([hip,clam],'хип-траст',new Set()).map(x=>x.id),[hip.id]);
+  assert.equal(filterExercisesForList([{...hip,is_custom:true}],'хип-траст',new Set()).length,0);
+  assert.equal(createDefaultSelectedExercise(hip).metricType,'weight');
+  assert.equal(createDefaultSelectedExercise(hip).weight,0);
+  assert.equal(createDefaultSelectedExercise(clam).metricType,'bodyweight');
+  assert.equal(createDefaultSelectedExercise(press).metricType,'time');
+  assert.equal(createDefaultSelectedExercise(press).sets,1);
+});
+
+test('explicit deep muscle label survives new exercise reads while legacy normalizer stays compatible',()=>{
+  assert.deepEqual(normalizeMuscleNames(['Поперечная мышца живота']),['Поперечная']);
+  assert.deepEqual(normalizeExerciseMuscleNames(['Поперечная мышца живота','transversus_abdominis','Большая ягодичная мышца']),
+    ['Поперечная мышца живота','Большая ягодичная мышца']);
+});

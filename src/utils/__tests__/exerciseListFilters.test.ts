@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import type { Exercise } from '../../types/workout';
 import { exerciseContentMap } from '../../data/exerciseContent';
-import { muscleMapRegions } from '../../data/muscles/muscleMapRegions';
+import { hasMuscleMapPresentation, muscleMapRegions } from '../../data/muscles/muscleMapRegions';
 import { MUSCLE_KEYS } from '../../data/muscles/types';
 import { deriveAvailableMuscles, filterExercisesForList } from '../exerciseListFilters';
 
@@ -361,7 +361,7 @@ test('all shown curated category muscle filters return at least one exercise fro
   });
 });
 
-test('exercise content muscle mappings use supported MuscleMap keys with regions', () => {
+test('exercise content muscle mappings have surface regions or explicit deep-muscle presentation', () => {
   const supportedKeys = new Set<string>(MUSCLE_KEYS);
   const missingKeys: string[] = [];
   const keysWithoutRegions: string[] = [];
@@ -377,7 +377,8 @@ test('exercise content muscle mappings use supported MuscleMap keys with regions
       if (
         muscleKey !== 'cardio' &&
         (regions?.front?.length ?? 0) === 0 &&
-        (regions?.back?.length ?? 0) === 0
+        (regions?.back?.length ?? 0) === 0 &&
+        !hasMuscleMapPresentation(muscleKey as keyof typeof muscleMapRegions)
       ) {
         keysWithoutRegions.push(`${canonicalId}:${muscleKey}`);
       }
