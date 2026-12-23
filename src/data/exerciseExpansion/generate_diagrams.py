@@ -1,11 +1,19 @@
-"""Render original POTOK schematic exercise diagrams (no external image assets).
+"""Historical draft renderer only; schematic diagrams were rejected for the catalog.
+Use --output outside public/ so it cannot overwrite approved illustrations.
 Two posture panels: equipment in gray, far-side limbs in muted slate, near-side
 limbs in navy, movement or resistance in rose. Not an anatomy overlay.
 """
 from pathlib import Path
+import argparse
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parents[3]
+parser = argparse.ArgumentParser(description="Render historical schematics to a separate review directory")
+parser.add_argument("--output", required=True, type=Path)
+output = parser.parse_args().output.resolve()
+if output == ROOT / "public" or (ROOT / "public") in output.parents:
+    parser.error("Cannot overwrite released catalog assets in public/")
+
 S = 3
 W,H = 240,196
 NAVY='#354c60'; FAR='#a7b3bd'; PINK='#d94c68'; EQUIP='#778b9c'; BACK='#f5f8fa'
@@ -125,7 +133,7 @@ for (category,id),(a,b,labels) in layouts.items():
         offset=i*W
         render_pose(img,offset,pose)
         d.text(((offset+W//2)*S,13*S),labels[i],font=font(13,True),anchor='mm',fill=NAVY)
-    dest=ROOT/'public'/'exercises'/category/(id+'.png')
+    dest=output/category/(id+'.png')
     dest.parent.mkdir(parents=True,exist_ok=True)
     img.resize((W*2*2,H*2),Image.Resampling.LANCZOS).save(dest,optimize=True)
 print(f'Rendered {len(layouts)} original diagrams')
