@@ -1,6 +1,7 @@
 import { useMemo, type ReactNode } from 'react';
 
-import { muscleMapRegions } from '../../data/muscles/muscleMapRegions';
+import { getMuscleLabel } from '../../data/muscles/muscleLabels';
+import { muscleMapRegions, isDeepMuscleKey } from '../../data/muscles/muscleMapRegions';
 import {
   normalizeMuscleKeys,
   type MuscleKey,
@@ -96,6 +97,12 @@ export function MuscleMap({
     return countRegions(primary, 'back') + countRegions(secondary, 'back');
   }, [primary, secondary]);
 
+  const deepPrimary = primary.filter(isDeepMuscleKey);
+  const deepSecondary = secondary.filter(isDeepMuscleKey);
+  const hasDeepMuscles = deepPrimary.length > 0 || deepSecondary.length > 0;
+  const hasSurface = frontRegionCount > 0 || backRegionCount > 0;
+  const includesMedius = primary.includes('gluteus_medius') || secondary.includes('gluteus_medius');
+
   const resolvedView = useMemo(() => {
     return resolveView(view, frontRegionCount, backRegionCount);
   }, [backRegionCount, frontRegionCount, view]);
@@ -138,7 +145,7 @@ export function MuscleMap({
       data-muscle-map-view={resolvedView}
       data-muscle-map-size={size}
     >
-      {resolvedView === 'split' ? (
+      {(!hasDeepMuscles || hasSurface) && (resolvedView === 'split' ? (
         <div className={splitGridClassName}>
           {renderPanel(
             'Вид спереди',
@@ -156,6 +163,20 @@ export function MuscleMap({
             ? <BackMuscleSvg regionTones={backRegionTones} className={svgClassName} />
             : <FrontMuscleSvg regionTones={frontRegionTones} className={svgClassName} />,
         )
+      ))}
+      {includesMedius && (
+        <p className="mt-2 text-xs text-slate-600">Средняя ягодичная мышца: выделена только видимая часть.</p>
+      )}
+      {hasDeepMuscles && (
+        <div data-deep-muscles className="mt-2 rounded-xl border border-slate-200 bg-slate-50 p-2 text-xs text-slate-700">
+          <p>Глубокие мышцы указаны отдельно: на поверхностной схеме они не выделяются.</p>
+          {deepPrimary.length > 0 && (
+            <p className="mt-1">Основные: {deepPrimary.map(getMuscleLabel).join(', ')}</p>
+          )}
+          {deepSecondary.length > 0 && (
+            <p className="mt-1">Вспомогательные: {deepSecondary.map(getMuscleLabel).join(', ')}</p>
+          )}
+        </div>
       )}
     </div>
   );

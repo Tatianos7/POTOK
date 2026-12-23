@@ -1,5 +1,5 @@
 import { muscleLabels } from '../data/muscles/muscleLabels';
-import { isMuscleKey, type MuscleKey } from '../data/muscles/types';
+import { DETAILED_MUSCLE_KEYS, isMuscleKey, type MuscleKey } from '../data/muscles/types';
 import { normalizeMuscleName } from './muscleNormalizer';
 
 export const FULL_BODY_MUSCLE_KEYS: MuscleKey[] = [
@@ -123,6 +123,7 @@ const workoutMuscleNameAliases: Record<string, MuscleKey | MuscleKey[]> = {
 const normalizedWorkoutMuscleNameToKey = new Map<string, MuscleKey[]>();
 
 Object.entries(muscleLabels).forEach(([key, label]) => {
+  if (DETAILED_MUSCLE_KEYS.some((detailedKey) => detailedKey === key)) return;
   normalizedWorkoutMuscleNameToKey.set(normalizeMuscleName(label), [key as MuscleKey]);
 });
 
@@ -140,7 +141,9 @@ export function resolveWorkoutMuscleKeys(values: readonly unknown[]): MuscleKey[
     const trimmedValue = value.trim();
     if (!trimmedValue) return;
 
-    const keys = normalizedWorkoutMuscleNameToKey.get(normalizeMuscleName(trimmedValue)) ??
+    const detailed = DETAILED_MUSCLE_KEYS.find((key) => trimmedValue === key || trimmedValue === muscleLabels[key]);
+    const keys = (detailed ? [detailed] : undefined) ??
+      normalizedWorkoutMuscleNameToKey.get(normalizeMuscleName(trimmedValue)) ??
       (isMuscleKey(trimmedValue) ? [trimmedValue] : undefined);
 
     if (!keys) return;

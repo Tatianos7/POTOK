@@ -1,0 +1,44 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+const { PGlite } = await import(process.env.POTOK_PGLITE_MODULE);
+const migration = await readFile(new URL('../../supabase/migration_drafts/20261223_profile_intro_visual_sex.sql',import.meta.url),'utf8');
+const A='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',B='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',C='cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+for (const owner of ['user_id','id_user']) test('profile intro migration preserves legacy row, future default, owner-only grants and skip '+owner,async()=>{
+  const db=new PGlite();
+  try {
+    await db.exec(`create role authenticated; create role anon; create schema auth;
+    create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('app.owner',true),'')::uuid $$;
+    grant usage on schema auth to authenticated,anon;
+    create table public.user_profiles(${owner} uuid primary key, first_name text, age integer, is_admin bool default false);
+    alter table public.user_profiles enable row level security;
+    create policy own_profile on public.user_profiles to authenticated using(auth.uid()=${owner}) with check(auth.uid()=${owner});
+    grant select on public.user_profiles to authenticated; grant insert(${owner},first_name,age),update(first_name,age) on public.user_profiles to authenticated;
+    insert into public.user_profiles(${owner},first_name,age) values ('${A}','Legacy',31);`);
+    await db.exec(migration);
+    const old=(await db.query('select * from public.user_profiles')).rows[0];
+    assert.equal(old.first_name,'Legacy'); assert.equal(old.age,31); assert.equal(old.exercise_visual_sex,null);
+    assert.equal(old.profile_intro_status,null); assert.equal(old.profile_intro_activation_at,null);
+    await db.exec(`set role authenticated;set app.owner to '${B}'; insert into public.user_profiles(${owner},first_name,age) values ('${B}','New',29)`);
+    const created=(await db.query('select * from public.user_profiles')).rows[0];
+    assert.equal(created.profile_intro_status,'pending'); assert.ok(created.profile_intro_activation_at);
+    assert.equal(created.exercise_visual_sex,null);
+    await assert.rejects(db.exec("update public.user_profiles set exercise_visual_sex='invalid'"),/check constraint/);
+    await assert.rejects(db.exec("update public.user_profiles set profile_intro_activation_at=now()"),/permission denied/);
+    await assert.rejects(db.exec("update public.user_profiles set is_admin=true"),/permission denied/);
+    assert.equal((await db.query(`update public.user_profiles set exercise_visual_sex='male' where ${owner}='${A}' returning *`)).rows.length,0);
+    const saved=(await db.query("update public.user_profiles set profile_intro_status='completed',exercise_visual_sex='female' where profile_intro_status='pending' returning *")).rows;
+    assert.equal(saved.length,1);assert.equal(saved[0].exercise_visual_sex,'female');
+    assert.equal((await db.query("update public.user_profiles set profile_intro_status='skipped' where profile_intro_status='pending' returning *")).rows.length,0);
+    await db.exec("reset role");await db.exec(migration);
+    const firstDefault=created.profile_intro_activation_at.toISOString();
+    await db.exec(`set role authenticated; set app.owner to '${C}'; insert into public.user_profiles(${owner},first_name,age,exercise_visual_sex) values ('${C}','Prefilled',37,'male')`);
+    const skip=(await db.query("update public.user_profiles set profile_intro_status='skipped' where profile_intro_status='pending' returning *")).rows[0];
+    assert.equal(skip.first_name,'Prefilled');assert.equal(skip.age,37);assert.equal(skip.exercise_visual_sex,'male');
+    assert.equal(skip.profile_intro_activation_at.toISOString(),firstDefault);
+    await db.exec("update public.user_profiles set exercise_visual_sex=null");
+    assert.equal((await db.query("select exercise_visual_sex from public.user_profiles")).rows[0].exercise_visual_sex,null);
+    await db.exec('reset role; set role anon');
+    await assert.rejects(db.query('select * from public.user_profiles'),/permission denied/);
+  } finally { await db.close(); }
+});

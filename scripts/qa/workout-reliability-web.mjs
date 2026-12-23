@@ -27,6 +27,29 @@ const exercise = {
   id: 'f4700449-7029-4eba-97d9-33430e0640d6',
   name: 'Жим проверочный', is_custom: false, category_id: category.id, category, exercise_muscles: [{ muscle }],
 };
+const legs = {id:'f17c7849-d83f-45c4-96fb-a5b69133c609',name:'Ноги',order:2};
+const expansionExercises = [
+  {id:'f4700449-7029-4eba-97d9-33430e0640d7',name:'Ягодичный мост со штангой на скамье',catalog_content_id:'barbell_hip_thrust',muscleNames:['Большая ягодичная мышца']},
+  {id:'f4700449-7029-4eba-97d9-33430e0640d8',name:'Отведение прямой ноги лёжа на боку',catalog_content_id:'side_lying_hip_abduction',muscleNames:['Средняя ягодичная мышца','Малая ягодичная мышца']},
+  {id:'f4700449-7029-4eba-97d9-33430e0640da',name:'Приседания с поясом в тренажёре',catalog_content_id:'belt_squat',muscleNames:['Квадрицепс','Большая ягодичная мышца']},
+  {id:'f4700449-7029-4eba-97d9-33430e0640db',name:'Ракушка с мини-лентой',catalog_content_id:'mini_band_clamshell',muscleNames:['Средняя ягодичная мышца']},
+  {id:'f4700449-7029-4eba-97d9-33430e0640df',name:'Ракушка лёжа на боку',catalog_content_id:'side_lying_clamshell',muscleNames:['Средняя ягодичная мышца']},
+].map(x=>({...x,canonical_exercise_id:x.id,is_custom:false,category:legs,category_id:legs.id,
+  exercise_muscles:x.muscleNames.map(name=>({muscle:{id:name,name}})),
+}));
+const cardio = {id:'f17c7849-d83f-45c4-96fb-a5b69133c610',name:'Кардио',order:3};
+const cardioExercises = [
+  {id:'f4700449-7029-4eba-97d9-33430e0640dc',name:'Езда на велосипеде (на улице)',catalog_content_id:'outdoor_cycling',muscleNames:['Квадрицепс']},
+  {id:'f4700449-7029-4eba-97d9-33430e0640dd',name:'Марш на месте',catalog_content_id:'marching_in_place',muscleNames:['Квадрицепс']},
+].map(x=>({...x,canonical_exercise_id:x.id,is_custom:false,category:cardio,category_id:cardio.id,
+  exercise_muscles:x.muscleNames.map(name=>({muscle:{id:name,name}})),
+}));
+const back = {id:'f17c7849-d83f-45c4-96fb-a5b69133c611',name:'Спина',order:4};
+const bridgeExercise = {id:'f4700449-7029-4eba-97d9-33430e0640de',name:'Гимнастический мостик',
+  catalog_content_id:'gymnastics_bridge',canonical_exercise_id:'f4700449-7029-4eba-97d9-33430e0640de',
+  is_custom:false,category:back,category_id:back.id,muscleNames:['Разгибатели спины','Большая ягодичная мышца','Трицепс','Квадрицепс'],
+  exercise_muscles:['Разгибатели спины','Большая ягодичная мышца','Трицепс','Квадрицепс'].map(name=>({muscle:{id:name,name}})),
+};
 const legacyExercise = { ...exercise, id: '60ad7806-7cc2-4c62-8cb9-14532e46a137',
   canonical_exercise_id: exercise.id };
 const separateExercise = { ...exercise, id: '1c406b2c-08df-4e31-befe-4f686c654522',
@@ -36,6 +59,7 @@ const uploadedMedia = new Set();
 const photoBytes = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aTJkAAAAASUVORK5CYII=', 'base64');
 const days = new Map(), entries = [], planned = [], dayNotes = [], writes = [], media = [];
 let next = 500, mode = '', slowDayStarted, slowDayFinished;
+let profileSex = null;
 const uuid = () => `d3a40000-35ae-4aeb-a821-${String(++next).padStart(12, '0')}`;
 const createDay = (date) => {
   if (!days.has(date)) days.set(date, { id: uuid(), date, user_id: userId });
@@ -49,7 +73,7 @@ const addRow = (date, weight, exerciseId = exercise.id) => entries.push({
 const getRows = (date) => entries.filter((row) => row.workout_day_id === days.get(date)?.id);
 const hydrate = (row) => ({
   ...row, workout_day: [...days.values()].find((day) => day.id === row.workout_day_id),
-  exercise: [exercise, legacyExercise, separateExercise].find((item) => item.id === row.exercise_id),
+  exercise: [exercise, legacyExercise, separateExercise,...expansionExercises,...cardioExercises,bridgeExercise].find((item) => item.id === row.exercise_id),
   // PostgREST embeds the inner join on the actual source for history aggregation.
   workout_days: [...days.values()].find((day) => day.id === row.workout_day_id),
 });
@@ -78,14 +102,17 @@ await context.exposeFunction('__workoutBackend', async ({ url, method, data, sin
   });
   let rows = [];
   if (method !== 'GET') writes.push({ table, method, data, query: String(searchParams), prefer });
-  if (table === 'exercise_categories') rows = [category];
+  if (table === 'user_profiles' && method === 'GET' && profileSex) rows = [{id_user:userId,user_id:userId,first_name:'QA',age:30,exercise_visual_sex:profileSex,profile_intro_status:'completed',created_at:'2020-01-01T00:00:00Z',updated_at:today+'T12:00:00Z'}];
+  if (table === 'exercise_categories') rows = [category,legs,cardio,back].filter(row=>match(row,'id'));
   if (table === 'muscles') rows = [muscle];
   if (table === 'exercises_full_view') rows = [{
     id: exercise.id, exercise_id: exercise.id, exercise_name: exercise.name, category: category.name,
     muscle_name: muscle.name, muscles: [muscle],
-  }];
+  },...[...expansionExercises,...cardioExercises,bridgeExercise].map(e=>({id:e.id, exercise_name:e.name,category:e.category.name,
+    muscles:e.muscleNames,canonical_exercise_id:e.id,catalog_content_id:e.catalog_content_id}))].filter(row=>match(row,'category'));
+  if (table === 'exercise_definition_cards') rows = [];
   if (table === 'exercises') rows = searchParams.has('id')
-    ? [exercise, legacyExercise, separateExercise].filter((row) => match(row, 'id')) : [];
+    ? [exercise, legacyExercise, separateExercise,...expansionExercises,...cardioExercises,bridgeExercise].filter((row) => match(row, 'id')) : [];
   if (table === 'user_exercise_media') {
     if (method === 'POST') {
       rows = data.filter((item) => !media.some((existing) => existing.id === item.id))
@@ -208,6 +235,60 @@ const visible = (value) => text(value).waitFor({ state: 'visible' });
 const button = (name) => page.getByRole('button', { name, exact: typeof name === 'string' });
 const weight = () => page.locator('input[inputmode=decimal]:visible').first();
 const sets = () => page.locator('input[inputmode=numeric]:visible').first();
+// Exercise-card regressions use the actual app entry points and actions. The
+// visualViewport override represents browser chrome consuming part of an
+// otherwise unchanged layout viewport; no production backend is contacted.
+async function setCardViewport(width, height, enlarged = false) {
+  await page.setViewportSize({ width, height });
+  await page.evaluate(({ enlarged }) => {
+    document.documentElement.style.fontSize = enlarged ? '22px' : '';
+    const viewport = window.visualViewport;
+    if (!viewport) throw new Error('Chromium visualViewport unavailable');
+    for (const prop of ['height', 'offsetTop']) delete viewport[prop];
+    if (enlarged) {
+      const actualHeight = viewport.height;
+      Object.defineProperty(viewport, 'height', { configurable: true, value: actualHeight - 108 });
+      Object.defineProperty(viewport, 'offsetTop', { configurable: true, value: 48 });
+    }
+    viewport.dispatchEvent(new Event('resize'));
+    viewport.dispatchEvent(new Event('scroll'));
+  }, { enlarged });
+}
+
+async function assertCardReachable(dialogName, actionName) {
+  const panel = page.getByRole('dialog', { name: dialogName });
+  await panel.waitFor();
+  const close = panel.getByRole('button', { name: 'Закрыть ' + dialogName.toLowerCase().replace('карточка', 'карточку') });
+  const action = panel.getByRole('button', { name: actionName, exact: true });
+  await close.waitFor();
+  await action.waitFor();
+  const checkRects = async () => {
+    await page.waitForFunction(({ dialogName, actionName }) => {
+      const panel = [...document.querySelectorAll('.exercise-card-panel')].find((item) => item.getAttribute('aria-label') === dialogName);
+      if (!panel || Number(getComputedStyle(panel).opacity) !== 1) return false;
+      const close = panel.querySelector('button[aria-label^="Закрыть карточку"]');
+      const action = [...panel.querySelectorAll('button')].find((item) => item.textContent.trim() === actionName);
+      const viewport = window.visualViewport;
+      const left = viewport.offsetLeft, top = viewport.offsetTop;
+      const right = left + viewport.width, bottom = top + viewport.height;
+      return [panel, panel.querySelector('h2'), close, action].every((item) => {
+        if (!item) return false;
+        const rect = item.getBoundingClientRect();
+        return rect.width > 0 && rect.height > 0 && rect.left >= left - 0.5 &&
+          rect.top >= top - 0.5 && rect.right <= right + 0.5 && rect.bottom <= bottom + 0.5;
+      });
+    }, { dialogName, actionName });
+  };
+  await checkRects();
+  const body = panel.locator('.exercise-card-body');
+  assert.ok(await body.evaluate((item) => item.scrollHeight > item.clientHeight), 'card content scrolls');
+  await body.evaluate((item) => { item.scrollTop = item.scrollHeight; });
+  assert.ok(await body.evaluate((item) => item.scrollTop > 0), 'card scroll reaches its end');
+  await checkRects(); // Header and footer remain within the visible viewport.
+  await body.evaluate((item) => { item.scrollTop = 0; });
+  assert.doesNotMatch(await panel.innerText(), /Exercise Card|Workout Fact/);
+}
+
 async function openEditor() {
   await button('ДОБАВИТЬ').click();
   await button('ГРУДЬ').click();
@@ -215,6 +296,197 @@ async function openEditor() {
   await button(/далее/i).click();
 }
 try {
+  await go('workouts');
+  await button('ДОБАВИТЬ').click();
+  await button('НОГИ').click();
+  await button('Фильтр по мышцам и инвентарю').click();
+  await button('Малая ягодичная мышца').click();
+  await button('ОК').click();
+  await button('Выбрать Отведение прямой ноги лёжа на боку').waitFor();
+  assert.equal(await button('Выбрать Ягодичный мост со штангой на скамье').count(),0);
+  await page.getByPlaceholder('Поиск упражнений...').fill('подъём ноги лёжа на боку');
+  await button('Открыть карточку упражнения Отведение прямой ноги лёжа на боку').click();
+  await page.locator('[data-deep-muscles]').waitFor();
+  await page.waitForFunction(()=>[...document.images].some(img=>img.src.includes('side_lying_hip_abduction.png') && img.naturalWidth>0));
+  await visible('Без оборудования');
+  await setCardViewport(320, 568);
+  await assertCardReachable('Карточка упражнения', 'Добавить в тренировку');
+  await button('Закрыть карточку упражнения').click();
+  await page.getByRole('dialog', { name: 'Карточка упражнения' }).waitFor({ state: 'hidden' });
+  await button('Открыть карточку упражнения Отведение прямой ноги лёжа на боку').click();
+  await setCardViewport(360, 640, true);
+  await assertCardReachable('Карточка упражнения', 'Добавить в тренировку');
+  await button('Добавить в тренировку').click();
+  await page.getByRole('dialog', { name: 'Карточка упражнения' }).waitFor({ state: 'hidden' });
+  await setCardViewport(360, 800);
+  console.log('PASS exercise definition close and add, scrollable content at 320×568 and 360×640 with larger font and reduced visible viewport');
+  await button(/далее/i).click();
+  await button('СОХРАНИТЬ').click();
+  await page.getByText('ВЫБРАННЫЕ УПРАЖНЕНИЯ',{exact:true}).waitFor({state:'hidden'});
+  await visible('Отведение прямой ноги лёжа на боку');
+  assert.equal(getRows(today).length,1);
+  assert.equal(getRows(today)[0].exercise_id,expansionExercises[1].id);
+  assert.equal(getRows(today)[0].metric_type,'bodyweight');
+  await page.reload();
+  await visible('Отведение прямой ноги лёжа на боку');
+  await button('История тренировок').click();
+  await visible('Отведение прямой ноги лёжа на боку');
+  await button('Закрыть').click();
+  console.log('PASS new exercise: specific muscle filter, alias search, actual image/card/deep muscle, bodyweight save, reload and history');
+  entries.length=0; days.clear();
+  await go('workouts');
+  await button('ДОБАВИТЬ').click();
+  await button('НОГИ').click();
+  await page.getByPlaceholder('Поиск упражнений...').fill('Belt squat');
+  await button('Открыть карточку упражнения Приседания с поясом в тренажёре').click();
+  await page.waitForFunction(()=>[...document.images].some(img=>img.src.includes('belt_squat.png') && img.naturalWidth>0));
+  await visible('Тренажёр');
+  await button('Добавить в тренировку').click();
+  await button(/далее/i).click();
+  await weight().fill('12.5');
+  await button('СОХРАНИТЬ').click();
+  await page.getByText('ВЫБРАННЫЕ УПРАЖНЕНИЯ',{exact:true}).waitFor({state:'hidden'});
+  await visible('Приседания с поясом в тренажёре');
+  assert.equal(getRows(today).length,1);
+  assert.equal(getRows(today)[0].exercise_id,expansionExercises[2].id);
+  assert.equal(getRows(today)[0].metric_type,'weight');
+  assert.equal(getRows(today)[0].weight,12.5);
+  await page.reload();
+  await visible('Приседания с поясом в тренажёре');
+  await button('История тренировок').click();
+  await visible('Приседания с поясом в тренажёре');
+  await button('Закрыть').click();
+  console.log('PASS v2 gym card: English alias, verified illustration, weight save, reload and history');
+  entries.length=0; days.clear();
+  await go('workouts');
+  await button('ДОБАВИТЬ').click();
+  await button('НОГИ').click();
+  await button('Фильтр по мышцам и инвентарю').click();
+  await button('Мышцы').click();
+  await button('Средняя ягодичная мышца').click();
+  await button('Инвентарь').click();
+  await setCardViewport(320, 568, true);
+  await page.waitForFunction(() => {
+    const panel = document.querySelector('#exercise-list-filters');
+    if (!panel) return false;
+    const viewport = window.visualViewport;
+    const bounds = [viewport.offsetLeft,viewport.offsetTop,viewport.offsetLeft+viewport.width,viewport.offsetTop+viewport.height];
+    const visible = [panel.querySelector('h3'),panel.querySelector('[aria-label="Закрыть фильтры"]'),[...panel.querySelectorAll('button')].find(x=>x.textContent.trim()==='ОК')];
+    return visible.every(x=>{if(!x)return false;const r=x.getBoundingClientRect();return r.width>0&&r.height>0&&r.left>=bounds[0]-1&&r.top>=bounds[1]-1&&r.right<=bounds[2]+1&&r.bottom<=bounds[3]+1});
+  });
+  await button('Резинка (короткая петля)').click();
+  await button('ОК').click();
+  await button('Выбрать Ракушка с мини-лентой').waitFor();
+  assert.equal(await button('Выбрать Отведение прямой ноги лёжа на боку').count(),0);
+  assert.equal(await button('Выбрать Ягодичный мост со штангой на скамье').count(),0);
+  await page.getByPlaceholder('Поиск упражнений...').fill('несуществующее упражнение');
+  assert.equal(await button('Выбрать Ракушка с мини-лентой').count(),0);
+  await page.getByPlaceholder('Поиск упражнений...').fill('');
+  await button('Выбрать Ракушка с мини-лентой').waitFor();
+  await setCardViewport(360, 800);
+  await button('Фильтр по мышцам и инвентарю').click();
+  await button('Инвентарь').click();
+  await button('Резинка (короткая петля)').click(); // edit the draft only
+  await button('Отмена').click();
+  await button('Выбрать Ракушка с мини-лентой').waitFor();
+  assert.equal(await button('Выбрать Отведение прямой ноги лёжа на боку').count(),0);
+  await button('Фильтр по мышцам и инвентарю').click();
+  await button('Сбросить фильтры').click();
+  await button('ОК').click();
+  await button('Выбрать Отведение прямой ноги лёжа на боку').waitFor();
+  await button('Выбрать Ягодичный мост со штангой на скамье').waitFor();
+  console.log('PASS combined muscle/inventory filters, search, cancellation and reset on a small viewport');
+  await page.getByPlaceholder('Поиск упражнений...').fill('ракушка с резинкой');
+  await button('Открыть карточку упражнения Ракушка с мини-лентой').click();
+  await page.waitForFunction(()=>[...document.images].some(img=>img.src.includes('mini_band_clamshell.png') && img.naturalWidth>0));
+  await visible('Мини-резинка (короткая петля)');
+  await button('Добавить в тренировку').click();
+  await button(/далее/i).click();
+  await button('СОХРАНИТЬ').click();
+  await page.getByText('ВЫБРАННЫЕ УПРАЖНЕНИЯ',{exact:true}).waitFor({state:'hidden'});
+  await visible('Ракушка с мини-лентой');
+  assert.equal(getRows(today).length,1);
+  assert.equal(getRows(today)[0].exercise_id,expansionExercises[3].id);
+  assert.equal(getRows(today)[0].metric_type,'bodyweight');
+  await page.reload();
+  await visible('Ракушка с мини-лентой');
+  await button('История тренировок').click();
+  await visible('Ракушка с мини-лентой');
+  await button('Закрыть').click();
+  console.log('PASS v3 band card: alias, correct mini-loop label and illustration, save and retained history');
+  entries.length=0; days.clear();
+  await go('workouts');
+  await button('ДОБАВИТЬ').click();
+  await button('КАРДИО').click();
+  await page.getByPlaceholder('Поиск упражнений...').fill('Езда на велосипеде');
+  await button('Открыть карточку упражнения Езда на велосипеде (на улице)').click();
+  await page.waitForFunction(()=>[...document.images].some(img=>img.src.includes('outdoor_cycling.png') && img.naturalWidth>0));
+  await button('Добавить в тренировку').click();
+  await button(/далее/i).click();
+  await button('км').waitFor();
+  await weight().fill('4.2');
+  await button('СОХРАНИТЬ').click();
+  await page.getByText('ВЫБРАННЫЕ УПРАЖНЕНИЯ',{exact:true}).waitFor({state:'hidden'});
+  await visible('Езда на велосипеде (на улице)');
+  assert.equal(getRows(today)[0].exercise_id,cardioExercises[0].id);
+  assert.equal(getRows(today)[0].metric_type,'distance');
+  assert.equal(getRows(today)[0].display_unit,'км');
+  assert.equal(getRows(today)[0].display_amount,4.2);
+  await page.reload();
+  await visible('4.2 км');
+  await button('ДОБАВИТЬ').click();
+  await button('КАРДИО').click();
+  await button('Выбрать Марш на месте').click();
+  await button(/далее/i).click();
+  await button('мин').waitFor();
+  await weight().fill('12');
+  await button('СОХРАНИТЬ').click();
+  await page.getByText('ВЫБРАННЫЕ УПРАЖНЕНИЯ',{exact:true}).waitFor({state:'hidden'});
+  await visible('Марш на месте');
+  const march=getRows(today).find(x=>x.exercise_id===cardioExercises[1].id);
+  assert.equal(march.metric_type,'time');
+  assert.equal(march.display_unit,'мин');
+  assert.equal(march.display_amount,12);
+  await page.reload();
+  await visible('12 мин');
+  await button('История тренировок').click();
+  await visible('Марш на месте');
+  await visible('Езда на велосипеде (на улице)');
+  await button('Закрыть').click();
+  console.log('PASS v4 cardio: explicit illustration, distance and time units, save, reload and history');
+  entries.length=0; days.clear();
+  await go('workouts');
+  await button('ДОБАВИТЬ').click();
+  await button('СПИНА').click();
+  await button('Фильтр по мышцам и инвентарю').click();
+  await button('Разгибатели спины').click();
+  await button('Инвентарь').click();
+  await button('Свой вес (без инвентаря)').click();
+  await button('ОК').click();
+  await page.getByPlaceholder('Поиск упражнений...').fill('Гимнастический мостик');
+  await button('Открыть карточку упражнения Гимнастический мостик').click();
+  await page.waitForFunction(()=>[...document.images].some(img=>img.src.includes('gymnastics_bridge.png') && img.naturalWidth>0));
+  await visible('Продвинутый гимнастический элемент');
+  await button('Добавить в тренировку').click();
+  await button(/далее/i).click();
+  await button('сек').waitFor();
+  await weight().fill('5');
+  await button('СОХРАНИТЬ').click();
+  await page.getByText('ВЫБРАННЫЕ УПРАЖНЕНИЯ',{exact:true}).waitFor({state:'hidden'});
+  await visible('Гимнастический мостик');
+  assert.equal(getRows(today)[0].exercise_id,bridgeExercise.id);
+  assert.equal(getRows(today)[0].metric_type,'time');
+  assert.equal(getRows(today)[0].display_unit,'сек');
+  assert.equal(getRows(today)[0].display_amount,5);
+  await page.reload();
+  await visible('5 сек');
+  await button('История тренировок').click();
+  await visible('Гимнастический мостик');
+  await button('Закрыть').click();
+  console.log('PASS gymnastics bridge is distinct, filtered by main muscle and bodyweight, illustrated and logged as time');
+
+
+  entries.length=0; days.clear();
   await go('workouts');
   await openEditor();
   assert.equal(getRows(today).length, 0);
@@ -319,10 +591,22 @@ try {
   await openPhotoCard();
   await healthyTiles().first().waitFor();
   assert.equal(await healthyTiles().count(), 1);
+  await setCardViewport(320, 568);
+  await assertCardReachable('Карточка тренировки', 'Сохранить');
+  assert.equal(await button('Сохранить').isDisabled(), true);
+  await button('Закрыть карточку тренировки').click();
+  await page.getByRole('dialog', { name: 'Карточка тренировки' }).waitFor({ state: 'hidden' });
+  await openPhotoCard();
+  await healthyTiles().first().waitFor();
+  await setCardViewport(360, 640, true);
+  await assertCardReachable('Карточка тренировки', 'Сохранить');
   mode = 'media-commit-lost-reply';
   await selectTestPhoto();
+  assert.equal(await button('Сохранить').isEnabled(), true);
   await button('Сохранить').click();
   await healthyTiles().nth(1).waitFor();
+  await setCardViewport(360, 800);
+  console.log('PASS workout card close and save, scrollable content at 320×568 and 360×640 with larger font and reduced visible viewport');
   assert.equal(await healthyTiles().count(), 2);
   assert.equal(media.filter((row) => row.workout_entry_id === mediaEntry.id).length, 3);
   assert.equal(uploadedMedia.size, 1);
@@ -578,6 +862,29 @@ try {
   await button('День').click();
   await visible('За выбранный период пока нет тренировок');
   console.log('PASS note read error is retryable; note deletion is separate and deleted workouts stay out of history and progress');
+  // The actual profile resolver chooses the illustration in both catalog and saved workout.
+  entries.length=0; days.clear();
+  profileSex='female';
+  await page.evaluate(()=>sessionStorage.removeItem('qa-clock'));
+  await go('workouts');
+  await button('ДОБАВИТЬ').click(); await button('НОГИ').click();
+  await button('Открыть карточку упражнения Ракушка лёжа на боку').click();
+  await page.waitForFunction(()=>[...document.images].some(img=>img.src.includes('side_lying_clamshell-female.webp') && img.naturalWidth>0));
+  await button('Добавить в тренировку').click(); await button(/далее/i).click(); await button('СОХРАНИТЬ').click();
+  await page.getByText('ВЫБРАННЫЕ УПРАЖНЕНИЯ',{exact:true}).waitFor({state:'hidden'});
+  await visible('Ракушка лёжа на боку');
+  const saved = getRows(today).find(x=>x.exercise_id===expansionExercises[4].id);
+  assert.ok(saved);
+  await button('Открыть карточку тренировки для Ракушка лёжа на боку').click();
+  await page.waitForFunction(()=>[...document.images].some(img=>img.src.includes('side_lying_clamshell-female.webp') && img.naturalWidth>0));
+  profileSex='male';
+  await page.reload();
+  await visible('Ракушка лёжа на боку');
+  await button('Открыть карточку тренировки для Ракушка лёжа на боку').click();
+  await page.waitForFunction(()=>[...document.images].some(img=>img.src.includes('side_lying_clamshell.png') && img.naturalWidth>0));
+  assert.equal(getRows(today).find(x=>x.exercise_id===expansionExercises[4].id).id,saved.id);
+  console.log('PASS confirmed profile switches female/male illustration in catalog and saved workout, retaining the exact entry');
+
 } catch (error) {
   console.error((await page.locator('body').innerText()).slice(-4000));
   throw error;

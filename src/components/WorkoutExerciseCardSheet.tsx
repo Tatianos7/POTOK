@@ -24,7 +24,11 @@ import { getMuscleLabel } from '../utils/muscleLabels';
 import ExerciseMediaViewerOverlay, { type ExerciseMediaViewerItem } from './ExerciseMediaViewerOverlay';
 import MuscleMap from './muscle-map/MuscleMap';
 import { normalizeMuscleKeys } from '../data/muscles/types';
-import { muscleMapRegions } from '../data/muscles/muscleMapRegions';
+import { resolveWorkoutMuscleKeys } from '../utils/workoutMuscleKeyResolver';
+import { hasMuscleMapPresentation } from '../data/muscles/muscleMapRegions';
+import { useExerciseCardViewport } from '../hooks/useExerciseCardViewport';
+import { selectExerciseIllustration } from '../utils/exerciseIllustration';
+import type { ExerciseIllustrationSex } from '../data/exerciseIllustrationVariants';
 
 export const WORKOUT_EXERCISE_CARD_SUCCESS_MESSAGE = 'Сохранено';
 const WORKOUT_EXERCISE_CARD_ANIMATION_MS = 180;
@@ -47,6 +51,7 @@ const ICON_COLORS = {
 interface WorkoutExerciseCardSheetProps {
   isOpen: boolean;
   entry: WorkoutEntry | null;
+  illustrationSex?: ExerciseIllustrationSex | null;
   onClose: () => void;
 }
 
@@ -156,7 +161,7 @@ export function getWorkoutExerciseCardViewerLabel(kind: 'image' | 'video') {
   return kind === 'video' ? 'Открыть видео упражнения' : 'Открыть фото упражнения';
 }
 
-const WorkoutExerciseCardSheet = ({ isOpen, entry, onClose }: WorkoutExerciseCardSheetProps) => {
+const WorkoutExerciseCardSheet = ({ isOpen, entry, illustrationSex, onClose }: WorkoutExerciseCardSheetProps) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [draftItems, setDraftItems] = useState<WorkoutExerciseCardDraftMediaItem[]>([]);
   const [persistedItems, setPersistedItems] = useState<PersistedWorkoutExerciseMediaItem[]>([]);
@@ -168,6 +173,7 @@ const WorkoutExerciseCardSheet = ({ isOpen, entry, onClose }: WorkoutExerciseCar
   const [viewerItem, setViewerItem] = useState<ExerciseMediaViewerItem | null>(null);
   const [isTechniqueExpanded, setIsTechniqueExpanded] = useState(false);
   const [isRendered, setIsRendered] = useState(isOpen);
+  const viewportRef = useExerciseCardViewport(isRendered);
   const [isVisible, setIsVisible] = useState(false);
   const [renderEntry, setRenderEntry] = useState<WorkoutEntry | null>(entry);
 
@@ -288,13 +294,11 @@ const WorkoutExerciseCardSheet = ({ isOpen, entry, onClose }: WorkoutExerciseCar
   const secondaryMuscles = techniqueContent
     ? techniqueContent.secondary_muscles
     : (exercise?.secondary_muscles ?? []).filter((value): value is string => Boolean(value?.trim()));
-  const primaryMuscleKeys = normalizeMuscleKeys(primaryMuscles);
-  const secondaryMuscleKeys = normalizeMuscleKeys(secondaryMuscles);
-  const shouldRenderMuscleMap = [...primaryMuscleKeys, ...secondaryMuscleKeys].some((muscleKey) => {
-    const regions = muscleMapRegions[muscleKey];
-    return Boolean(regions.front?.length || regions.back?.length);
-  });
+  const primaryMuscleKeys = normalizeMuscleKeys(resolveWorkoutMuscleKeys(primaryMuscles));
+  const secondaryMuscleKeys = normalizeMuscleKeys(resolveWorkoutMuscleKeys(secondaryMuscles));
+  const shouldRenderMuscleMap = [...primaryMuscleKeys, ...secondaryMuscleKeys].some(hasMuscleMapPresentation);
   const techniqueSections = [
+    { label: 'Оборудование', value: techniqueContent?.equipment },
     { label: 'Исходное положение', value: techniqueContent?.start_position },
     { label: 'Выполнение', value: techniqueContent?.execution },
     { label: 'Верхняя точка', value: techniqueContent?.top_position },
@@ -306,7 +310,8 @@ const WorkoutExerciseCardSheet = ({ isOpen, entry, onClose }: WorkoutExerciseCar
   const techniqueMistakes = techniqueContent?.mistakes?.filter((item) => Boolean(item.trim())) ?? [];
   const hasStructuredTechniqueText = techniqueSections.length > 0 || techniqueMistakes.length > 0;
   const techniqueImageUrl = techniqueContent?.technique_image_url?.trim() ?? '';
-  const referenceImageUrl = techniqueImageUrl || fallbackReferenceImageUrl;
+  const illustration = selectExerciseIllustration(renderEntry, techniqueContent?.exercise_id, illustrationSex, techniqueImageUrl || fallbackReferenceImageUrl);
+  const referenceImageUrl = illustration.url;
   const exerciseDescription = exercise?.description?.trim() ?? '';
   const exerciseMistakesText = exercise?.mistakes?.trim() ?? '';
   const shouldRenderMyWorkoutSection = !isUserCreatedExercise || draftItems.length > 0 || persistedItems.length > 0;
@@ -326,31 +331,34 @@ const WorkoutExerciseCardSheet = ({ isOpen, entry, onClose }: WorkoutExerciseCar
         className={`fixed inset-0 z-[90] bg-black/50 transition-opacity duration-200 ease-out ${isVisible ? 'opacity-100' : 'opacity-0'}`}
         onClick={onClose}
       />
-      <div className="fixed inset-0 z-[90] flex items-center justify-center p-2 min-[376px]:p-4">
+      <div ref={viewportRef} className="exercise-card-viewport z-[90] flex items-center justify-center">
         <div
-          className={`flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-[24px] bg-white shadow-2xl transition-all duration-200 ease-out dark:bg-gray-900 ${
+          className={`exercise-card-panel flex w-full max-w-lg flex-col overflow-x-hidden rounded-[24px] bg-white shadow-2xl transition-all duration-200 ease-out dark:bg-gray-900 ${
             isVisible ? 'translate-y-0 scale-100 opacity-100' : 'translate-y-2 scale-[0.985] opacity-0'
           }`}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Карточка тренировки"
           onClick={(event) => event.stopPropagation()}
         >
-          <div className="flex items-center justify-between border-b border-emerald-100 bg-emerald-50/60 px-4 py-4 dark:border-emerald-900/40 dark:bg-emerald-950/20">
-            <div className="w-10" />
-            <h2 className="whitespace-nowrap text-[13px] font-semibold uppercase tracking-[0.08em] text-emerald-950 dark:text-emerald-100">
+          <div className="flex shrink-0 items-center justify-between border-b border-emerald-100 bg-emerald-50/60 px-3 py-2 dark:border-emerald-900/40 dark:bg-emerald-950/20">
+            <div className="w-11 shrink-0" aria-hidden="true" />
+            <h2 className="min-w-0 flex-1 text-center text-[13px] font-semibold uppercase tracking-[0.08em] [overflow-wrap:anywhere] text-emerald-950 dark:text-emerald-100">
               Карточка тренировки
             </h2>
             <button
               onClick={onClose}
-              className="rounded-lg p-2 transition-colors hover:bg-white/70 dark:hover:bg-emerald-900/40"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg transition-colors hover:bg-white/70 dark:hover:bg-emerald-900/40"
               aria-label="Закрыть карточку тренировки"
             >
               <X className="h-5 w-5 text-emerald-900 dark:text-emerald-100" />
             </button>
           </div>
 
-          <div className="flex-1 space-y-4 overflow-y-auto bg-white px-5 py-5 dark:bg-gray-900">
+          <div className="exercise-card-body min-w-0 flex-1 space-y-4 overflow-y-auto overscroll-contain bg-white px-3 py-4 min-[376px]:px-5 dark:bg-gray-900">
             <section className="space-y-2 rounded-xl border border-emerald-100 bg-emerald-50/45 px-4 py-4 dark:border-emerald-900/40 dark:bg-emerald-950/20">
               <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-emerald-700 dark:text-emerald-300">
-                Workout Fact
+                Выполненное упражнение
               </div>
               <h3 className="text-xl font-semibold leading-6 text-emerald-950 dark:text-white">
                 {exercise?.name || 'Упражнение'}
@@ -478,6 +486,7 @@ const WorkoutExerciseCardSheet = ({ isOpen, entry, onClose }: WorkoutExerciseCar
                     alt={exercise?.name || techniqueContent?.exercise_name || 'Изображение упражнения'}
                     className="w-full object-contain"
                   />
+                  {illustration.isUnreviewedFallback && <p className="px-3 py-2 text-xs text-gray-600 dark:text-gray-300">Пока показана исходная иллюстрация.</p>}
                 </div>
               ) : !isUserCreatedExercise ? (
                 <div className="flex items-center gap-3 rounded-xl border border-dashed border-slate-200 bg-white px-4 py-4 text-sm leading-5 text-slate-700 dark:border-gray-700 dark:bg-gray-950 dark:text-gray-300">
@@ -620,7 +629,7 @@ const WorkoutExerciseCardSheet = ({ isOpen, entry, onClose }: WorkoutExerciseCar
           </div>
 
           {!isUserCreatedExercise || hasDraftMedia ? (
-          <div className="border-t border-emerald-100 bg-white px-5 py-4 dark:border-emerald-900/40 dark:bg-gray-900">
+          <div className="shrink-0 border-t border-emerald-100 bg-white px-3 py-3 min-[376px]:px-5 dark:border-emerald-900/40 dark:bg-gray-900">
             <button
               type="button"
               disabled={!hasDraftMedia || isSavingPersisted}
@@ -652,7 +661,7 @@ const WorkoutExerciseCardSheet = ({ isOpen, entry, onClose }: WorkoutExerciseCar
                     setIsSavingPersisted(false);
                   });
               }}
-              className="w-full rounded-xl bg-emerald-600 px-4 py-3 text-sm font-semibold uppercase text-white shadow-sm transition-colors hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-gray-200 disabled:text-gray-500 dark:disabled:bg-gray-800 dark:disabled:text-gray-500"
+              className="w-full rounded-xl bg-emerald-600 px-4 py-3 text-sm font-semibold uppercase text-white [overflow-wrap:anywhere] shadow-sm transition-colors hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-gray-200 disabled:text-gray-500 dark:disabled:bg-gray-800 dark:disabled:text-gray-500"
             >
               {isSavingPersisted ? 'Сохранение...' : 'Сохранить'}
             </button>

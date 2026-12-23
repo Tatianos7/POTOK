@@ -10,9 +10,12 @@ export function isProfilePhoneValid(value: string): boolean {
 }
 
 export function validateProfileFieldPatch(
-  values: { age?: number | null; birthDate?: string | null; phone?: string | null },
+  values: { age?: number | null; birthDate?: string | null; phone?: string | null; exerciseVisualSex?: unknown },
   today = new Date(),
 ): void {
+  if (values.exerciseVisualSex != null && values.exerciseVisualSex !== 'female' && values.exerciseVisualSex !== 'male') {
+    throw new Error('Выберите вариант иллюстраций из списка.');
+  }
   if (values.birthDate != null) {
     const dob = parseProfileBirthDate(values.birthDate, today);
     if (!dob || dob.age > PROFILE_MAX_AGE) {

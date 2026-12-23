@@ -1,9 +1,13 @@
+export type ExerciseVisualSex = 'female' | 'male';
+export type ProfileIntroStatus = 'pending' | 'completed' | 'skipped';
+
 export interface ProfileDetails {
   firstName: string;
   lastName?: string;
   middleName?: string;
   birthDate?: string;
   age?: number;
+  exerciseVisualSex?: ExerciseVisualSex | null;
   height?: number;
   goal?: string;
   email?: string;
@@ -18,6 +22,7 @@ export interface User {
   hasPremium: boolean;
   premiumAccessVerified?: boolean;
   createdAt: string;
+  authCreatedAt?: string;
   profile: ProfileDetails;
   isAdmin?: boolean;
   adminAccessVerified?: boolean;

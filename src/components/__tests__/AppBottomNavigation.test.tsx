@@ -21,6 +21,7 @@ test('bottom navigation visibility is limited to authenticated app shell routes'
   assert.equal(shouldShowBottomNavigation('authenticated', '/workouts'), true);
   assert.equal(shouldShowBottomNavigation('authenticated', '/auth'), false);
   assert.equal(shouldShowBottomNavigation('authenticated', '/pin/unlock'), false);
+  assert.equal(shouldShowBottomNavigation('authenticated', '/profile/intro'), false);
   assert.equal(shouldShowBottomNavigation('unauthenticated', '/'), false);
   assert.equal(shouldShowBottomNavigation('booting', '/'), false);
 });

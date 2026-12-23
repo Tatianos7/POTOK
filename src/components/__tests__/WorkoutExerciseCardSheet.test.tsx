@@ -51,6 +51,11 @@ test('workout exercise card renders exercise title', () => {
   );
 
   assert.match(html, /Карточка тренировки/);
+  assert.match(html, />Выполненное упражнение<\/div>/);
+  assert.doesNotMatch(html, /Workout Fact/);
+  assert.match(html, /exercise-card-viewport/);
+  assert.match(html, /exercise-card-panel/);
+  assert.match(html, /exercise-card-body/);
   assert.match(html, /Планка/);
 });
 
@@ -244,4 +249,15 @@ test('workout exercise card uses db image fallback without rendering reference v
   assert.match(html, /Описание техники пока не заполнено/);
   assert.doesNotMatch(html, /Второстепенные мышцы/);
   assert.doesNotMatch(html, /Карта мышц/);
+});
+
+test('saved workout card uses same gender variant as catalog without changing entry', () => {
+  const current: WorkoutEntry = {...entry, exercise:{...entry.exercise!, id:'clamshell', name:'Ракушка лёжа на боку', category_id:'legs', catalog_content_id:'side_lying_clamshell'}};
+  const render = (illustrationSex: 'female'|'male') => renderToStaticMarkup(
+    <WorkoutExerciseCardSheet isOpen={true} entry={current} illustrationSex={illustrationSex} onClose={()=>{}}/>
+  );
+  const female=render('female'), male=render('male');
+  assert.match(female,/side_lying_clamshell-female\.webp/);
+  assert.match(male,/\/exercises\/legs\/side_lying_clamshell\.png/);
+  assert.match(female,/45/); assert.match(male,/45/);
 });

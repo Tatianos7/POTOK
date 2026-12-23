@@ -295,3 +295,14 @@ test('clear filter state resets search muscle filters and closes filter popup', 
   assert.equal(state.tempSelectedMuscles.size, 0);
   assert.equal(state.isFilterOpen, false);
 });
+
+test('equipment filters use the same accessible trigger, clearing both draft and applied choices', () => {
+  const html=renderToStaticMarkup(
+    <ExerciseListSheet isOpen={true} category={category} exercises={[customExercise]} onClose={()=>{}} onExercisesSelect={()=>{}} />,
+  );
+  assert.match(html,/aria-label="Фильтр по мышцам и инвентарю"/);
+  assert.match(html,/aria-expanded="false"/);
+  const state=buildClearedExerciseListFilterState();
+  assert.equal(state.selectedEquipment.size,0);
+  assert.equal(state.tempSelectedEquipment.size,0);
+});

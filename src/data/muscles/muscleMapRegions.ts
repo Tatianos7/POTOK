@@ -41,6 +41,17 @@ export const muscleMapRegions: Record<MuscleKey, MuscleMapRegionMap> = {
   supraspinatus: { back: ['supraspinatus'] },
   rhomboids: { back: ['rhomboids'] },
   cardio: {},
+  // Reuse the existing schematic silhouette: the lateral hip region depicts
+  // only the exposed portion of gluteus medius. Never paint a deep muscle
+  // over a different, superficial muscle.
+  gluteus_maximus: { back: ['glutes'] },
+  gluteus_medius: { back: ['abductors'] },
+  gluteus_minimus: {},
+  gastrocnemius: { back: ['calves'] },
+  soleus: {},
+  brachialis: {},
+  transversus_abdominis: {},
+  rotator_cuff: {},
 };
 
 export const FRONT_MUSCLE_KEYS = Object.keys(muscleMapRegions).filter((key) => {
@@ -50,3 +61,25 @@ export const FRONT_MUSCLE_KEYS = Object.keys(muscleMapRegions).filter((key) => {
 export const BACK_MUSCLE_KEYS = Object.keys(muscleMapRegions).filter((key) => {
   return Boolean(muscleMapRegions[key as MuscleKey].back?.length);
 }) as MuscleKey[];
+
+/**
+ * A surface-only schematic cannot isolate the deeper structures below.
+ * Anatomy references:
+ * https://openstax.org/books/anatomy-and-physiology-2e/pages/11-4-axial-muscles-of-the-abdominal-wall-and-thorax
+ * https://openstax.org/books/anatomy-and-physiology-2e/pages/11-5-muscles-of-the-pectoral-girdle-and-upper-limbs
+ * https://openstax.org/books/anatomy-and-physiology-2e/pages/11-6-appendicular-muscles-of-the-pelvic-girdle-and-lower-limbs
+ * Only anatomical facts are used; artwork remains the original POTOK schematic.
+ */
+const DEEP_MUSCLE_KEYS = new Set<MuscleKey>([
+  'gluteus_minimus', 'soleus', 'brachialis', 'transversus_abdominis', 'rotator_cuff',
+]);
+
+export function isDeepMuscleKey(key: MuscleKey): boolean {
+  return DEEP_MUSCLE_KEYS.has(key);
+}
+
+export function hasMuscleMapPresentation(key: MuscleKey): boolean {
+  return isDeepMuscleKey(key) || Boolean(
+    muscleMapRegions[key].front?.length || muscleMapRegions[key].back?.length,
+  );
+}

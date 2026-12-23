@@ -1,7 +1,7 @@
 import { canAccessPrivateDeviceCache, getPrivateDeviceOwner } from './privateDeviceCache';
 import { supabase } from '../lib/supabaseClient';
 import { Exercise, ExerciseCategory, Muscle, CreateExerciseData } from '../types/workout';
-import { normalizeMuscleNames } from '../utils/muscleNormalizer';
+import { normalizeExerciseMuscleNames } from '../utils/muscleNormalizer';
 import { normalizeName } from '../utils/exerciseContentLookup';
 
 export function isExerciseDefinitionSchemaGapError(error: { message?: string | null; details?: string | null; code?: string | null } | null | undefined): boolean {
@@ -106,7 +106,7 @@ class ExerciseService {
 
     muscles.forEach((muscle) => {
       const rawName = muscle.name || '';
-      const normalizedNames = normalizeMuscleNames([rawName]);
+      const normalizedNames = normalizeExerciseMuscleNames([rawName]);
       normalizedNames.forEach((normalizedName) => {
         if (!normalizedMap.has(normalizedName)) {
           normalizedMap.set(normalizedName, muscle.id || normalizedName);
@@ -129,7 +129,7 @@ class ExerciseService {
             .map((m: any) => m?.name || m)
             .filter((m: unknown): m is string => typeof m === 'string' && m.trim() !== '');
 
-    return normalizeMuscleNames(rawNames).map((name) => ({ id: '', name }));
+    return normalizeExerciseMuscleNames(rawNames).map((name) => ({ id: '', name }));
   }
 
   private mergeExerciseRecords(exercises: Exercise[]): Exercise[] {
@@ -166,7 +166,7 @@ class ExerciseService {
         return;
       }
 
-      const mergedMuscleNames = normalizeMuscleNames([
+      const mergedMuscleNames = normalizeExerciseMuscleNames([
         ...existingMuscles.map((m) => m.name),
         ...currentMuscles.map((m) => m.name),
       ]);

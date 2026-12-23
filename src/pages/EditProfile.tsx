@@ -22,6 +22,7 @@ const EditProfileScreen = () => {
     middleName: user?.profile.middleName || '',
     birthDate: user?.profile.birthDate || '',
     age: user?.profile.birthDate ? calculateAge(user.profile.birthDate) : user?.profile.age?.toString() ?? '',
+    exerciseVisualSex: (user?.profile.exerciseVisualSex ?? '') as string,
     goal: user?.profile.goal || '',
     email: user?.profile.email || '',
     phone: user?.profile.phone || user?.phone || '',
@@ -61,6 +62,7 @@ const EditProfileScreen = () => {
         middleName: user.profile.middleName || '',
         birthDate: user.profile.birthDate || '',
         age: initialAge,
+        exerciseVisualSex: user.profile.exerciseVisualSex ?? '',
         goal: user.profile.goal || '',
         email: user.profile.email || '',
         phone: user.profile.phone || user.phone || '',
@@ -98,9 +100,13 @@ const EditProfileScreen = () => {
       const patch: ProfileDetailsPatch = {};
       for (const field of editedFields.current) {
         if (field === 'age') patch.age = form.age ? Number(form.age) : null;
+        else if (field === 'exerciseVisualSex') {
+          if (!['','female','male'].includes(form.exerciseVisualSex)) throw new Error('Выберите вариант иллюстраций.');
+          patch.exerciseVisualSex = form.exerciseVisualSex === 'female' || form.exerciseVisualSex === 'male' ? form.exerciseVisualSex : null;
+        }
         else patch[field] = form[field].trim() || null;
       }
-      if (!form.firstName.trim()) throw new Error('Укажите имя.');
+      if (editedFields.current.has('firstName') && !form.firstName.trim()) throw new Error('Укажите имя.');
       if ('age' in patch && form.birthDate && patch.birthDate === undefined) {
         validateProfileFieldPatch({ ...patch, birthDate: form.birthDate });
       } else {
@@ -166,7 +172,6 @@ const EditProfileScreen = () => {
                     className={fieldClasses}
                     value={form.firstName}
                     onChange={handleChange('firstName')}
-                    required
                   />
                 </div>
                 <div>
@@ -236,6 +241,18 @@ const EditProfileScreen = () => {
                 </div>
               </div>
 
+              {user?.profile.exerciseVisualSex !== undefined && (
+                <div>
+                  <label htmlFor="edit-exerciseVisualSex" className="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Пол для иллюстраций</label>
+                  <select id="edit-exerciseVisualSex" className={fieldClasses} value={form.exerciseVisualSex}
+                    onChange={handleChange('exerciseVisualSex')} aria-describedby="edit-visual-sex-help">
+                    <option value="">Не указывать</option>
+                    <option value="female">Женский</option>
+                    <option value="male">Мужской</option>
+                  </select>
+                  <p id="edit-visual-sex-help" className="mt-1 text-xs text-gray-600 dark:text-gray-400">Меняет только изображение в карточках упражнений, не влияет на расчёт целей и питания.</p>
+                </div>
+              )}
               <div>
                 <label htmlFor="edit-goal" className="block text-xs font-medium text-gray-600 mb-1">Цель в профиле</label>
                 <select id="edit-goal"

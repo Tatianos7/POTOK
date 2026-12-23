@@ -1,0 +1,1167 @@
+[
+  {
+    "contentId": "ab_wheel_rollout",
+    "techniqueImageUrl": "/exercises/abs/ab_wheel_rollout.png",
+    "gitBlobSha": "be02542bccc6749c3d7ce7677a274237463b2097"
+  },
+  {
+    "contentId": "band_dead_bug",
+    "techniqueImageUrl": "/exercises/abs/band_dead_bug.png",
+    "gitBlobSha": "b2539ef9074489c41eb37bb1786aa48d6fe9794e"
+  },
+  {
+    "contentId": "band_pallof_press",
+    "techniqueImageUrl": "/exercises/abs/band_pallof_press.png",
+    "gitBlobSha": "67a5ee2af7dda83e0773496819605425e4503527"
+  },
+  {
+    "contentId": "band_woodchop",
+    "techniqueImageUrl": "/exercises/abs/band_woodchop.png",
+    "gitBlobSha": "367baa42860100955a56373f6d92f1da8bcd64ea"
+  },
+  {
+    "contentId": "bicycle_crunch",
+    "techniqueImageUrl": "/exercises/abs/bicycle_crunch.png",
+    "gitBlobSha": "ab09c26f8091d2b11c3d651844c837aaa28d6b5f"
+  },
+  {
+    "contentId": "bird_dog",
+    "techniqueImageUrl": "/exercises/abs/bird_dog.png",
+    "gitBlobSha": "7deb465bf5ff6016ef6665921a5a899fda4e4202"
+  },
+  {
+    "contentId": "boat_pose_hold",
+    "techniqueImageUrl": "/exercises/abs/boat_pose_hold.png",
+    "gitBlobSha": "ab9cb4dc9b9d3e7fd0a51f395a07ca3bc4b0865c"
+  },
+  {
+    "contentId": "bridge_for_core_stability",
+    "techniqueImageUrl": "/exercises/abs/bridge_for_core_stability.png",
+    "gitBlobSha": "4eed3b7e94f99c77d1934013d7dc167e6e99d7cb"
+  },
+  {
+    "contentId": "captain_chair_knee_raise",
+    "techniqueImageUrl": "/exercises/abs/captain_chair_knee_raise.png",
+    "gitBlobSha": "d65abf1b34ccc27cdc8e4fd3e20edde6dd31099a"
+  },
+  {
+    "contentId": "crunch",
+    "techniqueImageUrl": "/exercises/abs/crunch.png",
+    "gitBlobSha": "a18006d8ce0046234656a174ddf065f177539bba"
+  },
+  {
+    "contentId": "dead_bug",
+    "techniqueImageUrl": "/exercises/abs/dead_bug.png",
+    "gitBlobSha": "ff2e1a23056a031bfac754152ebd9d8103c1355e"
+  },
+  {
+    "contentId": "dumbbell_side_bend",
+    "techniqueImageUrl": "/exercises/abs/dumbbell_side_bend.png",
+    "gitBlobSha": "a496faab9a4b2d2c261d31a0af1e39cfa062f66d"
+  },
+  {
+    "contentId": "flutter_kicks",
+    "techniqueImageUrl": "/exercises/abs/flutter_kicks.png",
+    "gitBlobSha": "20f7edf082aa59c81cbd5c361495cc6d2d30952f"
+  },
+  {
+    "contentId": "hanging_leg_raise",
+    "techniqueImageUrl": "/exercises/abs/hanging_leg_raise.png",
+    "gitBlobSha": "97167275cdebc8b5b4cb4eeee43a20559ad92e2d"
+  },
+  {
+    "contentId": "heel_touch_crunch",
+    "techniqueImageUrl": "/exercises/abs/heel_touch_crunch.png",
+    "gitBlobSha": "a46ce3bf74b59426e29d9fda24ab3c8c1b6b2a14"
+  },
+  {
+    "contentId": "lying_leg_raise",
+    "techniqueImageUrl": "/exercises/abs/lying_leg_raise.png",
+    "gitBlobSha": "aeefc211c2f05aa87c8bb12c689fc29f4c7beed7"
+  },
+  {
+    "contentId": "machine_crunch",
+    "techniqueImageUrl": "/exercises/abs/machine_crunch.png",
+    "gitBlobSha": "f52d84524a3dd03bfde027c55c97688ef4aed331"
+  },
+  {
+    "contentId": "mountain_climber",
+    "techniqueImageUrl": "/exercises/abs/mountain_climber.png",
+    "gitBlobSha": "9f0902344812311834da1fa74b2c18051641a48b"
+  },
+  {
+    "contentId": "plank_knee_tuck",
+    "techniqueImageUrl": "/exercises/abs/plank_knee_tuck.png",
+    "gitBlobSha": "bdb284c5373cff90abf599dbe549500ef09af086"
+  },
+  {
+    "contentId": "plank_shoulder_taps",
+    "techniqueImageUrl": "/exercises/abs/plank_shoulder_taps.png",
+    "gitBlobSha": "83657cb705211c39cebe3a7bbc56bd47119383a3"
+  },
+  {
+    "contentId": "plank",
+    "techniqueImageUrl": "/exercises/abs/plank.png",
+    "gitBlobSha": "6e9550d625da963e20f6e995cf123bee5ace9742"
+  },
+  {
+    "contentId": "reverse_crunch",
+    "techniqueImageUrl": "/exercises/abs/reverse_crunch.png",
+    "gitBlobSha": "5de7bc2de2325780e2513aa67fa520fdd4b449ee"
+  },
+  {
+    "contentId": "rope_to_knee_rotation",
+    "techniqueImageUrl": "/exercises/abs/rope_to_knee_rotation.png",
+    "gitBlobSha": "f145ba706ad3a58739e3c10d15485e28bb8e7839"
+  },
+  {
+    "contentId": "russian_twist_bodyweight",
+    "techniqueImageUrl": "/exercises/abs/russian_twist_bodyweight.png",
+    "gitBlobSha": "34bd9ee1a9bd1f91dd3d0ff0602e8aa0e27db774"
+  },
+  {
+    "contentId": "side_plank_knees",
+    "techniqueImageUrl": "/exercises/abs/side_plank_knees.png",
+    "gitBlobSha": "6289d5a8a8fe2d60fc76d9a1659dc3121ae166ff"
+  },
+  {
+    "contentId": "side_plank",
+    "techniqueImageUrl": "/exercises/abs/side_plank.png",
+    "gitBlobSha": "1ff88191f4edb4092f4a562bf5fdf6869f848724"
+  },
+  {
+    "contentId": "standing_cable_crunch",
+    "techniqueImageUrl": "/exercises/abs/standing_cable_crunch.png",
+    "gitBlobSha": "a9c59b024e81b9c675cb6a9d17698f30b0b7903f"
+  },
+  {
+    "contentId": "standing_pallof_press",
+    "techniqueImageUrl": "/exercises/abs/standing_pallof_press.png",
+    "gitBlobSha": "cbd9974a72850c8125b9bd1427a043353f335baf"
+  },
+  {
+    "contentId": "superman_dynamic",
+    "techniqueImageUrl": "/exercises/abs/superman_dynamic.png",
+    "gitBlobSha": "90ae0f4be1d877c0eb927afeb5eb70fa73b5971b"
+  },
+  {
+    "contentId": "supine_single_leg_abdominal_press",
+    "techniqueImageUrl": "/exercises/abs/supine_single_leg_abdominal_press.png",
+    "gitBlobSha": "82879ec6ceaf3c31c349e4fbf710a126e1bd59fc"
+  },
+  {
+    "contentId": "toe_touch_crunch",
+    "techniqueImageUrl": "/exercises/abs/toe_touch_crunch.png",
+    "gitBlobSha": "56e4310ff24f934bf3589b6630c23f53747cb23e"
+  },
+  {
+    "contentId": "weighted_crunch_behind_head",
+    "techniqueImageUrl": "/exercises/abs/weighted_crunch_behind_head.png",
+    "gitBlobSha": "bb39ed4289b6141798c18ac4a6147e4d621b3170"
+  },
+  {
+    "contentId": "weighted_leg_raise",
+    "techniqueImageUrl": "/exercises/abs/weighted_leg_raise.png",
+    "gitBlobSha": "739af0d87484f4af93778b3130b642860ee2342b"
+  },
+  {
+    "contentId": "weighted_russian_twist",
+    "techniqueImageUrl": "/exercises/abs/weighted_russian_twist.png",
+    "gitBlobSha": "4c97b617dc3fc94e6ff53c6dd82583a2f17b767e"
+  },
+  {
+    "contentId": "assisted_dip",
+    "techniqueImageUrl": "/exercises/arms/assisted_dip.png",
+    "gitBlobSha": "a18a652fb3cc97d0a88a3bb563aa3e903cb6dec4"
+  },
+  {
+    "contentId": "band_biceps_curl",
+    "techniqueImageUrl": "/exercises/arms/band_biceps_curl.png",
+    "gitBlobSha": "803be385e4f2309e3e638df622d198b3422101d4"
+  },
+  {
+    "contentId": "band_hammer_curl",
+    "techniqueImageUrl": "/exercises/arms/band_hammer_curl.png",
+    "gitBlobSha": "c2a1e72636ebc06a2b1f411a0509a27d2c092444"
+  },
+  {
+    "contentId": "band_overhead_triceps_extension",
+    "techniqueImageUrl": "/exercises/arms/band_overhead_triceps_extension.png",
+    "gitBlobSha": "225d8a2e7f88bdd35f600248537c3be2cd4419c1"
+  },
+  {
+    "contentId": "band_reverse_curl",
+    "techniqueImageUrl": "/exercises/arms/band_reverse_curl.png",
+    "gitBlobSha": "9588a8f4b6d42de6481c78ef331dc7391e1e6107"
+  },
+  {
+    "contentId": "band_triceps_pushdown",
+    "techniqueImageUrl": "/exercises/arms/band_triceps_pushdown.png",
+    "gitBlobSha": "9950839efc6ab708316e140ac2538ccb1393ff7d"
+  },
+  {
+    "contentId": "barbell_concentration_curl",
+    "techniqueImageUrl": "/exercises/arms/barbell_concentration_curl.png",
+    "gitBlobSha": "24e12d896203e7dac146c7d8b439e26d290e9c9f"
+  },
+  {
+    "contentId": "bench_dips",
+    "techniqueImageUrl": "/exercises/arms/bench_dips.png",
+    "gitBlobSha": "1fb54855d908f300394bd5295e32c9e81ca344e3"
+  },
+  {
+    "contentId": "bodyweight_dips",
+    "techniqueImageUrl": "/exercises/arms/bodyweight_dips.png",
+    "gitBlobSha": "59a41bd35ecb31205042a192e2ac984f56eca96e"
+  },
+  {
+    "contentId": "cable_biceps_curl",
+    "techniqueImageUrl": "/exercises/arms/cable_biceps_curl.png",
+    "gitBlobSha": "74e00ffd6e3185276a9d10c517ef2e42e9fbefa8"
+  },
+  {
+    "contentId": "cable_overhead_triceps_extension",
+    "techniqueImageUrl": "/exercises/arms/cable_overhead_triceps_extension.png",
+    "gitBlobSha": "e0bfe7c4e273a007cd3f69cd5805d60fdc02726d"
+  },
+  {
+    "contentId": "chin_up_top_hold",
+    "techniqueImageUrl": "/exercises/arms/chin_up_top_hold.png",
+    "gitBlobSha": "7218541c137a3d79863c7b0e7bf3cc21be26076f"
+  },
+  {
+    "contentId": "chin_ups_underhand",
+    "techniqueImageUrl": "/exercises/arms/chin_ups_underhand.png",
+    "gitBlobSha": "8e08229698918fffc8bf80bf53acdc40bfaefafc"
+  },
+  {
+    "contentId": "close_grip_bench_press",
+    "techniqueImageUrl": "/exercises/arms/close_grip_bench_press.png",
+    "gitBlobSha": "3b1f0c187349fc3564fcfa373c184087b10e354e"
+  },
+  {
+    "contentId": "concentration_dumbbell_curl",
+    "techniqueImageUrl": "/exercises/arms/concentration_dumbbell_curl.png",
+    "gitBlobSha": "207991035fd884bcdd93b99957ce7fade6b12f74"
+  },
+  {
+    "contentId": "diamond_push_ups",
+    "techniqueImageUrl": "/exercises/arms/diamond_push_ups.png",
+    "gitBlobSha": "4e2d61368e15ada8d59dd4e5e6ed2baa0088a959"
+  },
+  {
+    "contentId": "dip_machine_press",
+    "techniqueImageUrl": "/exercises/arms/dip_machine_press.png",
+    "gitBlobSha": "4c1f153e065166d0fe7e3fdee74b6571f6e85497"
+  },
+  {
+    "contentId": "dumbbell_biceps_curl",
+    "techniqueImageUrl": "/exercises/arms/dumbbell_biceps_curl.png",
+    "gitBlobSha": "06c04a21f5abe3f152b5c21bde5c1d60094a1d3c"
+  },
+  {
+    "contentId": "dumbbell_reverse_curl",
+    "techniqueImageUrl": "/exercises/arms/dumbbell_reverse_curl.png",
+    "gitBlobSha": "a5dee54f16848e66ccec73106448ac95652ccf94"
+  },
+  {
+    "contentId": "dumbbell_reverse_wrist_curl",
+    "techniqueImageUrl": "/exercises/arms/dumbbell_reverse_wrist_curl.png",
+    "gitBlobSha": "1fee919373ff5691a451b022082b332339ea3974"
+  },
+  {
+    "contentId": "dumbbell_wrist_curl",
+    "techniqueImageUrl": "/exercises/arms/dumbbell_wrist_curl.png",
+    "gitBlobSha": "e0aad8aa432c8167d0ed28a28f4d5a3ac9ffef40"
+  },
+  {
+    "contentId": "ez_bar_biceps_curl",
+    "techniqueImageUrl": "/exercises/arms/ez_bar_biceps_curl.png",
+    "gitBlobSha": "8574cebb93717bd84ea182dc9c0b3776fc641d94"
+  },
+  {
+    "contentId": "farmer_walk",
+    "techniqueImageUrl": "/exercises/arms/farmer_walk.png",
+    "gitBlobSha": "4a54f14d025acb02c991a06a90e87f2a0b4d6e39"
+  },
+  {
+    "contentId": "hammer_dumbbell_curl",
+    "techniqueImageUrl": "/exercises/arms/hammer_dumbbell_curl.png",
+    "gitBlobSha": "77fe1ebe0d97b76bb30ee0fa7a627c7f9421f0b4"
+  },
+  {
+    "contentId": "hannibal_push_up",
+    "techniqueImageUrl": "/exercises/arms/hannibal_push_up.png",
+    "gitBlobSha": "26d24b8956fc9434866da7f07e913ccf6175157f"
+  },
+  {
+    "contentId": "incline_dumbbell_curl",
+    "techniqueImageUrl": "/exercises/arms/incline_dumbbell_curl.png",
+    "gitBlobSha": "dc9b7682eadd975a7116f03f5a599e35606651fc"
+  },
+  {
+    "contentId": "lying_french_press",
+    "techniqueImageUrl": "/exercises/arms/lying_french_press.png",
+    "gitBlobSha": "7bde64a9b82d1ca49b17fbcbbfb3bf10a44c2406"
+  },
+  {
+    "contentId": "machine_biceps_curl",
+    "techniqueImageUrl": "/exercises/arms/machine_biceps_curl.png",
+    "gitBlobSha": "297a2440017a9461631236ae4fa622f2f1084ffc"
+  },
+  {
+    "contentId": "overhead_cable_triceps_extension",
+    "techniqueImageUrl": "/exercises/arms/overhead_cable_triceps_extension.png",
+    "gitBlobSha": "e64520ff4ffc00e794e6a5f621269ddbcb8a9d0e"
+  },
+  {
+    "contentId": "overhead_french_press",
+    "techniqueImageUrl": "/exercises/arms/overhead_french_press.png",
+    "gitBlobSha": "cd324358d4dd977fc672cf5b9af265a9f4c44bce"
+  },
+  {
+    "contentId": "preacher_curl",
+    "techniqueImageUrl": "/exercises/arms/preacher_curl.png",
+    "gitBlobSha": "b7450020ea42c4865647d1433339c1fd75db23a7"
+  },
+  {
+    "contentId": "single_arm_overhead_dumbbell_extension",
+    "techniqueImageUrl": "/exercises/arms/single_arm_overhead_dumbbell_extension.png",
+    "gitBlobSha": "86ca7f7c722ed821dd15e7c1792a3ff96e25c7e3"
+  },
+  {
+    "contentId": "standing_barbell_biceps_curl",
+    "techniqueImageUrl": "/exercises/arms/standing_barbell_biceps_curl.png",
+    "gitBlobSha": "0d7774af3f70f01e076fde519fcd4f7d478ffdec"
+  },
+  {
+    "contentId": "straight_bar_pushdown",
+    "techniqueImageUrl": "/exercises/arms/straight_bar_pushdown.png",
+    "gitBlobSha": "94a51aed71be0a24106b6c80a2ae57911d1d78ed"
+  },
+  {
+    "contentId": "supinating_dumbbell_curl",
+    "techniqueImageUrl": "/exercises/arms/supinating_dumbbell_curl.png",
+    "gitBlobSha": "6420805228be262113b432df1d71f84a8679c994"
+  },
+  {
+    "contentId": "triceps_kickback",
+    "techniqueImageUrl": "/exercises/arms/triceps_kickback.png",
+    "gitBlobSha": "f9c8ab2f1f2808b0fb1fd29c692ffad0147ccc60"
+  },
+  {
+    "contentId": "two_hand_dumbbell_overhead_extension",
+    "techniqueImageUrl": "/exercises/arms/two_hand_dumbbell_overhead_extension.png",
+    "gitBlobSha": "621196ebe446e284916e40f8e9a069f2eb0a4af0"
+  },
+  {
+    "contentId": "weighted_dips",
+    "techniqueImageUrl": "/exercises/arms/weighted_dips.png",
+    "gitBlobSha": "add69ee97e79e174d0b149d1fd604ad68bd3275c"
+  },
+  {
+    "contentId": "assisted_pull_up",
+    "techniqueImageUrl": "/exercises/back/assisted_pull_up.png",
+    "gitBlobSha": "6ece525061aa0ecd8678c491a318f39b8ef5288d"
+  },
+  {
+    "contentId": "australian_pull_ups",
+    "techniqueImageUrl": "/exercises/back/australian_pull_ups.png",
+    "gitBlobSha": "b412349dca426b8308b3c5f183467b81944876e6"
+  },
+  {
+    "contentId": "band_face_pull",
+    "techniqueImageUrl": "/exercises/back/band_face_pull.png",
+    "gitBlobSha": "7b8b14c97bf772b3b39213058f07d9453a20f62b"
+  },
+  {
+    "contentId": "band_lat_pulldown",
+    "techniqueImageUrl": "/exercises/back/band_lat_pulldown.png",
+    "gitBlobSha": "c3dd596cecbabf350a5edc0c314b17ace816d249"
+  },
+  {
+    "contentId": "band_straight_arm_pulldown",
+    "techniqueImageUrl": "/exercises/back/band_straight_arm_pulldown.png",
+    "gitBlobSha": "141d201d7f392d9bae9e96367a94bc55d5829b5e"
+  },
+  {
+    "contentId": "barbell_row",
+    "techniqueImageUrl": "/exercises/back/barbell_row.png",
+    "gitBlobSha": "fae99521e0c401dd068ac5567c2b1673ee16d5e6"
+  },
+  {
+    "contentId": "barbell_shrug",
+    "techniqueImageUrl": "/exercises/back/barbell_shrug.png",
+    "gitBlobSha": "7173d3690e8b397dd8bd7f9f6768e2ab6158a611"
+  },
+  {
+    "contentId": "bench_or_ball_hyperextension",
+    "techniqueImageUrl": "/exercises/back/bench_or_ball_hyperextension.png",
+    "gitBlobSha": "457779903420922d259acca311c2733339e2b8bd"
+  },
+  {
+    "contentId": "chest_supported_dumbbell_row",
+    "techniqueImageUrl": "/exercises/back/chest_supported_dumbbell_row.png",
+    "gitBlobSha": "e55481b02505bf5a45a42d34a06c2e1e1714eac7"
+  },
+  {
+    "contentId": "chest_supported_row",
+    "techniqueImageUrl": "/exercises/back/chest_supported_row.png",
+    "gitBlobSha": "b1594826f9fb3244a7e7955896e4addfbd0d4b4e"
+  },
+  {
+    "contentId": "chin_ups_underhand_back",
+    "techniqueImageUrl": "/exercises/back/chin_ups_underhand_back.png",
+    "gitBlobSha": "542d578ad32c890af0e61904d38aec3502717d3d"
+  },
+  {
+    "contentId": "deadlift_classic",
+    "techniqueImageUrl": "/exercises/back/deadlift_classic.png",
+    "gitBlobSha": "ce5d0ca28a60110fbebdba9215306855ca30a785"
+  },
+  {
+    "contentId": "double_dumbbell_row",
+    "techniqueImageUrl": "/exercises/back/double_dumbbell_row.png",
+    "gitBlobSha": "6c62b918fa679932a31922c3191adffb48d8b523"
+  },
+  {
+    "contentId": "dumbbell_shrug",
+    "techniqueImageUrl": "/exercises/back/dumbbell_shrug.png",
+    "gitBlobSha": "ed3853cf6d3868fbedd2f3c0406106e43e03740c"
+  },
+  {
+    "contentId": "gymnastics_bridge",
+    "techniqueImageUrl": "/exercises/back/gymnastics_bridge.png",
+    "gitBlobSha": "1ba83e8835306794d47fc60449e87390a03468c5"
+  },
+  {
+    "contentId": "inverted_row_machine",
+    "techniqueImageUrl": "/exercises/back/inverted_row_machine.png",
+    "gitBlobSha": "2297a0555f13c216008b0f9845d678044b583f99"
+  },
+  {
+    "contentId": "lat_pulldown_close_or_underhand",
+    "techniqueImageUrl": "/exercises/back/lat_pulldown_close_or_underhand.png",
+    "gitBlobSha": "9095b263f9077d3e8a50930b1b783ed1c830b4cf"
+  },
+  {
+    "contentId": "lat_pulldown_wide_grip",
+    "techniqueImageUrl": "/exercises/back/lat_pulldown_wide_grip.png",
+    "gitBlobSha": "92b216e220c1152803abe5ac9082ab2b9bb4db22"
+  },
+  {
+    "contentId": "machine_hyperextension",
+    "techniqueImageUrl": "/exercises/back/machine_hyperextension.png",
+    "gitBlobSha": "6fc28a3ad45bb158fb1d854cfecb7ab2735b87c5"
+  },
+  {
+    "contentId": "one_arm_dumbbell_row",
+    "techniqueImageUrl": "/exercises/back/one_arm_dumbbell_row.png",
+    "gitBlobSha": "042a967eaf63dc6dc5a89bdec16cc7da2f9f960c"
+  },
+  {
+    "contentId": "pull_ups_medium_grip",
+    "techniqueImageUrl": "/exercises/back/pull_ups_medium_grip.png",
+    "gitBlobSha": "92ec859ebfd88f7b96f87381034fd5d8e74e66d2"
+  },
+  {
+    "contentId": "pull_ups_wide_grip",
+    "techniqueImageUrl": "/exercises/back/pull_ups_wide_grip.png",
+    "gitBlobSha": "93255968882652273cf9281a1e95bc64b4f01d60"
+  },
+  {
+    "contentId": "reverse_hyperextension",
+    "techniqueImageUrl": "/exercises/back/reverse_hyperextension.png",
+    "gitBlobSha": "874e4c00f79481d479d517501614573bf2f8927f"
+  },
+  {
+    "contentId": "romanian_deadlift",
+    "techniqueImageUrl": "/exercises/back/romanian_deadlift.png",
+    "gitBlobSha": "35587553d160886719d5ee1a82073d8b52f53d36"
+  },
+  {
+    "contentId": "rope_row_bent_over",
+    "techniqueImageUrl": "/exercises/back/rope_row_bent_over.png",
+    "gitBlobSha": "1b19329e0c1aa772f18287c3c1e988865f8cda8d"
+  },
+  {
+    "contentId": "seated_band_row",
+    "techniqueImageUrl": "/exercises/back/seated_band_row.png",
+    "gitBlobSha": "ed695bb639a947941b94d298dae742cd6d2a803c"
+  },
+  {
+    "contentId": "seated_cable_row",
+    "techniqueImageUrl": "/exercises/back/seated_cable_row.png",
+    "gitBlobSha": "5c80d6dc65c759022ffc11bb5b55432d4bc6b331"
+  },
+  {
+    "contentId": "single_arm_band_row",
+    "techniqueImageUrl": "/exercises/back/single_arm_band_row.png",
+    "gitBlobSha": "5818f3bb3fe580a851c5119b9a0e6369fa56721c"
+  },
+  {
+    "contentId": "single_arm_lat_pulldown",
+    "techniqueImageUrl": "/exercises/back/single_arm_lat_pulldown.png",
+    "gitBlobSha": "608336afe4c85c6bdf7b57fc5f7250293079ef24"
+  },
+  {
+    "contentId": "single_arm_low_cable_row",
+    "techniqueImageUrl": "/exercises/back/single_arm_low_cable_row.png",
+    "gitBlobSha": "1b9a54ab5f7a63cd6e87b65a3e55a18192380ec9"
+  },
+  {
+    "contentId": "standing_band_row",
+    "techniqueImageUrl": "/exercises/back/standing_band_row.png",
+    "gitBlobSha": "e24dbf229c47b6b0490e7a8885ce64d50cbf06ea"
+  },
+  {
+    "contentId": "standing_cable_high_row",
+    "techniqueImageUrl": "/exercises/back/standing_cable_high_row.png",
+    "gitBlobSha": "ca7afdfa188f70a3d578d26c1a6a9cbdfa6582a0"
+  },
+  {
+    "contentId": "straight_arm_pulldown",
+    "techniqueImageUrl": "/exercises/back/straight_arm_pulldown.png",
+    "gitBlobSha": "ae2658dc929715ec983960dc11cff9d9b4b64b55"
+  },
+  {
+    "contentId": "superman_hold",
+    "techniqueImageUrl": "/exercises/back/superman_hold.png",
+    "gitBlobSha": "c77313439104d4fe6858314b0ec09ab744c97d1c"
+  },
+  {
+    "contentId": "t_bar_row",
+    "techniqueImageUrl": "/exercises/back/t_bar_row.png",
+    "gitBlobSha": "3bcf733c5f47a631381a3e4f6725b29656cdfc3b"
+  },
+  {
+    "contentId": "upper_block_row_to_chest",
+    "techniqueImageUrl": "/exercises/back/upper_block_row_to_chest.png",
+    "gitBlobSha": "233118d438f14a065a4380460b61d89062e4bd5a"
+  },
+  {
+    "contentId": "air_bike",
+    "techniqueImageUrl": "/exercises/cardio/air_bike.png",
+    "gitBlobSha": "6d85a2bb5bfad72c019e97c1df22cddf8378f374"
+  },
+  {
+    "contentId": "cross_country_skiing",
+    "techniqueImageUrl": "/exercises/cardio/cross_country_skiing.png",
+    "gitBlobSha": "86e62b2b198fb8e185500f2be3bf4ca3612947c8"
+  },
+  {
+    "contentId": "high_knees",
+    "techniqueImageUrl": "/exercises/cardio/high_knees.png",
+    "gitBlobSha": "c6401ea9425c859148ff153d6167f946f514339d"
+  },
+  {
+    "contentId": "hiking",
+    "techniqueImageUrl": "/exercises/cardio/hiking.png",
+    "gitBlobSha": "6a740696029cd7f80229d2f347c0c976ca3f6b66"
+  },
+  {
+    "contentId": "marching_in_place",
+    "techniqueImageUrl": "/exercises/cardio/marching_in_place.png",
+    "gitBlobSha": "aa9a24f5606d4ea905c429d3f33ed081866e4138"
+  },
+  {
+    "contentId": "nordic_walking",
+    "techniqueImageUrl": "/exercises/cardio/nordic_walking.png",
+    "gitBlobSha": "ed0577a278f2646775b1fecb3ec391a11229dbfe"
+  },
+  {
+    "contentId": "outdoor_cycling",
+    "techniqueImageUrl": "/exercises/cardio/outdoor_cycling.png",
+    "gitBlobSha": "1ae11e9914d5cdddb60f26c3b260a39505cff8f5"
+  },
+  {
+    "contentId": "shadow_boxing",
+    "techniqueImageUrl": "/exercises/cardio/shadow_boxing.png",
+    "gitBlobSha": "187ae8b9ecc3bbe8382f602f421ede8ccb1e27f2"
+  },
+  {
+    "contentId": "skater_steps",
+    "techniqueImageUrl": "/exercises/cardio/skater_steps.png",
+    "gitBlobSha": "94632ca1d7abedb1891ce0c38307c5183753b190"
+  },
+  {
+    "contentId": "ski_erg",
+    "techniqueImageUrl": "/exercises/cardio/ski_erg.png",
+    "gitBlobSha": "ab61d41e79b82d17c816effa2bc1545095d081b1"
+  },
+  {
+    "contentId": "stair_climbing",
+    "techniqueImageUrl": "/exercises/cardio/stair_climbing.png",
+    "gitBlobSha": "fe00257fa0578288dc8b3a08b415b4a57a567f08"
+  },
+  {
+    "contentId": "step_aerobics",
+    "techniqueImageUrl": "/exercises/cardio/step_aerobics.png",
+    "gitBlobSha": "c06ccf0005358b6f5cb9083e397cdf2769f8eab2"
+  },
+  {
+    "contentId": "treadmill_walking",
+    "techniqueImageUrl": "/exercises/cardio/treadmill_walking.png",
+    "gitBlobSha": "692acfbf259206ac31589a7c7e159d23f70ba321"
+  },
+  {
+    "contentId": "band_chest_fly",
+    "techniqueImageUrl": "/exercises/chest/band_chest_fly.png",
+    "gitBlobSha": "1f5dec06a8e8931212220a04f1f61f5f26e09735"
+  },
+  {
+    "contentId": "band_resisted_push_up",
+    "techniqueImageUrl": "/exercises/chest/band_resisted_push_up.png",
+    "gitBlobSha": "4018c9fcbfd70c6fc46a2cc3ca060023f32817e7"
+  },
+  {
+    "contentId": "band_standing_chest_press",
+    "techniqueImageUrl": "/exercises/chest/band_standing_chest_press.png",
+    "gitBlobSha": "693cfa0db90b1cec60d454215b14c43dd4ddf9b9"
+  },
+  {
+    "contentId": "barbell_bench_press_flat",
+    "techniqueImageUrl": "/exercises/chest/barbell_bench_press_flat.png",
+    "gitBlobSha": "f755eb8b685fa8ac29bda1eb32e0221484e9d30d"
+  },
+  {
+    "contentId": "barbell_decline_bench_press",
+    "techniqueImageUrl": "/exercises/chest/barbell_decline_bench_press.png",
+    "gitBlobSha": "d8366a8f7983a77096f38006b072608bc6b03157"
+  },
+  {
+    "contentId": "barbell_incline_bench_press",
+    "techniqueImageUrl": "/exercises/chest/barbell_incline_bench_press.png",
+    "gitBlobSha": "5fbcf758b0b3749690b064c575d0c2df6768ec4d"
+  },
+  {
+    "contentId": "bent_knee_pushup",
+    "techniqueImageUrl": "/exercises/chest/bent_knee_pushup.png",
+    "gitBlobSha": "0dc84f7bc395074d7a293692addc09bb8010222c"
+  },
+  {
+    "contentId": "clap_pushups",
+    "techniqueImageUrl": "/exercises/chest/clap_pushups.png",
+    "gitBlobSha": "6bb2a78890d42816adc86c781a896499419a9d45"
+  },
+  {
+    "contentId": "crossover_high_to_low",
+    "techniqueImageUrl": "/exercises/chest/crossover_high_to_low.png",
+    "gitBlobSha": "632aefd3055acf1dc7f1d7ab3fc44a2f63bdb19d"
+  },
+  {
+    "contentId": "crossover_low_to_high",
+    "techniqueImageUrl": "/exercises/chest/crossover_low_to_high.png",
+    "gitBlobSha": "2d6c7c50cd3ced4347d0db2838d63881370c6b70"
+  },
+  {
+    "contentId": "crossover_mid",
+    "techniqueImageUrl": "/exercises/chest/crossover_mid.png",
+    "gitBlobSha": "8a7a7b8ef5dbfd047139a2ba06ac313b32ed45d4"
+  },
+  {
+    "contentId": "decline_dumbbell_fly",
+    "techniqueImageUrl": "/exercises/chest/decline_dumbbell_fly.png",
+    "gitBlobSha": "5fd825fe6ae0bc724bad0737009ee320daf4e5b9"
+  },
+  {
+    "contentId": "decline_pushups",
+    "techniqueImageUrl": "/exercises/chest/decline_pushups.png",
+    "gitBlobSha": "05ea82c9d918caf70a507e64b7c9000ff342c34a"
+  },
+  {
+    "contentId": "dumbbell_bench_press_flat",
+    "techniqueImageUrl": "/exercises/chest/dumbbell_bench_press_flat.png",
+    "gitBlobSha": "39cfe6adf13bdaa29ec16fcd53fb519737c41a1d"
+  },
+  {
+    "contentId": "dumbbell_decline_press",
+    "techniqueImageUrl": "/exercises/chest/dumbbell_decline_press.png",
+    "gitBlobSha": "97da1f9bcccd1a7db16c292582a515d78ece69df"
+  },
+  {
+    "contentId": "dumbbell_floor_press",
+    "techniqueImageUrl": "/exercises/chest/dumbbell_floor_press.png",
+    "gitBlobSha": "8f5abc165c66a9ce17c2dc6f62201e3e9616a877"
+  },
+  {
+    "contentId": "dumbbell_incline_press",
+    "techniqueImageUrl": "/exercises/chest/dumbbell_incline_press.png",
+    "gitBlobSha": "fdde5bfe8b5c4dea5f0b4d078f74bfcfae1e1921"
+  },
+  {
+    "contentId": "dumbbell_pullover",
+    "techniqueImageUrl": "/exercises/chest/dumbbell_pullover.png",
+    "gitBlobSha": "49a9c8193bac755d3fe36c193eb6138f51320f84"
+  },
+  {
+    "contentId": "flat_dumbbell_fly",
+    "techniqueImageUrl": "/exercises/chest/flat_dumbbell_fly.png",
+    "gitBlobSha": "5769bbdfdb6897fd1e177024c93be8b1603c073c"
+  },
+  {
+    "contentId": "incline_dumbbell_fly",
+    "techniqueImageUrl": "/exercises/chest/incline_dumbbell_fly.png",
+    "gitBlobSha": "7a69eff2bdd457c3cbd4bc40c730b0d73d32ac5b"
+  },
+  {
+    "contentId": "incline_push_up",
+    "techniqueImageUrl": "/exercises/chest/incline_push_up.png",
+    "gitBlobSha": "5412a01c0d3714dee41bbf837fca850847acc0f8"
+  },
+  {
+    "contentId": "machine_chest_press_flat",
+    "techniqueImageUrl": "/exercises/chest/machine_chest_press_flat.png",
+    "gitBlobSha": "db6d5a31865dda512f678180916517b5c8f4f3bc"
+  },
+  {
+    "contentId": "machine_decline_press",
+    "techniqueImageUrl": "/exercises/chest/machine_decline_press.png",
+    "gitBlobSha": "d83eabe53675146b691355cfd15158526b5ba60e"
+  },
+  {
+    "contentId": "machine_incline_press",
+    "techniqueImageUrl": "/exercises/chest/machine_incline_press.png",
+    "gitBlobSha": "5b8c9f34d979427c9c715d0f557aafdb7f7f8d26"
+  },
+  {
+    "contentId": "pec_deck_fly",
+    "techniqueImageUrl": "/exercises/chest/pec_deck_fly.png",
+    "gitBlobSha": "f37776a9b93d9b8c2cb8e333ab764dd91d8df6b6"
+  },
+  {
+    "contentId": "pushups_classic",
+    "techniqueImageUrl": "/exercises/chest/pushups_classic.png",
+    "gitBlobSha": "0dbc0436d0dd0892877c538e46c65502336648f7"
+  },
+  {
+    "contentId": "ring_pushups",
+    "techniqueImageUrl": "/exercises/chest/ring_pushups.png",
+    "gitBlobSha": "3abb1777be825ab985612ff10359950944681190"
+  },
+  {
+    "contentId": "wall_push_up",
+    "techniqueImageUrl": "/exercises/chest/wall_push_up.png",
+    "gitBlobSha": "bef707fe2efd62323098ff74c95835a64a185e19"
+  },
+  {
+    "contentId": "glute_bridge",
+    "techniqueImageUrl": "/exercises/glutes/glute_bridge.png",
+    "gitBlobSha": "c9b57deac1bdcd0c54e39597727f31dcc96fcd6e"
+  },
+  {
+    "contentId": "quadruped_kickback",
+    "techniqueImageUrl": "/exercises/glutes/quadruped_kickback.png",
+    "gitBlobSha": "2703172f410fba6c494441ef0ed6c07373239adc"
+  },
+  {
+    "contentId": "quadruped_side_leg_raise",
+    "techniqueImageUrl": "/exercises/glutes/quadruped_side_leg_raise.png",
+    "gitBlobSha": "be05ff1bbb5ff23103e9a351888f28802258ec64"
+  },
+  {
+    "contentId": "single_leg_glute_bridge",
+    "techniqueImageUrl": "/exercises/glutes/single_leg_glute_bridge.png",
+    "gitBlobSha": "9babf9f1521108fa04ede9e430220e0f4ce488ac"
+  },
+  {
+    "contentId": "band_glute_bridge",
+    "techniqueImageUrl": "/exercises/legs/band_glute_bridge.png",
+    "gitBlobSha": "00669fa6002ff65195b18bcf2ae97de298d48eca"
+  },
+  {
+    "contentId": "band_lateral_walk",
+    "techniqueImageUrl": "/exercises/legs/band_lateral_walk.png",
+    "gitBlobSha": "9f35085a5c3154978c34223803abe6b57a831864"
+  },
+  {
+    "contentId": "barbell_back_squat",
+    "techniqueImageUrl": "/exercises/legs/barbell_back_squat.png",
+    "gitBlobSha": "e01c75df9c3f20cef579e020beb8b14b1904d400"
+  },
+  {
+    "contentId": "barbell_hip_thrust",
+    "techniqueImageUrl": "/exercises/legs/barbell_hip_thrust.png",
+    "gitBlobSha": "234595726cccd45892fbac8c6c1fa4ef84f99fe6"
+  },
+  {
+    "contentId": "barbell_lunge",
+    "techniqueImageUrl": "/exercises/legs/barbell_lunge.png",
+    "gitBlobSha": "697693306c12f8d5ede636b3e5bab44c7b6fe608"
+  },
+  {
+    "contentId": "belt_squat",
+    "techniqueImageUrl": "/exercises/legs/belt_squat.png",
+    "gitBlobSha": "d4303889a7c644cb2a60f0242333b218f163c429"
+  },
+  {
+    "contentId": "bodyweight_squat",
+    "techniqueImageUrl": "/exercises/legs/bodyweight_squat.png",
+    "gitBlobSha": "103f041bdc2dd235af1b537dd4c503c5eb11a582"
+  },
+  {
+    "contentId": "bulgarian_split_squat_bodyweight",
+    "techniqueImageUrl": "/exercises/legs/bulgarian_split_squat_bodyweight.png",
+    "gitBlobSha": "df02bcd49d63461c874ee90d94a6341eea001992"
+  },
+  {
+    "contentId": "cable_glute_kickback",
+    "techniqueImageUrl": "/exercises/legs/cable_glute_kickback.png",
+    "gitBlobSha": "ec41f5260a2b1bf86d7d98dcfe314693f669362e"
+  },
+  {
+    "contentId": "calf_raise_variations",
+    "techniqueImageUrl": "/exercises/legs/calf_raise_variations.png",
+    "gitBlobSha": "f2afa08c2da1bd15e1005e8408fea2c515b0278e"
+  },
+  {
+    "contentId": "curtsy_lunge_bodyweight",
+    "techniqueImageUrl": "/exercises/legs/curtsy_lunge_bodyweight.png",
+    "gitBlobSha": "3fb4d20a304203644ae84f3301978fa6bfb62220"
+  },
+  {
+    "contentId": "dumbbell_bulgarian_split_squat",
+    "techniqueImageUrl": "/exercises/legs/dumbbell_bulgarian_split_squat.png",
+    "gitBlobSha": "3e653e88733e042cf89082b9bfb538889742f4f2"
+  },
+  {
+    "contentId": "dumbbell_calf_raise",
+    "techniqueImageUrl": "/exercises/legs/dumbbell_calf_raise.png",
+    "gitBlobSha": "938a741dea1b49fa2431ae49debb886925763e7d"
+  },
+  {
+    "contentId": "dumbbell_lunge_variations",
+    "techniqueImageUrl": "/exercises/legs/dumbbell_lunge_variations.png",
+    "gitBlobSha": "ecf1956c1539a722747cd230b3ffb0ca76a49fdc"
+  },
+  {
+    "contentId": "dumbbell_romanian_deadlift",
+    "techniqueImageUrl": "/exercises/legs/dumbbell_romanian_deadlift.png",
+    "gitBlobSha": "66792916c2a2583f6d91b40b2500c3a852708c7e"
+  },
+  {
+    "contentId": "frog_pump",
+    "techniqueImageUrl": "/exercises/legs/frog_pump.png",
+    "gitBlobSha": "4d538cdea84738c56b802451e6d115aefc28e862"
+  },
+  {
+    "contentId": "front_squat",
+    "techniqueImageUrl": "/exercises/legs/front_squat.png",
+    "gitBlobSha": "aa3f6c608857484d3da4ee86dc090c8d4ed8b3a5"
+  },
+  {
+    "contentId": "goblet_squat",
+    "techniqueImageUrl": "/exercises/legs/goblet_squat.png",
+    "gitBlobSha": "97be1d78e896cb95d1467a57adb2a03431d887b1"
+  },
+  {
+    "contentId": "hack_squat",
+    "techniqueImageUrl": "/exercises/legs/hack_squat.png",
+    "gitBlobSha": "e060efcf6e82177eb67e232a461c3a56893db2d5"
+  },
+  {
+    "contentId": "jump_squat",
+    "techniqueImageUrl": "/exercises/legs/jump_squat.png",
+    "gitBlobSha": "e3de592e6af6c17705ea6ce9d04322ffe5b66bc4"
+  },
+  {
+    "contentId": "kettlebell_sumo_squat",
+    "techniqueImageUrl": "/exercises/legs/kettlebell_sumo_squat.png",
+    "gitBlobSha": "33b6006e62ec9332a2ca5aa7ea9a65181e83939a"
+  },
+  {
+    "contentId": "kettlebell_swing",
+    "techniqueImageUrl": "/exercises/legs/kettlebell_swing.png",
+    "gitBlobSha": "fd986ef676616d38f61375264c8a3117f7772bc6"
+  },
+  {
+    "contentId": "leg_press_calf_raise",
+    "techniqueImageUrl": "/exercises/legs/leg_press_calf_raise.png",
+    "gitBlobSha": "f2297b2d427ff60562a3bfe4fc3f49e9dab3185f"
+  },
+  {
+    "contentId": "leg_press",
+    "techniqueImageUrl": "/exercises/legs/leg_press.png",
+    "gitBlobSha": "7347b6e41376f82fe1e205dc100202ca8c87ed92"
+  },
+  {
+    "contentId": "long_band_reverse_lunge",
+    "techniqueImageUrl": "/exercises/legs/long_band_reverse_lunge.png",
+    "gitBlobSha": "e4038d12153d18fca5d0024470ce76a0862db69f"
+  },
+  {
+    "contentId": "long_band_romanian_deadlift",
+    "techniqueImageUrl": "/exercises/legs/long_band_romanian_deadlift.png",
+    "gitBlobSha": "088c3ac224c49102e68af0c73ef43c8da618b3a9"
+  },
+  {
+    "contentId": "lying_leg_curl",
+    "techniqueImageUrl": "/exercises/legs/lying_leg_curl.png",
+    "gitBlobSha": "f852f782f737bd0d6ccbf414289ab6e312758113"
+  },
+  {
+    "contentId": "machine_hip_abduction",
+    "techniqueImageUrl": "/exercises/legs/machine_hip_abduction.png",
+    "gitBlobSha": "58b9ebe9b06532c4f332aed7f04b4640f62a88af"
+  },
+  {
+    "contentId": "machine_hip_adduction",
+    "techniqueImageUrl": "/exercises/legs/machine_hip_adduction.png",
+    "gitBlobSha": "f1a58f43eee76fe0931fa5e5edc7e01d47cf655f"
+  },
+  {
+    "contentId": "machine_hip_thrust",
+    "techniqueImageUrl": "/exercises/legs/machine_hip_thrust.png",
+    "gitBlobSha": "b729171b901e179b35861f46ac6bc8317efc8e3c"
+  },
+  {
+    "contentId": "machine_leg_kickback",
+    "techniqueImageUrl": "/exercises/legs/machine_leg_kickback.png",
+    "gitBlobSha": "afc6fb6dedfd90079a979f3e41369394feaf48bc"
+  },
+  {
+    "contentId": "mini_band_clamshell",
+    "techniqueImageUrl": "/exercises/legs/mini_band_clamshell.png",
+    "gitBlobSha": "c85da68c9a283b16bc58a7f8a174ecb97361f9b7"
+  },
+  {
+    "contentId": "mini_band_monster_walk",
+    "techniqueImageUrl": "/exercises/legs/mini_band_monster_walk.png",
+    "gitBlobSha": "f2a8b6de7f922d6fa6bf5f3a8b20bf7ecf242912"
+  },
+  {
+    "contentId": "mini_band_squat",
+    "techniqueImageUrl": "/exercises/legs/mini_band_squat.png",
+    "gitBlobSha": "d2058d71b40dcacb54efff3dafba5b675dd8ee21"
+  },
+  {
+    "contentId": "quadruped_band_fire_hydrant",
+    "techniqueImageUrl": "/exercises/legs/quadruped_band_fire_hydrant.png",
+    "gitBlobSha": "92db9887cd8ff5a030221ac692cd3ffd3ae03382"
+  },
+  {
+    "contentId": "quadruped_band_kickback",
+    "techniqueImageUrl": "/exercises/legs/quadruped_band_kickback.png",
+    "gitBlobSha": "f742dddbf829426d99b856878f1ad6f30e8dfa68"
+  },
+  {
+    "contentId": "reverse_lunge_bodyweight",
+    "techniqueImageUrl": "/exercises/legs/reverse_lunge_bodyweight.png",
+    "gitBlobSha": "2c503aa552ddcb36a932e8f5dfa5ac01785c5c71"
+  },
+  {
+    "contentId": "seated_leg_extension",
+    "techniqueImageUrl": "/exercises/legs/seated_leg_extension.png",
+    "gitBlobSha": "e24b17e049f3e83b5e5218bff6036a6bf79b618f"
+  },
+  {
+    "contentId": "seated_machine_calf_raise",
+    "techniqueImageUrl": "/exercises/legs/seated_machine_calf_raise.png",
+    "gitBlobSha": "bb183310124fe048f643abfe445dc680ce6e9d2c"
+  },
+  {
+    "contentId": "seated_machine_leg_curl",
+    "techniqueImageUrl": "/exercises/legs/seated_machine_leg_curl.png",
+    "gitBlobSha": "aab92947173153bffad3795ea6ff6b5c58cdca4c"
+  },
+  {
+    "contentId": "seated_mini_band_hip_abduction",
+    "techniqueImageUrl": "/exercises/legs/seated_mini_band_hip_abduction.png",
+    "gitBlobSha": "447a1f2c3d63761a00e221fcc25da9074686a93c"
+  },
+  {
+    "contentId": "side_lunge",
+    "techniqueImageUrl": "/exercises/legs/side_lunge.png",
+    "gitBlobSha": "1047d0ef324f2973e1b7c9507bbc468f8049df75"
+  },
+  {
+    "contentId": "side_lying_clamshell",
+    "techniqueImageUrl": "/exercises/legs/side_lying_clamshell.png",
+    "gitBlobSha": "8cd5ff2c285db46dc99b1b9060da5869183681da"
+  },
+  {
+    "contentId": "side_lying_hip_abduction",
+    "techniqueImageUrl": "/exercises/legs/side_lying_hip_abduction.png",
+    "gitBlobSha": "d3e3f21b856060f2b63318c5d414a95fbe97bc2f"
+  },
+  {
+    "contentId": "side_lying_hip_adduction",
+    "techniqueImageUrl": "/exercises/legs/side_lying_hip_adduction.png",
+    "gitBlobSha": "b78f7285074ef9ba632f907859c5a183bc5f647d"
+  },
+  {
+    "contentId": "single_leg_leg_press",
+    "techniqueImageUrl": "/exercises/legs/single_leg_leg_press.png",
+    "gitBlobSha": "66333d66aeeb5aa441422953a3933256411ffc02"
+  },
+  {
+    "contentId": "single_leg_rdl",
+    "techniqueImageUrl": "/exercises/legs/single_leg_rdl.png",
+    "gitBlobSha": "62e57431c27b88e7ec0db09584b36d8ef063eb3a"
+  },
+  {
+    "contentId": "single_leg_squat_to_bench",
+    "techniqueImageUrl": "/exercises/legs/single_leg_squat_to_bench.png",
+    "gitBlobSha": "45f7094a3fd99fa37b50883cfe7682f9058341a2"
+  },
+  {
+    "contentId": "smith_romanian_deadlift",
+    "techniqueImageUrl": "/exercises/legs/smith_romanian_deadlift.png",
+    "gitBlobSha": "ae72fb4dd8ac87b49b13bd0431e1d7b9815283b2"
+  },
+  {
+    "contentId": "smith_squat",
+    "techniqueImageUrl": "/exercises/legs/smith_squat.png",
+    "gitBlobSha": "83c1122efe4ede645339550e1801c750900dbd6a"
+  },
+  {
+    "contentId": "stability_ball_hamstring_curl",
+    "techniqueImageUrl": "/exercises/legs/stability_ball_hamstring_curl.png",
+    "gitBlobSha": "8835bebb18f1a243486004e42a075475013daed3"
+  },
+  {
+    "contentId": "stairs_or_stepups",
+    "techniqueImageUrl": "/exercises/legs/stairs_or_stepups.png",
+    "gitBlobSha": "fe8ca6c85f8afed0f85030182e7ee269d5b39e7f"
+  },
+  {
+    "contentId": "standing_band_hamstring_curl",
+    "techniqueImageUrl": "/exercises/legs/standing_band_hamstring_curl.png",
+    "gitBlobSha": "ad3ad6d5dfdeaf0e92c0988d60503b7ff62f2a35"
+  },
+  {
+    "contentId": "standing_band_hip_abduction",
+    "techniqueImageUrl": "/exercises/legs/standing_band_hip_abduction.png",
+    "gitBlobSha": "44741a821ad4aa38c99ad0677ac32b8aa5b9ab2b"
+  },
+  {
+    "contentId": "stiff_leg_deadlift",
+    "techniqueImageUrl": "/exercises/legs/stiff_leg_deadlift.png",
+    "gitBlobSha": "9e34099320a34b72120c9ed7c305749736ae0cfa"
+  },
+  {
+    "contentId": "sumo_squat_bodyweight",
+    "techniqueImageUrl": "/exercises/legs/sumo_squat_bodyweight.png",
+    "gitBlobSha": "8cea2dfaf2acf9688cb97e70c9e766e25ae95bce"
+  },
+  {
+    "contentId": "wall_calf_raise",
+    "techniqueImageUrl": "/exercises/legs/wall_calf_raise.png",
+    "gitBlobSha": "ced42dc656b477eca950679ed803260253538d7e"
+  },
+  {
+    "contentId": "wall_sit",
+    "techniqueImageUrl": "/exercises/legs/wall_sit.png",
+    "gitBlobSha": "a00b9d8a5fef639e8c87b60f0b0c89fa394b0bbc"
+  },
+  {
+    "contentId": "arnold_press",
+    "techniqueImageUrl": "/exercises/shoulders/arnold_press.png",
+    "gitBlobSha": "77591024017ab57728d9222a45ba775ff1fd87ef"
+  },
+  {
+    "contentId": "band_external_rotation",
+    "techniqueImageUrl": "/exercises/shoulders/band_external_rotation.png",
+    "gitBlobSha": "4e1e35a407bad8ede11f64eb7273da44b95169f0"
+  },
+  {
+    "contentId": "band_front_raise",
+    "techniqueImageUrl": "/exercises/shoulders/band_front_raise.png",
+    "gitBlobSha": "0f71f1c2c18e75f079e9628029e5b72adcbc6dc4"
+  },
+  {
+    "contentId": "band_lateral_raise",
+    "techniqueImageUrl": "/exercises/shoulders/band_lateral_raise.png",
+    "gitBlobSha": "1ac5e34f8cd310de880ba107984aa0b68a498b1f"
+  },
+  {
+    "contentId": "band_overhead_press",
+    "techniqueImageUrl": "/exercises/shoulders/band_overhead_press.png",
+    "gitBlobSha": "6b06eaa11c86a577de2b672eeecac6c0db6952b2"
+  },
+  {
+    "contentId": "barbell_chin-ups",
+    "techniqueImageUrl": "/exercises/shoulders/barbell_chin-ups.png",
+    "gitBlobSha": "dbcb7ef04b412f9b8b444929b2c0d18eab1a9af6"
+  },
+  {
+    "contentId": "barbell_overhead_press",
+    "techniqueImageUrl": "/exercises/shoulders/barbell_overhead_press.png",
+    "gitBlobSha": "9cd82bd4c31355bdfb6dc2fd02e73f4a6c48902e"
+  },
+  {
+    "contentId": "bent-over_dumbbell_flyes",
+    "techniqueImageUrl": "/exercises/shoulders/bent-over_dumbbell_flyes.png",
+    "gitBlobSha": "77c83b1b0c36eef7633a334ff413735658f7f559"
+  },
+  {
+    "contentId": "cable_rotator_cuff_external_rotation",
+    "techniqueImageUrl": "/exercises/shoulders/cable_rotator_cuff_external_rotation.png",
+    "gitBlobSha": "3b4c33f037c1fa0b1c8dd318ee68e66e428c7c15"
+  },
+  {
+    "contentId": "dumbbell_lateral_raises",
+    "techniqueImageUrl": "/exercises/shoulders/dumbbell_lateral_raises.png",
+    "gitBlobSha": "49c190e799ae0ffd41f58b5aa71a1a274ab2594b"
+  },
+  {
+    "contentId": "dumbbell_military_press",
+    "techniqueImageUrl": "/exercises/shoulders/dumbbell_military_press.png",
+    "gitBlobSha": "9d7c719df88c590c189bda42ff5051c68816e7a0"
+  },
+  {
+    "contentId": "dumbbell_overhead_press",
+    "techniqueImageUrl": "/exercises/shoulders/dumbbell_overhead_press.png",
+    "gitBlobSha": "0c2fc5cf8666d0f68c0cea1e725307239b698817"
+  },
+  {
+    "contentId": "front_dumbbell_raises",
+    "techniqueImageUrl": "/exercises/shoulders/front_dumbbell_raises.png",
+    "gitBlobSha": "0226bd2081e4cdbeebc642a46d8c275032636e9f"
+  },
+  {
+    "contentId": "isolated_arm_raises_on_a_machine",
+    "techniqueImageUrl": "/exercises/shoulders/isolated_arm_raises_on_a_machine.png",
+    "gitBlobSha": "bf26ec8c4462ca454e8bb1b54d54bb9d3010d090"
+  },
+  {
+    "contentId": "machine_chin-ups",
+    "techniqueImageUrl": "/exercises/shoulders/machine_chin-ups.png",
+    "gitBlobSha": "79aad8a9d0c3b5814a39a711359d78e55ea8d2fa"
+  },
+  {
+    "contentId": "reverse_butterfly",
+    "techniqueImageUrl": "/exercises/shoulders/reverse_butterfly.png",
+    "gitBlobSha": "bb4fb2ae9293e63f536fc0e84984ab8e0f363005"
+  },
+  {
+    "contentId": "seated_barbell_press",
+    "techniqueImageUrl": "/exercises/shoulders/seated_barbell_press.png",
+    "gitBlobSha": "9082c5872baad38ffe92d97eb012f96ae60ef74a"
+  },
+  {
+    "contentId": "seated_dumbbell_press",
+    "techniqueImageUrl": "/exercises/shoulders/seated_dumbbell_press.png",
+    "gitBlobSha": "c31d4e72d83a88ec7e1a38f14acaf2be57d187d9"
+  },
+  {
+    "contentId": "seated_machine_press",
+    "techniqueImageUrl": "/exercises/shoulders/seated_machine_press.png",
+    "gitBlobSha": "bfefe5cb0d9a55b06c0ae9b2134b5066b3b6f99d"
+  },
+  {
+    "contentId": "standing_band_pull_apart",
+    "techniqueImageUrl": "/exercises/shoulders/standing_band_pull_apart.png",
+    "gitBlobSha": "1cc32228fdd29e35d99b487b8696f7507b5702d3"
+  },
+  {
+    "contentId": "standing_barbell_press",
+    "techniqueImageUrl": "/exercises/shoulders/standing_barbell_press.png",
+    "gitBlobSha": "b5e1cef6ba718171eabfd21000af851f308e70a0"
+  },
+  {
+    "contentId": "standing_dumbbell_press",
+    "techniqueImageUrl": "/exercises/shoulders/standing_dumbbell_press.png",
+    "gitBlobSha": "12ef3705212dcb04d2edad582b08017ffab91a1c"
+  }
+]

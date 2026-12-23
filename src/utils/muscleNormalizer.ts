@@ -1,3 +1,6 @@
+import { DETAILED_MUSCLE_KEYS } from '../data/muscles/types';
+import { muscleLabels } from '../data/muscles/muscleLabels';
+
 /**
  * Словарь нормализации названий мышц
  * Приводит все варианты написания к единому стандарту
@@ -106,4 +109,15 @@ export function normalizeMuscleNames(muscleNames: string[]): string[] {
  */
 export function areMuscleNamesSynonymous(name1: string, name2: string): boolean {
   return normalizeMuscleName(name1) === normalizeMuscleName(name2);
+}
+
+// Exercise records preserve explicit detailed choices without reinterpreting legacy aliases.
+export function normalizeExerciseMuscleName(value: string): string {
+  const name = value.trim();
+  const key = DETAILED_MUSCLE_KEYS.find((candidate) => name === candidate || name === muscleLabels[candidate]);
+  return key ? muscleLabels[key] : normalizeMuscleName(name);
+}
+
+export function normalizeExerciseMuscleNames(values: string[]): string[] {
+  return [...new Set(values.map(normalizeExerciseMuscleName))];
 }
