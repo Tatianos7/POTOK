@@ -388,9 +388,11 @@ function sanitizeTechniqueImageUrl(url: string) {
 }
 
 function prepareExerciseContent(item: ExerciseContent): ExerciseContent {
-  const builtTechniqueImageUrl = item.category === 'cardio'
+  // Legacy cardio has intentionally no illustration when no explicit asset is bound.
+  // New reviewed cards (including skater steps) explicitly specify their illustration.
+  const builtTechniqueImageUrl = item.technique_image_url || (item.category === 'cardio'
     ? ''
-    : item.technique_image_url || buildExerciseImageUrl(item.exercise_id, item.category);
+    : buildExerciseImageUrl(item.exercise_id, item.category));
 
   return {
     ...item,

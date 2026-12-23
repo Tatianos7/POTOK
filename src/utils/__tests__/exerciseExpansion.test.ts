@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { exerciseExpansionCandidates as candidates, exerciseExpansionV1Candidates, exerciseExpansionV2Candidates, exerciseExpansionV3Candidates } from '../../data/exerciseExpansion/candidates';
+import { exerciseExpansionCandidates as candidates, exerciseExpansionV1Candidates, exerciseExpansionV2Candidates, exerciseExpansionV3Candidates, exerciseExpansionV4Candidates } from '../../data/exerciseExpansion/candidates';
 import { bandEquipmentProfiles, matchesBandEquipment } from '../../data/exerciseExpansion/bandEquipment';
 import { exerciseContentMap } from '../../data/exerciseContent';
 import { getExerciseContentForExercise } from '../exerciseContentLookup';
@@ -22,7 +22,8 @@ test('every expansion card bound, unique, deliberately does not claim names in l
   assert.equal(exerciseExpansionV1Candidates.length,16);
   assert.equal(exerciseExpansionV2Candidates.length,41);
   assert.equal(exerciseExpansionV3Candidates.length,25);
-  assert.equal(candidates.length,82);
+  assert.equal(exerciseExpansionV4Candidates.length,12);
+  assert.equal(candidates.length,94);
   assert.equal(new Set(candidates.map(c=>c.id)).size,candidates.length);
   const names=candidates.flatMap(c=>[c.name,...c.aliases]).map(x=>x.trim().toLowerCase().replace(/ё/g,'е').replace(/\s+/g,' '));
   assert.equal(new Set(names).size,names.length,'new names and aliases must not duplicate across packages');
@@ -123,4 +124,29 @@ test('band expansion has distinct exact identities and usable equipment profiles
   assert.ok(!miniOnly.includes('seated_mini_band_hip_abduction') && !miniOnly.includes('band_lat_pulldown'));
   assert.ok(eligible(['mini_loop'],false,true).includes('seated_mini_band_hip_abduction'));
   assert.equal(matchesBandEquipment(undefined,{kinds:['long_band'],externalAnchor:true,stableSeat:true}),false);
+});
+
+test('cardio expansion defaults to actual time or distance, binds media and distinguishes legacy stair and bicycle cards',()=>{
+  const ex=exerciseExpansionV4Candidates.map(c=>bound(c.id));
+  for (const c of exerciseExpansionV4Candidates) {
+    const row=bound(c.id), card=getExerciseContentForExercise(row)!;
+    assert.equal(card.category,'cardio');
+    assert.ok(card.technique_image_url.endsWith('/exercises/cardio/'+c.id+'.png'));
+    assert.ok(card.start_position && card.execution && card.mistakes?.length && card.breathing && card.safety);
+    assert.ok(c.primaryMuscles.length && c.primaryMuscles.every(k=>!c.secondaryMuscles.includes(k)));
+    assert.ok(filterExercisesForList(ex,c.name,new Set()).some(e=>e.id===row.id),c.name);
+    for(const alias of c.aliases) assert.ok(filterExercisesForList(ex,alias,new Set()).some(e=>e.id===row.id),alias);
+    const selected=createDefaultSelectedExercise(row);
+    assert.equal(selected.metricType,c.metricType,c.id);
+    assert.ok(c.metricType==='distance' || c.metricType==='time',c.id);
+    assert.equal(selected.metricUnit,c.metricType==='distance'?'км':'мин',c.id);
+    assert.equal(selected.weight,0,c.id);
+    assert.equal(selected.sets,1,c.id);
+    assert.equal(selected.reps,1,c.id);
+  }
+  assert.equal(getExerciseContentForExercise(bound('stair_climbing'))?.exercise_id,'stair_climbing');
+  assert.equal(getExerciseContentForExercise({name:'Ходьба по лестнице',category:'cardio'})?.exercise_id,'stepper');
+  assert.equal(getExerciseContentForExercise({name:'Велосипед',category:'abs'})?.exercise_id,'bicycle_crunch');
+  assert.equal(getExerciseContentForExercise({name:'Бег на дорожке',category:'cardio'})?.technique_image_url,'');
+  assert.ok(getExerciseContentForExercise(bound('skater_steps'))?.technique_image_url.endsWith('/exercises/cardio/skater_steps.png'));
 });

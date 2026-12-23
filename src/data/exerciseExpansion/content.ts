@@ -12,6 +12,14 @@ const expansionEquipmentLabels: Record<string, string> = {
   kettlebell: 'Гиря', smith_machine: 'Тренажёр Смита', assisted_machine: 'Гравитрон',
   ez_bench: 'EZ-гриф и скамья Скотта', captain_chair: 'Тренажёр с упором на локти', fixed_bar: 'Надёжно закреплённая перекладина',
 };
+// Equipment labels for cardio cards are separate from safety/route prerequisites.
+const cardioEquipmentLabels: Record<string, string> = {
+  bicycle: 'Велосипед, шлем', nordic_poles: 'Палки для скандинавской ходьбы',
+  ski_equipment: 'Беговые лыжи, ботинки и палки', stairs: 'Устойчивая лестница с перилами',
+  treadmill: 'Беговая дорожка', step_platform: 'Степ-платформа',
+  air_bike: 'Велотренажёр с подвижными рукоятями', ski_erg: 'Лыжный тренажёр',
+};
+Object.assign(expansionEquipmentLabels, cardioEquipmentLabels);
 const expansionContentMap: Record<string, ExerciseContent> = Object.fromEntries(
   exerciseExpansionCandidates.map((candidate) => [candidate.id, {
     exercise_id: candidate.id, exercise_name: candidate.name, aliases: [...candidate.aliases],

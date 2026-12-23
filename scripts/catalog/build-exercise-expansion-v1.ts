@@ -1,14 +1,14 @@
 import { createHash } from 'node:crypto';
 import { writeFileSync, readFileSync } from 'node:fs';
-import { exerciseExpansionV1Candidates, exerciseExpansionV2Candidates, exerciseExpansionV3Candidates } from '../../src/data/exerciseExpansion/candidates';
+import { exerciseExpansionV1Candidates, exerciseExpansionV2Candidates, exerciseExpansionV3Candidates, exerciseExpansionV4Candidates } from '../../src/data/exerciseExpansion/candidates';
 import { isMuscleKey } from '../../src/data/muscles/types';
 import { muscleLabels } from '../../src/data/muscles/muscleLabels';
 
-const version = process.argv.includes('--v3') ? 3 : process.argv.includes('--v2') ? 2 : 1;
+const version = process.argv.includes('--v4') ? 4 : process.argv.includes('--v3') ? 3 : process.argv.includes('--v2') ? 2 : 1;
 const OUTPUT = 'supabase/migration_drafts/20261223_exercise_expansion_v'+version+'.sql';
-const exerciseExpansionCandidates = version===3 ? exerciseExpansionV3Candidates : version===2 ? exerciseExpansionV2Candidates : exerciseExpansionV1Candidates;
+const exerciseExpansionCandidates = version===4 ? exerciseExpansionV4Candidates : version===3 ? exerciseExpansionV3Candidates : version===2 ? exerciseExpansionV2Candidates : exerciseExpansionV1Candidates;
 const canonicalNames: Record<string, string> = {
-  hamstrings: 'Бицепс бедра', quads: 'Квадрицепс', core: 'Кор', adductors: 'Приводящие мышцы',
+  hamstrings: 'Бицепс бедра', quads: 'Квадрицепс', core: 'Кор', adductors: 'Приводящие мышцы', calves: 'Икроножные мышцы',
   obliques: 'Косые мышцы', abs: 'Прямая мышца живота', rear_delts: 'Задние дельты',
   rhomboids: 'Ромбовидные', traps_middle: 'Трапеция — средняя', biceps: 'Бицепс',
   forearms: 'Предплечья', chest: 'Грудь', triceps: 'Трицепс', front_delts: 'Передние дельты',

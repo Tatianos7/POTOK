@@ -3,12 +3,12 @@
  * Keep classifications keyed to stable catalog_content_id (not display names or aliases). */
 export type BandKind = 'mini_loop' | 'long_band';
 export type BandAnchor = 'none' | 'optional' | 'required';
-export type BandEquipmentProfile = { kind: BandKind; externalAnchor: BandAnchor; additionalSupport?: 'stable_seat' };
-const mini = (additionalSupport?: 'stable_seat'): BandEquipmentProfile => ({kind:'mini_loop',externalAnchor:'none',...(additionalSupport?{additionalSupport}:{})});
+export type BandEquipmentProfile = { kind: BandKind; externalAnchor: BandAnchor; additionalSupport?: 'stable_seat' | 'stable_support' };
+const mini = (additionalSupport?: 'stable_seat' | 'stable_support'): BandEquipmentProfile => ({kind:'mini_loop',externalAnchor:'none',...(additionalSupport?{additionalSupport}:{})});
 const long = (externalAnchor: BandAnchor = 'none'): BandEquipmentProfile => ({kind:'long_band',externalAnchor});
 export const bandEquipmentProfiles: Readonly<Record<string, BandEquipmentProfile>> = {
   standing_band_hip_abduction:mini(),
-  standing_band_hamstring_curl:mini(),
+  standing_band_hamstring_curl:mini('stable_support'),
   standing_band_pull_apart:long(),
   seated_band_row:long('optional'),
   band_lat_pulldown:long('required'),
@@ -44,13 +44,13 @@ export const bandEquipmentProfiles: Readonly<Record<string, BandEquipmentProfile
 };
 export function getBandEquipmentLabel(profile: BandEquipmentProfile): string {
   const base=profile.kind==='mini_loop'?'Мини-резинка (короткая петля)':'Длинная резинка';
-  const suffix=[profile.externalAnchor==='required'?'надёжное внешнее крепление':profile.externalAnchor==='optional'?'внешнее крепление необязательно':null,profile.additionalSupport==='stable_seat'?'устойчивый стул или скамья':null].filter(Boolean);
+  const suffix=[profile.externalAnchor==='required'?'надёжное внешнее крепление':profile.externalAnchor==='optional'?'внешнее крепление необязательно':null,profile.additionalSupport==='stable_seat'?'устойчивый стул или скамья':profile.additionalSupport==='stable_support'?'устойчивая опора':null].filter(Boolean);
   return [base,...suffix].join('; ');
 }
 /** Shared eligibility helper for the future equipment filter/generator. No guessed
  * matches for unknown profiles, no assumption that a user has an external anchor. */
-export function matchesBandEquipment(profile: BandEquipmentProfile | undefined, availability: { kinds: readonly BandKind[]; externalAnchor: boolean; stableSeat: boolean }): boolean {
+export function matchesBandEquipment(profile: BandEquipmentProfile | undefined, availability: { kinds: readonly BandKind[]; externalAnchor: boolean; stableSeat: boolean; stableSupport?: boolean }): boolean {
   return !!profile && availability.kinds.includes(profile.kind)
     && (profile.externalAnchor!=='required'||availability.externalAnchor)
-    && (!profile.additionalSupport||availability.stableSeat);
+    && (!profile.additionalSupport||(profile.additionalSupport==='stable_seat'?availability.stableSeat:availability.stableSupport||availability.stableSeat)===true);
 }

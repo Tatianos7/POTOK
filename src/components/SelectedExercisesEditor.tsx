@@ -686,7 +686,7 @@ export const createDefaultSelectedExercise = (exercise: Exercise): SelectedExerc
   return {
     exercise,
     metricType,
-    metricUnit: cardio ? 'мин' : normalizeWorkoutMetricUnit(metricType, null),
+    metricUnit: cardio && metricType === 'time' ? 'мин' : normalizeWorkoutMetricUnit(metricType, null),
     sets: cardio || metricType === 'time' ? 1 : 3,
     reps: cardio || metricType === 'time' ? 1 : 12,
     weight: cardio || approvedDefault ? 0 : 20,

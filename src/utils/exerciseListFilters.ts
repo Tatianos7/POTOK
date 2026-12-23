@@ -2,6 +2,8 @@ import type { Exercise, Muscle } from '../types/workout';
 import type { ExerciseCategory } from '../types/workout';
 import { getExerciseContentForExercise } from './exerciseContentLookup';
 import { normalizeExerciseMuscleName, normalizeExerciseMuscleNames } from './muscleNormalizer';
+import { getMuscleLabel } from './muscleLabels';
+import { matchesExerciseEquipment, type EquipmentKey } from '../data/exerciseEquipment';
 
 type CategoryMuscleFilter = {
   id: string;
@@ -12,6 +14,7 @@ type CategoryMuscleFilter = {
 
 type ExerciseListFilterOptions = {
   includeArchived?: boolean;
+  selectedEquipment?: ReadonlySet<EquipmentKey>;
 };
 
 const CATEGORY_MUSCLE_FILTERS: Record<string, readonly CategoryMuscleFilter[]> = {
@@ -21,6 +24,16 @@ const CATEGORY_MUSCLE_FILTERS: Record<string, readonly CategoryMuscleFilter[]> =
     { id: 'arms-brachialis', name: 'Плечевая мышца (брахиалис)', muscleKeys: ['brachialis'], muscleNames: ['Плечевая мышца (брахиалис)'] },
     { id: 'arms-triceps', name: 'Трицепс', muscleKeys: ['triceps'], muscleNames: ['Трицепс', 'Трицепсы'] },
   ],
+  shoulders: [
+    { id: 'shoulders-front', name: 'Передние дельты', muscleKeys: ['front_delts'] },
+    { id: 'shoulders-middle', name: 'Средние дельты', muscleKeys: ['middle_delts', 'side_delts'], muscleNames: ['Боковые дельты', 'Средняя дельта'] },
+    { id: 'shoulders-rear', name: 'Задние дельты', muscleKeys: ['rear_delts'] },
+    { id: 'shoulders-rotator-cuff', name: 'Вращательная манжета плеча', muscleKeys: ['rotator_cuff'] },
+    { id: 'shoulders-supraspinatus', name: 'Надостная мышца', muscleKeys: ['supraspinatus'] },
+    { id: 'shoulders-traps', name: 'Трапециевидные мышцы', muscleKeys: ['traps','trapezoid','trapezius','traps_upper','upper_traps','traps_middle','middle_traps','lower_traps'], muscleNames: ['Трапеция','Трапециевидная мышца','Верх трапеций','Средняя часть трапеций','Нижняя часть трапеций'] },
+    { id: 'shoulders-rhomboids', name: 'Ромбовидные мышцы', muscleKeys: ['rhomboids'] },
+    { id: 'shoulders-neck', name: 'Передняя поверхность шеи', muscleKeys: ['front_neck'] },
+  ],
   chest: [
     {
       id: 'chest-main',
@@ -28,6 +41,7 @@ const CATEGORY_MUSCLE_FILTERS: Record<string, readonly CategoryMuscleFilter[]> =
       muscleKeys: ['chest'],
       muscleNames: ['Грудные мышцы', 'Грудь', 'Грудь — середина', 'Грудь (середина)', 'Средний пучок'],
     },
+    { id: 'chest-serratus', name: 'Передняя зубчатая мышца', muscleKeys: ['serratus'] },
     {
       id: 'chest-upper',
       name: 'Верх грудных мышц',
@@ -66,6 +80,9 @@ const CATEGORY_MUSCLE_FILTERS: Record<string, readonly CategoryMuscleFilter[]> =
         'Нижняя часть трапеций',
       ],
     },
+    { id: 'back-rhomboids', name: 'Ромбовидные мышцы', muscleKeys: ['rhomboids'] },
+    { id: 'back-teres-major', name: 'Большая круглая мышца', muscleKeys: ['teres_major'] },
+    { id: 'back-rear-delts', name: 'Задние дельты', muscleKeys: ['rear_delts'] },
     {
       id: 'back-lower-back',
       name: 'Поясница',
@@ -119,6 +136,8 @@ const CATEGORY_MUSCLE_FILTERS: Record<string, readonly CategoryMuscleFilter[]> =
       muscleKeys: ['calves', 'gastrocnemius', 'soleus'],
       muscleNames: ['Икроножные мышцы', 'Икроножные'],
     },
+    { id: 'legs-hip-flexors', name: 'Сгибатели бедра', muscleKeys: ['hip_flexors'] },
+    { id: 'legs-shin', name: 'Передняя поверхность голени', muscleKeys: ['calves_front','tibialis_anterior'] },
     { id: 'legs-gastrocnemius', name: 'Икроножная мышца', muscleKeys: ['gastrocnemius'], muscleNames: ['Икроножная мышца'] },
     { id: 'legs-soleus', name: 'Камбаловидная мышца', muscleKeys: ['soleus'], muscleNames: ['Камбаловидная мышца'] },
   ],
@@ -129,6 +148,8 @@ const CATEGORY_MUSCLE_FILTERS: Record<string, readonly CategoryMuscleFilter[]> =
       muscleKeys: ['abs', 'core', 'core_muscles', 'core_front', 'lower_abs', 'lower_core'],
       muscleNames: ['Пресс', 'Прямая мышца живота', 'Прямая — верх', 'Прямая — низ', 'Кор', 'Нижний кор'],
     },
+    { id: 'abs-hip-flexors', name: 'Сгибатели бедра', muscleKeys: ['hip_flexors'] },
+    { id: 'abs-back-erectors', name: 'Разгибатели спины', muscleKeys: ['erectors','lower_back'], muscleNames: ['Поясница'] },
     { id: 'abs-deep', name: 'Поперечная мышца живота', muscleKeys: ['transversus_abdominis'], muscleNames: ['Поперечная мышца живота'] },
     {
       id: 'abs-obliques',
@@ -136,6 +157,15 @@ const CATEGORY_MUSCLE_FILTERS: Record<string, readonly CategoryMuscleFilter[]> =
       muscleKeys: ['obliques', 'obliques_front'],
       muscleNames: ['Косые мышцы живота', 'Косые мышцы', 'Косые'],
     },
+  ],
+  cardio: [
+    { id: 'cardio-conditioning', name: 'Кардио', muscleKeys: ['cardio'] },
+    { id: 'cardio-quads', name: 'Квадрицепс', muscleKeys: ['quads'], muscleNames: ['Квадрицепсы'] },
+    { id: 'cardio-glutes', name: 'Ягодичные мышцы', muscleKeys: ['glutes','gluteus_maximus','gluteus_medius','gluteus_minimus'], muscleNames: ['Ягодицы','Ягодичная'] },
+    { id: 'cardio-hamstrings', name: 'Бицепс бедра', muscleKeys: ['hamstrings'], muscleNames: ['Задняя поверхность бедра'] },
+    { id: 'cardio-calves', name: 'Икроножные мышцы', muscleKeys: ['calves','gastrocnemius','soleus'], muscleNames: ['Икры'] },
+    { id: 'cardio-hip-flexors', name: 'Сгибатели бедра', muscleKeys: ['hip_flexors'] },
+    { id: 'cardio-core', name: 'Мышцы кора', muscleKeys: ['core','core_muscles','abs','obliques','transversus_abdominis'], muscleNames: ['Кор','Пресс'] },
   ],
 };
 
@@ -153,6 +183,9 @@ function getCategoryFilterKey(category?: ExerciseCategory | null): string | null
   if (candidates.some((value) => value === 'chest' || value === 'грудь')) return 'chest';
   if (candidates.some((value) => value === 'back' || value === 'спина')) return 'back';
   if (candidates.some((value) => value === 'legs' || value === 'ноги')) return 'legs';
+  if (candidates.some((value) => value === 'shoulders' || value === 'плечи')) return 'shoulders';
+  if (candidates.some((value) => value === 'glutes' || value === 'ягодицы' || value === 'ягодичные')) return 'legs';
+  if (candidates.some((value) => value === 'cardio' || value === 'кардио')) return 'cardio';
   if (candidates.some((value) => value === 'abs' || value === 'core' || value === 'пресс')) return 'abs';
 
   return null;
@@ -180,8 +213,25 @@ function exerciseMatchesCuratedFilter(exercise: Exercise, filter: CategoryMuscle
     return primaryKeys.some((key) => filterKeys.has(key));
   }
 
-  const filterNames = new Set([filter.name, ...(filter.muscleNames ?? [])].map(normalizeExerciseMuscleName));
+  const filterNames = new Set([filter.name, ...filter.muscleKeys.map(getMuscleLabel), ...(filter.muscleNames ?? [])].map(normalizeExerciseMuscleName));
   return (exercise.muscles ?? []).some((muscle) => filterNames.has(normalizeExerciseMuscleName(muscle.name || '')));
+}
+
+/** Add every vetted primary target not already represented by a category's
+ * familiar filters. A deadlift in Back can also target glutes, and both must
+ * remain reachable. Secondary muscles never create choices. For legacy
+ * unbound records the raw links do not distinguish primary/secondary, so
+ * keep existing curated behavior and only fall back if none matches. */
+function getUncoveredPrimaryMuscleLabels(exercise: Exercise, filters: readonly CategoryMuscleFilter[]): string[] {
+  const keys = getExercisePrimaryMuscleKeys(exercise);
+  if (keys.length) {
+    return [...new Set(keys
+      .filter((key) => !filters.some((filter) => filter.muscleKeys.includes(key)))
+      .map(getMuscleLabel))];
+  }
+  if (filters.some((filter) => exerciseMatchesCuratedFilter(exercise, filter))) return [];
+  return [...new Set((exercise.muscles ?? [])
+    .map((muscle) => normalizeExerciseMuscleName(muscle.name || '')).filter(Boolean))];
 }
 
 export function deriveAvailableMuscles(
@@ -193,9 +243,14 @@ export function deriveAvailableMuscles(
   const activeExercises = options.includeArchived ? exercises : exercises.filter(isActiveExerciseForList);
 
   if (curatedFilters) {
-    return curatedFilters
+    const available = curatedFilters
       .filter((filter) => activeExercises.some((exercise) => exerciseMatchesCuratedFilter(exercise, filter)))
       .map((filter) => ({ id: filter.id, name: filter.name }));
+    const fallback = new Set(activeExercises.flatMap((exercise) => getUncoveredPrimaryMuscleLabels(exercise, curatedFilters)));
+    for (const name of [...fallback].sort((a,b) => a.localeCompare(b,'ru'))) {
+      if (!available.some((filter) => filter.name === name)) available.push({ id: 'primary:' + name, name });
+    }
+    return available;
   }
 
   const musclesMap = new Map<string, Muscle>();
@@ -285,7 +340,8 @@ export function filterExercisesForList(
     if (curatedFilters) {
       const selectedFilters = curatedFilters.filter((filter) => selectedMuscles.has(filter.name));
       filtered = filtered.filter((exercise) =>
-        selectedFilters.some((filter) => exerciseMatchesCuratedFilter(exercise, filter)),
+        selectedFilters.some((filter) => exerciseMatchesCuratedFilter(exercise, filter))
+        || getUncoveredPrimaryMuscleLabels(exercise, curatedFilters).some((label) => selectedMuscles.has(label)),
       );
     } else {
       filtered = filtered.filter((exercise) => {
@@ -298,5 +354,9 @@ export function filterExercisesForList(
     }
   }
 
+  if (options.selectedEquipment?.size) {
+    const equipment = options.selectedEquipment;
+    filtered = filtered.filter((exercise) => matchesExerciseEquipment(exercise, equipment));
+  }
   return filtered;
 }
