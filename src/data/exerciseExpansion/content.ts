@@ -1,4 +1,5 @@
 import { exerciseExpansionCandidates } from './candidates';
+import { bandEquipmentProfiles, getBandEquipmentLabel } from './bandEquipment';
 import type { ExerciseContent } from '../exerciseContent';
 
 // The candidate package is append-only. Exact server catalog_content_id binds the card.
@@ -17,7 +18,9 @@ const expansionContentMap: Record<string, ExerciseContent> = Object.fromEntries(
     category: categorySlug[candidate.category] ?? candidate.category,
     technique_image_url: candidate.techniqueImageUrl,
     primary_muscles: [...candidate.primaryMuscles], secondary_muscles: [...candidate.secondaryMuscles],
-    equipment: expansionEquipmentLabels[candidate.equipment], default_metric_type: candidate.metricType,
+    equipment: bandEquipmentProfiles[candidate.id] ? getBandEquipmentLabel(bandEquipmentProfiles[candidate.id]) : expansionEquipmentLabels[candidate.equipment],
+    ...(bandEquipmentProfiles[candidate.id] ? { band_equipment: bandEquipmentProfiles[candidate.id] } : {}),
+    default_metric_type: candidate.metricType,
     start_position: candidate.startPosition, execution: candidate.execution,
     mistakes: [...candidate.mistakes], breathing: candidate.breathing, safety: candidate.safety,
   }]),

@@ -32,6 +32,11 @@ test('exercise definition sheet renders read-only card content', () => {
   );
 
   assert.match(html, /Карточка упражнения/);
+  assert.match(html, />Упражнение<\/div>/);
+  assert.doesNotMatch(html, /Exercise Card/);
+  assert.match(html, /exercise-card-viewport/);
+  assert.match(html, /exercise-card-panel/);
+  assert.match(html, /exercise-card-body/);
   assert.match(html, /Жим штанги стоя/);
   assert.match(html, /Добавить в тренировку/);
   assert.match(html, /\/exercises\/shoulders\/standing_barbell_press\.png/);

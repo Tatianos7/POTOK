@@ -51,6 +51,11 @@ test('workout exercise card renders exercise title', () => {
   );
 
   assert.match(html, /Карточка тренировки/);
+  assert.match(html, />Выполненное упражнение<\/div>/);
+  assert.doesNotMatch(html, /Workout Fact/);
+  assert.match(html, /exercise-card-viewport/);
+  assert.match(html, /exercise-card-panel/);
+  assert.match(html, /exercise-card-body/);
   assert.match(html, /Планка/);
 });
 

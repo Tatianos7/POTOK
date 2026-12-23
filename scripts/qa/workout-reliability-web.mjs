@@ -32,6 +32,7 @@ const expansionExercises = [
   {id:'f4700449-7029-4eba-97d9-33430e0640d7',name:'Ягодичный мост со штангой на скамье',catalog_content_id:'barbell_hip_thrust',muscleNames:['Большая ягодичная мышца']},
   {id:'f4700449-7029-4eba-97d9-33430e0640d8',name:'Отведение прямой ноги лёжа на боку',catalog_content_id:'side_lying_hip_abduction',muscleNames:['Средняя ягодичная мышца','Малая ягодичная мышца']},
   {id:'f4700449-7029-4eba-97d9-33430e0640da',name:'Приседания с поясом в тренажёре',catalog_content_id:'belt_squat',muscleNames:['Квадрицепс','Большая ягодичная мышца']},
+  {id:'f4700449-7029-4eba-97d9-33430e0640db',name:'Ракушка с мини-лентой',catalog_content_id:'mini_band_clamshell',muscleNames:['Средняя ягодичная мышца']},
 ].map(x=>({...x,canonical_exercise_id:x.id,is_custom:false,category:legs,category_id:legs.id,
   exercise_muscles:x.muscleNames.map(name=>({muscle:{id:name,name}})),
 }));
@@ -218,6 +219,60 @@ const visible = (value) => text(value).waitFor({ state: 'visible' });
 const button = (name) => page.getByRole('button', { name, exact: typeof name === 'string' });
 const weight = () => page.locator('input[inputmode=decimal]:visible').first();
 const sets = () => page.locator('input[inputmode=numeric]:visible').first();
+// Exercise-card regressions use the actual app entry points and actions. The
+// visualViewport override represents browser chrome consuming part of an
+// otherwise unchanged layout viewport; no production backend is contacted.
+async function setCardViewport(width, height, enlarged = false) {
+  await page.setViewportSize({ width, height });
+  await page.evaluate(({ enlarged }) => {
+    document.documentElement.style.fontSize = enlarged ? '22px' : '';
+    const viewport = window.visualViewport;
+    if (!viewport) throw new Error('Chromium visualViewport unavailable');
+    for (const prop of ['height', 'offsetTop']) delete viewport[prop];
+    if (enlarged) {
+      const actualHeight = viewport.height;
+      Object.defineProperty(viewport, 'height', { configurable: true, value: actualHeight - 108 });
+      Object.defineProperty(viewport, 'offsetTop', { configurable: true, value: 48 });
+    }
+    viewport.dispatchEvent(new Event('resize'));
+    viewport.dispatchEvent(new Event('scroll'));
+  }, { enlarged });
+}
+
+async function assertCardReachable(dialogName, actionName) {
+  const panel = page.getByRole('dialog', { name: dialogName });
+  await panel.waitFor();
+  const close = panel.getByRole('button', { name: 'Закрыть ' + dialogName.toLowerCase().replace('карточка', 'карточку') });
+  const action = panel.getByRole('button', { name: actionName, exact: true });
+  await close.waitFor();
+  await action.waitFor();
+  const checkRects = async () => {
+    await page.waitForFunction(({ dialogName, actionName }) => {
+      const panel = [...document.querySelectorAll('.exercise-card-panel')].find((item) => item.getAttribute('aria-label') === dialogName);
+      if (!panel || Number(getComputedStyle(panel).opacity) !== 1) return false;
+      const close = panel.querySelector('button[aria-label^="Закрыть карточку"]');
+      const action = [...panel.querySelectorAll('button')].find((item) => item.textContent.trim() === actionName);
+      const viewport = window.visualViewport;
+      const left = viewport.offsetLeft, top = viewport.offsetTop;
+      const right = left + viewport.width, bottom = top + viewport.height;
+      return [panel, panel.querySelector('h2'), close, action].every((item) => {
+        if (!item) return false;
+        const rect = item.getBoundingClientRect();
+        return rect.width > 0 && rect.height > 0 && rect.left >= left - 0.5 &&
+          rect.top >= top - 0.5 && rect.right <= right + 0.5 && rect.bottom <= bottom + 0.5;
+      });
+    }, { dialogName, actionName });
+  };
+  await checkRects();
+  const body = panel.locator('.exercise-card-body');
+  assert.ok(await body.evaluate((item) => item.scrollHeight > item.clientHeight), 'card content scrolls');
+  await body.evaluate((item) => { item.scrollTop = item.scrollHeight; });
+  assert.ok(await body.evaluate((item) => item.scrollTop > 0), 'card scroll reaches its end');
+  await checkRects(); // Header and footer remain within the visible viewport.
+  await body.evaluate((item) => { item.scrollTop = 0; });
+  assert.doesNotMatch(await panel.innerText(), /Exercise Card|Workout Fact/);
+}
+
 async function openEditor() {
   await button('ДОБАВИТЬ').click();
   await button('ГРУДЬ').click();
@@ -238,7 +293,17 @@ try {
   await page.locator('[data-deep-muscles]').waitFor();
   await page.waitForFunction(()=>[...document.images].some(img=>img.src.includes('side_lying_hip_abduction.png') && img.naturalWidth>0));
   await visible('Без оборудования');
+  await setCardViewport(320, 568);
+  await assertCardReachable('Карточка упражнения', 'Добавить в тренировку');
+  await button('Закрыть карточку упражнения').click();
+  await page.getByRole('dialog', { name: 'Карточка упражнения' }).waitFor({ state: 'hidden' });
+  await button('Открыть карточку упражнения Отведение прямой ноги лёжа на боку').click();
+  await setCardViewport(360, 640, true);
+  await assertCardReachable('Карточка упражнения', 'Добавить в тренировку');
   await button('Добавить в тренировку').click();
+  await page.getByRole('dialog', { name: 'Карточка упражнения' }).waitFor({ state: 'hidden' });
+  await setCardViewport(360, 800);
+  console.log('PASS exercise definition close and add, scrollable content at 320×568 and 360×640 with larger font and reduced visible viewport');
   await button(/далее/i).click();
   await button('СОХРАНИТЬ').click();
   await visible('Отведение прямой ноги лёжа на боку');
@@ -274,6 +339,27 @@ try {
   await visible('Приседания с поясом в тренажёре');
   await button('Закрыть').click();
   console.log('PASS v2 gym card: English alias, verified illustration, weight save, reload and history');
+  entries.length=0; days.clear();
+  await go('workouts');
+  await button('ДОБАВИТЬ').click();
+  await button('НОГИ').click();
+  await page.getByPlaceholder('Поиск упражнений...').fill('ракушка с резинкой');
+  await button('Открыть карточку упражнения Ракушка с мини-лентой').click();
+  await page.waitForFunction(()=>[...document.images].some(img=>img.src.includes('mini_band_clamshell.png') && img.naturalWidth>0));
+  await visible('Мини-резинка (короткая петля)');
+  await button('Добавить в тренировку').click();
+  await button(/далее/i).click();
+  await button('СОХРАНИТЬ').click();
+  await visible('Ракушка с мини-лентой');
+  assert.equal(getRows(today).length,1);
+  assert.equal(getRows(today)[0].exercise_id,expansionExercises[3].id);
+  assert.equal(getRows(today)[0].metric_type,'bodyweight');
+  await page.reload();
+  await visible('Ракушка с мини-лентой');
+  await button('История тренировок').click();
+  await visible('Ракушка с мини-лентой');
+  await button('Закрыть').click();
+  console.log('PASS v3 band card: alias, correct mini-loop label and illustration, save and retained history');
   entries.length=0; days.clear();
   await go('workouts');
   await openEditor();
@@ -379,10 +465,22 @@ try {
   await openPhotoCard();
   await healthyTiles().first().waitFor();
   assert.equal(await healthyTiles().count(), 1);
+  await setCardViewport(320, 568);
+  await assertCardReachable('Карточка тренировки', 'Сохранить');
+  assert.equal(await button('Сохранить').isDisabled(), true);
+  await button('Закрыть карточку тренировки').click();
+  await page.getByRole('dialog', { name: 'Карточка тренировки' }).waitFor({ state: 'hidden' });
+  await openPhotoCard();
+  await healthyTiles().first().waitFor();
+  await setCardViewport(360, 640, true);
+  await assertCardReachable('Карточка тренировки', 'Сохранить');
   mode = 'media-commit-lost-reply';
   await selectTestPhoto();
+  assert.equal(await button('Сохранить').isEnabled(), true);
   await button('Сохранить').click();
   await healthyTiles().nth(1).waitFor();
+  await setCardViewport(360, 800);
+  console.log('PASS workout card close and save, scrollable content at 320×568 and 360×640 with larger font and reduced visible viewport');
   assert.equal(await healthyTiles().count(), 2);
   assert.equal(media.filter((row) => row.workout_entry_id === mediaEntry.id).length, 3);
   assert.equal(uploadedMedia.size, 1);

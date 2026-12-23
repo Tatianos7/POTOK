@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { exerciseExpansionCandidates as candidates, exerciseExpansionV1Candidates, exerciseExpansionV2Candidates } from '../../data/exerciseExpansion/candidates';
+import { exerciseExpansionCandidates as candidates, exerciseExpansionV1Candidates, exerciseExpansionV2Candidates, exerciseExpansionV3Candidates } from '../../data/exerciseExpansion/candidates';
+import { bandEquipmentProfiles, matchesBandEquipment } from '../../data/exerciseExpansion/bandEquipment';
 import { exerciseContentMap } from '../../data/exerciseContent';
 import { getExerciseContentForExercise } from '../exerciseContentLookup';
 import { deriveAvailableMuscles, filterExercisesForList } from '../exerciseListFilters';
@@ -20,7 +21,8 @@ function bound(id: string): Exercise {
 test('every expansion card bound, unique, deliberately does not claim names in legacy lookup, images and muscles supported',()=>{
   assert.equal(exerciseExpansionV1Candidates.length,16);
   assert.equal(exerciseExpansionV2Candidates.length,41);
-  assert.equal(candidates.length,57);
+  assert.equal(exerciseExpansionV3Candidates.length,25);
+  assert.equal(candidates.length,82);
   assert.equal(new Set(candidates.map(c=>c.id)).size,candidates.length);
   const names=candidates.flatMap(c=>[c.name,...c.aliases]).map(x=>x.trim().toLowerCase().replace(/ё/g,'е').replace(/\s+/g,' '));
   assert.equal(new Set(names).size,names.length,'new names and aliases must not duplicate across packages');
@@ -91,4 +93,34 @@ test('v2 exact names and aliases find one own card each; equipment, muscle mappi
   assert.equal(createDefaultSelectedExercise(bound('side_plank_knees')).metricType,'time');
   assert.equal(getExerciseContentForExercise(bound('hannibal_push_up'))?.primary_muscles[0],'triceps');
   assert.ok(filterExercisesForList(ex,'отжимания каннибала',new Set()).some(e=>e.catalog_content_id==='hannibal_push_up'));
+});
+
+test('band expansion has distinct exact identities and usable equipment profiles',()=>{
+  const bandCards=candidates.filter(c=>c.equipment==='resistance_band');
+  assert.equal(bandCards.length,34);
+  assert.equal(Object.keys(bandEquipmentProfiles).length,34);
+  const items=exerciseExpansionV3Candidates.map(c=>bound(c.id));
+  for (const c of bandCards) {
+    const card=getExerciseContentForExercise(bound(c.id));
+    assert.deepEqual(card?.band_equipment,bandEquipmentProfiles[c.id]);
+    assert.ok(card?.equipment?.toLowerCase().includes('резинка'));
+    assert.equal(card?.default_metric_type,'bodyweight');
+  }
+  for(const c of exerciseExpansionV3Candidates) {
+    const ex=bound(c.id);
+    assert.ok(filterExercisesForList(items,c.name,new Set()).some(row=>row.id===ex.id));
+    for (const alias of c.aliases) assert.ok(filterExercisesForList(items,alias,new Set()).some(row=>row.id===ex.id),alias);
+    assert.ok(c.primaryMuscles.length && c.primaryMuscles.every(k=>!c.secondaryMuscles.includes(k)));
+  }
+  const eligible=(kinds: ('mini_loop'|'long_band')[],externalAnchor:boolean,stableSeat:boolean)=>
+    bandCards.filter(c=>matchesBandEquipment(bandEquipmentProfiles[c.id],{kinds,externalAnchor,stableSeat})).map(c=>c.id);
+  const self=eligible(['long_band'],false,false);
+  assert.ok(self.includes('seated_band_row') && self.includes('long_band_romanian_deadlift'));
+  assert.ok(!self.includes('band_lat_pulldown') && !self.includes('band_face_pull'));
+  assert.ok(eligible(['long_band'],true,false).includes('band_lat_pulldown'));
+  const miniOnly=eligible(['mini_loop'],false,false);
+  assert.ok(miniOnly.includes('band_glute_bridge') && miniOnly.includes('mini_band_monster_walk'));
+  assert.ok(!miniOnly.includes('seated_mini_band_hip_abduction') && !miniOnly.includes('band_lat_pulldown'));
+  assert.ok(eligible(['mini_loop'],false,true).includes('seated_mini_band_hip_abduction'));
+  assert.equal(matchesBandEquipment(undefined,{kinds:['long_band'],externalAnchor:true,stableSeat:true}),false);
 });

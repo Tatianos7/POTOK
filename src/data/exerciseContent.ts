@@ -1,10 +1,12 @@
 import { exerciseContentMap as existingExerciseContentMap } from './exerciseContentBase';
 import type { ExerciseContent as BaseExerciseContent } from './exerciseContentBase';
 import { appendExerciseExpansionContent } from './exerciseExpansion/content';
+import type { BandEquipmentProfile } from './exerciseExpansion/bandEquipment';
 import type { WorkoutMetricType } from '../types/workout';
 
 export type ExerciseContent = BaseExerciseContent & {
   equipment?: string;
+  band_equipment?: BandEquipmentProfile;
   default_metric_type?: WorkoutMetricType;
 };
 

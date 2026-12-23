@@ -319,3 +319,44 @@
 .animate-modal-slide {
   animation: modal-slide 0.2s ease-out forwards;
 }
+
+/* Only the two exercise cards use this viewport-aware modal layout. */
+.exercise-card-viewport {
+  position: fixed;
+  inset: auto;
+  top: var(--exercise-card-viewport-top, 0px);
+  left: var(--exercise-card-viewport-left, 0px);
+  width: var(--exercise-card-viewport-width, 100%);
+  height: var(--exercise-card-viewport-height, 100vh);
+  padding: 8px;
+  padding-top: max(8px, env(safe-area-inset-top, 0px));
+  padding-right: max(8px, env(safe-area-inset-right, 0px));
+  padding-bottom: max(8px, env(safe-area-inset-bottom, 0px));
+  padding-left: max(8px, env(safe-area-inset-left, 0px));
+}
+@supports (height: 100dvh) {
+  .exercise-card-viewport {
+    height: var(--exercise-card-viewport-height, 100dvh);
+  }
+}
+@media (min-width: 376px) {
+  .exercise-card-viewport {
+    padding: 16px;
+    padding-top: max(16px, env(safe-area-inset-top, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-bottom: max(16px, env(safe-area-inset-bottom, 0px));
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+  }
+}
+.exercise-card-panel {
+  min-height: 0;
+  max-height: 100%;
+  /* Normally only the body scrolls. In a very short visual viewport, allow
+     the entire card to scroll rather than clipping the header or action. */
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.exercise-card-body {
+  min-height: 40px;
+  overflow-wrap: anywhere;
+}

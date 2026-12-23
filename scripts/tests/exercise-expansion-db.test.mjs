@@ -8,7 +8,8 @@ const identity=await read('migrations/20261209143519_workout_catalog_identity_v1
 const privacy=await read('migration_drafts/20261221_free_exercise_link_privacy_v1.sql');
 const v1=await read('migration_drafts/20261223_exercise_expansion_v1.sql');
 const v2=await read('migration_drafts/20261223_exercise_expansion_v2.sql');
-const inputs = [{ label:'v1', draft:v1 }, {label:'v2 following v1', draft:v2, prior:v1}];
+const v3=await read('migration_drafts/20261223_exercise_expansion_v3.sql');
+const inputs = [{ label:'v1', draft:v1, size:16 }, {label:'v2 following v1', draft:v2, prior:[v1], size:41}, {label:'v3 following v1 and v2', draft:v3,prior:[v1,v2],size:25}];
 const getExpected = draft=>[...draft.matchAll(/\('([0-9a-f-]{36})'::uuid, '([a-z0-9_]+)'/g)].map(m=>({id:m[1],slug:m[2]}));
 const A='ab100000-0000-4000-8000-000000000001', B='ab100000-0000-4000-8000-000000000002';
 const DAY='ab100000-0000-4000-8000-000000000003', CUSTOM='ab100000-0000-4000-8000-000000000004';
@@ -49,13 +50,13 @@ const snapshot=async db => {
   return values;
 };
 
-for (const {label,draft,prior} of inputs) {
+for (const {label,draft,prior=[],size} of inputs) {
 const expected=getExpected(draft);
 test(label+': add-only draft, exact idempotency, ordinary accounts see same new exercises and history is unchanged',async t=>{
   const db=new PGlite(); t.after(()=>db.close());
   await setup(db);
-  if(prior) await db.exec(prior);
-  assert.equal(expected.length,prior ? 41 : 16);
+  for (const previous of prior) await db.exec(previous);
+  assert.equal(expected.length,size);
   const before=await snapshot(db);
   await db.exec(draft);
   const after=await snapshot(db);
@@ -92,7 +93,7 @@ test(label+': add-only draft, exact idempotency, ordinary accounts see same new 
 test(label+': colliding existing standard name aborts the complete package rather than touching any prior exercise or history',async t=>{
   const db=new PGlite(); t.after(()=>db.close());
   await setup(db);
-  if(prior) await db.exec(prior);
+  for (const previous of prior) await db.exec(previous);
   const slug=expected.at(-1).slug;
   const line=draft.split('\n').find(x=>x.includes("'"+slug+"'"));
   const candidateName=line.match(/::uuid, '[^']+', '([^']+)'/)[1];

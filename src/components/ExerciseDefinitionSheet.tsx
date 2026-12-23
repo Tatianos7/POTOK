@@ -21,6 +21,7 @@ import MuscleMap from './muscle-map/MuscleMap';
 import { normalizeMuscleKeys } from '../data/muscles/types';
 import { resolveWorkoutMuscleKeys } from '../utils/workoutMuscleKeyResolver';
 import { hasMuscleMapPresentation } from '../data/muscles/muscleMapRegions';
+import { useExerciseCardViewport } from '../hooks/useExerciseCardViewport';
 
 const EXERCISE_DEFINITION_SHEET_ANIMATION_MS = 180;
 const SECTION_ICON_CLASS = 'h-4 w-4';
@@ -63,6 +64,7 @@ const ExerciseDefinitionSheet = ({
   onAddToWorkout,
 }: ExerciseDefinitionSheetProps) => {
   const [isRendered, setIsRendered] = useState(isOpen);
+  const viewportRef = useExerciseCardViewport(isRendered);
   const [isVisible, setIsVisible] = useState(false);
   const [renderExercise, setRenderExercise] = useState<Exercise | null>(exercise);
   const [isTechniqueExpanded, setIsTechniqueExpanded] = useState(false);
@@ -159,28 +161,31 @@ const ExerciseDefinitionSheet = ({
         className={`fixed inset-0 z-[80] bg-black/50 transition-opacity duration-200 ease-out ${isVisible ? 'opacity-100' : 'opacity-0'}`}
         onClick={onClose}
       />
-      <div className="fixed inset-0 z-[80] flex items-center justify-center p-2 min-[376px]:p-4">
+      <div ref={viewportRef} className="exercise-card-viewport z-[80] flex items-center justify-center">
         <div
-          className={`flex max-h-[92vh] w-full max-w-md flex-col overflow-hidden rounded-[24px] bg-white shadow-2xl transition-all duration-200 ease-out ${
+          className={`exercise-card-panel flex w-full max-w-md flex-col overflow-x-hidden rounded-[24px] bg-white shadow-2xl transition-all duration-200 ease-out ${
             isVisible ? 'translate-y-0 scale-100 opacity-100' : 'translate-y-2 scale-[0.985] opacity-0'
           }`}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Карточка упражнения"
           onClick={(event) => event.stopPropagation()}
         >
-          <div className="flex items-center justify-between border-b border-emerald-100 bg-emerald-50/60 px-4 py-4">
-            <div className="w-10" />
-            <h2 className="whitespace-nowrap text-[13px] font-semibold uppercase tracking-[0.08em] text-emerald-950">
+          <div className="flex shrink-0 items-center justify-between border-b border-emerald-100 bg-emerald-50/60 px-3 py-2">
+            <div className="w-11 shrink-0" aria-hidden="true" />
+            <h2 className="min-w-0 flex-1 text-center text-[13px] font-semibold uppercase tracking-[0.08em] [overflow-wrap:anywhere] text-emerald-950">
               Карточка упражнения
             </h2>
             <button
               onClick={onClose}
-              className="rounded-lg p-2 transition-colors hover:bg-white/70"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg transition-colors hover:bg-white/70"
               aria-label="Закрыть карточку упражнения"
             >
               <X className="h-5 w-5 text-emerald-900" />
             </button>
           </div>
 
-          <div className="flex-1 overflow-y-auto bg-white px-5 py-5">
+          <div className="exercise-card-body min-w-0 flex-1 overflow-y-auto overscroll-contain bg-white px-3 py-4 min-[376px]:px-5">
             {isLoading ? (
               <div className="flex items-center justify-center py-12">
                 <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-green-500" />
@@ -190,7 +195,7 @@ const ExerciseDefinitionSheet = ({
                 <section className="space-y-4 rounded-xl border border-emerald-100 bg-emerald-50/45 px-4 py-4">
                   <div>
                     <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-emerald-700">
-                      Exercise Card
+                      Упражнение
                     </div>
                     <h3 className="mt-1 text-xl font-semibold leading-6 text-emerald-950">{renderExercise.name}</h3>
                   </div>
@@ -356,12 +361,12 @@ const ExerciseDefinitionSheet = ({
             )}
           </div>
 
-          <div className="border-t border-emerald-100 bg-white px-5 py-4">
+          <div className="shrink-0 border-t border-emerald-100 bg-white px-3 py-3 min-[376px]:px-5">
             <button
               type="button"
               onClick={onAddToWorkout}
               disabled={!renderExercise || isLoading || isSelected || !canAddToWorkout}
-              className="w-full rounded-xl bg-emerald-600 px-4 py-3 text-sm font-semibold uppercase text-white shadow-sm transition-colors hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-gray-200 disabled:text-gray-500"
+              className="w-full rounded-xl bg-emerald-600 px-4 py-3 text-sm font-semibold uppercase text-white [overflow-wrap:anywhere] shadow-sm transition-colors hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-gray-200 disabled:text-gray-500"
             >
               {isSelected ? 'Уже добавлено' : canAddToWorkout ? 'Добавить в тренировку' : addToWorkoutDisabledLabel}
             </button>
