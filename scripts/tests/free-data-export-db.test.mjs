@@ -110,9 +110,16 @@ test('real PostgreSQL export: 28 categories, two owners, no data leakage, stale 
     insert into public.workout_entry_notes values ('${A}','${uid(B,6)}','OWN_A_bad_workout_reference');
   `);
   await db.exec(migration);
+  await db.exec('alter table public.user_profiles add column exercise_visual_sex text, add column profile_intro_status text, add column profile_intro_activation_at timestamptz');
+  await db.exec(`update public.user_profiles set exercise_visual_sex=case when id_user='${A}' then 'female' else 'male' end, profile_intro_status=case when id_user='${A}' then 'completed' else 'skipped' end, profile_intro_activation_at=now()`);
+  const patch=await readFile(new URL('../../supabase/migration_drafts/20261223_profile_intro_export_patch.sql',import.meta.url),'utf8');
+  await db.exec(patch); await db.exec(patch);
   await setRole(db,'authenticated',A,SA);
   const a=await read(db);
   assert.equal(a.ownerId,A);
+  assert.equal(a.sections.profile.rows[0].exercise_visual_sex,'female');
+  assert.equal(a.sections.profile.rows[0].profile_intro_status,'completed');
+  assert.equal('profile_intro_activation_at' in a.sections.profile.rows[0],false);
   assert.equal(a.status,'ready',JSON.stringify(Object.entries(a.sections).filter(([,v])=>v.status!=='ready')));
   assert.equal(Object.keys(a.sections).length,28);
   assert.ok(Object.values(a.sections).every(s=>s.rows.length>0));
@@ -130,6 +137,8 @@ test('real PostgreSQL export: 28 categories, two owners, no data leakage, stale 
   await assert.rejects(db.query("select public.export_own_free_data_v1('"+B+"'::uuid)"),/does not exist/);
   await setRole(db,'authenticated',B,SB);
   const b=await read(db);
+  assert.equal(b.sections.profile.rows[0].exercise_visual_sex,'male');
+  assert.equal(b.sections.profile.rows[0].profile_intro_status,'skipped');
   assert.match(JSON.stringify(b.sections),/OTHER_B_profile/);
   assert.doesNotMatch(JSON.stringify(b.sections),/OWN_A|SECRET_FIELD|SECRET_MEDIA/);
   await setRole(db,'authenticated',A,SB);

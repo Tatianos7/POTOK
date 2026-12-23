@@ -9,12 +9,14 @@ import ExerciseDefinitionSheet from './ExerciseDefinitionSheet';
 import { exerciseService } from '../services/exerciseService';
 import { deriveAvailableEquipment, getExerciseEquipmentLabel, type EquipmentKey } from '../data/exerciseEquipment';
 import { useExerciseCardViewport } from '../hooks/useExerciseCardViewport';
+import type { ExerciseIllustrationSex } from '../data/exerciseIllustrationVariants';
 
 interface ExerciseListSheetProps {
   isOpen: boolean;
   onClose: () => void;
   category: ExerciseCategory | null;
   exercises: Exercise[];
+  illustrationSex?: ExerciseIllustrationSex | null;
   onExercisesSelect: (exercises: Exercise[]) => void;
   onEditExercise?: (exercise: Exercise) => void;
   onArchiveExercise?: (exercise: Exercise) => Promise<void> | void;
@@ -88,6 +90,7 @@ const ExerciseListSheet = ({
   onClose,
   category,
   exercises,
+  illustrationSex,
   onExercisesSelect,
   onEditExercise,
   onArchiveExercise,
@@ -772,6 +775,7 @@ const ExerciseListSheet = ({
       <ExerciseDefinitionSheet
         isOpen={activeExercise !== null}
         exercise={activeExerciseDefinition}
+        illustrationSex={illustrationSex}
         isLoading={isDefinitionLoading}
         error={definitionError}
         isSelected={activeExercise ? selectedExercises.has(activeExercise.id) : false}

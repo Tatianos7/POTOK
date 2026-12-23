@@ -27,6 +27,8 @@ import { normalizeMuscleKeys } from '../data/muscles/types';
 import { resolveWorkoutMuscleKeys } from '../utils/workoutMuscleKeyResolver';
 import { hasMuscleMapPresentation } from '../data/muscles/muscleMapRegions';
 import { useExerciseCardViewport } from '../hooks/useExerciseCardViewport';
+import { selectExerciseIllustration } from '../utils/exerciseIllustration';
+import type { ExerciseIllustrationSex } from '../data/exerciseIllustrationVariants';
 
 export const WORKOUT_EXERCISE_CARD_SUCCESS_MESSAGE = 'Сохранено';
 const WORKOUT_EXERCISE_CARD_ANIMATION_MS = 180;
@@ -49,6 +51,7 @@ const ICON_COLORS = {
 interface WorkoutExerciseCardSheetProps {
   isOpen: boolean;
   entry: WorkoutEntry | null;
+  illustrationSex?: ExerciseIllustrationSex | null;
   onClose: () => void;
 }
 
@@ -158,7 +161,7 @@ export function getWorkoutExerciseCardViewerLabel(kind: 'image' | 'video') {
   return kind === 'video' ? 'Открыть видео упражнения' : 'Открыть фото упражнения';
 }
 
-const WorkoutExerciseCardSheet = ({ isOpen, entry, onClose }: WorkoutExerciseCardSheetProps) => {
+const WorkoutExerciseCardSheet = ({ isOpen, entry, illustrationSex, onClose }: WorkoutExerciseCardSheetProps) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [draftItems, setDraftItems] = useState<WorkoutExerciseCardDraftMediaItem[]>([]);
   const [persistedItems, setPersistedItems] = useState<PersistedWorkoutExerciseMediaItem[]>([]);
@@ -307,7 +310,8 @@ const WorkoutExerciseCardSheet = ({ isOpen, entry, onClose }: WorkoutExerciseCar
   const techniqueMistakes = techniqueContent?.mistakes?.filter((item) => Boolean(item.trim())) ?? [];
   const hasStructuredTechniqueText = techniqueSections.length > 0 || techniqueMistakes.length > 0;
   const techniqueImageUrl = techniqueContent?.technique_image_url?.trim() ?? '';
-  const referenceImageUrl = techniqueImageUrl || fallbackReferenceImageUrl;
+  const illustration = selectExerciseIllustration(renderEntry, techniqueContent?.exercise_id, illustrationSex, techniqueImageUrl || fallbackReferenceImageUrl);
+  const referenceImageUrl = illustration.url;
   const exerciseDescription = exercise?.description?.trim() ?? '';
   const exerciseMistakesText = exercise?.mistakes?.trim() ?? '';
   const shouldRenderMyWorkoutSection = !isUserCreatedExercise || draftItems.length > 0 || persistedItems.length > 0;
@@ -482,6 +486,7 @@ const WorkoutExerciseCardSheet = ({ isOpen, entry, onClose }: WorkoutExerciseCar
                     alt={exercise?.name || techniqueContent?.exercise_name || 'Изображение упражнения'}
                     className="w-full object-contain"
                   />
+                  {illustration.isUnreviewedFallback && <p className="px-3 py-2 text-xs text-gray-600 dark:text-gray-300">Пока показана исходная иллюстрация.</p>}
                 </div>
               ) : !isUserCreatedExercise ? (
                 <div className="flex items-center gap-3 rounded-xl border border-dashed border-slate-200 bg-white px-4 py-4 text-sm leading-5 text-slate-700 dark:border-gray-700 dark:bg-gray-950 dark:text-gray-300">

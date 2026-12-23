@@ -22,6 +22,8 @@ import { normalizeMuscleKeys } from '../data/muscles/types';
 import { resolveWorkoutMuscleKeys } from '../utils/workoutMuscleKeyResolver';
 import { hasMuscleMapPresentation } from '../data/muscles/muscleMapRegions';
 import { useExerciseCardViewport } from '../hooks/useExerciseCardViewport';
+import { selectExerciseIllustration } from '../utils/exerciseIllustration';
+import type { ExerciseIllustrationSex } from '../data/exerciseIllustrationVariants';
 
 const EXERCISE_DEFINITION_SHEET_ANIMATION_MS = 180;
 const SECTION_ICON_CLASS = 'h-4 w-4';
@@ -43,6 +45,7 @@ const ICON_COLORS = {
 interface ExerciseDefinitionSheetProps {
   isOpen: boolean;
   exercise: Exercise | null;
+  illustrationSex?: ExerciseIllustrationSex | null;
   isLoading?: boolean;
   error?: string | null;
   isSelected?: boolean;
@@ -55,6 +58,7 @@ interface ExerciseDefinitionSheetProps {
 const ExerciseDefinitionSheet = ({
   isOpen,
   exercise,
+  illustrationSex,
   isLoading = false,
   error = null,
   isSelected = false,
@@ -131,7 +135,8 @@ const ExerciseDefinitionSheet = ({
     .find((mediaItem) => mediaItem.type === 'image' && mediaItem.url.trim() !== '')
     ?.url
     .trim() ?? '';
-  const referenceImageUrl = techniqueImageUrl || fallbackReferenceImageUrl;
+  const illustration = selectExerciseIllustration(renderExercise, techniqueContent?.exercise_id, illustrationSex, techniqueImageUrl || fallbackReferenceImageUrl);
+  const referenceImageUrl = illustration.url;
   const exercisePrimaryMuscles = (renderExercise?.primary_muscles ?? []).filter((value): value is string => Boolean(value?.trim()));
   const exerciseSecondaryMuscles = (renderExercise?.secondary_muscles ?? []).filter((value): value is string => Boolean(value?.trim()));
   const exerciseLinkedMuscles = (renderExercise?.muscles ?? [])
@@ -213,6 +218,7 @@ const ExerciseDefinitionSheet = ({
                         }}
                         className="w-full object-contain"
                       />
+                      {illustration.isUnreviewedFallback && <p className="px-3 py-2 text-xs text-gray-600">Пока показана исходная иллюстрация.</p>}
                     </div>
                   ) : !isUserCreatedExercise ? (
                     <div className="flex items-center gap-3 rounded-xl border border-dashed border-emerald-200 bg-white/75 px-4 py-4 text-sm leading-5 text-emerald-800">

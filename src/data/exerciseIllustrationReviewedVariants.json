@@ -1,0 +1,681 @@
+[
+  {
+    "identity": "content",
+    "id": "bicycle_crunch",
+    "sex": "female",
+    "path": "/exercises-variants/bicycle_crunch-female.webp",
+    "sha256": "337d4104f0a3afcdbf0f3854ecc09c807177be4ac8105b8aaed312748172802d"
+  },
+  {
+    "identity": "content",
+    "id": "crunch",
+    "sex": "female",
+    "path": "/exercises-variants/crunch-female.webp",
+    "sha256": "f54d64f9f7c5c2e2521987708c5617a8afa18e3756e9c1dcff0060a6de6ea426"
+  },
+  {
+    "identity": "content",
+    "id": "dead_bug",
+    "sex": "female",
+    "path": "/exercises-variants/dead_bug-female.webp",
+    "sha256": "da2dbf4885bc57aafb2f82e503379bea4acece8f758b1e823792baeff0191972"
+  },
+  {
+    "identity": "content",
+    "id": "plank",
+    "sex": "female",
+    "path": "/exercises-variants/plank-female.webp",
+    "sha256": "1766a2873cb936dab108bdddc9571a665d3c9a9f617c00e44ef5deb09f4a7a3a"
+  },
+  {
+    "identity": "content",
+    "id": "reverse_crunch",
+    "sex": "female",
+    "path": "/exercises-variants/reverse_crunch-female.webp",
+    "sha256": "3b4b9249d98da86c390d15fcfc41b1ca9f52807ec8bbcaa9f5e1f4be005ddad2"
+  },
+  {
+    "identity": "content",
+    "id": "side_plank",
+    "sex": "female",
+    "path": "/exercises-variants/side_plank-female.webp",
+    "sha256": "235cb0b6d7590c7a99e727c5d0b49306766aacb3626fd28a2e7bec82f86fc9bb"
+  },
+  {
+    "identity": "content",
+    "id": "dumbbell_biceps_curl",
+    "sex": "female",
+    "path": "/exercises-variants/dumbbell_biceps_curl-female.webp",
+    "sha256": "8c25065ae9275d08f0ac133f4eec10901790bb361925348ccffa65c65417d569"
+  },
+  {
+    "identity": "content",
+    "id": "hammer_dumbbell_curl",
+    "sex": "female",
+    "path": "/exercises-variants/hammer_dumbbell_curl-female.webp",
+    "sha256": "0ec2f5d1c022f8da85b00e96d4cb72898619c0fce31ce8428d102569f64f388d"
+  },
+  {
+    "identity": "content",
+    "id": "machine_biceps_curl",
+    "sex": "female",
+    "path": "/exercises-variants/machine_biceps_curl-female.webp",
+    "sha256": "ebe3ed62fccdeaee9e3f43ef185691b094a762d57274c366cfc765f59987d593"
+  },
+  {
+    "identity": "content",
+    "id": "straight_bar_pushdown",
+    "sex": "female",
+    "path": "/exercises-variants/straight_bar_pushdown-female.webp",
+    "sha256": "16b07a5aecfaee03b9e9da25b5bfca0593719d06e5f43327bbf43d93cfd3dcad"
+  },
+  {
+    "identity": "content",
+    "id": "assisted_pull_up",
+    "sex": "female",
+    "path": "/exercises-variants/assisted_pull_up-female.webp",
+    "sha256": "a1f5151a6928256752fe0795d60e6edd6c4e89d4eaa263d149b1473b109515e2"
+  },
+  {
+    "identity": "content",
+    "id": "gymnastics_bridge",
+    "sex": "female",
+    "path": "/exercises-variants/gymnastics_bridge-female.webp",
+    "sha256": "a559a4886a2423a54d989cf45e47542a782002faca66617d8b36831fd429af9d"
+  },
+  {
+    "identity": "content",
+    "id": "lat_pulldown_wide_grip",
+    "sex": "female",
+    "path": "/exercises-variants/lat_pulldown_wide_grip-female.webp",
+    "sha256": "3dae755136552b132a1e3be1b4ce9e9d69212abb8a884f4260a6ee2142dd133a"
+  },
+  {
+    "identity": "content",
+    "id": "one_arm_dumbbell_row",
+    "sex": "female",
+    "path": "/exercises-variants/one_arm_dumbbell_row-female.webp",
+    "sha256": "1405ec7ca517ee00bdbc41709804c8d2d7ddba08d7f30aba649ab261ec1910b7"
+  },
+  {
+    "identity": "content",
+    "id": "seated_cable_row",
+    "sex": "female",
+    "path": "/exercises-variants/seated_cable_row-female.webp",
+    "sha256": "582cb64d5eb7f946c0c139dadcc992b2de02aac7dcce604380f58f2cc28e6b67"
+  },
+  {
+    "identity": "content",
+    "id": "air_bike",
+    "sex": "female",
+    "path": "/exercises-variants/air_bike-female.webp",
+    "sha256": "ce978d7b52f49c4647a40dba69edc7f7caecf357e043ed3f9e4c6646fed98519"
+  },
+  {
+    "identity": "content",
+    "id": "burpee",
+    "sex": "female",
+    "path": "/exercises-variants/burpee-female.webp",
+    "sha256": "13b1aabda6742b1ae829dd990b9d1943c0030e3b80edc6e6dc7a376fe38300e1"
+  },
+  {
+    "identity": "content",
+    "id": "burpee",
+    "sex": "male",
+    "path": "/exercises-variants/burpee-male.webp",
+    "sha256": "b45fef64709805540ca15482065245b8d31b6106a4c3e2527337a897a884ad9e"
+  },
+  {
+    "identity": "content",
+    "id": "cross_country_skiing",
+    "sex": "female",
+    "path": "/exercises-variants/cross_country_skiing-female.webp",
+    "sha256": "45799ea31ee1626b2be94be0b23b529806255daa68ece65a2e2553cab45f58be"
+  },
+  {
+    "identity": "content",
+    "id": "elliptical_trainer",
+    "sex": "female",
+    "path": "/exercises-variants/elliptical_trainer-female.webp",
+    "sha256": "27a7b063fe3a8bf3133c59796feb34ee930ba58d448275a951aceb258e449bf7"
+  },
+  {
+    "identity": "content",
+    "id": "elliptical_trainer",
+    "sex": "male",
+    "path": "/exercises-variants/elliptical_trainer-male.webp",
+    "sha256": "cf26f4ee941b454a167dbe4eed677883ecf2c40ccf2bcc0e0ee409447fc05004"
+  },
+  {
+    "identity": "content",
+    "id": "high_knees",
+    "sex": "female",
+    "path": "/exercises-variants/high_knees-female.webp",
+    "sha256": "9a19cfd05740d7a694405d6c7d96998632b38e4aa06b8b440fc05a978dfc0698"
+  },
+  {
+    "identity": "content",
+    "id": "hiking",
+    "sex": "female",
+    "path": "/exercises-variants/hiking-female.webp",
+    "sha256": "22b201a9dae91bf4b6f709c3c735d1d83e39d79fc52958344b855d5480148646"
+  },
+  {
+    "identity": "content",
+    "id": "incline_fast_walking",
+    "sex": "female",
+    "path": "/exercises-variants/incline_fast_walking-female.webp",
+    "sha256": "677caaf305142bd92b103fce1d8dafac321236835bf2b8ec5df1a010f7be9dd5"
+  },
+  {
+    "identity": "content",
+    "id": "incline_fast_walking",
+    "sex": "male",
+    "path": "/exercises-variants/incline_fast_walking-male.webp",
+    "sha256": "bf1251342ebcc7f32412703126df3989d2b9a09cdc7eaf11e202aee5c25ef33a"
+  },
+  {
+    "identity": "content",
+    "id": "jump_rope",
+    "sex": "female",
+    "path": "/exercises-variants/jump_rope-female.webp",
+    "sha256": "9f858da94c9f3246352c511fb6c45dfe0f6b952022f78d9bbaacbf69a974ac20"
+  },
+  {
+    "identity": "content",
+    "id": "jump_rope",
+    "sex": "male",
+    "path": "/exercises-variants/jump_rope-male.webp",
+    "sha256": "513f9e98a485b0a9a6af10ee3dfbf80b3e664f1f986d55ff5f2e38bd9a344b93"
+  },
+  {
+    "identity": "content",
+    "id": "jumping_jacks",
+    "sex": "female",
+    "path": "/exercises-variants/jumping_jacks-female.webp",
+    "sha256": "01fec25d56107fc2023fcd895fceaf8c76558812c7c0c502c3b8f7d3b0f1dee3"
+  },
+  {
+    "identity": "content",
+    "id": "jumping_jacks",
+    "sex": "male",
+    "path": "/exercises-variants/jumping_jacks-male.webp",
+    "sha256": "3049e0c94af5d94b88b3770b8a94e932cc6912cf71bd5125ab58e22662fcb961"
+  },
+  {
+    "identity": "content",
+    "id": "marching_in_place",
+    "sex": "female",
+    "path": "/exercises-variants/marching_in_place-female.webp",
+    "sha256": "0b215b2c3564ab690d7a08924cc1eaa084d2c153758582d3a35d063803cbe643"
+  },
+  {
+    "identity": "content",
+    "id": "nordic_walking",
+    "sex": "female",
+    "path": "/exercises-variants/nordic_walking-female.webp",
+    "sha256": "9e5dca87455a7c798269314cc3c9f663d8a4ef05be3c8926ce722ba937b955b9"
+  },
+  {
+    "identity": "content",
+    "id": "outdoor_cycling",
+    "sex": "female",
+    "path": "/exercises-variants/outdoor_cycling-female.webp",
+    "sha256": "dd76b024c3a2487c2cf3ddde057a2e369dc1758f14a6688590dda0bb86781a09"
+  },
+  {
+    "identity": "content",
+    "id": "outdoor_running",
+    "sex": "female",
+    "path": "/exercises-variants/outdoor_running-female.webp",
+    "sha256": "6a81831da5faec63f3bbc08cd58f0c73ea623df0135577ce648f12982cd9b525"
+  },
+  {
+    "identity": "content",
+    "id": "outdoor_running",
+    "sex": "male",
+    "path": "/exercises-variants/outdoor_running-male.webp",
+    "sha256": "cb3dada1808d6176b91ecc5dcd9e47aa3eb6ecc6fc7f66d419f2e6d128f445fa"
+  },
+  {
+    "identity": "content",
+    "id": "rowing_machine",
+    "sex": "female",
+    "path": "/exercises-variants/rowing_machine-female.webp",
+    "sha256": "3eef3e675ae748226e6d29e9e3d25bcff67918e75f2f2ec52b4fd57d1dd5c4bb"
+  },
+  {
+    "identity": "content",
+    "id": "rowing_machine",
+    "sex": "male",
+    "path": "/exercises-variants/rowing_machine-male.webp",
+    "sha256": "a514a0ced49fd469fe5dd885358b566f8ee07fc8d0a09ecb570c1cc9ee91b5d5"
+  },
+  {
+    "identity": "content",
+    "id": "shadow_boxing",
+    "sex": "female",
+    "path": "/exercises-variants/shadow_boxing-female.webp",
+    "sha256": "4cd05a8e7126cf83be90ca616e94d93a884e3905fca6178e1a69f30d3ceb6faa"
+  },
+  {
+    "identity": "content",
+    "id": "skater_steps",
+    "sex": "female",
+    "path": "/exercises-variants/skater_steps-female.webp",
+    "sha256": "2230e4c57d936a2146901efc3f357559bdb75846db2c3b9e004230b955ec663f"
+  },
+  {
+    "identity": "content",
+    "id": "ski_erg",
+    "sex": "female",
+    "path": "/exercises-variants/ski_erg-female.webp",
+    "sha256": "5c0914eaef47b7590a9feca45c3cb9f90d6f21813095d788c4969e2c00d8bf0b"
+  },
+  {
+    "identity": "content",
+    "id": "stair_climbing",
+    "sex": "female",
+    "path": "/exercises-variants/stair_climbing-female.webp",
+    "sha256": "d2a81385f12071ab8027c4c15c9d53ea461cb7fcfb6b50a8bcaf87f83195f9a0"
+  },
+  {
+    "identity": "content",
+    "id": "stationary_bike",
+    "sex": "female",
+    "path": "/exercises-variants/stationary_bike-female.webp",
+    "sha256": "9c30671ea9b9676d973ec4bd0c26a0e6a5085d1f6b18af42d59ab2fb65ccbd32"
+  },
+  {
+    "identity": "content",
+    "id": "stationary_bike",
+    "sex": "male",
+    "path": "/exercises-variants/stationary_bike-male.webp",
+    "sha256": "2bae00c5afe551028251dec6af715af188ba221bb1aef4a2148117740ab4a0e1"
+  },
+  {
+    "identity": "content",
+    "id": "step_aerobics",
+    "sex": "female",
+    "path": "/exercises-variants/step_aerobics-female.webp",
+    "sha256": "675c835c6aef0b1d8d457696e042e9c7b37eb3af3c784e912a2474b21f8d0822"
+  },
+  {
+    "identity": "content",
+    "id": "stepper",
+    "sex": "female",
+    "path": "/exercises-variants/stepper-female.webp",
+    "sha256": "065b748898d6dba328688349ad85b6b416ef0031605e2f8c897cb0db89da8e1f"
+  },
+  {
+    "identity": "content",
+    "id": "stepper",
+    "sex": "male",
+    "path": "/exercises-variants/stepper-male.webp",
+    "sha256": "eb66d60936ddde249545b8975d511da2e971a828e5fe8ec939e442b35a92c8fc"
+  },
+  {
+    "identity": "content",
+    "id": "treadmill_running",
+    "sex": "female",
+    "path": "/exercises-variants/treadmill_running-female.webp",
+    "sha256": "a6568a0bc958e3bbe15d03379dcc101249efa008848aa251e1f09d897c8bfb85"
+  },
+  {
+    "identity": "content",
+    "id": "treadmill_running",
+    "sex": "male",
+    "path": "/exercises-variants/treadmill_running-male.webp",
+    "sha256": "a818ef04e1ec5e3b522a106cbac1181a1a914203ff227c7932e69d8169ec9b27"
+  },
+  {
+    "identity": "content",
+    "id": "treadmill_walking",
+    "sex": "female",
+    "path": "/exercises-variants/treadmill_walking-female.webp",
+    "sha256": "643a288ff51a286c5dc4e183d6ca93abc3905b20e8e7fddcd75c50cc23e266f6"
+  },
+  {
+    "identity": "content",
+    "id": "walking",
+    "sex": "female",
+    "path": "/exercises-variants/walking-female.webp",
+    "sha256": "e64cb2ae75f849028ea5fe9b93fd0741f310de33ada42b0c856139d28395f592"
+  },
+  {
+    "identity": "content",
+    "id": "walking",
+    "sex": "male",
+    "path": "/exercises-variants/walking-male.webp",
+    "sha256": "e42aa88e85226b327e3a16e477205f0b51078a8cf098b13605e9e348981d1425"
+  },
+  {
+    "identity": "content",
+    "id": "barbell_bench_press_flat",
+    "sex": "female",
+    "path": "/exercises-variants/barbell_bench_press_flat-female.webp",
+    "sha256": "4ac87d0dc5f31220cdad95808fbaf5bc1260535001afdd38f95c330036920c53"
+  },
+  {
+    "identity": "content",
+    "id": "bent_knee_pushup",
+    "sex": "female",
+    "path": "/exercises-variants/bent_knee_pushup-female.webp",
+    "sha256": "b884dbdd9f9f3fe0f10ae29acb24a528466581c85f82feb1c6a7f0ae290ee911"
+  },
+  {
+    "identity": "content",
+    "id": "dumbbell_bench_press_flat",
+    "sex": "female",
+    "path": "/exercises-variants/dumbbell_bench_press_flat-female.webp",
+    "sha256": "10b315cec6b533393cca8528c794ed86422890e35488968ccca8b209b801911a"
+  },
+  {
+    "identity": "content",
+    "id": "dumbbell_incline_press",
+    "sex": "female",
+    "path": "/exercises-variants/dumbbell_incline_press-female.webp",
+    "sha256": "385776b9426aabf5510832b7292552ce3bc8fb8d2db639f4207a33929e0d41c5"
+  },
+  {
+    "identity": "content",
+    "id": "pec_deck_fly",
+    "sex": "female",
+    "path": "/exercises-variants/pec_deck_fly-female.webp",
+    "sha256": "18d65f872db984eb2c11a7c9e0b8bc01b7e5bfe472508f8e5ee80f37fdd07181"
+  },
+  {
+    "identity": "content",
+    "id": "pushups_classic",
+    "sex": "female",
+    "path": "/exercises-variants/pushups_classic-female.webp",
+    "sha256": "c811efe00a1af184350686972f7ba39966a57d72cbf7682661edb644ceb4ea69"
+  },
+  {
+    "identity": "content",
+    "id": "wall_push_up",
+    "sex": "female",
+    "path": "/exercises-variants/wall_push_up-female.webp",
+    "sha256": "f40b50f46ab7452b78cf6d90945ba5d2f703c2184f9e9daafaed24b3a24f2740"
+  },
+  {
+    "identity": "content",
+    "id": "glute_bridge",
+    "sex": "female",
+    "path": "/exercises-variants/glute_bridge-female.webp",
+    "sha256": "709b067bf01346afd83a2affabb3fbc299ace60d4a1ea212bbd3ba7321aba702"
+  },
+  {
+    "identity": "content",
+    "id": "quadruped_kickback",
+    "sex": "female",
+    "path": "/exercises-variants/quadruped_kickback-female.webp",
+    "sha256": "6f07eba9158a400eba0a3cf5ba43bac49f011b575078feacc1a1602d799e0fba"
+  },
+  {
+    "identity": "content",
+    "id": "single_leg_glute_bridge",
+    "sex": "female",
+    "path": "/exercises-variants/single_leg_glute_bridge-female.webp",
+    "sha256": "40d4af149ba6fbc35f2e7acd86317b0b0978691db8fe59408e2e83e64ef4f9d2"
+  },
+  {
+    "identity": "content",
+    "id": "band_glute_bridge",
+    "sex": "female",
+    "path": "/exercises-variants/band_glute_bridge-female.webp",
+    "sha256": "4055b6de539939065be744781631fc59628bfa87657bac678e0e34563f9f8428"
+  },
+  {
+    "identity": "content",
+    "id": "barbell_back_squat",
+    "sex": "female",
+    "path": "/exercises-variants/barbell_back_squat-female.webp",
+    "sha256": "53b1f119951220991f9b6bbf606619582325be173ec650a0100f5d8850488ea9"
+  },
+  {
+    "identity": "content",
+    "id": "barbell_hip_thrust",
+    "sex": "female",
+    "path": "/exercises-variants/barbell_hip_thrust-female.webp",
+    "sha256": "8bdc1cacc30b6f56c2cf20ea14aaa93d1bdb69af71d4cfbd56599f2bb6a0cd36"
+  },
+  {
+    "identity": "content",
+    "id": "barbell_lunge",
+    "sex": "female",
+    "path": "/exercises-variants/barbell_lunge-female.webp",
+    "sha256": "f95b8bbc71b33311cbd19a42879c0f3437f0d013651924fddfc3bdf018b65af0"
+  },
+  {
+    "identity": "content",
+    "id": "belt_squat",
+    "sex": "female",
+    "path": "/exercises-variants/belt_squat-female.webp",
+    "sha256": "929566ede63fec86d87ab938bbd18af168c902df3cbc83e24f1d5b4e651d5d43"
+  },
+  {
+    "identity": "content",
+    "id": "bodyweight_squat",
+    "sex": "female",
+    "path": "/exercises-variants/bodyweight_squat-female.webp",
+    "sha256": "107bc74f02f2ff1f5c40bfb472746168ce1ac17ac31a5b688a102668f79f295f"
+  },
+  {
+    "identity": "content",
+    "id": "bulgarian_split_squat_bodyweight",
+    "sex": "female",
+    "path": "/exercises-variants/bulgarian_split_squat_bodyweight-female.webp",
+    "sha256": "aaf9c4b63d4aa3d7e588dfd72b71f77e0b205c56b570ab0c59879cd77b0fb673"
+  },
+  {
+    "identity": "content",
+    "id": "cable_glute_kickback",
+    "sex": "female",
+    "path": "/exercises-variants/cable_glute_kickback-female.webp",
+    "sha256": "21bce5088b026cf67f2db477309610f0bb384f587c399b57bd5a5c7e59a526d1"
+  },
+  {
+    "identity": "content",
+    "id": "curtsy_lunge_bodyweight",
+    "sex": "female",
+    "path": "/exercises-variants/curtsy_lunge_bodyweight-female.webp",
+    "sha256": "24aacd4c8452b6236ddf3a1c092baa472c1116cbef940ab5143f75f5ff5e56ad"
+  },
+  {
+    "identity": "content",
+    "id": "dumbbell_bulgarian_split_squat",
+    "sex": "female",
+    "path": "/exercises-variants/dumbbell_bulgarian_split_squat-female.webp",
+    "sha256": "ccded038514d48a642d98bad11c8307ff1e28fc4e8dc024d431f569c5191b66f"
+  },
+  {
+    "identity": "content",
+    "id": "dumbbell_lunge_variations",
+    "sex": "female",
+    "path": "/exercises-variants/dumbbell_lunge_variations-female.webp",
+    "sha256": "22aac8fad8927f01aa8b8a016052a393ddda52273e54d4cf4aef8c02fa5911f1"
+  },
+  {
+    "identity": "content",
+    "id": "dumbbell_romanian_deadlift",
+    "sex": "female",
+    "path": "/exercises-variants/dumbbell_romanian_deadlift-female.webp",
+    "sha256": "d4fc337526651ab643db07b492e24eef7842193b2ba1bbfc25655724fcabba60"
+  },
+  {
+    "identity": "content",
+    "id": "frog_pump",
+    "sex": "female",
+    "path": "/exercises-variants/frog_pump-female.webp",
+    "sha256": "86fd47d55a91f5627214b28b52440ee373aa6d8cc6e94c2d022ca136ce9fedbb"
+  },
+  {
+    "identity": "content",
+    "id": "front_squat",
+    "sex": "female",
+    "path": "/exercises-variants/front_squat-female.webp",
+    "sha256": "867c623c285cb52a3edd48192a88e25aeaa639fca7456ead83bba6cd163b342b"
+  },
+  {
+    "identity": "content",
+    "id": "goblet_squat",
+    "sex": "female",
+    "path": "/exercises-variants/goblet_squat-female.webp",
+    "sha256": "c483153e16423ee9bcf948dec12fa48cdcd08bdfbe017b314fcd349790d39bb1"
+  },
+  {
+    "identity": "content",
+    "id": "hack_squat",
+    "sex": "female",
+    "path": "/exercises-variants/hack_squat-female.webp",
+    "sha256": "aa7c9509122ef8e5dd3a1eb8b0bca5b703b6f90bb649289aa04be7687f3eea03"
+  },
+  {
+    "identity": "content",
+    "id": "jump_squat",
+    "sex": "female",
+    "path": "/exercises-variants/jump_squat-female.webp",
+    "sha256": "ddb74ac37623860cbc58bdde7a23379a5b83161e01689dabdeca702c8e6d30e8"
+  },
+  {
+    "identity": "content",
+    "id": "kettlebell_sumo_squat",
+    "sex": "female",
+    "path": "/exercises-variants/kettlebell_sumo_squat-female.webp",
+    "sha256": "77c68f711d8002ce374599e311e24e747cf2356a9db2b89993da65b76d20917e"
+  },
+  {
+    "identity": "content",
+    "id": "kettlebell_swing",
+    "sex": "female",
+    "path": "/exercises-variants/kettlebell_swing-female.webp",
+    "sha256": "452e022edd8957b48c096366c0086ad86c0a6343199fcee36df57a1ef7d82edb"
+  },
+  {
+    "identity": "content",
+    "id": "leg_press",
+    "sex": "female",
+    "path": "/exercises-variants/leg_press-female.webp",
+    "sha256": "178768ad86334270c68a8a9a0157324a09169623bbe3382283821b20a39f398b"
+  },
+  {
+    "identity": "content",
+    "id": "machine_hip_abduction",
+    "sex": "female",
+    "path": "/exercises-variants/machine_hip_abduction-female.webp",
+    "sha256": "7f01cc0fc6e92187e78941fcc2e8c7613f783c38f0d0e45120387919fb92df50"
+  },
+  {
+    "identity": "content",
+    "id": "mini_band_clamshell",
+    "sex": "female",
+    "path": "/exercises-variants/mini_band_clamshell-female.webp",
+    "sha256": "ad16340ddb29c72d946536124f189b2bc448389381165370700092b598bc96bd"
+  },
+  {
+    "identity": "content",
+    "id": "mini_band_monster_walk",
+    "sex": "female",
+    "path": "/exercises-variants/mini_band_monster_walk-female.webp",
+    "sha256": "796f9dd1ef03da42e980bff41f512fde38174c3cb29b697f0d071d50e6b686d8"
+  },
+  {
+    "identity": "content",
+    "id": "mini_band_squat",
+    "sex": "female",
+    "path": "/exercises-variants/mini_band_squat-female.webp",
+    "sha256": "935ac8846ca714bd66d5d71efaef23527d021a589b549d9f4753d61bb8700509"
+  },
+  {
+    "identity": "content",
+    "id": "reverse_lunge_bodyweight",
+    "sex": "female",
+    "path": "/exercises-variants/reverse_lunge_bodyweight-female.webp",
+    "sha256": "ae585ddfd002d9af5484b219bc2e755228ad60ae50493f4a87a71b9c094cb854"
+  },
+  {
+    "identity": "content",
+    "id": "side_lying_clamshell",
+    "sex": "female",
+    "path": "/exercises-variants/side_lying_clamshell-female.webp",
+    "sha256": "97950e27f6183327ade1629a85273027c0bf9df05dc8428abbbf0e516b260e5e"
+  },
+  {
+    "identity": "content",
+    "id": "side_lying_hip_abduction",
+    "sex": "female",
+    "path": "/exercises-variants/side_lying_hip_abduction-female.webp",
+    "sha256": "e10f994b02a4096c41cb2a8c8f4be70834faaa8f502e068deeb017bc80081d27"
+  },
+  {
+    "identity": "content",
+    "id": "side_lying_hip_adduction",
+    "sex": "female",
+    "path": "/exercises-variants/side_lying_hip_adduction-female.webp",
+    "sha256": "fd00151efa1b392ac4a00cbbafd61c2de25ba21e288a8e080bddde95f06ed92b"
+  },
+  {
+    "identity": "row",
+    "id": "0078e768-1afd-4824-9f99-b4b8f3628982",
+    "sex": "female",
+    "path": "/exercises-variants/0078e768-1afd-4824-9f99-b4b8f3628982-female.webp",
+    "sha256": "b4b987dd76aa1d123418bedb3eb1fad12769c5d0765f29a9086810ba76dede0b"
+  },
+  {
+    "identity": "row",
+    "id": "0078e768-1afd-4824-9f99-b4b8f3628982",
+    "sex": "male",
+    "path": "/exercises-variants/0078e768-1afd-4824-9f99-b4b8f3628982-male.webp",
+    "sha256": "043c2ec40cb4ab556aec4fb8e66cf26f84d8b699eeee83535cec396ac6c31cc0"
+  },
+  {
+    "identity": "row",
+    "id": "4fd1e5c3-0bce-4236-9568-03b094441e78",
+    "sex": "female",
+    "path": "/exercises-variants/4fd1e5c3-0bce-4236-9568-03b094441e78-female.webp",
+    "sha256": "fa860be8bc47cdd3e8e861839f7f4a5f82ae74cfad4d3fe23af316725f2deba6"
+  },
+  {
+    "identity": "row",
+    "id": "4fd1e5c3-0bce-4236-9568-03b094441e78",
+    "sex": "male",
+    "path": "/exercises-variants/4fd1e5c3-0bce-4236-9568-03b094441e78-male.webp",
+    "sha256": "c69f8177cca8159ce39625834daeb25fe695097de2a044c93de67840a0b40cc3"
+  },
+  {
+    "identity": "row",
+    "id": "a32965da-8596-4457-ac8e-2da7a056e8bd",
+    "sex": "female",
+    "path": "/exercises-variants/a32965da-8596-4457-ac8e-2da7a056e8bd-female.webp",
+    "sha256": "d9e3c18e0876c08257e895e8e061a80dbc51fa5636a78c69f81f70f2f12eac6d"
+  },
+  {
+    "identity": "row",
+    "id": "a32965da-8596-4457-ac8e-2da7a056e8bd",
+    "sex": "male",
+    "path": "/exercises-variants/a32965da-8596-4457-ac8e-2da7a056e8bd-male.webp",
+    "sha256": "0293c8274182781f858b3937daa7d423a72b87100ada79541f6a203e5bb49e87"
+  },
+  {
+    "identity": "row",
+    "id": "c3fc0e3c-6295-4ac1-afec-4845c5cdb0bb",
+    "sex": "female",
+    "path": "/exercises-variants/c3fc0e3c-6295-4ac1-afec-4845c5cdb0bb-female.webp",
+    "sha256": "7d8e67f0cd7ef3d10f20ed3311391fdf82729a67383dcaa389dd424bd4c13ba3"
+  },
+  {
+    "identity": "row",
+    "id": "c3fc0e3c-6295-4ac1-afec-4845c5cdb0bb",
+    "sex": "male",
+    "path": "/exercises-variants/c3fc0e3c-6295-4ac1-afec-4845c5cdb0bb-male.webp",
+    "sha256": "dbfd1c6f5b99c8be21848bfda458c93428511349bc64c89c5f853d87629fa145"
+  },
+  {
+    "identity": "content",
+    "id": "standing_dumbbell_press",
+    "sex": "female",
+    "path": "/exercises-variants/standing_dumbbell_press-female.webp",
+    "sha256": "a98810519e9c63c7221cce9b17cf9c4fef7bdc04dd5363f11d589ab6b640dddd"
+  }
+]

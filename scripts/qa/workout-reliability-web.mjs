@@ -33,6 +33,7 @@ const expansionExercises = [
   {id:'f4700449-7029-4eba-97d9-33430e0640d8',name:'Отведение прямой ноги лёжа на боку',catalog_content_id:'side_lying_hip_abduction',muscleNames:['Средняя ягодичная мышца','Малая ягодичная мышца']},
   {id:'f4700449-7029-4eba-97d9-33430e0640da',name:'Приседания с поясом в тренажёре',catalog_content_id:'belt_squat',muscleNames:['Квадрицепс','Большая ягодичная мышца']},
   {id:'f4700449-7029-4eba-97d9-33430e0640db',name:'Ракушка с мини-лентой',catalog_content_id:'mini_band_clamshell',muscleNames:['Средняя ягодичная мышца']},
+  {id:'f4700449-7029-4eba-97d9-33430e0640df',name:'Ракушка лёжа на боку',catalog_content_id:'side_lying_clamshell',muscleNames:['Средняя ягодичная мышца']},
 ].map(x=>({...x,canonical_exercise_id:x.id,is_custom:false,category:legs,category_id:legs.id,
   exercise_muscles:x.muscleNames.map(name=>({muscle:{id:name,name}})),
 }));
@@ -58,6 +59,7 @@ const uploadedMedia = new Set();
 const photoBytes = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aTJkAAAAASUVORK5CYII=', 'base64');
 const days = new Map(), entries = [], planned = [], dayNotes = [], writes = [], media = [];
 let next = 500, mode = '', slowDayStarted, slowDayFinished;
+let profileSex = null;
 const uuid = () => `d3a40000-35ae-4aeb-a821-${String(++next).padStart(12, '0')}`;
 const createDay = (date) => {
   if (!days.has(date)) days.set(date, { id: uuid(), date, user_id: userId });
@@ -100,6 +102,7 @@ await context.exposeFunction('__workoutBackend', async ({ url, method, data, sin
   });
   let rows = [];
   if (method !== 'GET') writes.push({ table, method, data, query: String(searchParams), prefer });
+  if (table === 'user_profiles' && method === 'GET' && profileSex) rows = [{id_user:userId,user_id:userId,first_name:'QA',age:30,exercise_visual_sex:profileSex,profile_intro_status:'completed',created_at:'2020-01-01T00:00:00Z',updated_at:today+'T12:00:00Z'}];
   if (table === 'exercise_categories') rows = [category,legs,cardio,back].filter(row=>match(row,'id'));
   if (table === 'muscles') rows = [muscle];
   if (table === 'exercises_full_view') rows = [{
@@ -319,6 +322,7 @@ try {
   console.log('PASS exercise definition close and add, scrollable content at 320×568 and 360×640 with larger font and reduced visible viewport');
   await button(/далее/i).click();
   await button('СОХРАНИТЬ').click();
+  await page.getByText('ВЫБРАННЫЕ УПРАЖНЕНИЯ',{exact:true}).waitFor({state:'hidden'});
   await visible('Отведение прямой ноги лёжа на боку');
   assert.equal(getRows(today).length,1);
   assert.equal(getRows(today)[0].exercise_id,expansionExercises[1].id);
@@ -341,6 +345,7 @@ try {
   await button(/далее/i).click();
   await weight().fill('12.5');
   await button('СОХРАНИТЬ').click();
+  await page.getByText('ВЫБРАННЫЕ УПРАЖНЕНИЯ',{exact:true}).waitFor({state:'hidden'});
   await visible('Приседания с поясом в тренажёре');
   assert.equal(getRows(today).length,1);
   assert.equal(getRows(today)[0].exercise_id,expansionExercises[2].id);
@@ -398,6 +403,7 @@ try {
   await button('Добавить в тренировку').click();
   await button(/далее/i).click();
   await button('СОХРАНИТЬ').click();
+  await page.getByText('ВЫБРАННЫЕ УПРАЖНЕНИЯ',{exact:true}).waitFor({state:'hidden'});
   await visible('Ракушка с мини-лентой');
   assert.equal(getRows(today).length,1);
   assert.equal(getRows(today)[0].exercise_id,expansionExercises[3].id);
@@ -420,6 +426,7 @@ try {
   await button('км').waitFor();
   await weight().fill('4.2');
   await button('СОХРАНИТЬ').click();
+  await page.getByText('ВЫБРАННЫЕ УПРАЖНЕНИЯ',{exact:true}).waitFor({state:'hidden'});
   await visible('Езда на велосипеде (на улице)');
   assert.equal(getRows(today)[0].exercise_id,cardioExercises[0].id);
   assert.equal(getRows(today)[0].metric_type,'distance');
@@ -434,6 +441,7 @@ try {
   await button('мин').waitFor();
   await weight().fill('12');
   await button('СОХРАНИТЬ').click();
+  await page.getByText('ВЫБРАННЫЕ УПРАЖНЕНИЯ',{exact:true}).waitFor({state:'hidden'});
   await visible('Марш на месте');
   const march=getRows(today).find(x=>x.exercise_id===cardioExercises[1].id);
   assert.equal(march.metric_type,'time');
@@ -464,6 +472,7 @@ try {
   await button('сек').waitFor();
   await weight().fill('5');
   await button('СОХРАНИТЬ').click();
+  await page.getByText('ВЫБРАННЫЕ УПРАЖНЕНИЯ',{exact:true}).waitFor({state:'hidden'});
   await visible('Гимнастический мостик');
   assert.equal(getRows(today)[0].exercise_id,bridgeExercise.id);
   assert.equal(getRows(today)[0].metric_type,'time');
@@ -853,6 +862,29 @@ try {
   await button('День').click();
   await visible('За выбранный период пока нет тренировок');
   console.log('PASS note read error is retryable; note deletion is separate and deleted workouts stay out of history and progress');
+  // The actual profile resolver chooses the illustration in both catalog and saved workout.
+  entries.length=0; days.clear();
+  profileSex='female';
+  await page.evaluate(()=>sessionStorage.removeItem('qa-clock'));
+  await go('workouts');
+  await button('ДОБАВИТЬ').click(); await button('НОГИ').click();
+  await button('Открыть карточку упражнения Ракушка лёжа на боку').click();
+  await page.waitForFunction(()=>[...document.images].some(img=>img.src.includes('side_lying_clamshell-female.webp') && img.naturalWidth>0));
+  await button('Добавить в тренировку').click(); await button(/далее/i).click(); await button('СОХРАНИТЬ').click();
+  await page.getByText('ВЫБРАННЫЕ УПРАЖНЕНИЯ',{exact:true}).waitFor({state:'hidden'});
+  await visible('Ракушка лёжа на боку');
+  const saved = getRows(today).find(x=>x.exercise_id===expansionExercises[4].id);
+  assert.ok(saved);
+  await button('Открыть карточку тренировки для Ракушка лёжа на боку').click();
+  await page.waitForFunction(()=>[...document.images].some(img=>img.src.includes('side_lying_clamshell-female.webp') && img.naturalWidth>0));
+  profileSex='male';
+  await page.reload();
+  await visible('Ракушка лёжа на боку');
+  await button('Открыть карточку тренировки для Ракушка лёжа на боку').click();
+  await page.waitForFunction(()=>[...document.images].some(img=>img.src.includes('side_lying_clamshell.png') && img.naturalWidth>0));
+  assert.equal(getRows(today).find(x=>x.exercise_id===expansionExercises[4].id).id,saved.id);
+  console.log('PASS confirmed profile switches female/male illustration in catalog and saved workout, retaining the exact entry');
+
 } catch (error) {
   console.error((await page.locator('body').innerText()).slice(-4000));
   throw error;

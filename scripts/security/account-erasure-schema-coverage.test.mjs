@@ -23,6 +23,18 @@ test('full observed relation inventory blocks every drift and unresolved classif
  assert.throws(()=>compileSyntheticRelationFences(['public.foods']),/relation_requires_review/);
  assert.throws(()=>compileSyntheticRelationFences(['public.workout_entries']),/linked_parent_fence_required/);
 });
+test('draft profile fields remain direct-owner scope and force re-review of observed schema',()=>{
+ const proposal=manifest.pendingProfileIntroMigration;
+ const profile=manifest.relations.find(x=>x.name===proposal.relation);
+ assert.equal(profile.classification,'direct_owner_candidate');
+ assert.ok(proposal.fields.every(field=>!profile.columns.includes(field)));
+ const future=structuredClone(manifest.relations);
+ future.find(x=>x.name===proposal.relation).columns.push(...proposal.fields);
+ const result=compareClosureSchema(future);
+ assert.equal(result.status,'schema_drift_blocked');
+ assert.deepEqual(result.changed,['public.user_profiles']);
+ assert.equal(result.completedErasure,false);
+});
 test('disposable PostgreSQL: actual workout DDL and owner links fenced, synthetic real-shape diary and recipe paths', {skip:!PGlite},async()=>{
  const db=new PGlite();
  try{

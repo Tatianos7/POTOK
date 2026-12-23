@@ -140,3 +140,15 @@ test('exercise definition sheet keeps clean empty states for missing local conte
   assert.doesNotMatch(html, /Второстепенные мышцы/);
   assert.doesNotMatch(html, /Карта мышц/);
 });
+
+test('definition card selects female variant without replacing technique or muscles', () => {
+  const card: Exercise = {...exercise, id:'clamshell', name:'Ракушка лёжа на боку', category_id:'legs', catalog_content_id:'side_lying_clamshell'};
+  const render = (illustrationSex: 'female'|'male') => renderToStaticMarkup(
+    <ExerciseDefinitionSheet isOpen={true} exercise={card} illustrationSex={illustrationSex} onClose={()=>{}} onAddToWorkout={()=>{}}/>
+  );
+  const female = render('female'), male = render('male');
+  assert.match(female,/side_lying_clamshell-female\.webp/);
+  assert.match(male,/\/exercises\/legs\/side_lying_clamshell\.png/);
+  assert.match(female,/Основные мышцы/); assert.match(male,/Основные мышцы/);
+  assert.match(female,/Ракушка лёжа на боку/); assert.match(male,/Ракушка лёжа на боку/);
+});

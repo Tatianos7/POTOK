@@ -381,6 +381,11 @@ const ProfileScreen = () => {
                           {formatAge(displayedAge)}
                         </span>
                       )}
+                      {profile?.exerciseVisualSex && (
+                        <span className="max-w-full break-words rounded-full bg-gray-100 px-2.5 py-1 dark:bg-gray-800 min-[376px]:px-3">
+                          Иллюстрации: {profile.exerciseVisualSex === 'female' ? 'женские' : 'мужские'}
+                        </span>
+                      )}
                       {profile?.height && (
                         <span className="max-w-full break-words rounded-full bg-gray-100 px-2.5 py-1 dark:bg-gray-800 min-[376px]:px-3">
                           {profile.height} см

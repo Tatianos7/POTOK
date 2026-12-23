@@ -9,6 +9,7 @@ on:
       - 'src/utils/**'
       - 'src/services/exerciseService.ts'
       - 'public/exercises/**'
+      - 'public/exercises-variants/**'
       - 'scripts/catalog/**'
       - 'scripts/qa/workout-reliability-web.mjs'
       - 'scripts/tests/exercise-expansion-db.test.mjs'
@@ -46,7 +47,7 @@ jobs:
           node --import tsx scripts/catalog/build-exercise-expansion-v1.ts --v4 --check
           node --import tsx scripts/catalog/build-exercise-expansion-v1.ts --v5 --check
           node --import tsx scripts/validateExerciseMedia.ts
-          node --import tsx --test src/utils/__tests__/exerciseExpansion.test.ts src/utils/__tests__/exerciseListFilters.test.ts src/utils/__tests__/exerciseContentLookup.test.ts src/utils/__tests__/workoutMuscleKeyResolver.test.ts src/components/__tests__/MuscleMap.test.tsx src/components/__tests__/CreateExerciseModal.test.tsx src/components/__tests__/ExerciseDefinitionSheet.test.tsx src/components/__tests__/WorkoutExerciseCardSheet.test.tsx src/components/__tests__/ExerciseListSheet.test.tsx src/components/__tests__/SelectedExercisesEditor.test.tsx
+          node --import tsx --test src/utils/__tests__/exerciseExpansion.test.ts src/utils/__tests__/exerciseIllustration.test.ts src/utils/__tests__/exerciseListFilters.test.ts src/utils/__tests__/exerciseContentLookup.test.ts src/utils/__tests__/workoutMuscleKeyResolver.test.ts src/components/__tests__/MuscleMap.test.tsx src/components/__tests__/CreateExerciseModal.test.tsx src/components/__tests__/ExerciseDefinitionSheet.test.tsx src/components/__tests__/WorkoutExerciseCardSheet.test.tsx src/components/__tests__/ExerciseListSheet.test.tsx src/components/__tests__/SelectedExercisesEditor.test.tsx
       - name: Exercise catalog changes in disposable PostgreSQL
         run: |
           npm install --prefix "$RUNNER_TEMP/potok-exercise-pg" --no-audit --no-fund @electric-sql/pglite@0.3.15 @sparticuz/chromium@131.0.1

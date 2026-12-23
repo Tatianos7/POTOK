@@ -1517,6 +1517,7 @@ const WorkoutDayScreen = ({ selectedDate, setSelectedDate }: {
         onClose={handleCloseExerciseListSheet}
         category={selectedCategory}
         exercises={exercises}
+        illustrationSex={user?.profile.exerciseVisualSex}
         onExercisesSelect={handleExercisesSelect}
         onEditExercise={selectedCategory?.id === CUSTOM_EXERCISES_CATEGORY.id && customExerciseView === 'active' ? handleEditCustomExercise : undefined}
         onArchiveExercise={selectedCategory?.id === CUSTOM_EXERCISES_CATEGORY.id && customExerciseView === 'active' ? handleArchiveCustomExercise : undefined}
@@ -1583,6 +1584,7 @@ const WorkoutDayScreen = ({ selectedDate, setSelectedDate }: {
       <WorkoutExerciseCardSheet
         isOpen={openedWorkoutExerciseCardEntry !== null}
         entry={openedWorkoutExerciseCardEntry}
+        illustrationSex={user?.profile.exerciseVisualSex}
         onClose={() => setOpenedWorkoutExerciseCardEntry(null)}
       />
     </ScreenContainer>

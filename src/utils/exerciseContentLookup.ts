@@ -1,4 +1,5 @@
 import { exerciseContentMap, type ExerciseContent } from '../data/exerciseContent';
+import { exerciseTechniqueRowVariants } from '../data/exerciseTechniqueRowVariants';
 import { buildExerciseImageUrl, getExerciseStableContentId, normalizeExerciseCategory } from './exerciseMedia';
 
 type LookupInput = {
@@ -596,7 +597,7 @@ export function resolveCanonicalExerciseContentIdByName(name?: string | null): s
   return matchedContent?.exercise_id ?? null;
 }
 
-export function getExerciseContentForExercise(source: ExerciseContentLookupSource): ExerciseContent | undefined {
+function resolveBaseExerciseContent(source: ExerciseContentLookupSource): ExerciseContent | undefined {
   if (source?.is_custom === true || source?.exercise?.is_custom === true) return undefined;
 
   // A migrated catalog supplies either an explicit content ID or null (not vetted).
@@ -704,4 +705,13 @@ export function getExerciseContentForExercise(source: ExerciseContentLookupSourc
   }
 
   return undefined;
+}
+
+export function getExerciseContentForExercise(source: ExerciseContentLookupSource): ExerciseContent | undefined {
+  const base = resolveBaseExerciseContent(source);
+  if (!base) return undefined;
+  const ids = [source?.exercise_id,source?.exercise?.id,source?.id,source?.exercise?.canonical_exercise_id,source?.canonical_exercise_id];
+  const reviewedId = ids.find(id=>id && Object.prototype.hasOwnProperty.call(exerciseTechniqueRowVariants,id));
+  const reviewed = reviewedId ? exerciseTechniqueRowVariants[reviewedId] : undefined;
+  return reviewed?.contentId === base.exercise_id ? {...base,...reviewed.patch} : base;
 }

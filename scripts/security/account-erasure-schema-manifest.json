@@ -1,6 +1,13 @@
 {
   "version": 1,
   "source": "Repository d3181891; production schema metadata only; not a migration or activation",
+  "pendingProfileIntroMigration": {
+    "status": "draft_not_applied_to_reviewed_production_schema",
+    "relation": "public.user_profiles",
+    "fields": ["exercise_visual_sex:text", "profile_intro_status:text", "profile_intro_activation_at:timestamptz"],
+    "classification": "direct_owner_candidate",
+    "handling": "Delete with entire owner profile row; no separate identifiers or retention. Keep observed schema baseline unchanged until separately reviewed after migration. New fields intentionally trigger schema drift closure gate."
+  },
   "relations": [
     {"name":"auth.audit_log_entries","kind":"r","columns":["instance_id:uuid","id:uuid","payload:json","created_at:timestamptz","ip_address:varchar"],"classification":"provider_review"},
     {"name":"auth.custom_oauth_providers","kind":"r","columns":["id:uuid","provider_type:text","identifier:text","name:text","client_id:text","client_secret:text","acceptable_client_ids:_text","scopes:_text","pkce_enabled:bool","attribute_mapping:jsonb","authorization_params:jsonb","enabled:bool","email_optional:bool","issuer:text","discovery_url:text","skip_nonce_check:bool","cached_discovery:jsonb","discovery_cached_at:timestamptz","authorization_url:text","token_url:text","userinfo_url:text","jwks_uri:text","created_at:timestamptz","updated_at:timestamptz","custom_claims_allowlist:_text","client_auth_method:text","client_assertion_audience:text"],"classification":"provider_review"},

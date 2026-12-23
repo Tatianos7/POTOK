@@ -32,6 +32,7 @@ interface AuthContextType {
   register: (credentials: RegisterCredentials) => Promise<void>;
   verifyOtp: (params: { identifier: string; token: string }) => Promise<void>;
   updateProfile: (data: ProfileDetailsPatch) => Promise<ProfileSaveState>;
+  completeProfileIntro: (input: Pick<ProfileDetailsPatch, 'firstName' | 'age' | 'exerciseVisualSex'> | null) => Promise<void>;
   requestPasswordReset: (payload: ResetPasswordPayload) => Promise<void>;
   updatePassword: (newPassword: string) => Promise<void>;
   logout: (scope?: 'global' | 'local') => Promise<boolean>;
@@ -152,12 +153,14 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       hasPremium: verifiedCapabilities?.premium === true,
       premiumAccessVerified: verifiedCapabilities?.premiumVerified === true,
       createdAt: sessionUser.created_at || new Date().toISOString(),
+      authCreatedAt: sessionUser.created_at,
       profile: {
         firstName,
         lastName,
         middleName,
         birthDate: supabaseProfile?.birth_date ?? undefined,
         age: supabaseProfile?.age ?? undefined,
+        exerciseVisualSex: supabaseProfile?.exercise_visual_sex,
         height: supabaseProfile?.height ?? undefined,
         goal: supabaseProfile?.goal ?? undefined,
         email: supabaseProfile?.email,
@@ -529,9 +532,10 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     if (!user) throw new Error('Войдите снова, чтобы сохранить профиль.');
     const userId = user.id;
     const isCurrent = authRequests.current.capture();
-    const saveState = await profileService.saveProfile(userId, data);
+    const confirmed = data.exerciseVisualSex !== undefined ? await profileService.saveVisualProfile(userId, data) : null;
+    const saveState = confirmed ? 'synced' : await profileService.saveProfile(userId, data);
     if (!isCurrent()) return saveState;
-    const updatedProfile = profileService.getCachedProfile(userId);
+    const updatedProfile = confirmed ?? profileService.getCachedProfile(userId);
     if (updatedProfile?.id_user === userId) {
       setProfile(updatedProfile);
       setUser((prev) =>
@@ -545,6 +549,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                 middleName: updatedProfile.middle_name,
                 birthDate: updatedProfile.birth_date,
                 age: updatedProfile.age,
+                exerciseVisualSex: updatedProfile.exercise_visual_sex,
                 height: updatedProfile.height,
                 goal: updatedProfile.goal,
                 email: updatedProfile.email,
@@ -555,6 +560,22 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       );
     }
     return saveState;
+  };
+
+  const completeProfileIntro: AuthContextType['completeProfileIntro'] = async (input) => {
+    if (!user) throw new Error('Войдите снова, чтобы сохранить профиль.');
+    const owner = user.id;
+    const isCurrent = authRequests.current.capture();
+    const confirmed = await profileService.completeProfileIntro(owner, input);
+    if (!isCurrent() || currentDeviceOwner.current !== owner || confirmed.id_user !== owner) {
+      throw new Error('Аккаунт изменился. Откройте профиль текущего аккаунта.');
+    }
+    setProfile(confirmed);
+    setUser(prev => prev?.id === owner && isCurrent() ? {
+      ...prev,
+      name: confirmed.first_name || prev.name,
+      profile: { ...profileService.toProfileDetails(confirmed), phone: confirmed.phone ?? prev.phone },
+    } : prev);
   };
 
   const requestPasswordReset = async (payload: ResetPasswordPayload) => {
@@ -711,6 +732,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
             register,
             verifyOtp,
             updateProfile,
+            completeProfileIntro,
             requestPasswordReset,
             updatePassword,
             logout,
