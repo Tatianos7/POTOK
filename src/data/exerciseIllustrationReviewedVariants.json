@@ -106,6 +106,13 @@
   },
   {
     "identity": "content",
+    "id": "band_chest_fly",
+    "sex": "female",
+    "path": "/exercises-variants/band_chest_fly-female.webp",
+    "sha256": "3bf8ab7345f107d3eded6226c5e37eda61dfeeca5b12a41e472e7fa4a88f2be9"
+  },
+  {
+    "identity": "content",
     "id": "band_dead_bug",
     "sex": "female",
     "path": "/exercises-variants/band_dead_bug-female.webp",
@@ -138,6 +145,13 @@
     "sex": "female",
     "path": "/exercises-variants/band_glute_bridge-female.webp",
     "sha256": "4055b6de539939065be744781631fc59628bfa87657bac678e0e34563f9f8428"
+  },
+  {
+    "identity": "content",
+    "id": "band_hammer_curl",
+    "sex": "female",
+    "path": "/exercises-variants/band_hammer_curl-female.webp",
+    "sha256": "15acbc57cd36831f9ae5acb23bf8b4244db3bfa9d984269a2edf6ec2b4ce2fa6"
   },
   {
     "identity": "content",
@@ -180,6 +194,13 @@
     "sex": "female",
     "path": "/exercises-variants/band_pallof_press-female.webp",
     "sha256": "e83bdb6266fb76d5d3c8880cbfd8b798f9cc3dd4ba06ffb776cd9ca081ec4ef4"
+  },
+  {
+    "identity": "content",
+    "id": "band_resisted_push_up",
+    "sex": "female",
+    "path": "/exercises-variants/band_resisted_push_up-female.webp",
+    "sha256": "320e93e82c784e06270b8fe761d9ca1485836df47815858868fe27ad8f77a0e6"
   },
   {
     "identity": "content",
@@ -246,10 +267,24 @@
   },
   {
     "identity": "content",
+    "id": "barbell_decline_bench_press",
+    "sex": "female",
+    "path": "/exercises-variants/barbell_decline_bench_press-female.webp",
+    "sha256": "b7c9607e3e8f78a0aedba062402b9ac257a6c30795f988498c03a271ee19e13e"
+  },
+  {
+    "identity": "content",
     "id": "barbell_hip_thrust",
     "sex": "female",
     "path": "/exercises-variants/barbell_hip_thrust-female.webp",
     "sha256": "8bdc1cacc30b6f56c2cf20ea14aaa93d1bdb69af71d4cfbd56599f2bb6a0cd36"
+  },
+  {
+    "identity": "content",
+    "id": "barbell_incline_bench_press",
+    "sex": "female",
+    "path": "/exercises-variants/barbell_incline_bench_press-female.webp",
+    "sha256": "51f983eae4a0481feb381144b499ce5fc4fa99590f8573c3654c56e0eba630ca"
   },
   {
     "identity": "content",
@@ -533,6 +568,13 @@
   },
   {
     "identity": "content",
+    "id": "crossover_mid",
+    "sex": "male",
+    "path": "/exercises-variants/crossover_mid-male.webp",
+    "sha256": "10fc48f85d9a76219b54697a24627ace0e205d3ee995536784e7eec9d2c2b6c5"
+  },
+  {
+    "identity": "content",
     "id": "crunch",
     "sex": "female",
     "path": "/exercises-variants/crunch-female.webp",
@@ -579,6 +621,13 @@
     "sex": "female",
     "path": "/exercises-variants/decline_dumbbell_fly-female.webp",
     "sha256": "d23b8f572ab1ab869500e5f9cd572eef4fd96ee0028aecfdd7b170c4d920a117"
+  },
+  {
+    "identity": "content",
+    "id": "decline_dumbbell_fly",
+    "sex": "male",
+    "path": "/exercises-variants/decline_dumbbell_fly-male.webp",
+    "sha256": "ab1393f465cda01033554542e4d0bf4baea55fe53c7994399403c8d59d5fa789"
   },
   {
     "identity": "content",
@@ -635,6 +684,13 @@
     "sex": "female",
     "path": "/exercises-variants/dumbbell_calf_raise-female.webp",
     "sha256": "bef2144c8ba6f59f9f971df87249104f7115d37c12f9917a8e41a2e9fc8f79b8"
+  },
+  {
+    "identity": "content",
+    "id": "dumbbell_decline_press",
+    "sex": "female",
+    "path": "/exercises-variants/dumbbell_decline_press-female.webp",
+    "sha256": "e94d4b285774e93296c17e032b65b737eecf81f2587635f71a4a21db5b319ec2"
   },
   {
     "identity": "content",
@@ -761,6 +817,13 @@
     "sex": "female",
     "path": "/exercises-variants/flat_dumbbell_fly-female.webp",
     "sha256": "f08a3dc43aded7ece81697b79ce45bc3692a78bb0f8eb628ab9c785cc2b6de0d"
+  },
+  {
+    "identity": "content",
+    "id": "flat_dumbbell_fly",
+    "sex": "male",
+    "path": "/exercises-variants/flat_dumbbell_fly-male.webp",
+    "sha256": "63e834e83da298b5c5a3dfc5f8e668ceb7903b9a3869c5aa12383ab3f9df6b93"
   },
   {
     "identity": "content",
@@ -1076,6 +1139,13 @@
     "sex": "female",
     "path": "/exercises-variants/machine_crunch-female.webp",
     "sha256": "4fa265638d4f84470f94a156e9129d4640d62c430c828aece37bd639d063f1d2"
+  },
+  {
+    "identity": "content",
+    "id": "machine_decline_press",
+    "sex": "female",
+    "path": "/exercises-variants/machine_decline_press-female.webp",
+    "sha256": "7f3a395d97be63e030a4a30689c531b287351c5f51253715e5f170df0189a17a"
   },
   {
     "identity": "content",
@@ -1751,6 +1821,13 @@
   },
   {
     "identity": "content",
+    "id": "supinating_dumbbell_curl",
+    "sex": "female",
+    "path": "/exercises-variants/supinating_dumbbell_curl-female.webp",
+    "sha256": "3107d42b7f7d2defc388c6c7fd3f1272753050077a8346d29a7bf72bdd8d7acd"
+  },
+  {
+    "identity": "content",
     "id": "supine_single_leg_abdominal_press",
     "sex": "female",
     "path": "/exercises-variants/supine_single_leg_abdominal_press-female.webp",
@@ -1811,6 +1888,13 @@
     "sex": "female",
     "path": "/exercises-variants/triceps_kickback-female.webp",
     "sha256": "8a61c7cf5c3c33ed519ea2e31eb44f8d83494d682180bc0f03ebf53d0d5b94c5"
+  },
+  {
+    "identity": "content",
+    "id": "two_hand_dumbbell_overhead_extension",
+    "sex": "female",
+    "path": "/exercises-variants/two_hand_dumbbell_overhead_extension-female.webp",
+    "sha256": "4ba811e324e7c12ea88d34f275bd9c579ab0d2c51a85d456a7315f8292d2d02c"
   },
   {
     "identity": "content",

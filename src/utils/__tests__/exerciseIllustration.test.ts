@@ -76,3 +76,17 @@ test('unset preference shows corrected default technique illustration instead of
   assert.equal(selection.url,'/exercises-variants/reverse_butterfly-male.webp');
   assert.equal(selection.isPersonalized,false);
 });
+
+test('every active exercise illustration profile has a distinct reviewed asset for both preferences', async () => {
+  const inventory = (await import('../../data/exerciseIllustrationActiveInventory.json')).default;
+  const overridden = new Set(inventory.equipmentOverrides.map(row=>row.contentId));
+  const profiles = [
+    ...inventory.distinctContentIds.filter(id=>!overridden.has(id)).map(id=>({id,pair:exerciseIllustrationVariants[id]})),
+    ...inventory.equipmentOverrides.map(row=>({id:row.exerciseId,pair:exerciseIllustrationRowVariants[row.exerciseId]})),
+  ];
+  for(const {id,pair} of profiles){
+    assert.ok(pair?.female,`Missing reviewed female asset: ${id}`);
+    assert.ok(pair?.male,`Missing reviewed male asset: ${id}`);
+    assert.notEqual(pair.female,pair.male,`Gender variants must be independent: ${id}`);
+  }
+});
