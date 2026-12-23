@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 
 import type { Exercise } from '../../types/workout';
 import { exerciseContentMap } from '../../data/exerciseContent';
-import { muscleMapRegions } from '../../data/muscles/muscleMapRegions';
+import { hasMuscleMapPresentation, muscleMapRegions } from '../../data/muscles/muscleMapRegions';
 import { MUSCLE_KEYS } from '../../data/muscles/types';
 import { deriveAvailableMuscles, filterExercisesForList } from '../exerciseListFilters';
+import { EQUIPMENT_OPTIONS, deriveAvailableEquipment, getExerciseEquipmentLabel, getExerciseEquipmentProfile, matchesExerciseEquipment, reviewedEquipmentContentIds, type EquipmentKey } from '../../data/exerciseEquipment';
 
 function createExercise(id: string, name: string, muscles: string[], categoryId = 'category-1'): Exercise {
   return {
@@ -225,7 +226,7 @@ test('arms category exposes only biceps and triceps muscle filters', () => {
   assert.equal(muscles.some((muscle) => muscle.name === 'Средний пучок'), false);
 });
 
-test('back category exposes curated primary back filters without biceps or glutes', () => {
+test('back category exposes all vetted primary targets including deadlift glutes, not secondary biceps', () => {
   const exercises = [
     createContentExercise('barbell_row', 'Тяга штанги в наклоне', 'back'),
     createContentExercise('barbell_shrug', 'Шраги со штангой', 'back'),
@@ -241,9 +242,10 @@ test('back category exposes curated primary back filters without biceps or glute
     'Трапециевидные',
     'Поясница',
     'Разгибатели спины',
+    'Ягодичные мышцы',
   ]);
   assert.equal(muscles.some((muscle) => muscle.name === 'Бицепс'), false);
-  assert.equal(muscles.some((muscle) => muscle.name === 'Ягодицы'), false);
+  assert.equal(muscles.some((muscle) => muscle.name === 'Ягодичные мышцы'), true);
 });
 
 test('legs category exposes abductors filter', () => {
@@ -361,7 +363,7 @@ test('all shown curated category muscle filters return at least one exercise fro
   });
 });
 
-test('exercise content muscle mappings use supported MuscleMap keys with regions', () => {
+test('exercise content muscle mappings have surface regions or explicit deep-muscle presentation', () => {
   const supportedKeys = new Set<string>(MUSCLE_KEYS);
   const missingKeys: string[] = [];
   const keysWithoutRegions: string[] = [];
@@ -377,7 +379,8 @@ test('exercise content muscle mappings use supported MuscleMap keys with regions
       if (
         muscleKey !== 'cardio' &&
         (regions?.front?.length ?? 0) === 0 &&
-        (regions?.back?.length ?? 0) === 0
+        (regions?.back?.length ?? 0) === 0 &&
+        !hasMuscleMapPresentation(muscleKey as keyof typeof muscleMapRegions)
       ) {
         keysWithoutRegions.push(`${canonicalId}:${muscleKey}`);
       }
@@ -386,4 +389,157 @@ test('exercise content muscle mappings use supported MuscleMap keys with regions
 
   assert.deepEqual(missingKeys, []);
   assert.deepEqual(keysWithoutRegions, []);
+});
+
+test('all catalog cards with known primary targets remain reachable by category filters, including shoulders and cardio', () => {
+  const names: Record<string,string> = {
+    arms: 'Руки', back: 'Спина', abs: 'Пресс', chest: 'Грудь',
+    legs: 'Ноги', shoulders: 'Плечи', cardio: 'Кардио',
+  };
+  // The actual catalog stores glutes cards under Legs.
+  for (const [categoryKey,name] of Object.entries(names)) {
+    const category = { id: 'runtime-' + categoryKey, name, order: 1 };
+    const fixtures = Object.entries(exerciseContentMap)
+      .filter(([,content]) => content.category === categoryKey || categoryKey === 'legs' && content.category === 'glutes')
+      .map(([id,content]) => ({
+        ...createExercise('runtime-' + id, content.exercise_name, [], category.id),
+        catalog_content_id: id,
+        canonical_exercise_id: 'runtime-' + id,
+      }));
+    const options = deriveAvailableMuscles(fixtures,category);
+    assert.ok(options.length > 0, name);
+    for (const option of options) {
+      assert.ok(filterExercisesForList(fixtures,'',new Set([option.name]),category).length > 0,
+        name + ': ' + option.name);
+    }
+    const ids = new Set(filterExercisesForList(fixtures,'',new Set(options.map(option=>option.name)),category).map(row=>row.id));
+    for (const fixture of fixtures) {
+      assert.ok(ids.has(fixture.id), name + ': ' + fixture.name);
+    }
+  }
+});
+
+test('shoulders show distinct deltas, rhomboids and rotator cuff from primary keys, not raw database aliases', () => {
+  const category = { id: 'runtime-shoulders', name: 'Плечи', order: 1 };
+  const make = (id: string) => ({
+    ...createExercise('runtime-'+id,exerciseContentMap[id].exercise_name,[],category.id),
+    catalog_content_id:id,
+  });
+  const fixtures = [
+    make('arnold_press'),make('standing_band_pull_apart'),make('band_external_rotation'),
+  ];
+  const filters=deriveAvailableMuscles(fixtures, category);
+  for(const name of ['Передние дельты','Средние дельты','Задние дельты','Вращательная манжета плеча','Ромбовидные мышцы'])
+    assert.ok(filters.some(filter=>filter.name===name), name);
+  assert.deepEqual(filterExercisesForList(fixtures,'',new Set(['Вращательная манжета плеча']),category).map(row=>row.catalog_content_id),
+    ['band_external_rotation']);
+});
+
+test('mixed primary groups and entirely foreign primary groups are offered; secondary groups remain excluded', () => {
+  const category = { id: 'runtime-back', name:'Спина', order:1 };
+  const fixtures=['deadlift_classic','reverse_hyperextension','barbell_row','band_face_pull'].map(id=>({
+    ...createExercise('runtime-'+id,exerciseContentMap[id].exercise_name,[],category.id),
+    catalog_content_id:id,
+  }));
+  const options = deriveAvailableMuscles(fixtures,category);
+  assert.ok(options.some(option=>option.name==='Ягодичные мышцы'));
+  assert.ok(options.some(option=>option.name==='Ромбовидные мышцы'));
+  assert.ok(!options.some(option=>option.name==='Бицепсы'));
+  assert.deepEqual(filterExercisesForList(fixtures,'',new Set(['Ягодичные мышцы']),category).map(row=>row.catalog_content_id),
+    ['deadlift_classic','reverse_hyperextension']);
+  assert.deepEqual(filterExercisesForList(fixtures,'',new Set(['Ромбовидные мышцы']),category).map(row=>row.catalog_content_id),
+    ['band_face_pull']);
+});
+
+function equipmentFixture(contentId:string, name = exerciseContentMap[contentId]?.exercise_name ?? contentId, id = 'runtime-'+contentId): Exercise {
+  return {...createExercise(id,name,[]),catalog_content_id:contentId,canonical_exercise_id:id};
+}
+
+test('every standard content card has reviewed equipment or an explicit unknown, no dangling IDs',()=>{
+  const keys=Object.keys(exerciseContentMap);
+  assert.deepEqual([...reviewedEquipmentContentIds].sort(),keys.sort());
+  const legal=new Set(EQUIPMENT_OPTIONS.map(option=>option.id));
+  const unknown=[];
+  for(const id of keys){
+    const fixture=equipmentFixture(id);
+    const profile=getExerciseEquipmentProfile(fixture);
+    if(!profile){unknown.push(id);continue;}
+    assert.ok(profile.length>0,id);
+    for(const setup of profile){
+      assert.ok(setup.length>0,id);
+      assert.equal(new Set(setup).size,setup.length,id);
+      for(const requirement of setup)assert.ok(legal.has(requirement),id+': '+requirement);
+      assert.ok(matchesExerciseEquipment(fixture,new Set<EquipmentKey>(setup)),id);
+    }
+    assert.ok(!matchesExerciseEquipment(fixture,new Set<EquipmentKey>(['unknown'])),id);
+  }
+  assert.deepEqual(unknown.sort(),['circuit_training_cardio','plank_with_board']);
+});
+
+test('equipment availability requires the complete setup and distinguishes mini loop, long band and anchored variations',()=>{
+  const withEquipment=(id:string,...equipment:EquipmentKey[])=>matchesExerciseEquipment(equipmentFixture(id),new Set(equipment));
+  assert.ok(withEquipment('mini_band_clamshell','mini_loop'));
+  assert.ok(!withEquipment('mini_band_clamshell','long_band'));
+  assert.ok(!withEquipment('band_lat_pulldown','long_band'));
+  assert.ok(withEquipment('band_lat_pulldown','long_band','band_anchor'));
+  assert.ok(withEquipment('seated_band_row','long_band')); // self-anchoring technique
+  assert.ok(!withEquipment('seated_mini_band_hip_abduction','mini_loop'));
+  assert.ok(withEquipment('seated_mini_band_hip_abduction','mini_loop','stable_support'));
+  assert.ok(!withEquipment('standing_band_hamstring_curl','mini_loop'));
+  assert.ok(withEquipment('standing_band_hamstring_curl','mini_loop','stable_support'));
+  assert.ok(!withEquipment('dumbbell_bench_press_flat','dumbbells'));
+  assert.ok(withEquipment('dumbbell_bench_press_flat','dumbbells','bench'));
+  assert.ok(!withEquipment('barbell_bench_press_flat','barbell','bench'));
+  assert.ok(withEquipment('barbell_bench_press_flat','barbell','bench','rack'));
+  assert.ok(!withEquipment('assisted_pull_up','bodyweight'));
+  assert.ok(withEquipment('assisted_pull_up','assisted_machine'));
+  assert.ok(withEquipment('bodyweight_squat','bodyweight'));
+  assert.ok(!withEquipment('bodyweight_squat','dumbbells'));
+  assert.ok(withEquipment('single_leg_rdl','bodyweight'));
+  assert.ok(withEquipment('single_leg_rdl','dumbbells'));
+});
+
+test('same shared content binds separate gym variants without wrong matches',()=>{
+  const dumbbell=equipmentFixture('military_press_with_a_kettlebell','Армейский жим с гантелью (одной рукой)','a32965da-8596-4457-ac8e-2da7a056e8bd');
+  const kettlebell=equipmentFixture('military_press_with_a_kettlebell','Армейский жим с гирей (одной рукой)','0078e768-1afd-4824-9f99-b4b8f3628982');
+  const dumbbellPush=equipmentFixture('push_press_with_a_barbell','Подъёмы на грудь (Push Press) с гантелями','c3fc0e3c-6295-4ac1-afec-4845c5cdb0bb');
+  const barbellPush=equipmentFixture('push_press_with_a_barbell','Подъёмы на грудь (Push Press) со штангой','4fd1e5c3-0bce-4236-9568-03b094441e78');
+  const fixtures=[dumbbell,kettlebell,dumbbellPush,barbellPush];
+  const filter=(...keys:EquipmentKey[])=>filterExercisesForList(fixtures,'',new Set(),undefined,{selectedEquipment:new Set(keys)}).map(row=>row.id);
+  assert.deepEqual(filter('kettlebell'),[kettlebell.id]);
+  assert.deepEqual(filter('dumbbells'),[dumbbell.id,dumbbellPush.id]);
+  assert.deepEqual(filter('barbell','rack'),[barbellPush.id]);
+  assert.deepEqual(filter('kettlebell','dumbbells'),[dumbbell.id,kettlebell.id,dumbbellPush.id]);
+});
+
+test('unbound and custom exercises stay unknown, never classified from a name or guessed equipment',()=>{
+  const custom={...equipmentFixture('bodyweight_squat'),is_custom:true};
+  const owned={...equipmentFixture('bodyweight_squat'),created_by_user_id:'owner'};
+  const unbound={...equipmentFixture('bodyweight_squat'),catalog_content_id:null};
+  const noBinding=createExercise('random-uuid','Приседания (классические)',[]);
+  const malicious=equipmentFixture('__proto__','name');
+  for(const fixture of [custom,owned,unbound,noBinding,malicious]){
+    assert.equal(getExerciseEquipmentProfile(fixture),undefined);
+    assert.ok(!matchesExerciseEquipment(fixture,new Set<EquipmentKey>(['bodyweight'])));
+    assert.ok(matchesExerciseEquipment(fixture,new Set<EquipmentKey>(['unknown'])));
+    assert.ok(matchesExerciseEquipment(fixture,new Set<EquipmentKey>()));
+  }
+  assert.deepEqual(deriveAvailableEquipment([custom]).map(option=>option.id),['unknown']);
+});
+
+test('equipment, aliases, category and muscles work together; archived custom remains excluded by default',()=>{
+  const category={id:'runtime-legs',name:'Ноги',order:1};
+  const fixtures=[
+    equipmentFixture('mini_band_clamshell'),
+    equipmentFixture('side_lying_clamshell'),
+    equipmentFixture('mini_band_squat'),
+    {...equipmentFixture('mini_band_clamshell','Архивная ракушка','archived'),is_custom:true,archived_at:'2026-01-01'},
+  ];
+  const filter=(search:string,muscles:string[],...equipment:EquipmentKey[])=>filterExercisesForList(fixtures,search,new Set(muscles),category,{selectedEquipment:new Set(equipment)});
+  assert.deepEqual(filter('ракушка',['Средняя ягодичная мышца'],'mini_loop').map(row=>row.catalog_content_id),['mini_band_clamshell']);
+  assert.deepEqual(filter('ракушка',['Средняя ягодичная мышца'],'bodyweight').map(row=>row.catalog_content_id),['side_lying_clamshell']);
+  assert.equal(filter('ракушка',['Квадрицепс'],'mini_loop').length,0);
+  assert.deepEqual(deriveAvailableEquipment(fixtures).map(option=>option.id),['bodyweight','mini_loop']);
+  assert.deepEqual(deriveAvailableEquipment(fixtures,true).map(option=>option.id),['bodyweight','mini_loop','unknown']);
+  assert.match(getExerciseEquipmentLabel(equipmentFixture('band_lat_pulldown')),/Резинка \(длинная\).*Надёжное крепление/);
 });

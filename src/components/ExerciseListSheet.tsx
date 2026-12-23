@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, type MouseEvent } from 'react';
+import { useState, useEffect, useMemo, useRef, type MouseEvent, type KeyboardEvent } from 'react';
 import { Archive, RotateCcw, X, Search, Check, Filter, Edit } from 'lucide-react';
 import { Exercise, ExerciseCategory } from '../types/workout';
 import { deriveAvailableMuscles, filterExercisesForList } from '../utils/exerciseListFilters';
@@ -7,12 +7,16 @@ import { getExerciseContentForExercise } from '../utils/exerciseContentLookup';
 import { getMuscleLabel } from '../utils/muscleLabels';
 import ExerciseDefinitionSheet from './ExerciseDefinitionSheet';
 import { exerciseService } from '../services/exerciseService';
+import { deriveAvailableEquipment, getExerciseEquipmentLabel, type EquipmentKey } from '../data/exerciseEquipment';
+import { useExerciseCardViewport } from '../hooks/useExerciseCardViewport';
+import type { ExerciseIllustrationSex } from '../data/exerciseIllustrationVariants';
 
 interface ExerciseListSheetProps {
   isOpen: boolean;
   onClose: () => void;
   category: ExerciseCategory | null;
   exercises: Exercise[];
+  illustrationSex?: ExerciseIllustrationSex | null;
   onExercisesSelect: (exercises: Exercise[]) => void;
   onEditExercise?: (exercise: Exercise) => void;
   onArchiveExercise?: (exercise: Exercise) => Promise<void> | void;
@@ -75,6 +79,8 @@ export function buildClearedExerciseListFilterState() {
     localSearchTerm: '',
     selectedMuscles: new Set<string>(),
     tempSelectedMuscles: new Set<string>(),
+    selectedEquipment: new Set<EquipmentKey>(),
+    tempSelectedEquipment: new Set<EquipmentKey>(),
     isFilterOpen: false,
   };
 }
@@ -84,6 +90,7 @@ const ExerciseListSheet = ({
   onClose,
   category,
   exercises,
+  illustrationSex,
   onExercisesSelect,
   onEditExercise,
   onArchiveExercise,
@@ -97,7 +104,14 @@ const ExerciseListSheet = ({
   const [localSearchTerm, setLocalSearchTerm] = useState(searchTerm);
   const [selectedMuscles, setSelectedMuscles] = useState<Set<string>>(new Set());
   const [tempSelectedMuscles, setTempSelectedMuscles] = useState<Set<string>>(new Set());
+  const [selectedEquipment, setSelectedEquipment] = useState<Set<EquipmentKey>>(new Set());
+  const [tempSelectedEquipment, setTempSelectedEquipment] = useState<Set<EquipmentKey>>(new Set());
   const [isFilterOpen, setIsFilterOpen] = useState(false);
+  const [filterSection, setFilterSection] = useState<'muscles' | 'equipment'>('muscles');
+  const filterViewport = useExerciseCardViewport(isOpen && isFilterOpen);
+  const filterTrigger = useRef<HTMLButtonElement>(null);
+  const filterDialog = useRef<HTMLDivElement>(null);
+  const filterDialogWasOpen = useRef(false);
   const [activeExercise, setActiveExercise] = useState<Exercise | null>(null);
   const [activeExerciseDefinition, setActiveExerciseDefinition] = useState<Exercise | null>(null);
   const [isDefinitionLoading, setIsDefinitionLoading] = useState(false);
@@ -120,6 +134,8 @@ const ExerciseListSheet = ({
       setLocalSearchTerm(clearedFilters.localSearchTerm);
       setSelectedMuscles(clearedFilters.selectedMuscles);
       setTempSelectedMuscles(clearedFilters.tempSelectedMuscles);
+      setSelectedEquipment(clearedFilters.selectedEquipment);
+      setTempSelectedEquipment(clearedFilters.tempSelectedEquipment);
       setActiveExercise(null);
       setActiveExerciseDefinition(null);
       setDefinitionError(null);
@@ -135,12 +151,24 @@ const ExerciseListSheet = ({
     };
   }, [isOpen]);
 
-  // Инициализируем временные выбранные мышцы при открытии фильтра
+  // A canceled filter edit must not change the applied choices.
   useEffect(() => {
     if (isFilterOpen) {
       setTempSelectedMuscles(new Set(selectedMuscles));
+      setTempSelectedEquipment(new Set(selectedEquipment));
+      setFilterSection('muscles');
     }
-  }, [isFilterOpen, selectedMuscles]);
+  }, [isFilterOpen, selectedMuscles, selectedEquipment]);
+
+  useEffect(() => {
+    if (isOpen && isFilterOpen) {
+      filterDialogWasOpen.current = true;
+      filterDialog.current?.focus();
+    } else if (filterDialogWasOpen.current) {
+      filterDialogWasOpen.current = false;
+      if (isOpen) filterTrigger.current?.focus();
+    }
+  }, [isOpen, isFilterOpen]);
 
 
   useEffect(() => {
@@ -151,16 +179,20 @@ const ExerciseListSheet = ({
     [category, exercises, isArchivedCustomView],
   );
 
-  // Фильтруем и дедуплицируем упражнения по поисковому запросу и выбранным мышцам
+  const availableEquipment = useMemo(() => deriveAvailableEquipment(exercises, isArchivedCustomView), [exercises, isArchivedCustomView]);
+  const appliedFilterCount = selectedMuscles.size + selectedEquipment.size;
+  const tempFilterCount = tempSelectedMuscles.size + tempSelectedEquipment.size;
+
+  // Фильтруем и дедуплицируем упражнения по запросу, мышцам и инвентарю
   const filteredExercises = useMemo(
     () => dedupeExercisesForList(filterExercisesForList(
       exercises,
       localSearchTerm,
       selectedMuscles,
       category,
-      { includeArchived: isArchivedCustomView },
+      { includeArchived: isArchivedCustomView, selectedEquipment },
     )),
-    [category, exercises, isArchivedCustomView, localSearchTerm, selectedMuscles],
+    [category, exercises, isArchivedCustomView, localSearchTerm, selectedMuscles, selectedEquipment],
   );
 
   const handleToggleExercise = (exerciseId: string) => {
@@ -274,18 +306,49 @@ const ExerciseListSheet = ({
     setTempSelectedMuscles(newSelected);
   };
 
+  const handleToggleEquipment = (key: EquipmentKey) => {
+    setTempSelectedEquipment((current) => {
+      const next = new Set(current);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
+
   const handleApplyFilter = () => {
     setSelectedMuscles(new Set(tempSelectedMuscles));
+    setSelectedEquipment(new Set(tempSelectedEquipment));
     setIsFilterOpen(false);
   };
 
   const handleCancelFilter = () => {
     setTempSelectedMuscles(new Set(selectedMuscles));
+    setTempSelectedEquipment(new Set(selectedEquipment));
     setIsFilterOpen(false);
   };
 
-  const handleClearTempMuscleFilters = () => {
+  const handleFilterDialogKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      handleCancelFilter();
+    } else if (event.key === 'Tab') {
+      const buttons = Array.from(filterDialog.current?.querySelectorAll<HTMLButtonElement>('button:not([disabled])') ?? []);
+      if (buttons.length === 0) return;
+      const current = document.activeElement;
+      if (event.shiftKey && (current === buttons[0] || current === filterDialog.current)) {
+        event.preventDefault();
+        buttons[buttons.length - 1].focus();
+      } else if (!event.shiftKey && current === buttons[buttons.length - 1]) {
+        event.preventDefault();
+        buttons[0].focus();
+      }
+    }
+  };
+
+  const handleClearTempFilters = () => {
     setTempSelectedMuscles(new Set());
+    setTempSelectedEquipment(new Set());
   };
 
   const handleClearAppliedFilters = () => {
@@ -293,6 +356,8 @@ const ExerciseListSheet = ({
     setLocalSearchTerm(clearedFilters.localSearchTerm);
     setSelectedMuscles(clearedFilters.selectedMuscles);
     setTempSelectedMuscles(clearedFilters.tempSelectedMuscles);
+    setSelectedEquipment(clearedFilters.selectedEquipment);
+    setTempSelectedEquipment(clearedFilters.tempSelectedEquipment);
     setIsFilterOpen(clearedFilters.isFilterOpen);
     onSearchChange?.(clearedFilters.localSearchTerm);
   };
@@ -365,6 +430,10 @@ const ExerciseListSheet = ({
                       type="button"
                       onClick={() => {
                         setSelectedExercises(new Set());
+                        setSelectedMuscles(new Set());
+                        setTempSelectedMuscles(new Set());
+                        setSelectedEquipment(new Set());
+                        setTempSelectedEquipment(new Set());
                         setRestoreError(null);
                         setArchiveError(null);
                         onCustomExerciseViewChange?.(view);
@@ -406,19 +475,23 @@ const ExerciseListSheet = ({
               <div className="relative flex-shrink-0">
                 <button
                   data-filter-button
+                  ref={filterTrigger}
+                  type="button"
                   onClick={() => setIsFilterOpen(!isFilterOpen)}
                   className={`p-2.5 rounded-xl border-2 transition-colors flex items-center justify-center relative ${
-                    selectedMuscles.size > 0
+                    appliedFilterCount > 0
                       ? 'border-green-500 bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-300'
                       : 'border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'
                   }`}
-                  aria-label="Фильтр по мышцам"
-                  title={selectedMuscles.size > 0 ? `Выбрано мышц: ${selectedMuscles.size}` : 'Фильтр по мышцам'}
+                  aria-label="Фильтр по мышцам и инвентарю"
+                  aria-expanded={isFilterOpen}
+                  aria-controls={isFilterOpen ? 'exercise-list-filters' : undefined}
+                  title={appliedFilterCount > 0 ? `Выбрано фильтров: ${appliedFilterCount}` : 'Фильтр по мышцам и инвентарю'}
                 >
                   <Filter className="w-5 h-5" />
-                  {selectedMuscles.size > 0 && (
+                  {appliedFilterCount > 0 && (
                     <span className="absolute -top-1 -right-1 bg-green-500 text-white text-xs font-bold rounded-full w-5 h-5 flex items-center justify-center">
-                      {selectedMuscles.size}
+                      {appliedFilterCount}
                     </span>
                   )}
                 </button>
@@ -426,74 +499,103 @@ const ExerciseListSheet = ({
                 {/* Filter Modal - Centered */}
                 {isFilterOpen && (
                   <>
-                    {/* Overlay for filter modal */}
-                    <div
-                      className="fixed inset-0 z-[60] bg-black bg-opacity-30"
-                      onClick={handleCancelFilter}
-                    />
-                    {/* Filter Modal */}
                     <div
                       data-filter-dropdown
-                      className="fixed inset-0 z-[70] flex items-center justify-center p-4"
-                      onClick={(e) => e.stopPropagation()}
+                      ref={filterViewport}
+                      className="exercise-card-viewport z-[90] flex items-center justify-center bg-black bg-opacity-30"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        if (event.target === event.currentTarget) handleCancelFilter();
+                      }}
                     >
-                      <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl shadow-2xl w-full max-w-sm max-h-[70vh] overflow-hidden flex flex-col">
-                        {/* Header */}
+                      <div
+                        id="exercise-list-filters"
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="exercise-list-filter-heading"
+                        ref={filterDialog}
+                        tabIndex={-1}
+                        onKeyDown={handleFilterDialogKeyDown}
+                        className="exercise-card-panel bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl shadow-2xl w-full max-w-sm flex flex-col focus:outline-none"
+                      >
                         <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between flex-shrink-0">
-                          <h3 className="text-base font-semibold text-gray-900 dark:text-white">
-                            Фильтр по мышцам
+                          <h3 id="exercise-list-filter-heading" className="text-base font-semibold text-gray-900 dark:text-white">
+                            Фильтры упражнений
                           </h3>
                           <button
+                            type="button"
                             onClick={handleCancelFilter}
-                            className="p-1.5 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors"
-                            aria-label="Закрыть"
+                            className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors"
+                            aria-label="Закрыть фильтры"
                           >
                             <X className="w-5 h-5 text-gray-700 dark:text-gray-300" />
                           </button>
                         </div>
-                        
-                        {/* Muscles List */}
-                        <div className="overflow-y-auto flex-1 p-3">
-                          {availableMuscles.length === 0 ? (
+                        <div className="px-3 py-2 flex gap-2 flex-shrink-0 border-b border-gray-200 dark:border-gray-700">
+                          {(['muscles','equipment'] as const).map((section) => (
+                            <button
+                              key={section}
+                              type="button"
+                              aria-pressed={section === filterSection}
+                              onClick={() => setFilterSection(section)}
+                              className={`min-h-11 flex-1 min-w-0 px-2 py-2 rounded-lg text-sm font-medium border transition-colors break-words ${section === filterSection
+                                ? 'border-green-500 bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-300'
+                                : 'border-gray-200 dark:border-gray-600 text-gray-700 dark:text-gray-300'}`}
+                            >
+                              {section === 'muscles' ? 'Мышцы' : 'Инвентарь'}
+                              {(section === 'muscles' ? tempSelectedMuscles.size : tempSelectedEquipment.size) > 0 && (
+                                <span aria-hidden="true"> ({section === 'muscles' ? tempSelectedMuscles.size : tempSelectedEquipment.size})</span>
+                              )}
+                            </button>
+                          ))}
+                        </div>
+
+                        <div key={filterSection} className="exercise-card-body min-h-0 overflow-y-auto flex-1 p-3">
+                          <p className="text-xs leading-relaxed text-gray-500 dark:text-gray-400 mb-2">
+                            {filterSection === 'equipment'
+                              ? 'Выберите всё, что у вас есть. Покажем упражнения, для которых достаточно выбранного инвентаря. Свой вес без инвентаря можно выбрать отдельно.'
+                              : 'Выберите одну или несколько мышц. Учитываются основные мышцы упражнения.'}
+                          </p>
+                          {(filterSection === 'muscles' ? availableMuscles : availableEquipment).length === 0 ? (
                             <p className="text-sm text-gray-500 dark:text-gray-400 text-center py-4">
-                              Нет доступных мышц
+                              {filterSection === 'muscles' ? 'Нет доступных мышц' : 'Нет доступного инвентаря'}
                             </p>
                           ) : (
-                            <div className="space-y-2">
-                              {availableMuscles.map((muscle) => {
-                                const isSelected = tempSelectedMuscles.has(muscle.name);
+                            <div className="space-y-1">
+                              {(filterSection === 'muscles' ? availableMuscles : availableEquipment).map((option) => {
+                                const isSelected = filterSection === 'muscles' ? tempSelectedMuscles.has(option.name) : tempSelectedEquipment.has(option.id as EquipmentKey);
                                 return (
                                   <button
-                                    key={muscle.id}
-                                    onClick={() => handleToggleMuscle(muscle.name)}
-                                    className={`w-full px-3 py-2.5 text-left rounded-lg transition-colors flex items-center gap-2 ${
-                                      isSelected
-                                        ? 'bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-300'
-                                        : 'hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300'
-                                    }`}
+                                    key={option.id}
+                                    type="button"
+                                    aria-pressed={isSelected}
+                                    onClick={() => filterSection === 'muscles'
+                                      ? handleToggleMuscle(option.name) : handleToggleEquipment(option.id as EquipmentKey)}
+                                    className={`w-full min-h-11 px-3 py-2.5 text-left rounded-lg transition-colors flex items-center gap-2 ${isSelected
+                                      ? 'bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-300'
+                                      : 'hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300'}`}
                                   >
-                                    <div
-                                      className={`flex-shrink-0 w-5 h-5 rounded border-2 flex items-center justify-center ${
-                                        isSelected
-                                          ? 'bg-green-500 border-green-500'
-                                          : 'border-gray-300 dark:border-gray-600'
-                                      }`}
+                                    <span
+                                      aria-hidden="true"
+                                      className={`flex-shrink-0 w-5 h-5 rounded border-2 flex items-center justify-center ${isSelected
+                                        ? 'bg-green-500 border-green-500'
+                                        : 'border-gray-300 dark:border-gray-600'}`}
                                     >
                                       {isSelected && <Check className="w-3 h-3 text-white" />}
-                                    </div>
-                                    <span className="text-sm break-words overflow-wrap-anywhere">{muscle.name}</span>
+                                    </span>
+                                    <span className="min-w-0 text-sm break-words overflow-wrap-anywhere">{option.name}</span>
                                   </button>
                                 );
                               })}
                             </div>
                           )}
                         </div>
-                        
+
                         {/* Footer */}
                         <div className="px-4 py-3 border-t border-gray-200 dark:border-gray-700 flex-shrink-0 space-y-2">
-                          {tempSelectedMuscles.size > 0 && (
+                          {tempFilterCount > 0 && (
                             <button
-                              onClick={handleClearTempMuscleFilters}
+                              onClick={handleClearTempFilters}
                               className="w-full px-4 py-2.5 text-sm font-medium text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200 transition-colors bg-gray-100 dark:bg-gray-700 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-600"
                             >
                               Сбросить фильтры
@@ -527,13 +629,13 @@ const ExerciseListSheet = ({
           {filteredExercises.length === 0 ? (
             <div className="px-4 py-12 text-center">
               <p className="text-sm text-gray-500 dark:text-gray-400">
-                {localSearchTerm || selectedMuscles.size > 0
+                {localSearchTerm || appliedFilterCount > 0
                   ? 'Упражнения не найдены'
                   : isArchivedCustomView
                     ? 'Архивных упражнений пока нет'
                     : 'Нет упражнений в этой категории'}
               </p>
-              {(localSearchTerm || selectedMuscles.size > 0) && (
+              {(localSearchTerm || appliedFilterCount > 0) && (
                 <button
                   onClick={handleClearAppliedFilters}
                   className="mt-3 text-sm text-green-600 dark:text-green-400 hover:underline"
@@ -597,6 +699,11 @@ const ExerciseListSheet = ({
                       {exerciseMuscles && (
                         <p className="mt-1 text-xs min-[376px]:text-sm leading-5 text-gray-500 dark:text-gray-400 break-words overflow-wrap-anywhere">
                           {exerciseMuscles}
+                        </p>
+                      )}
+                      {selectedEquipment.size > 0 && (
+                        <p className="mt-1 text-xs leading-5 text-gray-500 dark:text-gray-400 break-words overflow-wrap-anywhere">
+                          {getExerciseEquipmentLabel(exercise)}
                         </p>
                       )}
                     </button>
@@ -668,6 +775,7 @@ const ExerciseListSheet = ({
       <ExerciseDefinitionSheet
         isOpen={activeExercise !== null}
         exercise={activeExerciseDefinition}
+        illustrationSex={illustrationSex}
         isLoading={isDefinitionLoading}
         error={definitionError}
         isSelected={activeExercise ? selectedExercises.has(activeExercise.id) : false}

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from './context/AuthContext';
 import Login from './pages/Login';
@@ -43,14 +44,17 @@ import AuthCallback from './pages/AuthCallback';
 import PinSetup from './pages/PinSetup';
 import PinUnlock from './pages/PinUnlock';
 import PinOffer from './pages/PinOffer';
+import ProfileIntro from './pages/ProfileIntro';
+import { shouldShowProfileIntro } from './utils/profileIntro';
 import { shouldShowBottomNavigation } from './components/AppBottomNavigation';
 import AppBottomDock from './components/AppBottomDock';
 import { hasEffectivePremiumAccess } from './utils/premiumAccess';
 import { getPinRequirement, getPostLoginRoute, isPinOfferSkipped, isPinSessionUnlocked } from './services/pinLockService';
 
 function AppRoutes() {
-  const { authStatus, user } = useAuth();
+  const { authStatus, user, profile } = useAuth();
   const location = useLocation();
+  const [deferredIntro, setDeferredIntro] = useState<string | null>(null);
 
   if (authStatus === 'booting') {
     return (
@@ -96,6 +100,14 @@ function AppRoutes() {
     !isAuthCallbackRoute
   ) {
     return <Navigate to={getPostLoginRoute(user?.id)} replace />;
+  }
+
+  const introRequired = authStatus === 'authenticated' && !!user && deferredIntro !== user.id &&
+    shouldShowProfileIntro(user.authCreatedAt, profile?.profile_intro_status, profile?.profile_intro_activation_at);
+  const isIntroRoute = location.pathname === '/profile/intro';
+  const isPinRoute = isPinUnlockRoute || isPinOfferRoute || isPinSetupRoute;
+  if (introRequired && !isIntroRoute && !isPinRoute && !isAuthCallbackRoute) {
+    return <Navigate to="/profile/intro" replace />;
   }
 
   return (
@@ -148,6 +160,7 @@ function AppRoutes() {
           </ProtectedRoute>
         }
       />
+      <Route path="/profile/intro" element={introRequired ? <ProtectedRoute><ProfileIntro key={user?.id} onDefer={() => setDeferredIntro(user?.id ?? null)} /></ProtectedRoute> : <Navigate to="/" replace />} />
       <Route
         path="/profile/edit"
         element={

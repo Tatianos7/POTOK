@@ -678,16 +678,18 @@ const SelectedExerciseEditorRow = memo(function SelectedExerciseEditorRow({
 });
 
 export const createDefaultSelectedExercise = (exercise: Exercise): SelectedExercise => {
+  const content = getExerciseContentForExercise(exercise);
   const cardio = normalizeExerciseCategory(exercise.category?.name ?? exercise.category_id) === 'cardio'
-    || getExerciseContentForExercise(exercise)?.category === 'cardio';
-  const metricType = cardio ? 'time' : DEFAULT_WORKOUT_METRIC_TYPE;
+    || content?.category === 'cardio';
+  const approvedDefault = exercise.catalog_content_id === content?.exercise_id ? content?.default_metric_type : undefined;
+  const metricType = approvedDefault ?? (cardio ? 'time' : DEFAULT_WORKOUT_METRIC_TYPE);
   return {
     exercise,
     metricType,
-    metricUnit: cardio ? 'мин' : normalizeWorkoutMetricUnit(metricType, null),
-    sets: cardio ? 1 : 3,
-    reps: cardio ? 1 : 12,
-    weight: cardio ? 0 : 20,
+    metricUnit: cardio && metricType === 'time' ? 'мин' : normalizeWorkoutMetricUnit(metricType, null),
+    sets: cardio || metricType === 'time' ? 1 : 3,
+    reps: cardio || metricType === 'time' ? 1 : 12,
+    weight: cardio || approvedDefault ? 0 : 20,
   };
 };
 

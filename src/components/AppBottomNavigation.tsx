@@ -26,6 +26,7 @@ const AUTH_SHELL_EXCLUDED_PATHS = [
   '/pin/unlock',
   '/pin/offer',
   '/pin/setup',
+  '/profile/intro',
 ];
 
 const primaryItems: Array<{

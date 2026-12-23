@@ -1,0 +1,51 @@
+name: POTOK Profile Intro Checks
+on:
+  pull_request:
+    paths:
+      - 'src/App.tsx'
+      - 'src/context/AuthContext.tsx'
+      - 'src/pages/Profile*.tsx'
+      - 'src/pages/EditProfile.tsx'
+      - 'src/components/AppBottomNavigation.tsx'
+      - 'src/services/profileService.ts'
+      - 'src/types/index.ts'
+      - 'src/utils/profileIntro.ts'
+      - 'src/utils/profileFieldValidation.ts'
+      - 'src/utils/__tests__/profileIntro.test.ts'
+      - 'scripts/tests/profile-intro-db.test.mjs'
+      - 'scripts/tests/free-data-export-db.test.mjs'
+      - 'scripts/qa/profile-intro-web.mjs'
+      - 'supabase/migration_drafts/20261223_profile_intro*.sql'
+      - '.github/workflows/potok-profile-intro-pr.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: potok-profile-intro-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Profile validation, owner account, PIN and navigation contracts
+        run: node --import tsx --test src/utils/__tests__/profileIntro.test.ts src/services/__tests__/profileService.account-scope.test.ts src/components/__tests__/AppBottomNavigation.test.tsx
+      - name: Profile introduction and export in isolated PostgreSQL
+        run: |
+          npm install --prefix "$RUNNER_TEMP/potok-profile-qa" --no-audit --no-fund @electric-sql/pglite@0.3.15 @sparticuz/chromium@131.0.1
+          export POTOK_PGLITE_MODULE="$RUNNER_TEMP/potok-profile-qa/node_modules/@electric-sql/pglite/dist/index.js"
+          node --test scripts/tests/profile-intro-db.test.mjs scripts/tests/free-data-export-db.test.mjs scripts/security/account-erasure-schema-coverage.test.mjs
+      - name: New and legacy account mobile browser scenarios
+        env:
+          VITE_SUPABASE_URL: https://potok-profile-fixture.supabase.co
+          VITE_SUPABASE_ANON_KEY: fixture-public-key
+        run: |
+          export POTOK_CHROMIUM_MODULE="$RUNNER_TEMP/potok-profile-qa/node_modules/@sparticuz/chromium/build/index.js"
+          npm run build
+          node scripts/qa/profile-intro-web.mjs

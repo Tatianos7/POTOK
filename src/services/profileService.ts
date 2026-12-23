@@ -1,7 +1,8 @@
 import { canAccessPrivateDeviceCache } from './privateDeviceCache';
 import { validateProfileFieldPatch } from '../utils/profileFieldValidation';
 import { supabase } from '../lib/supabaseClient';
-import { ProfileDetails } from '../types';
+import { ProfileDetails, type ExerciseVisualSex, type ProfileIntroStatus } from '../types';
+import { normalizeExerciseVisualSex, normalizeProfileIntroStatus } from '../utils/profileIntro';
 import type { CoachSettings, CoachVoiceSettings } from '../types/coachSettings';
 import {
   acknowledgeCoachWrite, cacheConfirmedCoachSettings, DEFAULT_COACH_SETTINGS, getCoachWriteRevision,
@@ -20,6 +21,9 @@ export interface UserProfile {
   middle_name?: string;
   birth_date?: string;
   age?: number;
+  exercise_visual_sex?: ExerciseVisualSex | null;
+  profile_intro_status?: ProfileIntroStatus | null;
+  profile_intro_activation_at?: string | null;
   height?: number;
   goal?: string;
   email?: string;
@@ -37,6 +41,7 @@ const ORDINARY_PROFILE_WRITE_FIELDS = [
   'middle_name',
   'birth_date',
   'age',
+  'exercise_visual_sex',
   'height',
   'goal',
   'email',
@@ -98,7 +103,7 @@ export type ProfileSaveState = 'synced' | 'pending';
 
 const DETAIL_COLUMNS = {
   firstName: 'first_name', lastName: 'last_name', middleName: 'middle_name',
-  birthDate: 'birth_date', age: 'age', height: 'height', goal: 'goal',
+  birthDate: 'birth_date', age: 'age', exerciseVisualSex: 'exercise_visual_sex', height: 'height', goal: 'goal',
   email: 'email', phone: 'phone',
 } as const;
 
@@ -224,6 +229,10 @@ class ProfileService {
       middle_name: typeof raw.middle_name === 'string' ? raw.middle_name : undefined,
       birth_date: typeof raw.birth_date === 'string' ? raw.birth_date : undefined,
       age: typeof raw.age === 'number' ? raw.age : undefined,
+      exercise_visual_sex: normalizeExerciseVisualSex(raw.exercise_visual_sex),
+      profile_intro_status: normalizeProfileIntroStatus(raw.profile_intro_status),
+      profile_intro_activation_at: raw.profile_intro_activation_at === null ? null :
+        typeof raw.profile_intro_activation_at === 'string' ? raw.profile_intro_activation_at : undefined,
       height: typeof raw.height === 'number' ? raw.height : raw.height ? Number(raw.height) : undefined,
       goal: typeof raw.goal === 'string' ? raw.goal : undefined,
       email: typeof raw.email === 'string' ? raw.email : undefined,
@@ -612,6 +621,11 @@ class ProfileService {
   private async saveProfilePatch(userId: string, profile: ProfileDetailsPatch): Promise<ProfileSaveState> {
     validateProfileFieldPatch(profile);
     const patch = buildProfileDetailsPatch(profile);
+    // A changed visual preference must be acknowledged by the server.
+    if (patch.exercise_visual_sex !== undefined) {
+      await this.saveConfirmedProfileFields(userId, patch);
+      return 'synced';
+    }
     if (!Object.keys(patch).length) return this.readPendingProfile(userId) ? 'pending' : 'synced';
     const queue = () => {
       const ordinary = { ...this.readPendingProfile(userId)?.ordinary, ...patch };
@@ -653,6 +667,77 @@ class ProfileService {
     this.clearConfirmedPending(userId, ordinary);
     this.profileNotices.delete(userId);
     return 'synced';
+  }
+
+  private async saveConfirmedProfileFields(
+    userId: string,
+    patch: OrdinaryProfileWritePayload,
+    introStatus?: 'completed' | 'skipped',
+  ): Promise<UserProfile> {
+    const sessionUserId = await this.getSessionUserId(userId);
+    if (!supabase || !canAccessPrivateDeviceCache(sessionUserId)) throw new ProfileUserScopeError();
+    const client = supabase;
+    const payload = introStatus ? { ...patch, profile_intro_status: introStatus } : patch;
+    const writeBy = (column: 'id_user' | 'user_id') => {
+      let query = client.from('user_profiles').update(payload).eq(column, sessionUserId);
+      // A stale introduction must not reopen an already handled form or overwrite
+      // profile fields another device just saved.
+      if (introStatus) query = query.eq('profile_intro_status', 'pending');
+      return query.select('*').maybeSingle();
+    };
+    let column = this.userIdColumn;
+    let result = await writeBy(column);
+    if (result.error && this.isProfileSchemaError(result.error)) {
+      column = this.getAlternateUserIdColumn(column);
+      result = await writeBy(column);
+    }
+    const saved = result.data as Record<string, unknown> | null;
+    if (result.error || !saved || saved[column] !== sessionUserId ||
+        Object.entries(payload).some(([field, value]) => !Object.is(saved[field], value))) {
+      throw new Error('Не удалось подтвердить сохранение профиля. Проверьте соединение и повторите. Если анкета уже заполнена на другом устройстве, обновите страницу.');
+    }
+    await this.getSessionUserId(sessionUserId);
+    if (!canAccessPrivateDeviceCache(sessionUserId)) throw new ProfileUserScopeError();
+    this.rememberWorkingUserIdColumn(column);
+    const confirmed = this.normalizeProfile(saved, sessionUserId);
+    this.writeCachedProfile(confirmed);
+    const pending = this.readPendingProfile(sessionUserId);
+    if (pending) {
+      const remaining = { ...pending.ordinary };
+      for (const field of Object.keys(patch) as OrdinaryProfileWriteField[]) delete remaining[field];
+      if (Object.keys(remaining).length) this.writePendingProfile(sessionUserId, remaining);
+      else this.clearPendingProfile(sessionUserId);
+    }
+    this.profileNotices.delete(sessionUserId);
+    return confirmed;
+  }
+
+  saveVisualProfile(userId: string, profile: ProfileDetailsPatch): Promise<UserProfile> {
+    return this.runProfileWrite(userId, async () => {
+      validateProfileFieldPatch(profile);
+      const patch = buildProfileDetailsPatch(profile);
+      if (patch.exercise_visual_sex === undefined) throw new Error('Вариант иллюстраций не указан.');
+      return this.saveConfirmedProfileFields(userId, patch);
+    });
+  }
+
+  completeProfileIntro(
+    userId: string,
+    input: Pick<ProfileDetailsPatch, 'firstName' | 'age' | 'exerciseVisualSex'> | null,
+  ): Promise<UserProfile> {
+    return this.runProfileWrite(userId, async () => {
+      if (input === null) return this.saveConfirmedProfileFields(userId, {}, 'skipped');
+      validateProfileFieldPatch(input);
+      if (typeof input.firstName !== 'string' || !input.firstName.trim() || input.firstName.trim().length > 80) {
+        throw new Error('Введите имя длиной от 1 до 80 символов.');
+      }
+      const patch = buildProfileDetailsPatch({
+        firstName: input.firstName.trim(),
+        age: input.age,
+        exerciseVisualSex: input.exerciseVisualSex,
+      });
+      return this.saveConfirmedProfileFields(userId, patch, 'completed');
+    });
   }
 
   // Обновить админ статус
@@ -777,6 +862,7 @@ class ProfileService {
       middleName: profile.middle_name,
       birthDate: profile.birth_date,
       age: profile.age,
+      exerciseVisualSex: profile.exercise_visual_sex,
       height: profile.height,
       goal: profile.goal,
       email: profile.email,

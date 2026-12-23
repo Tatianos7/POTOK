@@ -41,7 +41,7 @@ type ExerciseContent = {
 };
 
 const DEFAULT_WORKBOOK_PATH = '/Users/urijurij/Desktop/Контент база упражнений.xlsx';
-const OUTPUT_PATH = path.resolve(process.cwd(), 'src/data/exerciseContent.ts');
+const OUTPUT_PATH = path.resolve(process.cwd(), 'src/data/exerciseContentBase.ts');
 
 const CATEGORY_SLUG_MAP: Record<string, string> = {
   плечи: 'shoulders',

@@ -1,4 +1,5 @@
 import { exerciseContentMap, type ExerciseContent } from '../data/exerciseContent';
+import { exerciseTechniqueRowVariants } from '../data/exerciseTechniqueRowVariants';
 import { buildExerciseImageUrl, getExerciseStableContentId, normalizeExerciseCategory } from './exerciseMedia';
 
 type LookupInput = {
@@ -388,9 +389,11 @@ function sanitizeTechniqueImageUrl(url: string) {
 }
 
 function prepareExerciseContent(item: ExerciseContent): ExerciseContent {
-  const builtTechniqueImageUrl = item.category === 'cardio'
+  // Legacy cardio has intentionally no illustration when no explicit asset is bound.
+  // New reviewed cards (including skater steps) explicitly specify their illustration.
+  const builtTechniqueImageUrl = item.technique_image_url || (item.category === 'cardio'
     ? ''
-    : item.technique_image_url || buildExerciseImageUrl(item.exercise_id, item.category);
+    : buildExerciseImageUrl(item.exercise_id, item.category));
 
   return {
     ...item,
@@ -436,6 +439,8 @@ for (const { entryKey, item } of indexedEntries) {
     }
   }
 
+  // New cards require the canonical server binding, so their aliases cannot shadow legacy lookup.
+  if (item.default_metric_type !== undefined) continue;
   const aliases = RUNTIME_ALIASES[item.exercise_id] ?? RUNTIME_ALIASES[entryKey] ?? [];
 
   for (const candidate of uniqueValues([item.exercise_name, ...(item.aliases ?? []), ...aliases])) {
@@ -592,7 +597,7 @@ export function resolveCanonicalExerciseContentIdByName(name?: string | null): s
   return matchedContent?.exercise_id ?? null;
 }
 
-export function getExerciseContentForExercise(source: ExerciseContentLookupSource): ExerciseContent | undefined {
+function resolveBaseExerciseContent(source: ExerciseContentLookupSource): ExerciseContent | undefined {
   if (source?.is_custom === true || source?.exercise?.is_custom === true) return undefined;
 
   // A migrated catalog supplies either an explicit content ID or null (not vetted).
@@ -700,4 +705,13 @@ export function getExerciseContentForExercise(source: ExerciseContentLookupSourc
   }
 
   return undefined;
+}
+
+export function getExerciseContentForExercise(source: ExerciseContentLookupSource): ExerciseContent | undefined {
+  const base = resolveBaseExerciseContent(source);
+  if (!base) return undefined;
+  const ids = [source?.exercise_id,source?.exercise?.id,source?.id,source?.exercise?.canonical_exercise_id,source?.canonical_exercise_id];
+  const reviewedId = ids.find(id=>id && Object.prototype.hasOwnProperty.call(exerciseTechniqueRowVariants,id));
+  const reviewed = reviewedId ? exerciseTechniqueRowVariants[reviewedId] : undefined;
+  return reviewed?.contentId === base.exercise_id ? {...base,...reviewed.patch} : base;
 }
