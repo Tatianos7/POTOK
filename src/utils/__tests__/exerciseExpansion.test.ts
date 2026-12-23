@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { exerciseExpansionCandidates as candidates, exerciseExpansionV1Candidates, exerciseExpansionV2Candidates, exerciseExpansionV3Candidates, exerciseExpansionV4Candidates } from '../../data/exerciseExpansion/candidates';
+import { exerciseExpansionCandidates as candidates, exerciseExpansionV1Candidates, exerciseExpansionV2Candidates, exerciseExpansionV3Candidates, exerciseExpansionV4Candidates, exerciseExpansionV5Candidates } from '../../data/exerciseExpansion/candidates';
 import { bandEquipmentProfiles, matchesBandEquipment } from '../../data/exerciseExpansion/bandEquipment';
 import { exerciseContentMap } from '../../data/exerciseContent';
 import { getExerciseContentForExercise } from '../exerciseContentLookup';
@@ -23,7 +23,8 @@ test('every expansion card bound, unique, deliberately does not claim names in l
   assert.equal(exerciseExpansionV2Candidates.length,41);
   assert.equal(exerciseExpansionV3Candidates.length,25);
   assert.equal(exerciseExpansionV4Candidates.length,12);
-  assert.equal(candidates.length,94);
+  assert.equal(exerciseExpansionV5Candidates.length,1);
+  assert.equal(candidates.length,95);
   assert.equal(new Set(candidates.map(c=>c.id)).size,candidates.length);
   const names=candidates.flatMap(c=>[c.name,...c.aliases]).map(x=>x.trim().toLowerCase().replace(/ё/g,'е').replace(/\s+/g,' '));
   assert.equal(new Set(names).size,names.length,'new names and aliases must not duplicate across packages');
@@ -149,4 +150,22 @@ test('cardio expansion defaults to actual time or distance, binds media and dist
   assert.equal(getExerciseContentForExercise({name:'Велосипед',category:'abs'})?.exercise_id,'bicycle_crunch');
   assert.equal(getExerciseContentForExercise({name:'Бег на дорожке',category:'cardio'})?.technique_image_url,'');
   assert.ok(getExerciseContentForExercise(bound('skater_steps'))?.technique_image_url.endsWith('/exercises/cardio/skater_steps.png'));
+});
+
+test('gymnastics bridge is a distinct reviewed back mobility card, not the legacy glute bridge or old unbound identity',()=>{
+  const ex=bound('gymnastics_bridge');
+  const card=getExerciseContentForExercise(ex)!;
+  assert.equal(card.category,'back');
+  assert.equal(card.exercise_id,'gymnastics_bridge');
+  assert.equal(card.default_metric_type,'time');
+  assert.match(card.safety!,/Продвинутый/);
+  assert.match(card.safety!,/не упражнение для лечения спины/);
+  assert.equal(getExerciseContentForExercise({name:'Мостик',category:'legs'})?.exercise_id,'glute_bridge');
+  assert.equal(getExerciseContentForExercise({...ex,catalog_content_id:null}),undefined);
+  const category={id:'back',name:'Спина',order:1};
+  assert.ok(deriveAvailableMuscles([ex],category).some(m=>m.name==='Разгибатели спины'));
+  assert.ok(filterExercisesForList([ex],'Гимнастический мостик',new Set(['Разгибатели спины']),category).some(e=>e.id===ex.id));
+  const selected=createDefaultSelectedExercise(ex);
+  assert.equal(selected.metricType,'time');
+  assert.equal(selected.weight,0);
 });

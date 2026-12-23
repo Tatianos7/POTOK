@@ -498,4 +498,12 @@ export const exerciseExpansionV4Candidates: ExerciseExpansionCandidate[] = [
     ['Чрезмерное округление поясницы','Рывки и отпускание рукоятей','Слишком большое сопротивление'],cardioBreath,
     'Начинайте с лёгкого сопротивления и удерживайте рукояти до окончания движения. '+cardioSafety,['https://www.concept2.com/training/skierg-technique','https://www.concept2.com/skierg-start']),
 ];
-export const exerciseExpansionCandidates = [...exerciseExpansionV1Candidates, ...exerciseExpansionV2Candidates, ...exerciseExpansionV3Candidates, ...exerciseExpansionV4Candidates];
+export const exerciseExpansionV5Candidates: ExerciseExpansionCandidate[] = [
+  card('gymnastics_bridge','Гимнастический мостик','Спина',['Полный гимнастический мост','Gymnastics bridge','Wheel pose'],['erectors','gluteus_maximus','triceps','quads'],['front_delts','traps_middle','rhomboids','core'],home,'spinal_extension_mobility','time',
+    'Лягте на спину на нескользящий коврик, согните колени, поставьте стопы на ширине таза. Поставьте ладони рядом с ушами, пальцы направлены к плечам. Выполняйте только после освоения подготовительных упражнений и с контролем тренера.',
+    'Плавно оттолкнитесь ладонями и стопами, поднимите таз и грудную клетку. Распределяйте разгибание между грудным отделом, плечами и тазобедренными суставами, не форсируйте прогиб поясницы. Голова не несёт вес. Удерживайте положение только в доступной амплитуде, затем мягко опуститесь на коврик.',
+    ['Опора на голову или шею','Чрезмерный прогиб только в пояснице','Рывок или попытка опуститься в мостик из стойки','Разведение коленей и локтей'],cardioBreath,
+    'Продвинутый гимнастический элемент на подвижность и удержание положения, не упражнение для лечения спины. Не выполняйте при боли, травмах или ограничениях позвоночника, плеч, запястий; при сомнениях согласуйте с врачом или физиотерапевтом. Освойте подготовительные варианты с квалифицированным тренером. Не пытайтесь выполнить через боль.',
+    ['https://www.nrgq.co.uk/wp-content/uploads/2018/12/Developmental_Teaching-Progressions-BRIDGE.pdf','https://www.gymbc.org/media/lipd1gyc/strength-and-conditioning-manual-2020.pdf','https://www.aaos.org/aaos-home/newsroom/press-releases/yoga-safety-tips/']),
+];
+export const exerciseExpansionCandidates = [...exerciseExpansionV1Candidates, ...exerciseExpansionV2Candidates, ...exerciseExpansionV3Candidates, ...exerciseExpansionV4Candidates, ...exerciseExpansionV5Candidates];

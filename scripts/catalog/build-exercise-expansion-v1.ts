@@ -1,12 +1,12 @@
 import { createHash } from 'node:crypto';
 import { writeFileSync, readFileSync } from 'node:fs';
-import { exerciseExpansionV1Candidates, exerciseExpansionV2Candidates, exerciseExpansionV3Candidates, exerciseExpansionV4Candidates } from '../../src/data/exerciseExpansion/candidates';
+import { exerciseExpansionV1Candidates, exerciseExpansionV2Candidates, exerciseExpansionV3Candidates, exerciseExpansionV4Candidates, exerciseExpansionV5Candidates } from '../../src/data/exerciseExpansion/candidates';
 import { isMuscleKey } from '../../src/data/muscles/types';
 import { muscleLabels } from '../../src/data/muscles/muscleLabels';
 
-const version = process.argv.includes('--v4') ? 4 : process.argv.includes('--v3') ? 3 : process.argv.includes('--v2') ? 2 : 1;
+const version = process.argv.includes('--v5') ? 5 : process.argv.includes('--v4') ? 4 : process.argv.includes('--v3') ? 3 : process.argv.includes('--v2') ? 2 : 1;
 const OUTPUT = 'supabase/migration_drafts/20261223_exercise_expansion_v'+version+'.sql';
-const exerciseExpansionCandidates = version===4 ? exerciseExpansionV4Candidates : version===3 ? exerciseExpansionV3Candidates : version===2 ? exerciseExpansionV2Candidates : exerciseExpansionV1Candidates;
+const exerciseExpansionCandidates = version===5 ? exerciseExpansionV5Candidates : version===4 ? exerciseExpansionV4Candidates : version===3 ? exerciseExpansionV3Candidates : version===2 ? exerciseExpansionV2Candidates : exerciseExpansionV1Candidates;
 const canonicalNames: Record<string, string> = {
   hamstrings: 'Бицепс бедра', quads: 'Квадрицепс', core: 'Кор', adductors: 'Приводящие мышцы', calves: 'Икроножные мышцы',
   obliques: 'Косые мышцы', abs: 'Прямая мышца живота', rear_delts: 'Задние дельты',
@@ -102,8 +102,35 @@ $expansion$;
 commit;
 `;
 
-const outputSql = version>1 ? sql.replaceAll('exercise_expansion_v1_input', 'exercise_expansion_v'+version+'_input')
-  .replace('build-exercise-expansion-v1.ts;','build-exercise-expansion-v1.ts --v'+version+';') : sql;
+const legacyBridgeId = 'cb1be12b-733d-43c4-8dd7-13227406402e';
+const legacyBridgeIds = [
+  '2e7160ed-b4cb-48f1-a54a-2bf52013ccab','2ecce14e-4d5a-47fb-943a-17502a7370b1',
+  '32ba7cdd-86af-4d0d-8572-be7b0678d7e3','51b37b77-051e-40af-9803-1ca9a0d6de51',
+  '53751eeb-d28d-4e82-abd6-bc21a78e3943','5a8342ac-b0af-4c12-bbc4-d717e37bd79c',
+  '6ddc5615-8892-49f4-9b79-acb95c184ba1','a2c12570-ec74-4865-a0ba-78fd6874bea4',
+  legacyBridgeId,
+];
+const oldIds = array(legacyBridgeIds).replace('::text[]','::uuid[]');
+const bridgeRetirement = `-- Replace only the explicitly reviewed legacy empty bridge group in the active catalog.
+-- Preserve the nine original IDs, their canonical links, and all historical/plan references.
+do $bridge_retirement$
+declare group_ids uuid[] := ${oldIds};
+begin
+  if (select count(*) from public.exercises e where e.canonical_exercise_id = '${legacyBridgeId}'::uuid) <> 9
+     or (select count(*) from public.exercises e join public.exercise_categories c on c.id=e.category_id
+         where e.id=any(group_ids) and e.canonical_exercise_id='${legacyBridgeId}'::uuid
+           and e.name='Мостик' and c.name='Пресс' and not e.is_custom and e.created_by_user_id is null
+           and e.description is null and e.catalog_content_id is null) <> 9
+     or exists (select 1 from public.exercise_muscles em where em.exercise_id=any(group_ids))
+  then raise exception 'legacy bridge identity changed; review before retiring'; end if;
+  update public.exercises set archived_at=now() where id=any(group_ids) and archived_at is null;
+end
+$bridge_retirement$;
+`;
+const baseSql = version===5 ? sql.replace('no existing writes/deletes.','append a new card and retire only the reviewed empty legacy group; no deletes.')
+  .replace('commit;\n',bridgeRetirement+'commit;\n') : sql;
+const outputSql = version>1 ? baseSql.replaceAll('exercise_expansion_v1_input', 'exercise_expansion_v'+version+'_input')
+  .replace('build-exercise-expansion-v1.ts;','build-exercise-expansion-v1.ts --v'+version+';') : baseSql;
 
 if (process.argv.includes('--check')) {
   if (readFileSync(OUTPUT,'utf8') !== outputSql) throw new Error('Generated SQL out of date');

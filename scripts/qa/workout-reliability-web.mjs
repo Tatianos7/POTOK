@@ -43,6 +43,12 @@ const cardioExercises = [
 ].map(x=>({...x,canonical_exercise_id:x.id,is_custom:false,category:cardio,category_id:cardio.id,
   exercise_muscles:x.muscleNames.map(name=>({muscle:{id:name,name}})),
 }));
+const back = {id:'f17c7849-d83f-45c4-96fb-a5b69133c611',name:'Спина',order:4};
+const bridgeExercise = {id:'f4700449-7029-4eba-97d9-33430e0640de',name:'Гимнастический мостик',
+  catalog_content_id:'gymnastics_bridge',canonical_exercise_id:'f4700449-7029-4eba-97d9-33430e0640de',
+  is_custom:false,category:back,category_id:back.id,muscleNames:['Разгибатели спины','Большая ягодичная мышца','Трицепс','Квадрицепс'],
+  exercise_muscles:['Разгибатели спины','Большая ягодичная мышца','Трицепс','Квадрицепс'].map(name=>({muscle:{id:name,name}})),
+};
 const legacyExercise = { ...exercise, id: '60ad7806-7cc2-4c62-8cb9-14532e46a137',
   canonical_exercise_id: exercise.id };
 const separateExercise = { ...exercise, id: '1c406b2c-08df-4e31-befe-4f686c654522',
@@ -65,7 +71,7 @@ const addRow = (date, weight, exerciseId = exercise.id) => entries.push({
 const getRows = (date) => entries.filter((row) => row.workout_day_id === days.get(date)?.id);
 const hydrate = (row) => ({
   ...row, workout_day: [...days.values()].find((day) => day.id === row.workout_day_id),
-  exercise: [exercise, legacyExercise, separateExercise,...expansionExercises,...cardioExercises].find((item) => item.id === row.exercise_id),
+  exercise: [exercise, legacyExercise, separateExercise,...expansionExercises,...cardioExercises,bridgeExercise].find((item) => item.id === row.exercise_id),
   // PostgREST embeds the inner join on the actual source for history aggregation.
   workout_days: [...days.values()].find((day) => day.id === row.workout_day_id),
 });
@@ -94,16 +100,16 @@ await context.exposeFunction('__workoutBackend', async ({ url, method, data, sin
   });
   let rows = [];
   if (method !== 'GET') writes.push({ table, method, data, query: String(searchParams), prefer });
-  if (table === 'exercise_categories') rows = [category,legs,cardio].filter(row=>match(row,'id'));
+  if (table === 'exercise_categories') rows = [category,legs,cardio,back].filter(row=>match(row,'id'));
   if (table === 'muscles') rows = [muscle];
   if (table === 'exercises_full_view') rows = [{
     id: exercise.id, exercise_id: exercise.id, exercise_name: exercise.name, category: category.name,
     muscle_name: muscle.name, muscles: [muscle],
-  },...[...expansionExercises,...cardioExercises].map(e=>({id:e.id, exercise_name:e.name,category:e.category.name,
+  },...[...expansionExercises,...cardioExercises,bridgeExercise].map(e=>({id:e.id, exercise_name:e.name,category:e.category.name,
     muscles:e.muscleNames,canonical_exercise_id:e.id,catalog_content_id:e.catalog_content_id}))].filter(row=>match(row,'category'));
   if (table === 'exercise_definition_cards') rows = [];
   if (table === 'exercises') rows = searchParams.has('id')
-    ? [exercise, legacyExercise, separateExercise,...expansionExercises,...cardioExercises].filter((row) => match(row, 'id')) : [];
+    ? [exercise, legacyExercise, separateExercise,...expansionExercises,...cardioExercises,bridgeExercise].filter((row) => match(row, 'id')) : [];
   if (table === 'user_exercise_media') {
     if (method === 'POST') {
       rows = data.filter((item) => !media.some((existing) => existing.id === item.id))
@@ -440,6 +446,36 @@ try {
   await visible('Езда на велосипеде (на улице)');
   await button('Закрыть').click();
   console.log('PASS v4 cardio: explicit illustration, distance and time units, save, reload and history');
+  entries.length=0; days.clear();
+  await go('workouts');
+  await button('ДОБАВИТЬ').click();
+  await button('СПИНА').click();
+  await button('Фильтр по мышцам и инвентарю').click();
+  await button('Разгибатели спины').click();
+  await button('Инвентарь').click();
+  await button('Свой вес (без инвентаря)').click();
+  await button('ОК').click();
+  await page.getByPlaceholder('Поиск упражнений...').fill('Гимнастический мостик');
+  await button('Открыть карточку упражнения Гимнастический мостик').click();
+  await page.waitForFunction(()=>[...document.images].some(img=>img.src.includes('gymnastics_bridge.png') && img.naturalWidth>0));
+  await visible('Продвинутый гимнастический элемент');
+  await button('Добавить в тренировку').click();
+  await button(/далее/i).click();
+  await button('сек').waitFor();
+  await weight().fill('5');
+  await button('СОХРАНИТЬ').click();
+  await visible('Гимнастический мостик');
+  assert.equal(getRows(today)[0].exercise_id,bridgeExercise.id);
+  assert.equal(getRows(today)[0].metric_type,'time');
+  assert.equal(getRows(today)[0].display_unit,'сек');
+  assert.equal(getRows(today)[0].display_amount,5);
+  await page.reload();
+  await visible('5 сек');
+  await button('История тренировок').click();
+  await visible('Гимнастический мостик');
+  await button('Закрыть').click();
+  console.log('PASS gymnastics bridge is distinct, filtered by main muscle and bodyweight, illustrated and logged as time');
+
 
   entries.length=0; days.clear();
   await go('workouts');

@@ -10,6 +10,7 @@ const v1=await read('migration_drafts/20261223_exercise_expansion_v1.sql');
 const v2=await read('migration_drafts/20261223_exercise_expansion_v2.sql');
 const v3=await read('migration_drafts/20261223_exercise_expansion_v3.sql');
 const v4=await read('migration_drafts/20261223_exercise_expansion_v4.sql');
+const v5=await read('migration_drafts/20261223_exercise_expansion_v5.sql');
 const inputs = [{ label:'v1', draft:v1, size:16 }, {label:'v2 following v1', draft:v2, prior:[v1], size:41}, {label:'v3 following v1 and v2', draft:v3,prior:[v1,v2],size:25}, {label:'v4 following v1, v2 and v3',draft:v4,prior:[v1,v2,v3],size:12}];
 const getExpected = draft=>[...draft.matchAll(/\('([0-9a-f-]{36})'::uuid, '([a-z0-9_]+)'/g)].map(m=>({id:m[1],slug:m[2]}));
 const A='ab100000-0000-4000-8000-000000000001', B='ab100000-0000-4000-8000-000000000002';
@@ -107,3 +108,52 @@ test(label+': colliding existing standard name aborts the complete package rathe
 });
 
 }
+
+const bridgeCanonical='cb1be12b-733d-43c4-8dd7-13227406402e';
+const bridgeGroup=['2e7160ed-b4cb-48f1-a54a-2bf52013ccab','2ecce14e-4d5a-47fb-943a-17502a7370b1','32ba7cdd-86af-4d0d-8572-be7b0678d7e3','51b37b77-051e-40af-9803-1ca9a0d6de51','53751eeb-d28d-4e82-abd6-bc21a78e3943','5a8342ac-b0af-4c12-bbc4-d717e37bd79c','6ddc5615-8892-49f4-9b79-acb95c184ba1','a2c12570-ec74-4865-a0ba-78fd6874bea4',bridgeCanonical];
+async function seedBridge(db) {
+  const cat=(await rows(db,"select id from exercise_categories where name='Пресс'"))[0].id;
+  for(const id of [bridgeCanonical,...bridgeGroup.filter(x=>x!==bridgeCanonical)]) {
+    await db.query("insert into exercises (id,name,category_id,canonical_exercise_id,is_custom) values($1,'Мостик',$2,$3,false)",[id,cat,bridgeCanonical]);
+  }
+  // Old facts referring to canonical and historical alias must stay unchanged.
+  for(const id of [bridgeCanonical,bridgeGroup[0]]) {
+    await db.query("insert into workout_entries(workout_day_id,exercise_id,sets,reps,weight) values($1,$2,1,1,0)",[DAY,id]);
+  }
+}
+test('v5: replace the legacy bridge in the browse view while retaining all nine historical identities and facts',async t=>{
+  const db=new PGlite(); t.after(()=>db.close());
+  await setup(db);
+  for(const draft of [v1,v2,v3,v4]) await db.exec(draft);
+  await seedBridge(db);
+  const old=await snapshot(db);
+  const [candidate]=getExpected(v5);
+  assert.equal(candidate.slug,'gymnastics_bridge');
+  await db.exec(v5);
+  const after=await snapshot(db);
+  assert.equal(after.exercises.length,old.exercises.length+1);
+  assert.deepEqual(after.workout_days,old.workout_days);
+  assert.deepEqual(after.workout_entries,old.workout_entries);
+  const normalize=x=>{const c={...x}; if(bridgeGroup.includes(x.id)){delete c.archived_at;delete c.updated_at;}return c};
+  const afterSet=new Set(after.exercises.map(normalize).map(JSON.stringify));
+  assert.ok(old.exercises.map(normalize).every(x=>afterSet.has(JSON.stringify(x))));
+  assert.equal(await count(db,'select count(*)::int as n from exercises where id=any($1::uuid[]) and archived_at is not null',[bridgeGroup]),9);
+  for(const owner of [A,B]){
+    await actor(db,owner);
+    assert.deepEqual(await rows(db,'select id from exercises_full_view where id=any($1::uuid[])',[bridgeGroup]),[]);
+    const view=await rows(db,'select id,exercise_name,category,muscles from exercises_full_view where id=$1',[candidate.id]);
+    assert.equal(view.length,1); assert.equal(view[0].category,'Спина'); assert.equal(view[0].exercise_name,'Гимнастический мостик'); assert.equal(view[0].muscles.length,4);
+    // Historical records remain directly readable for owner regardless of archive status.
+    assert.equal(await count(db,'select count(*)::int as n from workout_entries w join exercises e on e.id=w.exercise_id where w.exercise_id=any($1::uuid[])',[bridgeGroup]),owner===A?2:0);
+  }
+  await db.exec('reset role');
+  await db.exec(v5); assert.deepEqual(await snapshot(db),after);
+});
+test('v5: unexpected change in legacy bridge fails closed, no archive and no new exercise inserted',async t=>{
+  const db=new PGlite();t.after(()=>db.close());await setup(db);await seedBridge(db);
+  await db.query("update exercises set description='newly reviewed content' where id=$1",[bridgeGroup[0]]);
+  const before=await snapshot(db);
+  await assert.rejects(db.exec(v5),/legacy bridge identity changed/);
+  await db.exec('rollback');
+  assert.deepEqual(await snapshot(db),before);
+});
