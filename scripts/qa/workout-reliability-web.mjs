@@ -31,6 +31,7 @@ const legs = {id:'f17c7849-d83f-45c4-96fb-a5b69133c609',name:'Ноги',order:2}
 const expansionExercises = [
   {id:'f4700449-7029-4eba-97d9-33430e0640d7',name:'Ягодичный мост со штангой на скамье',catalog_content_id:'barbell_hip_thrust',muscleNames:['Большая ягодичная мышца']},
   {id:'f4700449-7029-4eba-97d9-33430e0640d8',name:'Отведение прямой ноги лёжа на боку',catalog_content_id:'side_lying_hip_abduction',muscleNames:['Средняя ягодичная мышца','Малая ягодичная мышца']},
+  {id:'f4700449-7029-4eba-97d9-33430e0640da',name:'Приседания с поясом в тренажёре',catalog_content_id:'belt_squat',muscleNames:['Квадрицепс','Большая ягодичная мышца']},
 ].map(x=>({...x,canonical_exercise_id:x.id,is_custom:false,category:legs,category_id:legs.id,
   exercise_muscles:x.muscleNames.map(name=>({muscle:{id:name,name}})),
 }));
@@ -250,6 +251,29 @@ try {
   await visible('Отведение прямой ноги лёжа на боку');
   await button('Закрыть').click();
   console.log('PASS new exercise: specific muscle filter, alias search, actual image/card/deep muscle, bodyweight save, reload and history');
+  entries.length=0; days.clear();
+  await go('workouts');
+  await button('ДОБАВИТЬ').click();
+  await button('НОГИ').click();
+  await page.getByPlaceholder('Поиск упражнений...').fill('Belt squat');
+  await button('Открыть карточку упражнения Приседания с поясом в тренажёре').click();
+  await page.waitForFunction(()=>[...document.images].some(img=>img.src.includes('belt_squat.png') && img.naturalWidth>0));
+  await visible('Тренажёр');
+  await button('Добавить в тренировку').click();
+  await button(/далее/i).click();
+  await weight().fill('12.5');
+  await button('СОХРАНИТЬ').click();
+  await visible('Приседания с поясом в тренажёре');
+  assert.equal(getRows(today).length,1);
+  assert.equal(getRows(today)[0].exercise_id,expansionExercises[2].id);
+  assert.equal(getRows(today)[0].metric_type,'weight');
+  assert.equal(getRows(today)[0].weight,12.5);
+  await page.reload();
+  await visible('Приседания с поясом в тренажёре');
+  await button('История тренировок').click();
+  await visible('Приседания с поясом в тренажёре');
+  await button('Закрыть').click();
+  console.log('PASS v2 gym card: English alias, verified illustration, weight save, reload and history');
   entries.length=0; days.clear();
   await go('workouts');
   await openEditor();

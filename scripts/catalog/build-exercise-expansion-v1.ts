@@ -1,10 +1,12 @@
 import { createHash } from 'node:crypto';
 import { writeFileSync, readFileSync } from 'node:fs';
-import { exerciseExpansionCandidates } from '../../src/data/exerciseExpansion/candidates';
+import { exerciseExpansionV1Candidates, exerciseExpansionV2Candidates } from '../../src/data/exerciseExpansion/candidates';
 import { isMuscleKey } from '../../src/data/muscles/types';
 import { muscleLabels } from '../../src/data/muscles/muscleLabels';
 
-const OUTPUT = 'supabase/migration_drafts/20261223_exercise_expansion_v1.sql';
+const v2 = process.argv.includes('--v2');
+const OUTPUT = v2 ? 'supabase/migration_drafts/20261223_exercise_expansion_v2.sql' : 'supabase/migration_drafts/20261223_exercise_expansion_v1.sql';
+const exerciseExpansionCandidates = v2 ? exerciseExpansionV2Candidates : exerciseExpansionV1Candidates;
 const canonicalNames: Record<string, string> = {
   hamstrings: 'Бицепс бедра', quads: 'Квадрицепс', core: 'Кор', adductors: 'Приводящие мышцы',
   obliques: 'Косые мышцы', abs: 'Прямая мышца живота', rear_delts: 'Задние дельты',
@@ -100,6 +102,9 @@ $expansion$;
 commit;
 `;
 
+const outputSql = v2 ? sql.replaceAll('exercise_expansion_v1_input', 'exercise_expansion_v2_input')
+  .replace('build-exercise-expansion-v1.ts;','build-exercise-expansion-v1.ts --v2;') : sql;
+
 if (process.argv.includes('--check')) {
-  if (readFileSync(OUTPUT,'utf8') !== sql) throw new Error('Generated SQL out of date');
-} else writeFileSync(OUTPUT, sql);
+  if (readFileSync(OUTPUT,'utf8') !== outputSql) throw new Error('Generated SQL out of date');
+} else writeFileSync(OUTPUT, outputSql);

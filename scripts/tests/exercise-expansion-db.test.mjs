@@ -6,8 +6,10 @@ const read = file=>readFile(new URL('../../supabase/'+file,import.meta.url),'utf
 const schema=(await read('workout_schema.sql')).replace(/CREATE EXTENSION IF NOT EXISTS "pgcrypto";/i,'');
 const identity=await read('migrations/20261209143519_workout_catalog_identity_v1.sql');
 const privacy=await read('migration_drafts/20261221_free_exercise_link_privacy_v1.sql');
-const draft=await read('migration_drafts/20261223_exercise_expansion_v1.sql');
-const expected=[...draft.matchAll(/\('([0-9a-f-]{36})'::uuid, '([a-z0-9_]+)'/g)].map(m=>({id:m[1],slug:m[2]}));
+const v1=await read('migration_drafts/20261223_exercise_expansion_v1.sql');
+const v2=await read('migration_drafts/20261223_exercise_expansion_v2.sql');
+const inputs = [{ label:'v1', draft:v1 }, {label:'v2 following v1', draft:v2, prior:v1}];
+const getExpected = draft=>[...draft.matchAll(/\('([0-9a-f-]{36})'::uuid, '([a-z0-9_]+)'/g)].map(m=>({id:m[1],slug:m[2]}));
 const A='ab100000-0000-4000-8000-000000000001', B='ab100000-0000-4000-8000-000000000002';
 const DAY='ab100000-0000-4000-8000-000000000003', CUSTOM='ab100000-0000-4000-8000-000000000004';
 const rows=async(db,sql,params=[]) => (await db.query(sql,params)).rows;
@@ -47,10 +49,13 @@ const snapshot=async db => {
   return values;
 };
 
-test('add-only draft, exact idempotency, ordinary accounts see same new exercises and history is unchanged',async t=>{
+for (const {label,draft,prior} of inputs) {
+const expected=getExpected(draft);
+test(label+': add-only draft, exact idempotency, ordinary accounts see same new exercises and history is unchanged',async t=>{
   const db=new PGlite(); t.after(()=>db.close());
   await setup(db);
-  assert.ok(expected.length>=15);
+  if(prior) await db.exec(prior);
+  assert.equal(expected.length,prior ? 41 : 16);
   const before=await snapshot(db);
   await db.exec(draft);
   const after=await snapshot(db);
@@ -84,9 +89,10 @@ test('add-only draft, exact idempotency, ordinary accounts see same new exercise
   assert.equal(await count(db,'select count(*)::int as n from public.workout_entries where workout_day_id=$1',[DAY]),1);
 });
 
-test('colliding existing standard name aborts the complete package rather than touching any prior exercise or history',async t=>{
+test(label+': colliding existing standard name aborts the complete package rather than touching any prior exercise or history',async t=>{
   const db=new PGlite(); t.after(()=>db.close());
   await setup(db);
+  if(prior) await db.exec(prior);
   const slug=expected.at(-1).slug;
   const line=draft.split('\n').find(x=>x.includes("'"+slug+"'"));
   const candidateName=line.match(/::uuid, '[^']+', '([^']+)'/)[1];
@@ -97,3 +103,5 @@ test('colliding existing standard name aborts the complete package rather than t
   await db.exec('rollback');
   assert.deepEqual(await snapshot(db),before);
 });
+
+}

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { exerciseExpansionCandidates as candidates } from '../../data/exerciseExpansion/candidates';
+import { exerciseExpansionCandidates as candidates, exerciseExpansionV1Candidates, exerciseExpansionV2Candidates } from '../../data/exerciseExpansion/candidates';
 import { exerciseContentMap } from '../../data/exerciseContent';
 import { getExerciseContentForExercise } from '../exerciseContentLookup';
 import { deriveAvailableMuscles, filterExercisesForList } from '../exerciseListFilters';
@@ -18,7 +18,12 @@ function bound(id: string): Exercise {
 }
 
 test('every expansion card bound, unique, deliberately does not claim names in legacy lookup, images and muscles supported',()=>{
+  assert.equal(exerciseExpansionV1Candidates.length,16);
+  assert.equal(exerciseExpansionV2Candidates.length,41);
+  assert.equal(candidates.length,57);
   assert.equal(new Set(candidates.map(c=>c.id)).size,candidates.length);
+  const names=candidates.flatMap(c=>[c.name,...c.aliases]).map(x=>x.trim().toLowerCase().replace(/ё/g,'е').replace(/\s+/g,' '));
+  assert.equal(new Set(names).size,names.length,'new names and aliases must not duplicate across packages');
   for(const c of candidates) {
     const card = getExerciseContentForExercise(bound(c.id));
     assert.equal(card?.exercise_id,c.id);
@@ -64,4 +69,26 @@ test('explicit deep muscle label survives new exercise reads while legacy normal
   assert.deepEqual(normalizeMuscleNames(['Поперечная мышца живота']),['Поперечная']);
   assert.deepEqual(normalizeExerciseMuscleNames(['Поперечная мышца живота','transversus_abdominis','Большая ягодичная мышца']),
     ['Поперечная мышца живота','Большая ягодичная мышца']);
+});
+
+test('v2 exact names and aliases find one own card each; equipment, muscle mapping, technique and zero-load defaults are coherent',()=>{
+  const ex=exerciseExpansionV2Candidates.map(c=>bound(c.id));
+  for (const c of exerciseExpansionV2Candidates) {
+    const row=bound(c.id), card=getExerciseContentForExercise(row)!;
+    assert.ok(card.start_position && card.execution && card.mistakes?.length && card.breathing && card.safety);
+    assert.ok(c.primaryMuscles.length && c.primaryMuscles.every(k=>!c.secondaryMuscles.includes(k)));
+    assert.ok(filterExercisesForList(ex,c.name,new Set()).some(e=>e.id===row.id),c.name);
+    for(const alias of c.aliases) {
+      assert.ok(filterExercisesForList(ex,alias,new Set()).some(e=>e.id===row.id),alias);
+    }
+    const selected=createDefaultSelectedExercise(row);
+    assert.equal(selected.metricType,c.metricType,c.id);
+    assert.equal(selected.weight,0,c.id);
+  }
+  assert.equal(createDefaultSelectedExercise(bound('farmer_walk')).metricType,'distance');
+  assert.equal(createDefaultSelectedExercise(bound('assisted_pull_up')).metricType,'bodyweight');
+  assert.equal(createDefaultSelectedExercise(bound('assisted_dip')).metricType,'bodyweight');
+  assert.equal(createDefaultSelectedExercise(bound('side_plank_knees')).metricType,'time');
+  assert.equal(getExerciseContentForExercise(bound('hannibal_push_up'))?.primary_muscles[0],'triceps');
+  assert.ok(filterExercisesForList(ex,'отжимания каннибала',new Set()).some(e=>e.catalog_content_id==='hannibal_push_up'));
 });

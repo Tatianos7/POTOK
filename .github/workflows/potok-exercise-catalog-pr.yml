@@ -12,7 +12,7 @@ on:
       - 'scripts/catalog/**'
       - 'scripts/qa/workout-reliability-web.mjs'
       - 'scripts/tests/exercise-expansion-db.test.mjs'
-      - 'supabase/migration_drafts/20261223_exercise_expansion_v1.sql'
+      - 'supabase/migration_drafts/20261223_exercise_expansion_v*.sql'
       - '.github/workflows/potok-exercise-catalog-pr.yml'
   workflow_dispatch:
 
@@ -37,6 +37,7 @@ jobs:
       - name: Validate exact cards, muscles, filters, illustrations and generated draft
         run: |
           node --import tsx scripts/catalog/build-exercise-expansion-v1.ts --check
+          node --import tsx scripts/catalog/build-exercise-expansion-v1.ts --v2 --check
           node --import tsx scripts/validateExerciseMedia.ts
           node --import tsx --test src/utils/__tests__/exerciseExpansion.test.ts src/utils/__tests__/exerciseListFilters.test.ts src/utils/__tests__/exerciseContentLookup.test.ts src/utils/__tests__/workoutMuscleKeyResolver.test.ts src/components/__tests__/MuscleMap.test.tsx src/components/__tests__/CreateExerciseModal.test.tsx
       - name: Exercise catalog changes in disposable PostgreSQL

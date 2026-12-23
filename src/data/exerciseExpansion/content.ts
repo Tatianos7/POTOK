@@ -7,6 +7,9 @@ const expansionEquipmentLabels: Record<string, string> = {
   bodyweight: 'Без оборудования', resistance_band: 'Фитнес-резинка',
   cable: 'Кроссовер', machine: 'Тренажёр', barbell_bench: 'Штанга и скамья',
   stability_ball: 'Фитбол', dumbbells: 'Гантели',
+  wall: 'Стена', bench: 'Устойчивая скамья или опора', dumbbells_bench: 'Гантели и скамья',
+  kettlebell: 'Гиря', smith_machine: 'Тренажёр Смита', assisted_machine: 'Гравитрон',
+  ez_bench: 'EZ-гриф и скамья Скотта', captain_chair: 'Тренажёр с упором на локти', fixed_bar: 'Надёжно закреплённая перекладина',
 };
 const expansionContentMap: Record<string, ExerciseContent> = Object.fromEntries(
   exerciseExpansionCandidates.map((candidate) => [candidate.id, {
