@@ -23,6 +23,8 @@ if (editPlan && !forward) throw Error('Plan quantity requires forward copy');
 const rollout = process.env.POTOK_TEST_FREE_ROLLOUT === 'true';
 const reuseLabels = process.env.POTOK_TEST_LABEL_REUSE === 'true';
 const androidAssets = process.env.POTOK_TEST_ANDROID_ASSETS === 'true';
+const nativeBarcode = process.env.POTOK_TEST_NATIVE_BARCODE_V2 === 'true';
+if (nativeBarcode && (!androidAssets || !rollout || !reuseLabels)) throw Error('Native barcode needs Android Free rollout and label reuse');
 if (rollout && !pilot) throw Error('Free rollout requires the production contract');
 const base = process.env.POTOK_TEST_PAGES === 'true' ? '/POTOK' : '';
 const peerOrigin = process.env.POTOK_TEST_PEER_ORIGIN ? new URL(process.env.POTOK_TEST_PEER_ORIGIN) : null;
@@ -87,9 +89,22 @@ try {
   );
   await db.query("insert into public.foods values ($1,$1,'core',null)",[legacy.canonical_food_id]);
   await writeGram(legacy);
+  if (nativeBarcode) {
+    await db.exec(`alter table public.foods add column barcode text;
+      create table auth.sessions(id uuid primary key,user_id uuid not null references auth.users(id));
+      insert into auth.sessions values ('a1000000-0000-4000-8000-000000000001','${owner}'),('b1000000-0000-4000-8000-000000000002','${other}');
+      create function auth.jwt() returns jsonb language sql stable as $
+        select jsonb_build_object('sub',auth.uid(),'role','authenticated','session_id',
+          case when auth.uid()='${owner}' then 'a1000000-0000-4000-8000-000000000001' else 'b1000000-0000-4000-8000-000000000002' end)
+      $;`);
+    await db.exec(await readFile(new URL('../../supabase/migration_drafts/20261224_native_label_barcode_v2.sql',import.meta.url),'utf8'));
+  }
   await db.exec(`set role authenticated; set request.jwt.claim.sub = '${owner}'`);
   let page;
   const sql = {
+    lookup_native_manual_food_barcode_v2: ['select public.lookup_native_manual_food_barcode_v2($1::text) as data', p=>[p.p_barcode]],
+    save_native_manual_food_diary_barcode_v2: ['select public.save_native_manual_food_diary_barcode_v2($1::uuid,$2::uuid,$3::date,$4::text,$5::text,$6::text,$7::text,$8::text,$9::jsonb,$10::text,$11::text,$12::text) as data',
+      p=>[p.p_food_id,p.p_entry_id,p.p_day,p.p_meal_type,p.p_name,p.p_basis,p.p_unit,p.p_amount,JSON.stringify(p.p_per_basis),p.p_brand,p.p_time_zone,p.p_barcode]],
     list_native_manual_food_labels_v1: ['select public.list_native_manual_food_labels_v1($1::uuid,$2::integer) as data',
       p=>[p.p_after_id,p.p_limit]],
     reuse_native_manual_food_label_v1: ['select public.reuse_native_manual_food_label_v1($1::uuid,$2::uuid,$3::date,$4::text,$5::text,$6::text) as data',
@@ -197,7 +212,7 @@ try {
       const request = new Request(input, init);
       const url = new URL(request.url);
       if (url.hostname === ${JSON.stringify(host)} &&
-          ((url.pathname.startsWith('/rest/v1/rpc/') && /_native_manual_(food_diary|food_label|diary_progress)|copy_mixed_food_diary|native_manual_diary_web_pilot_access|free_diary_forward/.test(url.pathname)) ||
+          ((url.pathname.startsWith('/rest/v1/rpc/') && /_native_manual_(food_diary|food_label|food_barcode|diary_progress)|copy_mixed_food_diary|native_manual_diary_web_pilot_access|free_diary_forward/.test(url.pathname)) ||
            (url.pathname === '/rest/v1/food_diary_entries' && request.method === 'GET'))) return network(input, init);
       return regular(input, init);
     };
@@ -631,6 +646,46 @@ try {
     assert.deepEqual([reuseAttempts[0],reuseAttempts[2]].map(a=>fresh.filter(row=>row.id===a.p_entry_id).map(row=>[row.amount,row.totals.calories,row.normalized_grams])),
       [[['200.000','151.000',null]],[['0.500','40.000',null]]]);
     console.log('PASS: My products reuse ml and portions, refresh and retry with no duplicate');
+  }
+  if (nativeBarcode) {
+    await go('/nutrition',{selectedDate:day,mealType:'lunch'});
+    const openCode = async code => {
+      await page.getByRole('button',{name:'Сканировать штрих-код',exact:true}).click();
+      await page.getByRole('textbox',{name:'Штрих-код'}).fill(code);
+      await page.getByRole('button',{name:'Найти',exact:true}).click();
+    };
+    for (const [code,name,basis,amount,reuseAmount] of [
+      ['0123456789012','Напиток штрихкод QA','PER_100_ML','150','200'],
+      ['4601234567893','Порция штрихкод QA','PER_PORTION','0,5','0,75'],
+    ]) {
+      await openCode(code);
+      await page.getByRole('button',{name:'Добавить свой продукт',exact:true}).click();
+      assert.equal(await page.getByText(code,{exact:true}).isVisible(),true);
+      await page.getByText(basis==='PER_100_ML'?'На 100 мл':'На 1 порцию',{exact:true}).click();
+      await page.getByPlaceholder('Введите название продукта').fill(name);
+      for(const [field,value] of Object.entries({калории:'80',белки:'2',жиры:'3',углеводы:'5'})) await page.getByLabel(field,{exact:true}).fill(value);
+      await page.getByLabel(basis==='PER_100_ML'?'Объём для дневника (мл)':'Количество порций для дневника').fill(amount);
+      await submit();
+      const savedDialog=page.getByRole('button',{name:'Потом',exact:true});
+      await Promise.race([savedDialog.waitFor({timeout:15000}).catch(()=>{}), page.getByRole('button',{name:'Сканировать штрих-код',exact:true}).waitFor({timeout:15000})]);
+      if(await savedDialog.isVisible()) await savedDialog.click();
+      await page.getByRole('button',{name:'Сканировать штрих-код',exact:true}).waitFor();
+      await openCode(code);
+      await page.getByRole('button',{name:'Указать количество',exact:true}).click();
+      const form=page.getByRole('region',{name:'Добавить сохранённый продукт'});
+      await form.getByLabel('Количество сохранённого продукта').fill(reuseAmount);
+      await form.getByRole('button',{name:'Добавить в дневник',exact:true}).click();
+      await form.waitFor({state:'detached'});
+      const label=(await db.query('select public.lookup_native_manual_food_barcode_v2($1::text) as data',[code])).rows[0].data;
+      assert.equal(label.status,'native');
+      assert.equal(label.label.name,name);
+      assert.equal(label.label.barcode,code);
+      assert.equal(label.label.basis,basis);
+      const rows=(await db.query('select public.read_native_manual_food_diary_day_v1($1::date) as data',[day])).rows[0].data.filter(r=>r.food_id===label.label.id||r.name===name);
+      assert.equal(rows.length,2);
+      assert.ok(rows.every(r=>r.normalized_grams===null));
+    }
+    console.log('PASS: Android mobile UI retains exact barcode and original ml/portion unit, repeated lookup and save without gram conversion');
   }
   console.log('PASS: mobile UI → disposable database → retry, reload, edit, delete, and atomic copy and replay, mixed day totals and Progress');
 } finally { await browser.close(); await db.close(); }

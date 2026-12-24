@@ -89,6 +89,8 @@ const FoodSearch = ({ initialTab = 'search' }: { initialTab?: 'search' | 'favori
     [state?.selectedDate]
   );
 
+  const currentBarcodeScope = useRef({owner:user?.id,day:selectedDate});
+  currentBarcodeScope.current={owner:user?.id,day:selectedDate};
   const multiAddTotals = useMemo(
     () => getFoodDiaryMultiAddTotals(multiAddDrafts),
     [multiAddDrafts]
@@ -873,7 +875,12 @@ const FoodSearch = ({ initialTab = 'search' }: { initialTab?: 'search' | 'favori
             <BarcodeScanner
               key={`${user.id}:${selectedDate}`}
               scannedBarcode={scannedBarcode}
-              onUnknownBarcode={barcode => { setIsBarcodeModalOpen(false); navigate('/nutrition/create-custom-product',{state:{selectedDate,mealType:selectedMealType,barcode,barcodeOwner:user.id}}); }}
+              nativeContext={{day:selectedDate,initialMeal:selectedMealType ?? 'breakfast',onSaved:mealType=>{
+                if(currentBarcodeScope.current.owner !== user.id || currentBarcodeScope.current.day !== selectedDate) return;
+                setIsBarcodeModalOpen(false);
+                navigate('/nutrition',{state:{selectedDate,mealType}});
+              }}}
+              onUnknownBarcode={(barcode,resumeMeal) => { setIsBarcodeModalOpen(false); navigate('/nutrition/create-custom-product',{state:{selectedDate,mealType:resumeMeal ?? selectedMealType,barcode,barcodeOwner:user.id}}); }}
               onSelect={(food) => {
                 handleSelect(food);
                 setIsBarcodeModalOpen(false);

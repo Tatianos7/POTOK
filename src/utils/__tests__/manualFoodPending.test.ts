@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { clearManualFoodPending, readManualFoodPending, writeManualFoodPending, type PendingManualFood } from '../manualFoodPending';
+import { findManualBarcodePending, clearManualFoodPending, readManualFoodPending, writeManualFoodPending, type PendingManualFood } from '../manualFoodPending';
 
 const owner = '61000000-6100-4000-8000-610000000001';
 const scope = { owner, variant: 'custom' as const, date: '2026-12-05', initialMeal: 'lunch' };
@@ -68,4 +68,33 @@ test('EAN-13 is preserved exactly across a retry, isolated by barcode and owner'
   assert.equal(readManualFoodPending(storage,scope,epoch+1),null);
   assert.equal(readManualFoodPending(storage,{...barcodeScope,barcode:'0123456789012'},epoch+1),null);
   assert.equal(readManualFoodPending(storage,{...barcodeScope,owner:requestId},epoch+1),null);
+});
+
+test('native portion pending retains exact barcode and rejects missing or foreign scope', () => {
+  const {storage,values}=backend();
+  const barcode='0123456789012';
+  const barcodeScope={...scope,barcode};
+  const item: PendingManualFood={...native,input:{...(native as Extract<PendingManualFood,{kind:'native'}>).input,barcode}};
+  writeManualFoodPending(storage,barcodeScope,item,epoch);
+  assert.deepEqual(readManualFoodPending(storage,barcodeScope,epoch+1),item);
+  assert.equal(readManualFoodPending(storage,scope,epoch+1),null);
+  assert.equal(readManualFoodPending(storage,{...barcodeScope,owner:requestId},epoch+1),null);
+  assert.equal(readManualFoodPending(storage,{...barcodeScope,date:'2026-12-06'},epoch+1),null);
+  const key=[...values.keys()][0];
+  const tampered=JSON.parse(values.get(key)!);
+  delete tampered.pending.input.barcode;
+  values.set(key,JSON.stringify(tampered));
+  assert.equal(readManualFoodPending(storage,barcodeScope,epoch+1),null);
+});
+
+test('barcode lookup resumes original pending create scope before a second add',()=>{
+ const {storage}=backend();
+ const barcode='0123456789012';
+ const item: PendingManualFood={...native,input:{...(native as Extract<PendingManualFood,{kind:'native'}>).input,barcode}};
+ const original={...scope,barcode,initialMeal:'dinner'};
+ writeManualFoodPending(storage,original,item,epoch);
+ assert.deepEqual(findManualBarcodePending(storage,owner,scope.date,barcode,epoch+1),original);
+ assert.equal(findManualBarcodePending(storage,requestId,scope.date,barcode,epoch+1),null);
+ writeManualFoodPending(storage,{...original,initialMeal:'snack'},item,epoch);
+ assert.throws(()=>findManualBarcodePending(storage,owner,scope.date,barcode,epoch+1),/pending_ambiguous/);
 });

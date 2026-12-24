@@ -93,3 +93,26 @@ test('invalid input, backend error, malformed snapshots and duplicate rows fail 
   error = null;
   await assert.rejects(reader.save(input), /invalid_response/);
 });
+
+test('barcode save is explicit v2, preserves leading zero and native amount on identical retry', async () => {
+  const barcode = '0123456789012';
+  const calls: unknown[] = [];
+  let data: unknown = {...wire, barcode};
+  const writer = createNativeManualFoodDiaryV1({rpc: async (method,args) => {
+    calls.push([method,args]); return {data,error:null};
+  }}, owner);
+  await writer.save({...input, barcode});
+  await writer.save({...input, barcode});
+  assert.deepEqual(calls[0], calls[1]);
+  const [name,args] = calls[0] as [string,Record<string,unknown>];
+  assert.equal(name,'save_native_manual_food_diary_barcode_v2');
+  assert.equal(args.p_barcode,barcode);
+  assert.equal(args.p_unit,'ml');
+  assert.equal(args.p_amount,'200.000');
+  data = wire;
+  await assert.rejects(writer.save({...input, barcode}), /invalid_response/);
+  data = {...wire, barcode:'4006381333931'};
+  await assert.rejects(writer.save({...input, barcode}), /invalid_response/);
+  await assert.rejects(writer.save({...input, barcode:'0123456789013'}), /invalid_input/);
+  assert.equal(calls.length, 4);
+});

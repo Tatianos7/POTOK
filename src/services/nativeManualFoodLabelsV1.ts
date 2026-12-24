@@ -29,7 +29,7 @@ const object = (x: unknown): x is Record<string, unknown> => !!x && typeof x ===
 const isId = (x: unknown): x is string => typeof x === 'string' && uuid.test(x);
 const invalid = () => new Error('native_label_invalid_response');
 
-function parseLabel(raw: unknown): NativeManualFoodLabelV1 {
+export function parseLabel(raw: unknown): NativeManualFoodLabelV1 {
   if (!object(raw) || !isId(raw.id) || typeof raw.name !== 'string' || !raw.name.trim() ||
       (raw.brand !== null && typeof raw.brand !== 'string') || !object(raw.per_basis) ||
       !fields.every(k => isDecimal(raw.per_basis && (raw.per_basis as Record<string, unknown>)[k])) ||

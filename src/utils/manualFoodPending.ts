@@ -42,7 +42,7 @@ export function readManualFoodPending(storage: PendingStorage, scope: Scope, now
     }
     if (pending.kind === 'native') {
       const { input, owner } = pending;
-      if (scope.barcode || owner !== scope.owner || typeof input.entryId !== 'string' || typeof input.foodId !== 'string' ||
+      if ((input.barcode ?? null) !== (scope.barcode ?? null) || (input.barcode != null && validProductBarcode(input.barcode) !== input.barcode) || owner !== scope.owner || typeof input.entryId !== 'string' || typeof input.foodId !== 'string' ||
           !id.test(input.entryId) || !id.test(input.foodId) || !validText(input.name, 1, 200) ||
           (input.brand != null && !validText(input.brand, 0, 120)) ||
           !['PER_100_ML', 'PER_PORTION'].includes(input.basis) || input.perBasis.fiber !== null ||
@@ -78,4 +78,18 @@ export function clearManualFoodPending(storage: PendingStorage, scope: Scope, co
 
 export function getManualFoodStorage(): Storage | undefined {
   try { return window.sessionStorage; } catch { return undefined; }
+}
+
+// A scanned product can become visible in the catalog before its original
+// diary receipt reaches the device. Resume that exact operation, never create
+// a second independent entry merely because the same code now resolves.
+export function findManualBarcodePending(storage: PendingStorage, owner: string, date: string, barcode: string, now = Date.now()): Scope | null {
+  if (validProductBarcode(barcode) !== barcode) return null;
+  const found: Scope[] = [];
+  for (const initialMeal of meals) {
+    const scope: Scope = {owner,date,barcode,initialMeal,variant:'custom'};
+    if (readManualFoodPending(storage,scope,now)) found.push(scope);
+  }
+  if (found.length > 1) throw new Error('manual_barcode_pending_ambiguous');
+  return found[0] ?? null;
 }

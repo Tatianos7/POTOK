@@ -1660,7 +1660,13 @@ const FoodDiaryForAccount = () => {
             <BarcodeScanner
               key={`${user.id}:${selectedDate}`}
               scannedBarcode={scannedBarcode}
-              onUnknownBarcode={barcode => { if(activeNativeScope.current !== diaryScope) return; setIsBarcodeModalOpen(false); navigate("/nutrition/create-custom-product",{state:{selectedDate,mealType:selectedMealType ?? "lunch",barcode,barcodeOwner:user.id}}); }}
+              nativeContext={{day:selectedDate, initialMeal:selectedMealType ?? 'lunch', onSaved: mealType => {
+                if (activeNativeScope.current !== diaryScope) return;
+                setIsBarcodeModalOpen(false);
+                setExpandedMeals(previous => ({...previous,[mealType]:true}));
+                void reloadMeals({silent:true});
+              }}}
+              onUnknownBarcode={(barcode,resumeMeal) => { if(activeNativeScope.current !== diaryScope) return; setIsBarcodeModalOpen(false); navigate("/nutrition/create-custom-product",{state:{selectedDate,mealType:resumeMeal ?? selectedMealType ?? "lunch",barcode,barcodeOwner:user.id}}); }}
               onSelect={handleBarcodeFoodSelect}
               userId={user.id}
               onClose={() => setIsBarcodeModalOpen(false)}

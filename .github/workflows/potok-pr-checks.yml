@@ -76,6 +76,8 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/potok-native-pg" --no-audit --no-fund @electric-sql/pglite@0.3.15
           export POTOK_PGLITE_MODULE="$RUNNER_TEMP/potok-native-pg/node_modules/@electric-sql/pglite/dist/index.js"
           node --import tsx scripts/contracts/native-manual-food-diary-v1.acceptance.mts
+          node scripts/contracts/native-manual-food-barcode-v2.acceptance.mjs
+          node --import tsx --test src/services/__tests__/nativeBarcodeV2.test.ts src/services/__tests__/nativeManualFoodDiaryV1.test.ts src/utils/__tests__/manualFoodPending.test.ts
           node scripts/contracts/recipe-analyzer-capture-v1.acceptance.mjs
           node scripts/contracts/diary-day-metadata-v1.acceptance.mjs
           node scripts/contracts/personal-recipe-integrity-v1.acceptance.mjs
@@ -189,6 +191,7 @@ jobs:
         env:
           VITE_NATIVE_MANUAL_DIARY_COMPAT_READ: production
           VITE_POTOK_ANDROID_FREE_PARITY: production
+          VITE_POTOK_NATIVE_BARCODE_V2: production
           VITE_NATIVE_MANUAL_DIARY_COMPAT_WRITE: 'true'
           VITE_FREE_DIARY_FORWARD_COPY: 'true'
           VITE_FREE_DIARY_FORWARD_QUANTITY: 'true'
@@ -211,7 +214,7 @@ jobs:
           curl -fsS http://127.0.0.1:4639/ >/dev/null
           for i in {1..25}; do curl -fsS http://127.0.0.1:4641/POTOK/ >/dev/null 2>&1 && break; sleep .3; done
           curl -fsS http://127.0.0.1:4641/POTOK/ >/dev/null
-          POTOK_TEST_ORIGIN=http://127.0.0.1:4639 POTOK_TEST_WEB_PILOT=true POTOK_TEST_FORWARD_COPY=true POTOK_TEST_FORWARD_QUANTITY=true POTOK_TEST_LABEL_REUSE=true POTOK_TEST_FREE_ROLLOUT=true POTOK_TEST_ANDROID_ASSETS=true POTOK_TEST_ANDROID_PARITY=true POTOK_TEST_PEER_ORIGIN=http://127.0.0.1:4641 POTOK_TEST_PEER_PAGES=true \
+          POTOK_TEST_ORIGIN=http://127.0.0.1:4639 POTOK_TEST_WEB_PILOT=true POTOK_TEST_FORWARD_COPY=true POTOK_TEST_FORWARD_QUANTITY=true POTOK_TEST_LABEL_REUSE=true POTOK_TEST_FREE_ROLLOUT=true POTOK_TEST_ANDROID_ASSETS=true POTOK_TEST_ANDROID_PARITY=true POTOK_TEST_NATIVE_BARCODE_V2=true POTOK_TEST_PEER_ORIGIN=http://127.0.0.1:4641 POTOK_TEST_PEER_PAGES=true \
             node scripts/contracts/native-manual-food-diary-v1.browser.mjs
           POTOK_TEST_ORIGIN=http://127.0.0.1:4639 node scripts/contracts/native-support-parity.browser.mjs
 

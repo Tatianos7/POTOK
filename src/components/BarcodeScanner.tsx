@@ -1,3 +1,12 @@
+import { canAccessPrivateDeviceCache } from '../services/privateDeviceCache';
+import { findManualBarcodePending, getManualFoodStorage } from '../utils/manualFoodPending';
+import NativeLabelReusePicker from './NativeLabelReusePicker';
+import { lookupNativeBarcodeV2 } from '../services/nativeBarcodeV2';
+import { nativeBarcodeV2Enabled, nativeManualFoodStagingEnabled, nativeManualFoodStagingTransport } from '../services/nativeManualFoodStaging';
+import { useNativeManualDiaryAccess } from '../hooks/useNativeManualDiaryPilot';
+import type { NativeManualFoodLabelV1 } from '../services/nativeManualFoodLabelsV1';
+import type { NativeManualDiaryRowV1 } from '../services/nativeManualFoodDiaryV1';
+import { getLocalDayKey } from '../utils/dayKey';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { validProductBarcode } from '../utils/productBarcode';
 import { Food } from '../types';
@@ -11,20 +20,31 @@ interface BarcodeScannerProps {
   scannedBarcode?: string;
   onClose?: () => void;
   onOpenCamera?: () => void;
-  onUnknownBarcode?: (barcode: string) => void;
+  onUnknownBarcode?: (barcode: string, resumeMeal?: NativeManualDiaryRowV1['mealType']) => void;
+  nativeContext?: { day: string; initialMeal: NativeManualDiaryRowV1['mealType']; onSaved: (meal: NativeManualDiaryRowV1['mealType']) => void };
+
 }
 
-const BarcodeScanner = ({ onSelect, userId, scannedBarcode, onClose, onOpenCamera, onUnknownBarcode }: BarcodeScannerProps) => {
+const BarcodeScanner = ({ onSelect, userId, scannedBarcode, onClose, onOpenCamera, onUnknownBarcode, nativeContext }: BarcodeScannerProps) => {
   const [barcode, setBarcode] = useState(scannedBarcode ?? '');
   const [isLoading, setIsLoading] = useState(false);
   const [foundFood, setFoundFood] = useState<Food | null>(null);
   const [missingBarcode, setMissingBarcode] = useState<string | null>(null);
+  const [resumeMeal,setResumeMeal] = useState<NativeManualDiaryRowV1['mealType'] | null>(null);
+  const [foundNative, setFoundNative] = useState<{barcode: string; label: NativeManualFoodLabelV1} | null>(null);
+  const [nativeMeal, setNativeMeal] = useState(nativeContext?.initialMeal ?? 'lunch');
+  const [choosingAmount, setChoosingAmount] = useState(false);
+  const access = useNativeManualDiaryAccess(nativeBarcodeV2Enabled ? userId : undefined);
+  const pilot = access.status === 'allowed';
   const [error, setError] = useState<string | null>(null);
 
   const lookupVersion = useRef(0);
   const handleScan = useCallback(async (value: string) => {
     const version = ++lookupVersion.current;
     setMissingBarcode(null);
+    setResumeMeal(null);
+    setFoundNative(null);
+    setChoosingAmount(false);
     if (!value.trim()) {
       setError('Введите штрих-код');
       return;
@@ -35,6 +55,24 @@ const BarcodeScanner = ({ onSelect, userId, scannedBarcode, onClose, onOpenCamer
     setFoundFood(null);
 
     try {
+      const validCode = validProductBarcode(value);
+      const storage = getManualFoodStorage();
+      if (validCode && storage && userId && nativeContext && canAccessPrivateDeviceCache(userId)) {
+        const scope = findManualBarcodePending(storage,userId,nativeContext.day,validCode);
+        if (scope) {
+          setResumeMeal(scope.initialMeal as NativeManualDiaryRowV1['mealType']);
+          setMissingBarcode(validCode);
+          setError('Есть незавершённое сохранение этого продукта. Завершите его без дубля.');
+          return;
+        }
+      }
+      if (nativeBarcodeV2Enabled && validCode) {
+        if (!userId || !(nativeManualFoodStagingEnabled || pilot) || !nativeContext)
+          throw new Error('native_barcode_access_unavailable');
+        const label = await lookupNativeBarcodeV2(nativeManualFoodStagingTransport(userId, pilot), validCode);
+        if (version !== lookupVersion.current) return;
+        if (label) { setFoundNative({barcode: validCode, label}); return; }
+      }
       const food = await foodService.findByBarcode(value.trim(), userId);
       if (version !== lookupVersion.current) return;
       
@@ -52,12 +90,12 @@ const BarcodeScanner = ({ onSelect, userId, scannedBarcode, onClose, onOpenCamer
     } finally {
       if (version === lookupVersion.current) setIsLoading(false);
     }
-  }, [userId]);
+  }, [userId, pilot, access.status, nativeContext?.day]);
 
   useEffect(() => {
-    if (scannedBarcode) { setBarcode(scannedBarcode); void handleScan(scannedBarcode); }
+    if (scannedBarcode) { setBarcode(scannedBarcode); if (!nativeBarcodeV2Enabled || access.status !== 'checking') void handleScan(scannedBarcode); }
     return () => { lookupVersion.current += 1; };
-  }, [handleScan, scannedBarcode]);
+  }, [handleScan, scannedBarcode, access.status]);
 
   const handleSelect = () => {
     if (foundFood) {
@@ -94,11 +132,13 @@ const BarcodeScanner = ({ onSelect, userId, scannedBarcode, onClose, onOpenCamer
               inputMode="numeric"
               aria-label="Штрих-код"
               value={barcode}
+              disabled={!!foundNative}
               onChange={(e) => {
                 lookupVersion.current += 1;
                 setIsLoading(false);
                 setBarcode(e.target.value);
                 setMissingBarcode(null);
+                setResumeMeal(null);
                 setError(null);
                 setFoundFood(null);
               }}
@@ -113,7 +153,7 @@ const BarcodeScanner = ({ onSelect, userId, scannedBarcode, onClose, onOpenCamer
           </div>
           <button
             onClick={() => void handleScan(barcode)}
-            disabled={isLoading || !barcode.trim()}
+            disabled={isLoading || !barcode.trim() || !!foundNative || (nativeBarcodeV2Enabled && access.status === "checking")}
             className="px-4 py-3 rounded-lg bg-gray-900 dark:bg-white text-white dark:text-gray-900 font-semibold hover:bg-gray-800 dark:hover:bg-gray-100 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
           >
             {isLoading ? (
@@ -135,6 +175,7 @@ const BarcodeScanner = ({ onSelect, userId, scannedBarcode, onClose, onOpenCamer
           <div className="mt-3">
             <button
               onClick={onOpenCamera}
+              disabled={!!foundNative}
               className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-lg border-2 border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-white font-semibold hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
             >
               <Camera className="w-5 h-5" />
@@ -149,7 +190,7 @@ const BarcodeScanner = ({ onSelect, userId, scannedBarcode, onClose, onOpenCamer
         <div className="mb-4 p-3 rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800">
           <p className="text-sm text-red-700 dark:text-red-300">{error}</p>
           {error === 'Продукт не найден' && !missingBarcode && <p className="mt-2 text-xs">Проверьте все цифры штрих-кода перед добавлением продукта.</p>}
-          {missingBarcode && onUnknownBarcode && <button type="button" className="mt-3 min-h-11 w-full rounded-lg bg-green-700 text-white font-semibold" onClick={()=>onUnknownBarcode(missingBarcode)}>Добавить свой продукт</button>}
+          {missingBarcode && onUnknownBarcode && <button type="button" className="mt-3 min-h-11 w-full rounded-lg bg-green-700 text-white font-semibold" onClick={()=>onUnknownBarcode(missingBarcode,resumeMeal ?? undefined)}>{resumeMeal ? 'Завершить сохранение' : 'Добавить свой продукт'}</button>}
         </div>
       )}
 
@@ -166,8 +207,29 @@ const BarcodeScanner = ({ onSelect, userId, scannedBarcode, onClose, onOpenCamer
         </div>
       )}
 
+      {foundNative && nativeContext && userId && (
+        <div className="space-y-3">
+          {!choosingAmount && <>
+            <h4 className="font-semibold">{foundNative.label.name}</h4>
+            <p className="text-sm">Ваш продукт · КБЖУ на {foundNative.label.unit === 'ml' ? '100 мл' : '1 порцию'}</p>
+            {nativeContext.day > getLocalDayKey() ? <p role="alert">Продукт в мл и порциях можно добавить только сегодня или за прошедший день.</p> : <>
+              <label className="block text-sm">Приём пищи
+                <select className="block w-full rounded-lg border p-2" value={nativeMeal} onChange={event => setNativeMeal(event.target.value as NativeManualDiaryRowV1['mealType'])}>
+                  <option value="breakfast">Завтрак</option><option value="lunch">Обед</option><option value="dinner">Ужин</option><option value="snack">Перекус</option>
+                </select>
+              </label>
+              <button type="button" className="w-full rounded-lg bg-green-700 p-3 text-white" onClick={() => setChoosingAmount(true)}>Указать количество</button>
+            </>}
+            <button type="button" onClick={() => setFoundNative(null)}>Другой штрих-код</button>
+          </>}
+          {choosingAmount && <NativeLabelReusePicker key={`${userId}:${nativeContext.day}:${foundNative.barcode}`} owner={userId} day={nativeContext.day}
+            pilot={pilot} meal={nativeMeal} requireMeal={() => {}} onSaved={nativeContext.onSaved}
+            initialLabel={foundNative.label} barcode={foundNative.barcode} onCancel={() => setChoosingAmount(false)} />}
+        </div>
+      )}
+
       {/* Info */}
-      {!foundFood && !error && !isLoading && (
+      {!foundNative && !foundFood && !error && !isLoading && (
         <div className="text-center py-8 text-gray-500 dark:text-gray-400">
           <ScanLine className="w-12 h-12 mx-auto mb-3 text-gray-400" />
           <p className="text-sm">Введите штрих-код продукта</p>

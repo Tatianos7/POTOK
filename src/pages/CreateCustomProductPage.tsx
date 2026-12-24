@@ -13,7 +13,7 @@ import { favoritesService } from '../services/favoritesService';
 import type { DiaryMealType } from '../services/diaryCreateService';
 import { getFoodDisplayName } from '../utils/foodDisplayName';
 import { getInvalidFoodMacroMessage, getInvalidFoodMacroReason } from '../utils/foodNormalizer';
-import { nativeManualFoodStagingClient, nativeManualFoodStagingEnabled } from '../services/nativeManualFoodStaging';
+import { nativeBarcodeV2Enabled, nativeManualFoodStagingClient, nativeManualFoodStagingEnabled } from '../services/nativeManualFoodStaging';
 import type { SaveNativeManualDiaryV1 } from '../services/nativeManualFoodDiaryV1';
 import { createNativeManualFoodSnapshotV1 } from '../utils/nativeManualFoodSnapshotV1';
 import { getLocalDayKey } from '../utils/dayKey';
@@ -119,7 +119,7 @@ const CreateCustomProductForm = ({ owner, currentUserId, variant, selectedDate, 
       setError('Аккаунт изменился. Откройте форму заново.');
       return;
     }
-    if (native && barcode) { setError('Штрих-код пока можно сохранить только с фактическими КБЖУ на 100 г. Не переводите значения из мл или порций без точных данных.'); return; }
+    if (native && barcode && !nativeBarcodeV2Enabled) { setError('Штрих-код пока можно сохранить только с фактическими КБЖУ на 100 г. Не переводите значения из мл или порций без точных данных.'); return; }
     if (native && !nativeWriteEnabled) {
       setError('Не удалось подтвердить доступ к записи в мл и порциях. Проверьте соединение и попробуйте ещё раз.');
       return;
@@ -143,7 +143,7 @@ const CreateCustomProductForm = ({ owner, currentUserId, variant, selectedDate, 
       const pending = nativeRequest.current ?? {
         ownerId: userId,
         input: { foodId: crypto.randomUUID(), entryId: crypto.randomUUID(), date: selectedDate,
-          mealType: category, name, brand: brandName, perBasis, quantity, basis },
+          mealType: category, name, brand: brandName, perBasis, quantity, basis, ...(barcode ? {barcode} : {}) },
       };
       if (!createNativeManualFoodSnapshotV1({
         basis, foodId: pending.input.foodId, ownerId: userId, perBasis,
@@ -162,7 +162,7 @@ const CreateCustomProductForm = ({ owner, currentUserId, variant, selectedDate, 
         clearPending(pending.input.entryId);
         if (mounted.current && currentUserId.current === userId) {
           const catalogOfferKey = rememberCatalogProductOffer(userId, {
-            name: pending.input.name, brand: pending.input.brand, basis: pending.input.basis, ...pending.input.perBasis,
+            name: pending.input.name, brand: pending.input.brand, basis: pending.input.basis, barcode: pending.input.barcode, ...pending.input.perBasis,
           });
           completeSave(catalogOfferKey, { selectedDate: pending.input.date, mealType: pending.input.mealType });
         }
@@ -321,11 +321,11 @@ const CreateCustomProductForm = ({ owner, currentUserId, variant, selectedDate, 
           />
         </div>
 
-        {barcode && <div className="rounded-lg border p-3 text-sm"><p>Штрих-код: <strong>{barcode}</strong></p><p>Сохранится в ваших продуктах. Для штрих-кода пока доступны КБЖУ на 100 г; значения на 100 мл и порцию не пересчитывайте без точных данных.</p></div>}
+        {barcode && <div className="rounded-lg border p-3 text-sm"><p>Штрих-код: <strong>{barcode}</strong></p><p>Сохранится в ваших продуктах. {!nativeBarcodeV2Enabled && 'Для штрих-кода пока доступны КБЖУ на 100 г; значения на 100 мл и порцию не пересчитывайте без точных данных.'}</p></div>}
         {NutritionLabelPhoto && owner && !locked && <Suspense fallback={null}>
-          <NutritionLabelPhoto preferred={false} supportsNativeBasis={nativeWriteEnabled && !barcode}
+          <NutritionLabelPhoto preferred={false} supportsNativeBasis={nativeWriteEnabled && (!barcode || nativeBarcodeV2Enabled)}
             onApply={({ basis: next, fields }) => {
-              if (next !== 'grams' && (!nativeWriteEnabled || barcode)) return;
+              if (next !== 'grams' && (!nativeWriteEnabled || (!!barcode && !nativeBarcodeV2Enabled))) return;
               if (next !== basis) { editedMacros.current.clear(); setBasis(next); setNativeAmount(''); }
               setCalories(fields.calories ?? (next === basis && editedMacros.current.has('calories') ? calories : ''));
               setProtein(fields.protein ?? (next === basis && editedMacros.current.has('protein') ? protein : ''));
@@ -343,7 +343,7 @@ const CreateCustomProductForm = ({ owner, currentUserId, variant, selectedDate, 
             Пищевая ценность
           </label>
 
-          {(!barcode && (nativeWriteEnabled || native)) ? (
+          {((!barcode || nativeBarcodeV2Enabled || native) && (nativeWriteEnabled || native)) ? (
             <fieldset className="mb-4 min-w-0">
               <legend className="mb-2 text-sm font-medium">На что указаны КБЖУ на этикетке?</legend>
               <div className="grid grid-cols-3 gap-2">
