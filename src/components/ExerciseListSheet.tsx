@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef, type MouseEvent, type KeyboardEvent } from 'react';
+import { useState, useEffect, useMemo, useRef, type MouseEvent, type KeyboardEvent, type CSSProperties } from 'react';
 import { Archive, RotateCcw, X, Search, Check, Filter, Edit, Dumbbell } from 'lucide-react';
 import { Exercise, ExerciseCategory } from '../types/workout';
 import { deriveAvailableMuscles, filterExercisesForList, getCategoryFilterKey, matchesExerciseBrowseCategory, type ExerciseMuscleScope } from '../utils/exerciseListFilters';
@@ -12,6 +12,7 @@ import { useExerciseCardViewport } from '../hooks/useExerciseCardViewport';
 import { exerciseIllustrationVariants, exerciseIllustrationRowVariants, type ExerciseIllustrationSex } from '../data/exerciseIllustrationVariants';
 import { selectExerciseIllustration } from '../utils/exerciseIllustration';
 import exerciseThumbnailCrops from '../data/exerciseThumbnailCrops.json';
+import { getExerciseThumbnailFill, sampleExerciseThumbnailFill } from '../utils/exerciseThumbnailBackground';
 
 interface ExerciseListSheetProps {
   isOpen: boolean;
@@ -175,9 +176,14 @@ function ExerciseListThumbnail({exercise, illustrationSex}: {exercise: Exercise;
   const crop = getReviewedExerciseThumbnailCrop(url);
   const geometry = crop && getExerciseThumbnailCropGeometry(crop);
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const [sample, setSample] = useState<{url: string; colors: ReturnType<typeof sampleExerciseThumbnailFill>} | null>(null);
+  const colors = sample?.url === url && failedUrl !== url ? sample.colors : null;
+  const fill = colors && geometry ? getExerciseThumbnailFill(colors, geometry.aspectRatio) : null;
   return (
     <span aria-hidden="true" data-exercise-list-thumbnail
-      className="relative flex h-12 w-[58px] min-[376px]:h-[54px] min-[376px]:w-[70px] shrink-0 items-center justify-center overflow-hidden rounded-lg border border-gray-200 bg-white dark:border-gray-700 [--exercise-thumb-inner-height:46px] min-[376px]:[--exercise-thumb-inner-height:52px]">
+      data-exercise-thumbnail-fill={fill ? "matched" : "neutral"}
+      className="relative flex h-12 w-[58px] min-[376px]:h-[54px] min-[376px]:w-[70px] shrink-0 items-center justify-center overflow-hidden rounded-lg border border-transparent bg-gray-100 dark:bg-gray-800 [--exercise-thumb-inner-height:46px] min-[376px]:[--exercise-thumb-inner-height:52px] [background-image:var(--exercise-thumb-fill-compact)] min-[376px]:[background-image:var(--exercise-thumb-fill-large)]"
+      style={fill ? { "--exercise-thumb-fill-compact": fill.compact, "--exercise-thumb-fill-large": fill.large } as CSSProperties : undefined}>
       {url && crop && geometry && failedUrl !== url ? (
         <span data-exercise-thumbnail-crop className="relative block shrink-0 overflow-hidden"
           style={{width: `min(100%, calc(${geometry.aspectRatio} * var(--exercise-thumb-inner-height)))`, aspectRatio: geometry.aspectRatio}}>
@@ -186,7 +192,11 @@ function ExerciseListThumbnail({exercise, illustrationSex}: {exercise: Exercise;
             style={{width: geometry.imageWidth, height: geometry.imageHeight, left: geometry.imageLeft, top: geometry.imageTop}}
             onLoad={event => {
               // A stale crop must not be used if the original image has changed size.
-              if (event.currentTarget.naturalWidth !== crop[0] || event.currentTarget.naturalHeight !== crop[1]) setFailedUrl(url);
+              const image = event.currentTarget;
+              if (image.naturalWidth !== crop[0] || image.naturalHeight !== crop[1]) { setFailedUrl(url); return; }
+              // Sample ONLY the same-origin, reviewed static artwork already loaded for this row.
+              // Extending its background preserves the entire selected pose and equipment.
+              setSample({url, colors: sampleExerciseThumbnailFill(image, crop)});
             }}
             onError={() => setFailedUrl(url)} />
         </span>

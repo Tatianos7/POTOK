@@ -90,6 +90,10 @@ try {
     const [w,h,l,t,r,b] = expected;
     await item.locator('[data-exercise-thumbnail-crop] img').scrollIntoViewIfNeeded();
     await item.locator('[data-exercise-thumbnail-crop] img').evaluate(img=>img.decode());
+    const fill=item.locator('[data-exercise-list-thumbnail][data-exercise-thumbnail-fill="matched"]');
+    await fill.waitFor();
+    assert.match(await fill.evaluate(el=>getComputedStyle(el).backgroundImage),/linear-gradient/,'background sampled from the reviewed image');
+    assert.equal(await fill.evaluate(el=>getComputedStyle(el).borderTopColor),'rgba(0, 0, 0, 0)','no visible frame');
     const geometry = await item.locator('[data-exercise-thumbnail-crop]').evaluate(clip=>{
       const image=clip.querySelector('img'),c=clip.getBoundingClientRect(),i=image.getBoundingClientRect(),p=clip.parentElement.getBoundingClientRect();
       return {cw:c.width,ch:c.height,iw:i.width,ih:i.height,dx:i.left-c.left,dy:i.top-c.top,w:image.naturalWidth,h:image.naturalHeight,

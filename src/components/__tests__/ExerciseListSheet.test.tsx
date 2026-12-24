@@ -19,6 +19,7 @@ import type { Exercise, ExerciseCategory } from '../../types/workout';
 import { exerciseIllustrationVariants, exerciseIllustrationRowVariants } from '../../data/exerciseIllustrationVariants';
 import exerciseThumbnailCrops from '../../data/exerciseThumbnailCrops.json';
 import { existsSync } from 'node:fs';
+import { getExerciseThumbnailEdgeColors, getExerciseThumbnailFill } from '../../utils/exerciseThumbnailBackground';
 
 const category: ExerciseCategory = {
   id: 'custom-exercises',
@@ -396,4 +397,23 @@ test('compact row renders a decorative lazy thumbnail, full accessible name, sho
   assert.match(html,/Задняя часть бедра · Большая ягодичная/);
   assert.match(html,/Задняя поверхность бедра, Большая ягодичная мышца/);
   assert.doesNotMatch(html,/Вспомогательные мышцы:<\/span>|Вспомогательные: /);
+});
+
+
+test('single-pose backgrounds fill portrait and landscape gaps without stretching the image', () => {
+  const size=16;
+  const pixels=new Uint8ClampedArray(size*size*4);
+  for(let y=0;y<size;y++) for(let x=0;x<size;x++) {
+    const i=(y*size+x)*4;
+    // Same backdrop in most pixels; dark equipment touches four edge pixels.
+    pixels.set((x===0 && y<4) ? [15,15,15,255] : [196,188,190,255], i);
+  }
+  const colors=getExerciseThumbnailEdgeColors(pixels,size);
+  assert.ok(colors);
+  assert.deepEqual(colors,{left:'rgb(196, 188, 190)',right:'rgb(196, 188, 190)',top:'rgb(196, 188, 190)',bottom:'rgb(196, 188, 190)'});
+  assert.match(getExerciseThumbnailFill(colors,.75).compact,/linear-gradient\(to right, rgb\(196, 188, 190\)/);
+  assert.match(getExerciseThumbnailFill(colors,2).large,/linear-gradient\(to bottom, rgb\(196, 188, 190\)/);
+  assert.match(getExerciseThumbnailFill(colors,1.26).compact,/to bottom/);
+  assert.match(getExerciseThumbnailFill(colors,1.26).large,/to right/);
+  assert.equal(getExerciseThumbnailEdgeColors(new Uint8ClampedArray(0),16),null);
 });
