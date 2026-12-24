@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabaseClient';
 import { Exercise, ExerciseCategory, Muscle, CreateExerciseData } from '../types/workout';
 import { normalizeExerciseMuscleNames } from '../utils/muscleNormalizer';
 import { normalizeName } from '../utils/exerciseContentLookup';
+import { getCategoryFilterKey, matchesExerciseBrowseCategory } from '../utils/exerciseListFilters';
 
 export function isExerciseDefinitionSchemaGapError(error: { message?: string | null; details?: string | null; code?: string | null } | null | undefined): boolean {
   const message = `${error?.message ?? ''} ${error?.details ?? ''}`.toLowerCase();
@@ -78,6 +79,34 @@ class ExerciseService {
     return `exercises_${categoryId}`;
   }
 
+  // Populate only after a complete, verified shared view read. Legacy
+  // per-category caches do not contain cross-category memberships.
+  private getVerifiedBrowseCategoryStorageKey(categoryId: string): string {
+    return `exercises_browse_v2_${categoryId}`;
+  }
+
+  private getVerifiedBrowseCategoryCache(categoryId: string): Exercise[] | null {
+    try {
+      const stored = localStorage.getItem(this.getVerifiedBrowseCategoryStorageKey(categoryId));
+      if (stored === null) return null;
+      const rows = JSON.parse(stored);
+      if (!Array.isArray(rows)) return null;
+      return rows.filter(ex => ex && isActiveExercise(ex) && ex.is_custom === false && !ex.created_by_user_id);
+    } catch { return null; }
+  }
+
+  private saveVerifiedBrowseCategoryCache(categoryId: string, exercises: Exercise[]): void {
+    try {
+      localStorage.setItem(this.getVerifiedBrowseCategoryStorageKey(categoryId), JSON.stringify(exercises.filter(ex => isActiveExercise(ex) && ex.is_custom === false && !ex.created_by_user_id)));
+    } catch { /* a cache failure must not invalidate a successful online read */ }
+  }
+
+  private verifiedBrowseCacheOrUnavailable(categoryId: string): Exercise[] {
+    const cached = this.getVerifiedBrowseCategoryCache(categoryId);
+    if (cached !== null) return cached;
+    throw new Error('Не удалось загрузить каталог упражнений. Проверьте соединение и попробуйте снова.');
+  }
+
   private getCustomExercisesStorageKey(userId: string, categoryId?: string): string {
     return categoryId
       ? `custom_exercises_${userId}_${categoryId}`
@@ -145,7 +174,9 @@ class ExerciseService {
         muscles: exercise.muscles ? this.normalizeMuscles(exercise.muscles) : [],
       };
 
-      const key = current.is_custom ? current.id : exerciseName;
+      const key = current.is_custom || current.catalog_content_id !== undefined
+        ? 'id:' + (current.is_custom ? current.id : current.canonical_exercise_id ?? current.id)
+        : 'legacy:' + current.category_id + ':' + exerciseName;
       const existing = exercisesMap.get(key);
       if (!existing) {
         exercisesMap.set(key, current);
@@ -365,47 +396,48 @@ class ExerciseService {
    * Получить упражнения по категории (используя exercises_full_view)
    */
   async getExercisesByCategory(categoryId: string, userId?: string): Promise<Exercise[]> {
+    const cachedCategory = this.getCategoriesFromLocalStorage().find(category => category.id === categoryId);
+    let isMuscleBrowse = getCategoryFilterKey(cachedCategory) !== null;
     if (!supabase) {
-      return this.getExercisesByCategoryFromLocalStorage(categoryId);
+      return isMuscleBrowse ? this.verifiedBrowseCacheOrUnavailable(categoryId) : this.getExercisesByCategoryFromLocalStorage(categoryId);
     }
 
     try {
-      // Сначала получаем название категории
-      const { data: categoryData } = await supabase
-        .from('exercise_categories')
-        .select('name')
-        .eq('id', categoryId)
-        .single();
+      const categories = await this.getCategories();
+      const categoryData = categories.find(category => category.id === categoryId);
+      if (!categoryData) return this.verifiedBrowseCacheOrUnavailable(categoryId);
 
-      if (!categoryData) {
-        return [];
+      const categoryByName = new Map(categories.map(category => [category.name, category]));
+      isMuscleBrowse = getCategoryFilterKey(categoryData) !== null;
+      // The secured shared view exposes only canonical active rows. Fetch all
+      // relevant candidates for muscle browsing without changing the storage
+      // category or fetching any user's custom records. Paginate deterministically.
+      const pageSize = 500;
+      const mapped: Exercise[] = [];
+      for (let offset = 0; ; offset += pageSize) {
+        let query = supabase.from('exercises_full_view').select('*');
+        if (!isMuscleBrowse) query = query.eq('category', categoryData.name);
+        const { data, error } = await query.order('exercise_name', { ascending: true })
+          .order('id', { ascending: true }).range(offset, offset + pageSize - 1);
+        if (error) {
+          console.error('[exerciseService] Error fetching exercises from view:', error);
+          return isMuscleBrowse ? this.verifiedBrowseCacheOrUnavailable(categoryId) : this.getExercisesByCategoryDirect(categoryId, userId);
+        }
+        for (const row of data ?? []) {
+          const originalCategory = categoryByName.get(row.category);
+          if (!originalCategory) throw new Error('Категории каталога не совпадают с упражнениями');
+          const exercise = this.mapExerciseFromViewRow(originalCategory.id, row);
+          if (exercise && matchesExerciseBrowseCategory(exercise, categoryData, 'all')) mapped.push(exercise);
+        }
+        if ((data?.length ?? 0) < pageSize) break;
       }
-
-      const limit = 500;
-      // Используем exercises_full_view для получения упражнений
-      const { data, error } = await supabase
-        .from('exercises_full_view')
-        .select('*')
-        .eq('category', categoryData.name)
-        .order('exercise_name', { ascending: true })
-        .limit(limit);
-
-      if (error) {
-        console.error('[exerciseService] Error fetching exercises from view:', error);
-        // Fallback на прямой запрос
-        return this.getExercisesByCategoryDirect(categoryId, userId);
-      }
-
-      const mapped = (data || [])
-        .map((ex: any) => this.mapExerciseFromViewRow(categoryId, ex))
-        .filter((exercise: Exercise | null): exercise is Exercise => exercise !== null);
       const deduplicated = this.mergeExerciseRecords(mapped);
-      this.saveExercisesByCategoryToLocalStorage(categoryId, deduplicated);
+      if (isMuscleBrowse) this.saveVerifiedBrowseCategoryCache(categoryId, deduplicated);
+      else this.saveExercisesByCategoryToLocalStorage(categoryId, deduplicated);
       return deduplicated;
     } catch (error) {
       console.error('[exerciseService] Error:', error);
-      // Fallback на прямой запрос
-      return this.getExercisesByCategoryDirect(categoryId, userId);
+      return isMuscleBrowse || !cachedCategory ? this.verifiedBrowseCacheOrUnavailable(categoryId) : this.getExercisesByCategoryDirect(categoryId, userId);
     }
   }
 

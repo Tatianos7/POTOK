@@ -261,7 +261,7 @@ test('back exercise list resolves primary muscles from exercise content lookup w
     muscles: [],
   };
 
-  assert.equal(getExerciseMusclesForList(exercise), 'Широчайшие мышцы спины');
+  assert.equal(getExerciseMusclesForList(exercise), 'Широчайшие мышцы спины, Ромбовидные мышцы, Средняя часть трапеций');
 });
 
 test('exercise list renders muscle labels from content data for back exercises', () => {

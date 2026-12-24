@@ -76,7 +76,7 @@ test('workout exercise card renders read-only technique and muscle content', () 
   assert.match(html, /Основные работающие мышцы/);
   assert.match(html, /abs/);
   assert.match(html, /Второстепенные мышцы/);
-  assert.match(html, /Ягодичные мышцы, Передние дельты/);
+  assert.match(html, /Большая ягодичная мышца, Передние дельты, Передняя зубчатая мышца, Мышцы кора/);
   assert.match(html, /Карта мышц/);
   assert.match(html, /data-muscle-map=/);
   assert.match(html, /Исходное положение/);

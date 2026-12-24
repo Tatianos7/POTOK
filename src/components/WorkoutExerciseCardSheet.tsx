@@ -20,11 +20,9 @@ import type { Exercise, WorkoutEntry } from '../types/workout';
 import { userExerciseMediaService, type PersistedWorkoutExerciseMediaItem, toUserExerciseMediaErrorMessage } from '../services/userExerciseMediaService';
 import { formatWorkoutMetricValue, normalizeWorkoutMetricType } from '../utils/workoutEntryMetric';
 import { getExerciseContentForExercise } from '../utils/exerciseContentLookup';
-import { getMuscleLabel } from '../utils/muscleLabels';
 import ExerciseMediaViewerOverlay, { type ExerciseMediaViewerItem } from './ExerciseMediaViewerOverlay';
 import MuscleMap from './muscle-map/MuscleMap';
-import { normalizeMuscleKeys } from '../data/muscles/types';
-import { resolveWorkoutMuscleKeys } from '../utils/workoutMuscleKeyResolver';
+import { describeWorkoutMuscleRoles } from '../utils/workoutMuscleKeyResolver';
 import { hasMuscleMapPresentation } from '../data/muscles/muscleMapRegions';
 import { useExerciseCardViewport } from '../hooks/useExerciseCardViewport';
 import { selectExerciseIllustration } from '../utils/exerciseIllustration';
@@ -294,8 +292,7 @@ const WorkoutExerciseCardSheet = ({ isOpen, entry, illustrationSex, onClose }: W
   const secondaryMuscles = techniqueContent
     ? techniqueContent.secondary_muscles
     : (exercise?.secondary_muscles ?? []).filter((value): value is string => Boolean(value?.trim()));
-  const primaryMuscleKeys = normalizeMuscleKeys(resolveWorkoutMuscleKeys(primaryMuscles));
-  const secondaryMuscleKeys = normalizeMuscleKeys(resolveWorkoutMuscleKeys(secondaryMuscles));
+  const { primaryKeys: primaryMuscleKeys, secondaryKeys: secondaryMuscleKeys, primaryLabels, secondaryLabels } = describeWorkoutMuscleRoles(primaryMuscles, secondaryMuscles);
   const shouldRenderMuscleMap = [...primaryMuscleKeys, ...secondaryMuscleKeys].some(hasMuscleMapPresentation);
   const techniqueSections = [
     { label: 'Оборудование', value: techniqueContent?.equipment },
@@ -315,8 +312,8 @@ const WorkoutExerciseCardSheet = ({ isOpen, entry, illustrationSex, onClose }: W
   const exerciseDescription = exercise?.description?.trim() ?? '';
   const exerciseMistakesText = exercise?.mistakes?.trim() ?? '';
   const shouldRenderMyWorkoutSection = !isUserCreatedExercise || draftItems.length > 0 || persistedItems.length > 0;
-  const shouldRenderPrimaryMuscles = !isUserCreatedExercise || primaryMuscles.length > 0;
-  const shouldRenderSecondaryMuscles = secondaryMuscles.length > 0;
+  const shouldRenderPrimaryMuscles = !isUserCreatedExercise || primaryLabels.length > 0;
+  const shouldRenderSecondaryMuscles = secondaryLabels.length > 0;
   const shouldRenderFallbackTechniqueText = !isUserCreatedExercise || Boolean(exerciseDescription || exerciseMistakesText);
   const shouldRenderTechniqueBlock = hasStructuredTechniqueText || shouldRenderFallbackTechniqueText;
   const shouldRenderExerciseDetailsSection = !isUserCreatedExercise
@@ -504,7 +501,7 @@ const WorkoutExerciseCardSheet = ({ isOpen, entry, illustrationSex, onClose }: W
                   <span>Основные работающие мышцы</span>
                 </div>
                 <p className="text-sm leading-6 text-amber-900 dark:text-amber-100">
-                  {primaryMuscles.length > 0 ? primaryMuscles.map(getMuscleLabel).join(', ') : 'Не указаны'}
+                  {primaryLabels.length > 0 ? primaryLabels.join(', ') : 'Не указаны'}
                 </p>
               </div>
               ) : null}
@@ -516,7 +513,7 @@ const WorkoutExerciseCardSheet = ({ isOpen, entry, illustrationSex, onClose }: W
                   <span>Второстепенные мышцы</span>
                 </div>
                 <p className="text-sm leading-6 text-slate-700 dark:text-gray-200">
-                    {secondaryMuscles.length > 0 ? secondaryMuscles.map(getMuscleLabel).join(', ') : 'Не указаны'}
+                    {secondaryLabels.length > 0 ? secondaryLabels.join(', ') : 'Не указаны'}
                 </p>
               </div>
               ) : null}

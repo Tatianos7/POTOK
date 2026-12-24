@@ -16,10 +16,8 @@ import {
 } from 'lucide-react';
 import type { Exercise } from '../types/workout';
 import { getExerciseContentForExercise } from '../utils/exerciseContentLookup';
-import { getMuscleLabel } from '../utils/muscleLabels';
 import MuscleMap from './muscle-map/MuscleMap';
-import { normalizeMuscleKeys } from '../data/muscles/types';
-import { resolveWorkoutMuscleKeys } from '../utils/workoutMuscleKeyResolver';
+import { describeWorkoutMuscleRoles } from '../utils/workoutMuscleKeyResolver';
 import { hasMuscleMapPresentation } from '../data/muscles/muscleMapRegions';
 import { useExerciseCardViewport } from '../hooks/useExerciseCardViewport';
 import { selectExerciseIllustration } from '../utils/exerciseIllustration';
@@ -150,13 +148,12 @@ const ExerciseDefinitionSheet = ({
   const secondaryMuscles = techniqueContent
     ? techniqueContent.secondary_muscles
     : exerciseSecondaryMuscles;
-  const primaryMuscleKeys = normalizeMuscleKeys(resolveWorkoutMuscleKeys(primaryMuscles));
-  const secondaryMuscleKeys = normalizeMuscleKeys(resolveWorkoutMuscleKeys(secondaryMuscles));
+  const { primaryKeys: primaryMuscleKeys, secondaryKeys: secondaryMuscleKeys, primaryLabels, secondaryLabels } = describeWorkoutMuscleRoles(primaryMuscles, secondaryMuscles);
   const shouldRenderMuscleMap = [...primaryMuscleKeys, ...secondaryMuscleKeys].some(hasMuscleMapPresentation);
   const exerciseDescription = renderExercise?.description?.trim() ?? '';
   const exerciseMistakesText = renderExercise?.mistakes?.trim() ?? '';
-  const shouldRenderPrimaryMuscles = !isUserCreatedExercise || primaryMuscles.length > 0;
-  const shouldRenderSecondaryMuscles = secondaryMuscles.length > 0;
+  const shouldRenderPrimaryMuscles = !isUserCreatedExercise || primaryLabels.length > 0;
+  const shouldRenderSecondaryMuscles = secondaryLabels.length > 0;
   const shouldRenderFallbackTechniqueText = !isUserCreatedExercise || Boolean(exerciseDescription || exerciseMistakesText);
   const shouldRenderTechniqueBlock = hasStructuredTechniqueText || shouldRenderFallbackTechniqueText;
 
@@ -237,8 +234,8 @@ const ExerciseDefinitionSheet = ({
                       <span>Основные мышцы</span>
                     </h4>
                     <p className="text-sm leading-6 text-amber-900">
-                      {primaryMuscles.length > 0
-                        ? primaryMuscles.map(getMuscleLabel).join(', ')
+                      {primaryLabels.length > 0
+                        ? primaryLabels.join(', ')
                         : 'Не указаны'}
                     </p>
                   </section>
@@ -251,8 +248,8 @@ const ExerciseDefinitionSheet = ({
                       <span>Второстепенные мышцы</span>
                     </h4>
                     <p className="text-sm leading-6 text-slate-700">
-                      {secondaryMuscles.length > 0
-                        ? secondaryMuscles.map(getMuscleLabel).join(', ')
+                      {secondaryLabels.length > 0
+                        ? secondaryLabels.join(', ')
                         : 'Не указаны'}
                     </p>
                   </section>

@@ -1,0 +1,2549 @@
+{
+  "sourceCommit": "15b1615e88e55a1288bc133554680c7dbab41c32",
+  "activeRows": [
+    {
+      "id": "004ab9bd-5c20-5278-b174-7e9ca70406ba",
+      "contentId": "sumo_squat_bodyweight",
+      "name": "Приседания сумо без отягощения",
+      "category": "Ноги",
+      "before": [
+        "Большая ягодичная мышца",
+        "Квадрицепс",
+        "Приводящие мышцы"
+      ]
+    },
+    {
+      "id": "0078e768-1afd-4824-9f99-b4b8f3628982",
+      "contentId": "military_press_with_a_kettlebell",
+      "name": "Армейский жим с гирей (одной рукой)",
+      "category": "Плечи",
+      "before": [
+        "Передние дельты"
+      ]
+    },
+    {
+      "id": "01460915-869c-4459-8071-8095a38c0ec3",
+      "contentId": "dumbbell_military_press",
+      "name": "Армейский жим с гантелями",
+      "category": "Плечи",
+      "before": [
+        "Передние дельты"
+      ]
+    },
+    {
+      "id": "0190432a-1d54-57a7-b8d5-c7ec80a21ac1",
+      "contentId": "standing_band_hip_abduction",
+      "name": "Отведение ноги стоя с фитнес-резинкой",
+      "category": "Ноги",
+      "before": [
+        "Малая ягодичная мышца",
+        "Средняя ягодичная мышца"
+      ]
+    },
+    {
+      "id": "04223eae-0c0e-4c78-8268-906514d961f8",
+      "contentId": "barbell_concentration_curl",
+      "name": "Концентрированный подъём со штангой",
+      "category": "Руки",
+      "before": [
+        "Бицепс"
+      ]
+    },
+    {
+      "id": "05ff7fe4-768c-4103-ab86-28628a2986b0",
+      "contentId": "weighted_leg_raise",
+      "name": "Подъём ног с утяжелителем между стоп",
+      "category": "Пресс",
+      "before": [
+        "Прямая — низ",
+        "Прямая (нижняя часть)",
+        "Прямая мышца — низ",
+        "Прямая мышца живота"
+      ]
+    },
+    {
+      "id": "062dd799-29ef-5677-8594-ae4347eb7416",
+      "contentId": "hiking",
+      "name": "Пеший поход",
+      "category": "Кардио",
+      "before": [
+        "Большая ягодичная мышца",
+        "Икроножные мышцы",
+        "Квадрицепс"
+      ]
+    },
+    {
+      "id": "065409b1-0aaf-4075-a4da-7a49273eaf88",
+      "contentId": "barbell_decline_bench_press",
+      "name": "Жим штанги под углом вниз (скамья с отрицательным наклоном)",
+      "category": "Грудь",
+      "before": [
+        "Грудь — низ",
+        "Нижний пучок"
+      ]
+    },
+    {
+      "id": "07c1c95b-6d81-5fa8-a1b7-8a0047dd6191",
+      "contentId": "seated_band_row",
+      "name": "Тяга резинки к поясу сидя",
+      "category": "Спина",
+      "before": [
+        "Ромбовидные",
+        "Трапеция — средняя",
+        "Широчайшие мышцы спины"
+      ]
+    },
+    {
+      "id": "0818c66a-631d-5851-a44a-cdf63feed351",
+      "contentId": "band_face_pull",
+      "name": "Тяга резинки к лицу",
+      "category": "Спина",
+      "before": [
+        "Задние дельты",
+        "Ромбовидные",
+        "Трапеция — средняя"
+      ]
+    },
+    {
+      "id": "09d3bf84-5f2b-4d5e-b6f9-1fe55904aeb6",
+      "contentId": "dead_bug",
+      "name": "«Мертвец и ангел»",
+      "category": "Пресс",
+      "before": [
+        "Поперечная",
+        "Поперечная мышца живота",
+        "Поперечные"
+      ]
+    },
+    {
+      "id": "0b138253-8fbb-4b41-b0a1-d28be2d96619",
+      "contentId": "bird_dog",
+      "name": "«Птица-собака»",
+      "category": "Пресс",
+      "before": [
+        "Кор",
+        "Нижний кор",
+        "Поперечная",
+        "Поперечная мышца живота",
+        "Поперечные"
+      ]
+    },
+    {
+      "id": "0be15629-5537-51b3-bf11-69929a14efa2",
+      "contentId": "heel_touch_crunch",
+      "name": "Скручивания с касанием пяток",
+      "category": "Пресс",
+      "before": [
+        "Косые мышцы",
+        "Прямая мышца живота"
+      ]
+    },
+    {
+      "id": "0d576b56-2091-59e8-812d-e9ba164fcd07",
+      "contentId": "high_knees",
+      "name": "Бег с высоким подниманием коленей",
+      "category": "Кардио",
+      "before": [
+        "Икроножные мышцы",
+        "Квадрицепс",
+        "Сгибатели бедра"
+      ]
+    },
+    {
+      "id": "0e98bc28-b86c-4c1f-9af8-8d23f362e28e",
+      "contentId": "triceps_kickback",
+      "name": "Разгибание гантели в наклоне",
+      "category": "Руки",
+      "before": [
+        "Трицепс"
+      ]
+    },
+    {
+      "id": "0e9ef475-4e29-59ae-b5ad-a1deea0044d4",
+      "contentId": "toe_touch_crunch",
+      "name": "Подъём корпуса к носкам",
+      "category": "Пресс",
+      "before": [
+        "Прямая мышца живота"
+      ]
+    },
+    {
+      "id": "0ebd372f-8087-4391-b307-45ec350e38eb",
+      "contentId": "hammer_dumbbell_curl",
+      "name": "Молотковый подъём гантелей",
+      "category": "Руки",
+      "before": [
+        "Брахиалис"
+      ]
+    },
+    {
+      "id": "0ec20e9f-f37a-4c56-8f41-5d1db793d671",
+      "contentId": "pull_ups_wide_grip",
+      "name": "Подтягивания широким хватом",
+      "category": "Спина",
+      "before": [
+        "Широчайшие"
+      ]
+    },
+    {
+      "id": "10238e36-0064-49fc-920d-739f42e129f8",
+      "contentId": "aerobics",
+      "name": "Аэробика",
+      "category": "Кардио",
+      "before": [
+        "Сердечно-сосудистая система"
+      ]
+    },
+    {
+      "id": "10da5469-8570-51e7-a211-a1da28b7241f",
+      "contentId": "single_arm_band_row",
+      "name": "Тяга резинки одной рукой",
+      "category": "Спина",
+      "before": [
+        "Ромбовидные",
+        "Трапеция — средняя",
+        "Широчайшие мышцы спины"
+      ]
+    },
+    {
+      "id": "11a19eee-e27d-4632-8c5c-f0da2ff71381",
+      "contentId": "one_arm_dumbbell_row",
+      "name": "Тяга гантели в наклоне одной рукой",
+      "category": "Спина",
+      "before": [
+        "Широчайшие"
+      ]
+    },
+    {
+      "id": "11ba87fa-3f74-4b0c-a172-ec6e9d1d498e",
+      "contentId": "lat_pulldown_close_or_underhand",
+      "name": "Вертикальная тяга узким хватом",
+      "category": "Спина",
+      "before": [
+        "Бицепс",
+        "Широчайшие"
+      ]
+    },
+    {
+      "id": "1237767b-410c-408e-af77-0d0d9114f7e1",
+      "contentId": "single_leg_rdl",
+      "name": "Становая тяга на одной ноге",
+      "category": "Ноги",
+      "before": [
+        "Бицепс бедра",
+        "Ягодицы"
+      ]
+    },
+    {
+      "id": "13cec9c0-6b2c-44e5-a93b-f4efa2ec214f",
+      "contentId": "stiff_leg_deadlift",
+      "name": "Становая тяга на прямых ногах",
+      "category": "Ноги",
+      "before": [
+        "Бицепс бедра",
+        "Ягодицы"
+      ]
+    },
+    {
+      "id": "15c15e7c-5b6b-557b-aa5a-ebaa10d29035",
+      "contentId": "band_reverse_curl",
+      "name": "Сгибания рук обратным хватом с резинкой",
+      "category": "Руки",
+      "before": [
+        "Плечевая мышца (брахиалис)",
+        "Предплечья"
+      ]
+    },
+    {
+      "id": "1811f75b-fd4e-56d7-aeaa-f416fc7d9c37",
+      "contentId": "kettlebell_sumo_squat",
+      "name": "Приседания сумо с гирей",
+      "category": "Ноги",
+      "before": [
+        "Большая ягодичная мышца",
+        "Квадрицепс",
+        "Приводящие мышцы"
+      ]
+    },
+    {
+      "id": "199c152e-9e37-58f7-8494-7b8d433b2731",
+      "contentId": "mini_band_monster_walk",
+      "name": "Шаги «монстр» с резинкой",
+      "category": "Ноги",
+      "before": [
+        "Большая ягодичная мышца",
+        "Средняя ягодичная мышца"
+      ]
+    },
+    {
+      "id": "19d080c3-1329-421f-9810-ebbcd083daba",
+      "contentId": "dumbbell_decline_press",
+      "name": "Жим гантелей под углом вниз",
+      "category": "Грудь",
+      "before": [
+        "Грудь — низ",
+        "Нижний пучок"
+      ]
+    },
+    {
+      "id": "1b47bc14-aac2-4fee-829f-b327cf512b0f",
+      "contentId": "machine_chin-ups",
+      "name": "Тяга к подбородку в тренажёре",
+      "category": "Плечи",
+      "before": [
+        "Средние дельты"
+      ]
+    },
+    {
+      "id": "1ba7b79d-2f58-49bb-bf68-2e71eb84ac14",
+      "contentId": "burpee",
+      "name": "Берпи",
+      "category": "Кардио",
+      "before": [
+        "Сердечно-сосудистая система"
+      ]
+    },
+    {
+      "id": "1ddcd136-199e-5094-8c20-5f17b64772c0",
+      "contentId": "belt_squat",
+      "name": "Приседания с поясом в тренажёре",
+      "category": "Ноги",
+      "before": [
+        "Большая ягодичная мышца",
+        "Квадрицепс"
+      ]
+    },
+    {
+      "id": "1fc576bb-6925-5db4-bb5a-b63b381bfd21",
+      "contentId": "band_standing_chest_press",
+      "name": "Жим резинки от груди стоя",
+      "category": "Грудь",
+      "before": [
+        "Грудь",
+        "Трицепс"
+      ]
+    },
+    {
+      "id": "1ff2d0d2-b627-5fc3-b3e6-dca70ebcbd43",
+      "contentId": "reverse_lunge_bodyweight",
+      "name": "Выпады назад без отягощения",
+      "category": "Ноги",
+      "before": [
+        "Большая ягодичная мышца",
+        "Квадрицепс"
+      ]
+    },
+    {
+      "id": "208685c9-3c62-53d0-9fe4-70cbeb2a4be9",
+      "contentId": "band_hammer_curl",
+      "name": "Молотковые сгибания с резинкой",
+      "category": "Руки",
+      "before": [
+        "Бицепс",
+        "Плечевая мышца (брахиалис)"
+      ]
+    },
+    {
+      "id": "20f18cd5-d562-42af-ae42-e9a3f1bd386f",
+      "contentId": "lying_leg_raise",
+      "name": "Подъём ног лёжа",
+      "category": "Пресс",
+      "before": [
+        "Прямая — низ",
+        "Прямая (нижняя часть)",
+        "Прямая мышца — низ",
+        "Прямая мышца живота"
+      ]
+    },
+    {
+      "id": "22c048d5-cb98-45c6-b194-10b39d7a25ba",
+      "contentId": "russian_twist_bodyweight",
+      "name": "Русские скручивания",
+      "category": "Пресс",
+      "before": []
+    },
+    {
+      "id": "22eae58d-d7f7-5565-b444-89c01b13cf78",
+      "contentId": "standing_pallof_press",
+      "name": "Жим Палофа стоя в кроссовере",
+      "category": "Пресс",
+      "before": [
+        "Косые мышцы",
+        "Поперечная мышца живота"
+      ]
+    },
+    {
+      "id": "2440848a-c029-5cb3-9b7e-2a4cf511a97b",
+      "contentId": "stability_ball_hamstring_curl",
+      "name": "Сгибание ног на фитболе",
+      "category": "Ноги",
+      "before": [
+        "Бицепс бедра"
+      ]
+    },
+    {
+      "id": "253d02ae-9b3d-43d8-8d2a-587e33dd6931",
+      "contentId": "stepper",
+      "name": "Степпер",
+      "category": "Кардио",
+      "before": [
+        "Сердечно-сосудистая система"
+      ]
+    },
+    {
+      "id": "25ca506b-9c11-468e-b894-f7283ec6cb63",
+      "contentId": "kettlebell_swing",
+      "name": "Махи гирей",
+      "category": "Ноги",
+      "before": [
+        "Бицепс бедра",
+        "Ягодицы"
+      ]
+    },
+    {
+      "id": "27598f19-d409-4dff-8ea9-d0dc10b3d65b",
+      "contentId": "mountain_climber",
+      "name": "«Альпинист»",
+      "category": "Пресс",
+      "before": [
+        "Кор",
+        "Нижний кор",
+        "Поперечная",
+        "Поперечная мышца живота",
+        "Поперечные",
+        "Прямая",
+        "Прямая — верх",
+        "Прямая мышца живота"
+      ]
+    },
+    {
+      "id": "28662ac5-715b-4b48-ac0c-221db079d7b1",
+      "contentId": "front_dumbbell_raises",
+      "name": "Махи гантелей перед собой",
+      "category": "Плечи",
+      "before": [
+        "Передние дельты"
+      ]
+    },
+    {
+      "id": "28a45398-b157-4cc9-ac8b-552cb6bd12d1",
+      "contentId": "close_grip_bench_press",
+      "name": "Жим штанги лёжа узким хватом",
+      "category": "Грудь",
+      "before": [
+        "Грудь",
+        "Грудь — середина",
+        "Грудь (середина)",
+        "Средний пучок",
+        "Трицепс"
+      ]
+    },
+    {
+      "id": "28e016c8-d3db-425d-8c5b-91bf4d97000a",
+      "contentId": "pec_deck_fly",
+      "name": "Бабочка (машина для сведения рук — Pec Deck)",
+      "category": "Грудь",
+      "before": [
+        "Грудь — середина",
+        "Средний пучок"
+      ]
+    },
+    {
+      "id": "2b0755b1-81b0-541b-9134-81f0106c31c0",
+      "contentId": "outdoor_cycling",
+      "name": "Езда на велосипеде (на улице)",
+      "category": "Кардио",
+      "before": [
+        "Большая ягодичная мышца",
+        "Квадрицепс"
+      ]
+    },
+    {
+      "id": "2b0dddaa-9054-5d92-952a-e90dc971f0c5",
+      "contentId": "band_lateral_walk",
+      "name": "Боковые шаги с фитнес-резинкой",
+      "category": "Ноги",
+      "before": [
+        "Малая ягодичная мышца",
+        "Средняя ягодичная мышца"
+      ]
+    },
+    {
+      "id": "2b96f76e-421d-4c7f-8b5d-0ac6c898305a",
+      "contentId": "ez_bar_biceps_curl",
+      "name": "Подъём EZ-штанги на бицепс",
+      "category": "Руки",
+      "before": [
+        "Бицепс"
+      ]
+    },
+    {
+      "id": "2e66f6d1-b400-433a-84d5-76deecb13bb1",
+      "contentId": "superman_dynamic",
+      "name": "«Супермен» (лёжа, подъём рук и ног)",
+      "category": "Пресс",
+      "before": [
+        "Кор",
+        "Нижний кор",
+        "Разгибатели спины"
+      ]
+    },
+    {
+      "id": "2e69b345-9114-418d-84bc-26e861388ec6",
+      "contentId": "cable_biceps_curl",
+      "name": "Сгибание рук в кроссовере",
+      "category": "Руки",
+      "before": [
+        "Бицепс"
+      ]
+    },
+    {
+      "id": "2f950904-8925-434d-a9ff-01bcf8bfafa7",
+      "contentId": "machine_biceps_curl",
+      "name": "Сгибание рук в тренажёре на бицепс",
+      "category": "Руки",
+      "before": [
+        "Бицепс"
+      ]
+    },
+    {
+      "id": "2f9aa0f0-1ebf-51fa-a727-5513507618ab",
+      "contentId": "band_chest_fly",
+      "name": "Сведение рук с резинкой",
+      "category": "Грудь",
+      "before": [
+        "Грудь"
+      ]
+    },
+    {
+      "id": "2fc45874-eb8d-546d-bb79-080b42340d3e",
+      "contentId": "frog_pump",
+      "name": "Ягодичный мост «лягушка»",
+      "category": "Ноги",
+      "before": [
+        "Большая ягодичная мышца"
+      ]
+    },
+    {
+      "id": "301980d8-8149-57b3-adc1-c3adb2ef72c3",
+      "contentId": "side_lying_hip_adduction",
+      "name": "Приведение нижней ноги лёжа на боку",
+      "category": "Ноги",
+      "before": [
+        "Приводящие мышцы"
+      ]
+    },
+    {
+      "id": "304d6e73-4274-4c24-a67b-f3f631861cf0",
+      "contentId": "decline_dumbbell_fly",
+      "name": "Разведение гантелей на наклонной скамье вниз",
+      "category": "Грудь",
+      "before": [
+        "Грудь — низ",
+        "Нижний пучок"
+      ]
+    },
+    {
+      "id": "3161e307-0ace-4c15-9900-9bfe2922474c",
+      "contentId": "bodyweight_dips",
+      "name": "Отжимания на брусьях (без отягощения)",
+      "category": "Руки",
+      "before": [
+        "Грудь"
+      ]
+    },
+    {
+      "id": "33296423-95f8-426d-a08f-214364b6fd21",
+      "contentId": "crossover_low_to_high",
+      "name": "Кроссовер—сведение снизу вверх",
+      "category": "Грудь",
+      "before": [
+        "Верхний пучок",
+        "Грудь — верх"
+      ]
+    },
+    {
+      "id": "336d0bd1-a46a-5e26-8cbf-3b5515f0ac98",
+      "contentId": "dumbbell_reverse_wrist_curl",
+      "name": "Разгибание запястий с гантелями",
+      "category": "Руки",
+      "before": [
+        "Предплечья"
+      ]
+    },
+    {
+      "id": "34f753b2-1fd5-5f03-9948-c5431f716c69",
+      "contentId": "mini_band_clamshell",
+      "name": "Ракушка с мини-лентой",
+      "category": "Ноги",
+      "before": [
+        "Средняя ягодичная мышца"
+      ]
+    },
+    {
+      "id": "35f08872-81e2-52c4-add7-8a14a38a7dfc",
+      "contentId": "mini_band_squat",
+      "name": "Приседания с мини-лентой",
+      "category": "Ноги",
+      "before": [
+        "Большая ягодичная мышца",
+        "Квадрицепс"
+      ]
+    },
+    {
+      "id": "361e5277-0459-5178-9220-038fca539303",
+      "contentId": "band_lat_pulldown",
+      "name": "Тяга резинки сверху к груди",
+      "category": "Спина",
+      "before": [
+        "Широчайшие мышцы спины"
+      ]
+    },
+    {
+      "id": "37a256c7-ecb4-5bb6-880d-8d0283f4f9cd",
+      "contentId": "single_leg_leg_press",
+      "name": "Жим одной ногой в тренажёре",
+      "category": "Ноги",
+      "before": [
+        "Большая ягодичная мышца",
+        "Квадрицепс"
+      ]
+    },
+    {
+      "id": "3842f6fe-b0df-40a8-9a78-71974d72ff23",
+      "contentId": "jumping_jacks",
+      "name": "Прыжки на месте",
+      "category": "Кардио",
+      "before": [
+        "Сердечно-сосудистая система"
+      ]
+    },
+    {
+      "id": "3a207fd1-f941-4000-88e5-4d3e25e80884",
+      "contentId": "bulgarian_split_squat_bodyweight",
+      "name": "Болгарские сплит-приседания",
+      "category": "Ноги",
+      "before": [
+        "Квадрицепс",
+        "Ягодицы"
+      ]
+    },
+    {
+      "id": "3b0390a6-2075-5b27-91f0-26c4925f4aba",
+      "contentId": "band_overhead_triceps_extension",
+      "name": "Разгибание рук с резинкой над головой",
+      "category": "Руки",
+      "before": [
+        "Трицепс"
+      ]
+    },
+    {
+      "id": "3b18d7b9-30bf-5635-9e00-dd2f7ce4d8d2",
+      "contentId": "treadmill_walking",
+      "name": "Ходьба на беговой дорожке",
+      "category": "Кардио",
+      "before": [
+        "Большая ягодичная мышца",
+        "Икроножные мышцы",
+        "Квадрицепс"
+      ]
+    },
+    {
+      "id": "3b4f7ccd-9bd2-5661-8c60-9d059bb8e026",
+      "contentId": "single_leg_squat_to_bench",
+      "name": "Приседания на одной ноге до скамьи",
+      "category": "Ноги",
+      "before": [
+        "Большая ягодичная мышца",
+        "Квадрицепс"
+      ]
+    },
+    {
+      "id": "3bdd4f17-0976-474c-8466-a8840698c780",
+      "contentId": "ab_wheel_rollout",
+      "name": "Планка на ролике (с колен или стоя)",
+      "category": "Пресс",
+      "before": [
+        "Поперечная",
+        "Поперечная мышца живота",
+        "Поперечные",
+        "Прямая",
+        "Прямая — верх",
+        "Прямая мышца живота"
+      ]
+    },
+    {
+      "id": "3cebb6b3-76eb-44d4-a74b-d7e827484372",
+      "contentId": "ring_pushups",
+      "name": "Отжимания на кольцах или нестабильной поверхности",
+      "category": "Грудь",
+      "before": [
+        "Грудь — середина",
+        "Средний пучок"
+      ]
+    },
+    {
+      "id": "3d8a5de1-1f8c-5ca8-be2f-563382a2fd7e",
+      "contentId": "band_front_raise",
+      "name": "Подъём рук перед собой с резинкой",
+      "category": "Плечи",
+      "before": [
+        "Передние дельты"
+      ]
+    },
+    {
+      "id": "3e01b2e0-a9de-430c-9c07-b29b1a46bacf",
+      "contentId": "machine_hip_abduction",
+      "name": "Отведение ног в стороны в тренажёре",
+      "category": "Ноги",
+      "before": []
+    },
+    {
+      "id": "3e6d8b23-17d2-530c-abc7-f2bad9885523",
+      "contentId": "band_dead_bug",
+      "name": "«Мёртвый жук» с удержанием резинки",
+      "category": "Пресс",
+      "before": [
+        "Косые мышцы",
+        "Поперечная мышца живота",
+        "Прямая мышца живота"
+      ]
+    },
+    {
+      "id": "3f100e77-07bc-4163-ab58-29ad548a933d",
+      "contentId": "dip_machine_press",
+      "name": "Жим в тренажёре на трицепс",
+      "category": "Руки",
+      "before": [
+        "Трицепс"
+      ]
+    },
+    {
+      "id": "3fa15775-9a62-4499-b0f7-07843c86b083",
+      "contentId": "circuit_training_cardio",
+      "name": "Круговая тренировка",
+      "category": "Кардио",
+      "before": [
+        "Сердечно-сосудистая система"
+      ]
+    },
+    {
+      "id": "413e0a1c-17dc-43a4-9ec4-7aa5ba6df48a",
+      "contentId": "barbell_row",
+      "name": "Тяга штанги в наклоне",
+      "category": "Спина",
+      "before": [
+        "Широчайшие"
+      ]
+    },
+    {
+      "id": "423b4725-8660-55d9-81e8-67b6ebefebbf",
+      "contentId": "cable_rotator_cuff_external_rotation",
+      "name": "Наружная ротация плеча в кроссовере",
+      "category": "Плечи",
+      "before": [
+        "Вращательная манжета плеча"
+      ]
+    },
+    {
+      "id": "430c963f-c37b-41c2-b324-6a3a6a704427",
+      "contentId": "side_plank",
+      "name": "Боковая планка",
+      "category": "Пресс",
+      "before": [
+        "Косая",
+        "Косые",
+        "Косые мышцы",
+        "Поперечная",
+        "Поперечная мышца живота",
+        "Поперечные"
+      ]
+    },
+    {
+      "id": "433cdee8-27af-5aaf-aca9-b6d28a5b7fdd",
+      "contentId": "cable_overhead_triceps_extension",
+      "name": "Разгибание рук над головой в кроссовере",
+      "category": "Руки",
+      "before": [
+        "Трицепс"
+      ]
+    },
+    {
+      "id": "45db4309-56a5-48ae-aee6-ceef58d485be",
+      "contentId": "chin_ups_underhand",
+      "name": "Подтягивания обратным хватом",
+      "category": "Руки",
+      "before": [
+        "Бицепс",
+        "Широчайшие"
+      ]
+    },
+    {
+      "id": "45fcd1ae-82db-4e25-92d7-499073baf158",
+      "contentId": "barbell_shrug",
+      "name": "Шраги со штангой",
+      "category": "Спина",
+      "before": []
+    },
+    {
+      "id": "48f491b8-612c-45cf-b7a7-81fbd015a0ab",
+      "contentId": "treadmill_running",
+      "name": "Бег на дорожке",
+      "category": "Кардио",
+      "before": [
+        "Сердечно-сосудистая система"
+      ]
+    },
+    {
+      "id": "4c3b8390-4063-52ee-814e-920fc90b61a2",
+      "contentId": "shadow_boxing",
+      "name": "Бой с тенью (кардио)",
+      "category": "Кардио",
+      "before": [
+        "Грудь",
+        "Передние дельты",
+        "Трицепс"
+      ]
+    },
+    {
+      "id": "4d253580-ec41-42b0-9151-5f5ccd72ad6d",
+      "contentId": "standing_barbell_biceps_curl",
+      "name": "Подъём штанги на бицепс",
+      "category": "Руки",
+      "before": [
+        "Бицепс"
+      ]
+    },
+    {
+      "id": "4df8c3d1-a108-4de2-95e3-20ea622f1854",
+      "contentId": "stairs_or_stepups",
+      "name": "Степ-апы",
+      "category": "Ноги",
+      "before": [
+        "Квадрицепс"
+      ]
+    },
+    {
+      "id": "4e2a99a6-38e9-5da4-a572-95049a6e6443",
+      "contentId": "chest_supported_dumbbell_row",
+      "name": "Тяга гантелей с опорой грудью на скамью",
+      "category": "Спина",
+      "before": [
+        "Ромбовидные",
+        "Трапеция — средняя",
+        "Широчайшие мышцы спины"
+      ]
+    },
+    {
+      "id": "4e7022da-bbe4-5065-bf36-e4a0d972a9fa",
+      "contentId": "seated_mini_band_hip_abduction",
+      "name": "Разведение коленей сидя с резинкой",
+      "category": "Ноги",
+      "before": [
+        "Малая ягодичная мышца",
+        "Средняя ягодичная мышца"
+      ]
+    },
+    {
+      "id": "4e956b82-24a5-428d-8e2d-f7784d1d73c9",
+      "contentId": "incline_dumbbell_fly",
+      "name": "Разведение гантелей на наклонной скамье вверх",
+      "category": "Грудь",
+      "before": [
+        "Верхний пучок",
+        "Грудь — верх"
+      ]
+    },
+    {
+      "id": "4f080c14-26fc-46c3-b360-423ab82319d8",
+      "contentId": "chest_supported_row",
+      "name": "Горизонтальная тяга в тренажёре",
+      "category": "Спина",
+      "before": []
+    },
+    {
+      "id": "4fd1e5c3-0bce-4236-9568-03b094441e78",
+      "contentId": "push_press_with_a_barbell",
+      "name": "Подъёмы на грудь (Push Press) со штангой",
+      "category": "Плечи",
+      "before": [
+        "Передние дельты",
+        "Трицепс"
+      ]
+    },
+    {
+      "id": "53145122-3322-4b80-bc6b-817caec6ee82",
+      "contentId": "machine_hip_adduction",
+      "name": "Приведение ног в тренажёре",
+      "category": "Ноги",
+      "before": [
+        "Приводящие"
+      ]
+    },
+    {
+      "id": "5398fff8-9757-57c7-b70d-c915a596caa4",
+      "contentId": "cable_glute_kickback",
+      "name": "Отведение ноги назад в кроссовере",
+      "category": "Ноги",
+      "before": [
+        "Большая ягодичная мышца"
+      ]
+    },
+    {
+      "id": "54a5c246-2d6b-4a4f-98fd-96dcfd804dd8",
+      "contentId": "bench_or_ball_hyperextension",
+      "name": "Гиперэкстензия",
+      "category": "Спина",
+      "before": [
+        "Поясница"
+      ]
+    },
+    {
+      "id": "597ac709-2478-466c-8c7d-bf93cf08d2b0",
+      "contentId": "standing_dumbbell_press",
+      "name": "Жим гантелей стоя",
+      "category": "Плечи",
+      "before": [
+        "Передние дельты"
+      ]
+    },
+    {
+      "id": "5aac3763-dfe6-46c0-a33b-80e22833c327",
+      "contentId": "quadruped_kickback",
+      "name": "Махи ногой назад на четвереньках",
+      "category": "Ноги",
+      "before": [
+        "Ягодицы"
+      ]
+    },
+    {
+      "id": "5ab1357b-c46b-4be0-907e-60e01d42babe",
+      "contentId": "upper_block_row_to_chest",
+      "name": "Тяга верхнего блока к груди",
+      "category": "Спина",
+      "before": [
+        "Широчайшие"
+      ]
+    },
+    {
+      "id": "5dfa6b9a-86e4-4702-a2d6-e87d5b33990b",
+      "contentId": "dumbbell_bench_press_flat",
+      "name": "Жим гантелей лёжа (горизонтально)",
+      "category": "Грудь",
+      "before": [
+        "Грудь — середина",
+        "Средний пучок"
+      ]
+    },
+    {
+      "id": "5e876548-658f-5ca5-a038-a47602a6ce44",
+      "contentId": "assisted_pull_up",
+      "name": "Подтягивания в гравитроне",
+      "category": "Спина",
+      "before": [
+        "Большая круглая мышца",
+        "Широчайшие мышцы спины"
+      ]
+    },
+    {
+      "id": "5f0f64a6-0ffa-42a1-87e5-15543b16a0e8",
+      "contentId": "dumbbell_biceps_curl",
+      "name": "Подъём гантелей на бицепс",
+      "category": "Руки",
+      "before": [
+        "Бицепс"
+      ]
+    },
+    {
+      "id": "612fc1f3-1035-5790-8c5e-ddf709df78d5",
+      "contentId": "seated_machine_leg_curl",
+      "name": "Сгибание ног сидя в тренажёре",
+      "category": "Ноги",
+      "before": [
+        "Бицепс бедра"
+      ]
+    },
+    {
+      "id": "621dcbaa-75d9-468c-b133-11dcb82c751c",
+      "contentId": "dumbbell_incline_press",
+      "name": "Жим гантелей под углом вверх",
+      "category": "Грудь",
+      "before": [
+        "Верхний пучок",
+        "Грудь — верх"
+      ]
+    },
+    {
+      "id": "62d990ba-32be-4d49-b731-c996cb977cb0",
+      "contentId": "chin_up_top_hold",
+      "name": "Изометрические удержания в подтягиваниях",
+      "category": "Руки",
+      "before": [
+        "Бицепс"
+      ]
+    },
+    {
+      "id": "6306594c-9ada-5d7d-bb73-7efe4e9b4a3e",
+      "contentId": "supine_single_leg_abdominal_press",
+      "name": "Изометрический упор ладонью в колено лёжа",
+      "category": "Пресс",
+      "before": [
+        "Поперечная мышца живота",
+        "Прямая мышца живота"
+      ]
+    },
+    {
+      "id": "632d8286-ab64-41c1-9851-26e828c157f5",
+      "contentId": "lying_leg_curl",
+      "name": "Сгибание ног лёжа",
+      "category": "Ноги",
+      "before": [
+        "Бицепс бедра"
+      ]
+    },
+    {
+      "id": "638adc4a-7a33-5c34-977e-38bbc32e2441",
+      "contentId": "standing_band_row",
+      "name": "Тяга резинки к поясу стоя",
+      "category": "Спина",
+      "before": [
+        "Ромбовидные",
+        "Трапеция — средняя",
+        "Широчайшие мышцы спины"
+      ]
+    },
+    {
+      "id": "660eef8a-37a0-52c4-bed0-209dc9050282",
+      "contentId": "cross_country_skiing",
+      "name": "Беговые лыжи",
+      "category": "Кардио",
+      "before": [
+        "Большая ягодичная мышца",
+        "Икроножные мышцы",
+        "Квадрицепс",
+        "Трицепс"
+      ]
+    },
+    {
+      "id": "669f33ff-d60b-4d0f-be1d-4ac257b06a82",
+      "contentId": "seated_leg_extension",
+      "name": "Разгибание ног сидя",
+      "category": "Ноги",
+      "before": [
+        "Квадрицепс"
+      ]
+    },
+    {
+      "id": "6791fe5d-3c47-420c-afe2-dfc1c6f5bb7a",
+      "contentId": "incline_dumbbell_curl",
+      "name": "Подъём гантелей на наклонной скамье",
+      "category": "Руки",
+      "before": [
+        "Бицепс"
+      ]
+    },
+    {
+      "id": "67ad7147-2810-49d9-940f-a91b0b99db11",
+      "contentId": "double_dumbbell_row",
+      "name": "Тяга двух гантелей в наклоне",
+      "category": "Спина",
+      "before": [
+        "Широчайшие"
+      ]
+    },
+    {
+      "id": "6915ed00-3c49-51fa-a7b1-86c33b80b8a0",
+      "contentId": "gymnastics_bridge",
+      "name": "Гимнастический мостик",
+      "category": "Спина",
+      "before": [
+        "Большая ягодичная мышца",
+        "Квадрицепс",
+        "Разгибатели спины",
+        "Трицепс"
+      ]
+    },
+    {
+      "id": "698ed0ca-7ef0-5829-9053-9ed331ffb21b",
+      "contentId": "band_pallof_press",
+      "name": "Жим Палофа с резинкой",
+      "category": "Пресс",
+      "before": [
+        "Косые мышцы",
+        "Поперечная мышца живота"
+      ]
+    },
+    {
+      "id": "69a5ec6b-ca31-42b8-b124-85196f17144a",
+      "contentId": "front_squat",
+      "name": "Приседания со штангой спереди",
+      "category": "Ноги",
+      "before": [
+        "Квадрицепс"
+      ]
+    },
+    {
+      "id": "6d4a9e80-2c7e-425e-85ab-65ff7cd3da22",
+      "contentId": "australian_pull_ups",
+      "name": "Австралийские подтягивания",
+      "category": "Спина",
+      "before": []
+    },
+    {
+      "id": "6dbc7467-c8b2-4564-8008-326c4cb228aa",
+      "contentId": "walking",
+      "name": "Ходьба",
+      "category": "Кардио",
+      "before": [
+        "Сердечно-сосудистая система"
+      ]
+    },
+    {
+      "id": "6ff30cb3-5330-4fd0-bdf5-3e127c5abf40",
+      "contentId": "plank_knee_tuck",
+      "name": "«Планка с подтягиванием колен»",
+      "category": "Пресс",
+      "before": [
+        "Кор",
+        "Нижний кор",
+        "Поперечная",
+        "Поперечная мышца живота",
+        "Поперечные"
+      ]
+    },
+    {
+      "id": "736e9fbf-9b8d-5e8c-9695-8caee2c39a6c",
+      "contentId": "plank_shoulder_taps",
+      "name": "Касание плеч в планке",
+      "category": "Пресс",
+      "before": [
+        "Косые мышцы",
+        "Поперечная мышца живота",
+        "Прямая мышца живота"
+      ]
+    },
+    {
+      "id": "75014912-329c-4f2a-8597-b955eace7b82",
+      "contentId": "glute_bridge",
+      "name": "Ягодичный мост",
+      "category": "Ноги",
+      "before": [
+        "Ягодицы"
+      ]
+    },
+    {
+      "id": "7717055f-2078-5bad-8189-dd1698ad5263",
+      "contentId": "smith_squat",
+      "name": "Приседания в тренажёре Смита",
+      "category": "Ноги",
+      "before": [
+        "Большая ягодичная мышца",
+        "Квадрицепс"
+      ]
+    },
+    {
+      "id": "77ed42c0-014e-4457-9dd6-3b35ba03e6cd",
+      "contentId": "rowing_machine",
+      "name": "Гребной тренажёр",
+      "category": "Кардио",
+      "before": [
+        "Сердечно-сосудистая система"
+      ]
+    },
+    {
+      "id": "780893f2-9a78-4e22-94bd-032965fe3a3e",
+      "contentId": "concentration_dumbbell_curl",
+      "name": "Концентрированный подъём гантели (сидя, локоть на бедре)",
+      "category": "Руки",
+      "before": [
+        "Бицепс"
+      ]
+    },
+    {
+      "id": "7b4d9649-c50f-4873-997b-d65eca2d4073",
+      "contentId": "wall_calf_raise",
+      "name": "Подъёмы на носки у стены",
+      "category": "Ноги",
+      "before": [
+        "Икроножные мышцы"
+      ]
+    },
+    {
+      "id": "7c637beb-4eac-4c17-8367-a351303276fb",
+      "contentId": "barbell_bench_press_flat",
+      "name": "Жим штанги лёжа (горизонтальная скамья)",
+      "category": "Грудь",
+      "before": [
+        "Грудь — середина",
+        "Средний пучок"
+      ]
+    },
+    {
+      "id": "7cf4eec8-7d12-41f0-a88b-4fa3a636aee5",
+      "contentId": "single_leg_glute_bridge",
+      "name": "Мостик с одной ногой",
+      "category": "Ноги",
+      "before": [
+        "Ягодицы"
+      ]
+    },
+    {
+      "id": "7e8c909e-aefb-4f57-89e7-ee249ec5b7a0",
+      "contentId": "boat_pose_hold",
+      "name": "Лодочка",
+      "category": "Пресс",
+      "before": [
+        "Разгибатели спины"
+      ]
+    },
+    {
+      "id": "7f51fc1e-484a-4459-9cf4-7567db2074dd",
+      "contentId": "crossover_high_to_low",
+      "name": "Кроссовер — сведение рук сверху вниз («нижний кроссовер»)",
+      "category": "Грудь",
+      "before": [
+        "Грудь — низ",
+        "Нижний пучок"
+      ]
+    },
+    {
+      "id": "820f7259-2ab0-4fd2-9b31-361708a5d77b",
+      "contentId": "weighted_russian_twist",
+      "name": "Русские скручивания с медболом или гантелью",
+      "category": "Пресс",
+      "before": [
+        "Косая",
+        "Косые",
+        "Косые мышцы"
+      ]
+    },
+    {
+      "id": "82b3367f-2965-42b6-a7cc-79884ba1fee5",
+      "contentId": "weighted_crunch_behind_head",
+      "name": "Скручивания с гантелью за головой",
+      "category": "Пресс",
+      "before": [
+        "Прямая",
+        "Прямая — верх",
+        "Прямая мышца — верх",
+        "Прямая мышца — низ",
+        "Прямая мышца живота"
+      ]
+    },
+    {
+      "id": "83043624-fca8-5ba2-a261-1374c919b7d1",
+      "contentId": "dumbbell_reverse_curl",
+      "name": "Подъём гантелей обратным хватом",
+      "category": "Руки",
+      "before": [
+        "Плечевая мышца (брахиалис)",
+        "Предплечья"
+      ]
+    },
+    {
+      "id": "831fee0b-6f71-498d-880d-13d0d72ac562",
+      "contentId": "crossover_mid",
+      "name": "Кроссовер (сведение рук в кроссовере на высоте груди)",
+      "category": "Грудь",
+      "before": [
+        "Грудь — середина",
+        "Средний пучок"
+      ]
+    },
+    {
+      "id": "841959c2-5001-47fa-ad8f-474ea9ff4b9c",
+      "contentId": "bodyweight_squat",
+      "name": "Приседания классические",
+      "category": "Ноги",
+      "before": [
+        "Квадрицепс",
+        "Ягодицы"
+      ]
+    },
+    {
+      "id": "850f6710-370d-4b3c-889c-8edda35c1607",
+      "contentId": "bench_dips",
+      "name": "Отжимания от скамьи",
+      "category": "Руки",
+      "before": [
+        "Трицепс"
+      ]
+    },
+    {
+      "id": "8680196e-0b7b-47b7-81f8-3976e61049ef",
+      "contentId": "isolated_arm_raises_on_a_machine",
+      "name": "Изолированный подъём рук в тренажёре (махи в стороны)",
+      "category": "Плечи",
+      "before": [
+        "Средние дельты"
+      ]
+    },
+    {
+      "id": "8767ea04-7ce2-41c2-9146-caecc2fad0cf",
+      "contentId": "single_arm_low_cable_row",
+      "name": "Тяга нижнего блока одной рукой",
+      "category": "Спина",
+      "before": [
+        "Широчайшие"
+      ]
+    },
+    {
+      "id": "87945b2f-8fa8-52d4-a7cd-aa7011557fcf",
+      "contentId": "leg_press_calf_raise",
+      "name": "Подъём на носки в тренажёре для жима ногами",
+      "category": "Ноги",
+      "before": [
+        "Икроножная мышца",
+        "Камбаловидная мышца"
+      ]
+    },
+    {
+      "id": "8cf546c4-5739-4e82-b884-4e9ecdf70ae6",
+      "contentId": "machine_hyperextension",
+      "name": "Гиперэкстензия в тренажёре",
+      "category": "Спина",
+      "before": [
+        "Поясница"
+      ]
+    },
+    {
+      "id": "8cf8e962-e7f8-433a-bef5-0a878e930127",
+      "contentId": "straight_bar_pushdown",
+      "name": "Разгибание с прямой рукоятью в блоке сверху",
+      "category": "Руки",
+      "before": [
+        "Трицепс"
+      ]
+    },
+    {
+      "id": "8ec4e745-dab8-4221-ab10-2d0f0f5b89ba",
+      "contentId": "stationary_bike",
+      "name": "Велотренажёр",
+      "category": "Кардио",
+      "before": [
+        "Сердечно-сосудистая система"
+      ]
+    },
+    {
+      "id": "8f8f29de-8b86-5675-b62d-7386a68dc269",
+      "contentId": "arnold_press",
+      "name": "Жим Арнольда с гантелями",
+      "category": "Плечи",
+      "before": [
+        "Передние дельты",
+        "Средние дельты"
+      ]
+    },
+    {
+      "id": "8fdf9de0-f29d-438a-9ce4-af254d05212e",
+      "contentId": "flutter_kicks",
+      "name": "«Ножницы» ногами лёжа",
+      "category": "Пресс",
+      "before": [
+        "Прямая — низ",
+        "Прямая (нижняя часть)",
+        "Прямая мышца — низ",
+        "Прямая мышца живота"
+      ]
+    },
+    {
+      "id": "9067152d-b46d-49a0-b904-6ce3e58a0ef2",
+      "contentId": "seated_cable_row",
+      "name": "Горизонтальная тяга сидя",
+      "category": "Спина",
+      "before": []
+    },
+    {
+      "id": "9123e103-25de-4fc7-989d-60a8a81a3707",
+      "contentId": "goblet_squat",
+      "name": "Приседания с гантелью у груди",
+      "category": "Ноги",
+      "before": [
+        "Квадрицепс",
+        "Ягодицы"
+      ]
+    },
+    {
+      "id": "931ce317-bf92-4f5e-bbb6-2f7f93fe5d92",
+      "contentId": "flat_dumbbell_fly",
+      "name": "Разведение гантелей лёжа («бабочка с гантелями»)",
+      "category": "Грудь",
+      "before": [
+        "Грудь — середина",
+        "Средний пучок"
+      ]
+    },
+    {
+      "id": "93927676-00c8-42cb-a58f-63d68bc48fed",
+      "contentId": "bridge_for_core_stability",
+      "name": "«Мостик» (для включения нижнего пресса в стабилизацию)",
+      "category": "Пресс",
+      "before": [
+        "Поперечная",
+        "Поперечная мышца живота",
+        "Поперечные",
+        "Прямая — низ",
+        "Прямая (нижняя часть)",
+        "Прямая мышца — низ",
+        "Прямая мышца живота"
+      ]
+    },
+    {
+      "id": "94984f77-4c3f-4336-8ab1-4be52c9088c1",
+      "contentId": "dumbbell_lateral_raises",
+      "name": "Разведение гантелей в стороны",
+      "category": "Плечи",
+      "before": [
+        "Средние дельты"
+      ]
+    },
+    {
+      "id": "94ae0d7f-9801-5c79-8fb7-47382ba0a365",
+      "contentId": "assisted_dip",
+      "name": "Отжимания на брусьях в гравитроне",
+      "category": "Руки",
+      "before": [
+        "Грудь",
+        "Трицепс"
+      ]
+    },
+    {
+      "id": "9518a3b5-246b-4d6f-adf4-9d5bb7977b7b",
+      "contentId": "t_bar_row",
+      "name": "Тяга Т-грифа",
+      "category": "Спина",
+      "before": [
+        "Широчайшие"
+      ]
+    },
+    {
+      "id": "9625532a-9a06-520c-bbd0-533b8769db4b",
+      "contentId": "step_aerobics",
+      "name": "Степ-аэробика",
+      "category": "Кардио",
+      "before": [
+        "Большая ягодичная мышца",
+        "Икроножные мышцы",
+        "Квадрицепс"
+      ]
+    },
+    {
+      "id": "9794c133-9807-4fa5-86c3-78dbd60e05b3",
+      "contentId": "hanging_leg_raise",
+      "name": "Подъём ног в висе на турнике",
+      "category": "Пресс",
+      "before": [
+        "Прямая — низ",
+        "Прямая (нижняя часть)",
+        "Прямая мышца — низ",
+        "Прямая мышца живота"
+      ]
+    },
+    {
+      "id": "981e7fd3-5ef7-4abd-b21f-cc81c948f900",
+      "contentId": "dumbbell_pullover",
+      "name": "Пулловер с гантелью лёжа",
+      "category": "Грудь",
+      "before": [
+        "Широчайшие"
+      ]
+    },
+    {
+      "id": "99236249-b27f-47c9-89fd-904cae87ee61",
+      "contentId": "incline_fast_walking",
+      "name": "Быстрая ходьба в гору",
+      "category": "Кардио",
+      "before": [
+        "Сердечно-сосудистая система"
+      ]
+    },
+    {
+      "id": "993b3a47-6b2f-5aad-972a-4956a74ebb2b",
+      "contentId": "curtsy_lunge_bodyweight",
+      "name": "Выпады по диагонали без отягощения",
+      "category": "Ноги",
+      "before": [
+        "Большая ягодичная мышца",
+        "Квадрицепс"
+      ]
+    },
+    {
+      "id": "99e66af9-4f67-499a-9cb5-09d3a139b7f2",
+      "contentId": "supinating_dumbbell_curl",
+      "name": "Подъём гантелей с супинацией",
+      "category": "Руки",
+      "before": [
+        "Бицепс"
+      ]
+    },
+    {
+      "id": "99efcfef-23e2-4f0b-96ad-babbc8bf62ef",
+      "contentId": "barbell_overhead_press",
+      "name": "Жим штанги за голову",
+      "category": "Плечи",
+      "before": [
+        "Средние дельты"
+      ]
+    },
+    {
+      "id": "9a9f824e-fbd8-5d25-8113-765bf38f82fc",
+      "contentId": "hannibal_push_up",
+      "name": "Отжимания Ганнибала",
+      "category": "Руки",
+      "before": [
+        "Трицепс"
+      ]
+    },
+    {
+      "id": "9ae3c08e-6bb8-4e58-bd4a-4267d0ca8376",
+      "contentId": "barbell_incline_bench_press",
+      "name": "Жим штанги под углом вверх (наклонная скамья, 30–45°)",
+      "category": "Грудь",
+      "before": [
+        "Верхний пучок",
+        "Грудь — верх"
+      ]
+    },
+    {
+      "id": "9d4fc3e3-4757-5455-bf7c-5f9ed1bab4a0",
+      "contentId": "seated_machine_calf_raise",
+      "name": "Подъём на носки сидя в тренажёре с упором на бёдра",
+      "category": "Ноги",
+      "before": [
+        "Камбаловидная мышца"
+      ]
+    },
+    {
+      "id": "9d88e9f8-5ae6-542a-ad91-3a63d56e6e47",
+      "contentId": "farmer_walk",
+      "name": "Фермерская прогулка с гантелями",
+      "category": "Руки",
+      "before": [
+        "Верх трапеций",
+        "Предплечья"
+      ]
+    },
+    {
+      "id": "9ee729bb-7093-47c9-be81-fa4a65a83cd7",
+      "contentId": "machine_crunch",
+      "name": "Скручивания в тренажёре на пресс",
+      "category": "Пресс",
+      "before": [
+        "Прямая",
+        "Прямая — верх",
+        "Прямая мышца — верх",
+        "Прямая мышца — низ",
+        "Прямая мышца живота"
+      ]
+    },
+    {
+      "id": "9f0780f2-ca6b-5c58-aad8-b33537782cf8",
+      "contentId": "machine_hip_thrust",
+      "name": "Ягодичный мост в специальном тренажёре",
+      "category": "Ноги",
+      "before": [
+        "Большая ягодичная мышца"
+      ]
+    },
+    {
+      "id": "a06b3b74-a74f-5227-8d96-ea8ca33ca59b",
+      "contentId": "bent_knee_pushup",
+      "name": "Отжимания от пола с колен",
+      "category": "Грудь",
+      "before": [
+        "Грудь",
+        "Трицепс"
+      ]
+    },
+    {
+      "id": "a236d229-2df3-41b0-8e7d-f02eb09455b6",
+      "contentId": "dumbbell_shrug",
+      "name": "Шраги с гантелями",
+      "category": "Спина",
+      "before": []
+    },
+    {
+      "id": "a2e28e35-7085-4f2d-b76f-41a3e8117080",
+      "contentId": "reverse_crunch",
+      "name": "Обратные скручивания (подъём таза лёжа)",
+      "category": "Пресс",
+      "before": [
+        "Прямая — низ",
+        "Прямая (нижняя часть)",
+        "Прямая мышца — низ",
+        "Прямая мышца живота"
+      ]
+    },
+    {
+      "id": "a3072073-73f9-5334-9daa-4d621b5350c9",
+      "contentId": "stair_climbing",
+      "name": "Подъём по лестнице",
+      "category": "Кардио",
+      "before": [
+        "Большая ягодичная мышца",
+        "Икроножные мышцы",
+        "Квадрицепс"
+      ]
+    },
+    {
+      "id": "a32965da-8596-4457-ac8e-2da7a056e8bd",
+      "contentId": "military_press_with_a_kettlebell",
+      "name": "Армейский жим с гантелью (одной рукой)",
+      "category": "Плечи",
+      "before": [
+        "Передние дельты"
+      ]
+    },
+    {
+      "id": "a3ae8831-4ff6-448f-8d58-b3d1d43a200b",
+      "contentId": "dumbbell_overhead_press",
+      "name": "Жим гантелей за голову",
+      "category": "Плечи",
+      "before": [
+        "Передние дельты"
+      ]
+    },
+    {
+      "id": "a3f00a8b-6b1d-5a99-a293-7586f1706469",
+      "contentId": "band_glute_bridge",
+      "name": "Ягодичный мост с резинкой над коленями",
+      "category": "Ноги",
+      "before": [
+        "Большая ягодичная мышца"
+      ]
+    },
+    {
+      "id": "a4e277db-4561-475f-9b73-388829d38d11",
+      "contentId": "machine_chest_press_flat",
+      "name": "Жим в тренажёре лёжа (грудной тренажёр)",
+      "category": "Грудь",
+      "before": [
+        "Грудь — середина",
+        "Средний пучок"
+      ]
+    },
+    {
+      "id": "a76315cd-604e-508f-88ad-ec21c276a1b1",
+      "contentId": "band_overhead_press",
+      "name": "Жим резинки над головой",
+      "category": "Плечи",
+      "before": [
+        "Передние дельты",
+        "Средние дельты",
+        "Трицепс"
+      ]
+    },
+    {
+      "id": "a7734daa-90fa-411f-bdf1-890cf755004f",
+      "contentId": "leg_press",
+      "name": "Жим ногами",
+      "category": "Ноги",
+      "before": [
+        "Квадрицепс",
+        "Ягодицы"
+      ]
+    },
+    {
+      "id": "ab3f0235-c80a-55e0-b983-912b39f40ca1",
+      "contentId": "quadruped_band_kickback",
+      "name": "Отведение ноги назад на четвереньках с резинкой",
+      "category": "Ноги",
+      "before": [
+        "Большая ягодичная мышца"
+      ]
+    },
+    {
+      "id": "abfa5738-16fa-4768-9a87-f01764b76d69",
+      "contentId": "dumbbell_calf_raise",
+      "name": "Подъёмы на носки с гантелями",
+      "category": "Ноги",
+      "before": [
+        "Икроножные мышцы"
+      ]
+    },
+    {
+      "id": "adb4c671-6a12-4cc8-afb7-1a669335d2b7",
+      "contentId": "standing_cable_crunch",
+      "name": "Кабельные скручивания (стоя, трос сверху)",
+      "category": "Пресс",
+      "before": [
+        "Прямая",
+        "Прямая — верх",
+        "Прямая мышца — верх",
+        "Прямая мышца — низ",
+        "Прямая мышца живота"
+      ]
+    },
+    {
+      "id": "ae27726b-70f4-49e9-8858-3d4919260e6d",
+      "contentId": "decline_pushups",
+      "name": "Отжимания с ногами на возвышении",
+      "category": "Грудь",
+      "before": [
+        "Верхний пучок",
+        "Грудь — верх"
+      ]
+    },
+    {
+      "id": "ae86d718-e26c-4428-93b6-c0aee328419b",
+      "contentId": "close_grip_bench_press",
+      "name": "Жим лёжа узким хватом",
+      "category": "Руки",
+      "before": [
+        "Трицепс"
+      ]
+    },
+    {
+      "id": "af3dd4e1-f4db-4377-87de-2b425c225a37",
+      "contentId": "elliptical_trainer",
+      "name": "Эллипсоид",
+      "category": "Кардио",
+      "before": [
+        "Сердечно-сосудистая система"
+      ]
+    },
+    {
+      "id": "af52b802-4674-40fe-aae5-b2bedef6d62f",
+      "contentId": "quadruped_side_leg_raise",
+      "name": "Махи ногой в сторону на четвереньках",
+      "category": "Ноги",
+      "before": []
+    },
+    {
+      "id": "b142005f-b326-5d12-a48a-74667ec047cb",
+      "contentId": "wall_push_up",
+      "name": "Отжимания от стены",
+      "category": "Грудь",
+      "before": [
+        "Грудь",
+        "Трицепс"
+      ]
+    },
+    {
+      "id": "b244daea-d46a-4809-97d2-42f18586fb49",
+      "contentId": "barbell_back_squat",
+      "name": "Приседания со штангой на плечах",
+      "category": "Ноги",
+      "before": [
+        "Квадрицепс",
+        "Ягодицы"
+      ]
+    },
+    {
+      "id": "b24c8332-e528-4b69-8501-80ea3de8788a",
+      "contentId": "crunch",
+      "name": "Скручивания",
+      "category": "Пресс",
+      "before": [
+        "Прямая — верх",
+        "Прямая (верхняя часть)",
+        "Прямая мышца — верх",
+        "Прямая мышца живота"
+      ]
+    },
+    {
+      "id": "b304c9b3-63a0-4e9f-81ca-bf93fe82c2b7",
+      "contentId": "standing_barbell_press",
+      "name": "Жим штанги стоя",
+      "category": "Плечи",
+      "before": [
+        "Передние дельты"
+      ]
+    },
+    {
+      "id": "b353dffd-c097-5d52-b937-6c93d1f2581e",
+      "contentId": "incline_push_up",
+      "name": "Отжимания от высокой опоры",
+      "category": "Грудь",
+      "before": [
+        "Грудь",
+        "Трицепс"
+      ]
+    },
+    {
+      "id": "b3640ff1-008f-40ce-a928-23b81b790681",
+      "contentId": "plank",
+      "name": "Планка",
+      "category": "Пресс",
+      "before": [
+        "Кор",
+        "Нижний кор",
+        "Поперечная",
+        "Поперечная мышца живота",
+        "Поперечные"
+      ]
+    },
+    {
+      "id": "b4b60924-3f6e-5046-b33e-36ac6750e97b",
+      "contentId": "barbell_hip_thrust",
+      "name": "Ягодичный мост со штангой на скамье",
+      "category": "Ноги",
+      "before": [
+        "Большая ягодичная мышца"
+      ]
+    },
+    {
+      "id": "b4d2ce8a-e05d-52b4-97a9-03a0186a049a",
+      "contentId": "straight_arm_pulldown",
+      "name": "Тяга верхнего блока прямыми руками",
+      "category": "Спина",
+      "before": [
+        "Большая круглая мышца",
+        "Широчайшие мышцы спины"
+      ]
+    },
+    {
+      "id": "b6d1199d-41ad-5047-944d-2480239aab10",
+      "contentId": "standing_band_hamstring_curl",
+      "name": "Сгибание ноги стоя с резинкой",
+      "category": "Ноги",
+      "before": [
+        "Бицепс бедра"
+      ]
+    },
+    {
+      "id": "b73ae644-b947-4b0f-bcf4-06d37028f999",
+      "contentId": "bicycle_crunch",
+      "name": "«Велосипед»",
+      "category": "Пресс",
+      "before": [
+        "Косая",
+        "Косые",
+        "Косые мышцы",
+        "Прямая",
+        "Прямая — верх",
+        "Прямая мышца живота"
+      ]
+    },
+    {
+      "id": "b920eeb3-3782-41d2-bdbf-195657bc673b",
+      "contentId": "superman_hold",
+      "name": "Супермен",
+      "category": "Спина",
+      "before": [
+        "Поясница"
+      ]
+    },
+    {
+      "id": "ba0042af-df13-553a-b382-4b44a08b02af",
+      "contentId": "skater_steps",
+      "name": "Конькобежец (боковые шаги)",
+      "category": "Кардио",
+      "before": [
+        "Большая ягодичная мышца",
+        "Квадрицепс",
+        "Средняя ягодичная мышца"
+      ]
+    },
+    {
+      "id": "ba2aad0c-e253-4d3e-aa23-f9dfce11fba5",
+      "contentId": "bent-over_dumbbell_flyes",
+      "name": "Разведение гантелей в наклоне",
+      "category": "Плечи",
+      "before": [
+        "Задние дельты"
+      ]
+    },
+    {
+      "id": "bd98568a-8659-4999-90e8-fbf257f50aa2",
+      "contentId": "jump_squat",
+      "name": "Прыжки в приседе",
+      "category": "Ноги",
+      "before": [
+        "Квадрицепс"
+      ]
+    },
+    {
+      "id": "bde40047-8369-4dd2-89b3-7a0e09a77a54",
+      "contentId": "overhead_french_press",
+      "name": "Французский жим стоя или сидя",
+      "category": "Руки",
+      "before": [
+        "Трицепс"
+      ]
+    },
+    {
+      "id": "be42da15-7b68-589b-809d-49afc3862204",
+      "contentId": "side_lying_clamshell",
+      "name": "Ракушка лёжа на боку",
+      "category": "Ноги",
+      "before": [
+        "Средняя ягодичная мышца"
+      ]
+    },
+    {
+      "id": "be8dcd3e-d131-4997-b10e-1dc924794e93",
+      "contentId": "dumbbell_pullover",
+      "name": "Пулловер с гантелью лёжа",
+      "category": "Спина",
+      "before": [
+        "Широчайшие"
+      ]
+    },
+    {
+      "id": "c05b8031-843a-43d2-932c-2017a30b2c6c",
+      "contentId": "dumbbell_side_bend",
+      "name": "Боковые наклоны с гантелью",
+      "category": "Пресс",
+      "before": [
+        "Косая",
+        "Косые",
+        "Косые мышцы"
+      ]
+    },
+    {
+      "id": "c2caec50-ca75-5e46-a120-9dffcf72fe1c",
+      "contentId": "band_biceps_curl",
+      "name": "Сгибание рук с резинкой",
+      "category": "Руки",
+      "before": [
+        "Бицепс",
+        "Плечевая мышца (брахиалис)"
+      ]
+    },
+    {
+      "id": "c3fc0e3c-6295-4ac1-afec-4845c5cdb0bb",
+      "contentId": "push_press_with_a_barbell",
+      "name": "Подъёмы на грудь (Push Press) с гантелями",
+      "category": "Плечи",
+      "before": [
+        "Передние дельты",
+        "Трицепс"
+      ]
+    },
+    {
+      "id": "c56c4cad-526a-4f41-a5f8-76b3e967dae0",
+      "contentId": "machine_leg_kickback",
+      "name": "Тяга ног назад в тренажёре",
+      "category": "Ноги",
+      "before": [
+        "Бицепс бедра"
+      ]
+    },
+    {
+      "id": "c6530991-eab4-43f8-baf1-a92a004df0c0",
+      "contentId": "machine_decline_press",
+      "name": "Жим в тренажёре под углом вниз",
+      "category": "Грудь",
+      "before": [
+        "Грудь — низ",
+        "Нижний пучок"
+      ]
+    },
+    {
+      "id": "c6663e63-0c37-5a6c-a13e-2e6c5661332e",
+      "contentId": "band_external_rotation",
+      "name": "Наружная ротация плеча с резинкой",
+      "category": "Плечи",
+      "before": [
+        "Вращательная манжета плеча"
+      ]
+    },
+    {
+      "id": "c679378e-38f3-4cd9-b32b-95cd6fb69243",
+      "contentId": "single_arm_overhead_dumbbell_extension",
+      "name": "Разгибание гантели из-за головы одной рукой",
+      "category": "Руки",
+      "before": [
+        "Трицепс"
+      ]
+    },
+    {
+      "id": "c77dd894-b9c6-59e3-a80b-4989a542d92d",
+      "contentId": "air_bike",
+      "name": "Эйрбайк (велотренажёр с подвижными рукоятями)",
+      "category": "Кардио",
+      "before": [
+        "Большая ягодичная мышца",
+        "Квадрицепс",
+        "Передние дельты",
+        "Широчайшие мышцы спины"
+      ]
+    },
+    {
+      "id": "c9b28f20-30ea-4587-a82d-0ed1581eb29d",
+      "contentId": "deadlift_classic",
+      "name": "Становая тяга (классическая)",
+      "category": "Спина",
+      "before": [
+        "Поясница",
+        "Ягодицы"
+      ]
+    },
+    {
+      "id": "cb431cfe-e8d5-475e-879b-98238695ad8e",
+      "contentId": "sprints",
+      "name": "Спринты",
+      "category": "Кардио",
+      "before": [
+        "Сердечно-сосудистая система"
+      ]
+    },
+    {
+      "id": "cc12498f-e044-5706-b798-a8d2a09de1fe",
+      "contentId": "long_band_reverse_lunge",
+      "name": "Выпады назад с длинной резинкой",
+      "category": "Ноги",
+      "before": [
+        "Большая ягодичная мышца",
+        "Квадрицепс"
+      ]
+    },
+    {
+      "id": "cc6b0886-8f78-4a9a-9448-52671038ea2a",
+      "contentId": "side_lunge",
+      "name": "Боковые выпады",
+      "category": "Ноги",
+      "before": [
+        "Квадрицепс",
+        "Приводящие"
+      ]
+    },
+    {
+      "id": "cd677151-a128-462e-b60c-b6b9c8dc5487",
+      "contentId": "barbell_chin-ups",
+      "name": "Тяга штанги к подбородку",
+      "category": "Плечи",
+      "before": [
+        "Средние дельты"
+      ]
+    },
+    {
+      "id": "cdd6a6d5-a943-4e57-bd7b-5097d01d1436",
+      "contentId": "rope_row_bent_over",
+      "name": "Тяга каната к поясу в наклоне",
+      "category": "Спина",
+      "before": [
+        "Широчайшие"
+      ]
+    },
+    {
+      "id": "cdf5cfb3-d28d-4d9e-8325-390ef76dbc22",
+      "contentId": "dumbbell_bulgarian_split_squat",
+      "name": "Болгарские сплит-приседания с гантелями",
+      "category": "Ноги",
+      "before": [
+        "Квадрицепс",
+        "Ягодицы"
+      ]
+    },
+    {
+      "id": "ce02f8eb-694b-5ec8-a421-0ccc555de4b5",
+      "contentId": "dumbbell_wrist_curl",
+      "name": "Сгибание запястий с гантелями",
+      "category": "Руки",
+      "before": [
+        "Предплечья"
+      ]
+    },
+    {
+      "id": "cebfce85-b25d-5150-9f29-0df41c3f48aa",
+      "contentId": "smith_romanian_deadlift",
+      "name": "Румынская тяга в тренажёре Смита",
+      "category": "Ноги",
+      "before": [
+        "Бицепс бедра",
+        "Большая ягодичная мышца"
+      ]
+    },
+    {
+      "id": "cedd0014-0b77-42b2-81b6-a1b52a0902e1",
+      "contentId": "interval_running",
+      "name": "Интервальный бег",
+      "category": "Кардио",
+      "before": [
+        "Сердечно-сосудистая система"
+      ]
+    },
+    {
+      "id": "cf3d7d68-cd3c-4a18-941c-78c0dbad698e",
+      "contentId": "pull_ups_medium_grip",
+      "name": "Подтягивания средним хватом",
+      "category": "Спина",
+      "before": [
+        "Бицепс",
+        "Широчайшие"
+      ]
+    },
+    {
+      "id": "d08740ae-0f82-40bf-b600-c5abf9fd0667",
+      "contentId": "jump_rope",
+      "name": "Скакалка",
+      "category": "Кардио",
+      "before": [
+        "Сердечно-сосудистая система"
+      ]
+    },
+    {
+      "id": "d24d3045-e5fb-5ed4-a528-951eea6dcf0d",
+      "contentId": "captain_chair_knee_raise",
+      "name": "Подъём коленей в упоре на локтях",
+      "category": "Пресс",
+      "before": [
+        "Прямая мышца живота",
+        "Сгибатели бедра"
+      ]
+    },
+    {
+      "id": "d302b1e7-7f62-4734-933e-ce3060a64ca0",
+      "contentId": "swimming",
+      "name": "Плавание",
+      "category": "Кардио",
+      "before": [
+        "Сердечно-сосудистая система"
+      ]
+    },
+    {
+      "id": "d3f29109-08c4-53ab-aa26-c4cde5213bc4",
+      "contentId": "band_triceps_pushdown",
+      "name": "Разгибание рук вниз с резинкой",
+      "category": "Руки",
+      "before": [
+        "Трицепс"
+      ]
+    },
+    {
+      "id": "d5c3c78a-8e72-522d-99a4-f707a2da5c2a",
+      "contentId": "side_lying_hip_abduction",
+      "name": "Отведение прямой ноги лёжа на боку",
+      "category": "Ноги",
+      "before": [
+        "Малая ягодичная мышца",
+        "Средняя ягодичная мышца"
+      ]
+    },
+    {
+      "id": "d7703651-d1a4-4806-aa54-98b393bb1d96",
+      "contentId": "lat_pulldown_wide_grip",
+      "name": "Вертикальная тяга широким хватом",
+      "category": "Спина",
+      "before": [
+        "Широчайшие"
+      ]
+    },
+    {
+      "id": "d78682aa-82ba-5c9f-880c-a77909ab6b78",
+      "contentId": "nordic_walking",
+      "name": "Скандинавская ходьба",
+      "category": "Кардио",
+      "before": [
+        "Большая ягодичная мышца",
+        "Икроножные мышцы",
+        "Квадрицепс",
+        "Трицепс"
+      ]
+    },
+    {
+      "id": "d7a9ff71-261e-4d02-be0b-0c04e8f5f4a2",
+      "contentId": "reverse_butterfly",
+      "name": "Обратная бабочка (Reverse Pec Deck)",
+      "category": "Плечи",
+      "before": [
+        "Задние дельты"
+      ]
+    },
+    {
+      "id": "d7bd1c61-07cb-489f-8eb8-14db6602862b",
+      "contentId": "romanian_deadlift",
+      "name": "Румынская становая тяга",
+      "category": "Спина",
+      "before": [
+        "Поясница",
+        "Ягодицы"
+      ]
+    },
+    {
+      "id": "d7bfef3b-1096-4fca-af30-eeeafc5788aa",
+      "contentId": "superman_dynamic",
+      "name": "Супермен (кор)",
+      "category": "Пресс",
+      "before": [
+        "Разгибатели спины"
+      ]
+    },
+    {
+      "id": "da716d02-a293-55b9-b760-3aff80ef9a75",
+      "contentId": "single_arm_lat_pulldown",
+      "name": "Тяга верхнего блока одной рукой",
+      "category": "Спина",
+      "before": [
+        "Широчайшие мышцы спины"
+      ]
+    },
+    {
+      "id": "daa81512-edae-44b8-a586-6e66bb1abed8",
+      "contentId": "dance_cardio",
+      "name": "Танцевальное кардио",
+      "category": "Кардио",
+      "before": [
+        "Сердечно-сосудистая система"
+      ]
+    },
+    {
+      "id": "dafcfb8f-dca4-4326-ab55-f2c6193727e7",
+      "contentId": "rope_to_knee_rotation",
+      "name": "Тяга каната к колену в кроссовере (стоя в повороте)",
+      "category": "Пресс",
+      "before": [
+        "Косая",
+        "Косые",
+        "Косые мышцы"
+      ]
+    },
+    {
+      "id": "dcb92bf7-f014-5871-b5e8-253e02e1e970",
+      "contentId": "band_straight_arm_pulldown",
+      "name": "Тяга резинки сверху прямыми руками",
+      "category": "Спина",
+      "before": [
+        "Большая круглая мышца",
+        "Широчайшие мышцы спины"
+      ]
+    },
+    {
+      "id": "de2f8446-b4d7-4d18-8e7d-40b6dd86df01",
+      "contentId": "seated_barbell_press",
+      "name": "Жим штанги сидя",
+      "category": "Плечи",
+      "before": [
+        "Передние дельты"
+      ]
+    },
+    {
+      "id": "e0c67e79-ce20-4032-b136-cd68df5f2cef",
+      "contentId": "hack_squat",
+      "name": "Гакк-присед",
+      "category": "Ноги",
+      "before": [
+        "Квадрицепс"
+      ]
+    },
+    {
+      "id": "e1b19a86-46a2-425b-85d2-76e7d3efad80",
+      "contentId": "seated_dumbbell_press",
+      "name": "Жим гантелей сидя",
+      "category": "Плечи",
+      "before": [
+        "Передние дельты"
+      ]
+    },
+    {
+      "id": "e35e6c1d-d9e9-4241-837c-03d0820cb247",
+      "contentId": "pushups_classic",
+      "name": "Отжимания от пола (классические)",
+      "category": "Грудь",
+      "before": [
+        "Грудь — середина",
+        "Средний пучок"
+      ]
+    },
+    {
+      "id": "e3b7702b-a52d-4973-83df-90d5b40c6e90",
+      "contentId": "machine_incline_press",
+      "name": "Жим в тренажёре под углом вверх",
+      "category": "Грудь",
+      "before": [
+        "Верхний пучок",
+        "Грудь — верх"
+      ]
+    },
+    {
+      "id": "e6a01596-737d-5fe4-bdbb-fbb0d7d6a5e3",
+      "contentId": "dumbbell_floor_press",
+      "name": "Жим гантелей лёжа на полу",
+      "category": "Грудь",
+      "before": [
+        "Грудь",
+        "Трицепс"
+      ]
+    },
+    {
+      "id": "e72113ab-3c53-5d02-bf57-ecc93df9397c",
+      "contentId": "preacher_curl",
+      "name": "Сгибание рук на скамье Скотта",
+      "category": "Руки",
+      "before": [
+        "Бицепс",
+        "Плечевая мышца (брахиалис)"
+      ]
+    },
+    {
+      "id": "e86aeb75-ecee-4198-9cd6-9d498b76de2d",
+      "contentId": "ring_pushups",
+      "name": "Отжимания на кольцах",
+      "category": "Грудь",
+      "before": []
+    },
+    {
+      "id": "e882ebc6-a476-5c31-be4d-c3db54622d6a",
+      "contentId": "long_band_romanian_deadlift",
+      "name": "Румынская тяга с длинной резинкой",
+      "category": "Ноги",
+      "before": [
+        "Бицепс бедра",
+        "Большая ягодичная мышца"
+      ]
+    },
+    {
+      "id": "e93e04ed-95be-46d9-87eb-49e45c519dbe",
+      "contentId": "diamond_push_ups",
+      "name": "Отжимания узким хватом",
+      "category": "Руки",
+      "before": [
+        "Трицепс"
+      ]
+    },
+    {
+      "id": "ea1e52cb-27b0-4d50-8af2-1aebb8851fd7",
+      "contentId": "jump_rope_jumps",
+      "name": "Прыжки со скакалкой",
+      "category": "Кардио",
+      "before": [
+        "Сердечно-сосудистая система"
+      ]
+    },
+    {
+      "id": "eb841674-8ad8-56ae-87a5-6d823708fde9",
+      "contentId": "quadruped_band_fire_hydrant",
+      "name": "Отведение ноги в сторону на четвереньках с резинкой",
+      "category": "Ноги",
+      "before": [
+        "Малая ягодичная мышца",
+        "Средняя ягодичная мышца"
+      ]
+    },
+    {
+      "id": "ebc0772c-d5a3-455d-86a8-47f1b0e91a84",
+      "contentId": "wall_sit",
+      "name": "Стульчик у стены",
+      "category": "Ноги",
+      "before": [
+        "Квадрицепс"
+      ]
+    },
+    {
+      "id": "ec2fc58e-8e6f-51b3-a326-2c6e323b7ffd",
+      "contentId": "side_plank_knees",
+      "name": "Боковая планка с колен",
+      "category": "Пресс",
+      "before": [
+        "Косые мышцы",
+        "Поперечная мышца живота"
+      ]
+    },
+    {
+      "id": "ec6b9d01-b4ae-4b0a-8bf8-9d7a43092827",
+      "contentId": "seated_machine_press",
+      "name": "Жим в тренажёре сидя (плечевой жим)",
+      "category": "Плечи",
+      "before": [
+        "Передние дельты"
+      ]
+    },
+    {
+      "id": "ec8bf1cf-fac0-46eb-937f-a3fc90542e9e",
+      "contentId": "overhead_cable_triceps_extension",
+      "name": "Разгибание рук в блоке сверху",
+      "category": "Руки",
+      "before": [
+        "Трицепс"
+      ]
+    },
+    {
+      "id": "eceda9e3-9eff-4fca-a293-f96ead2b560a",
+      "contentId": "clap_pushups",
+      "name": "Отжимания с хлопком (плиометрические)",
+      "category": "Грудь",
+      "before": [
+        "Грудь — середина",
+        "Средний пучок"
+      ]
+    },
+    {
+      "id": "ecefbdb4-7a63-4046-b156-8b7c79a28f1b",
+      "contentId": "inverted_row_machine",
+      "name": "Тяга в тренажёре Горка",
+      "category": "Спина",
+      "before": []
+    },
+    {
+      "id": "f0f3fe92-94e1-4ea9-8570-7b6e0bff721e",
+      "contentId": "dumbbell_lunge_variations",
+      "name": "Выпады с гантелями",
+      "category": "Ноги",
+      "before": [
+        "Квадрицепс",
+        "Ягодицы"
+      ]
+    },
+    {
+      "id": "f1c697f3-2bb7-4617-838b-80cb223f18f7",
+      "contentId": "chin_ups_underhand_back",
+      "name": "Подтягивания обратным хватом",
+      "category": "Спина",
+      "before": [
+        "Бицепс",
+        "Широчайшие"
+      ]
+    },
+    {
+      "id": "f25735fc-780a-5749-9bbb-2394baa52626",
+      "contentId": "band_lateral_raise",
+      "name": "Махи руками в стороны с резинкой",
+      "category": "Плечи",
+      "before": [
+        "Средние дельты"
+      ]
+    },
+    {
+      "id": "f27d7847-c813-590e-893d-0bcb6006bbf1",
+      "contentId": "standing_cable_high_row",
+      "name": "Горизонтальная тяга каната к плечам стоя",
+      "category": "Спина",
+      "before": [
+        "Задние дельты",
+        "Ромбовидные",
+        "Трапеция — средняя"
+      ]
+    },
+    {
+      "id": "f3429a75-b359-57f8-b679-0d088ee0eb9b",
+      "contentId": "band_woodchop",
+      "name": "«Дровосек» с резинкой",
+      "category": "Пресс",
+      "before": [
+        "Косые мышцы",
+        "Прямая мышца живота"
+      ]
+    },
+    {
+      "id": "f3d3d7a0-0902-4e1c-9516-cf1e357db286",
+      "contentId": "reverse_hyperextension",
+      "name": "Обратная гиперэкстензия",
+      "category": "Спина",
+      "before": [
+        "Поясница"
+      ]
+    },
+    {
+      "id": "f506150d-124a-4480-994a-e2a0a9d7fdc7",
+      "contentId": "lying_french_press",
+      "name": "Французский жим лёжа",
+      "category": "Руки",
+      "before": [
+        "Трицепс"
+      ]
+    },
+    {
+      "id": "f5b059f2-74ee-4316-a7e5-a411afa1e7fa",
+      "contentId": "calf_raise_variations",
+      "name": "Подъёмы на носки сидя или стоя",
+      "category": "Ноги",
+      "before": [
+        "Икроножные мышцы"
+      ]
+    },
+    {
+      "id": "f5b5b4c1-c056-406a-b78d-23def3ccc96a",
+      "contentId": "two_hand_dumbbell_overhead_extension",
+      "name": "Французский жим одной гантелью",
+      "category": "Руки",
+      "before": [
+        "Трицепс"
+      ]
+    },
+    {
+      "id": "f6bf47ae-01b5-5bc6-9dee-fecdd640453e",
+      "contentId": "band_resisted_push_up",
+      "name": "Отжимания с резинкой за спиной",
+      "category": "Грудь",
+      "before": [
+        "Грудь",
+        "Трицепс"
+      ]
+    },
+    {
+      "id": "f727acd4-3849-4b59-b3f7-4b53a043ebc1",
+      "contentId": "weighted_dips",
+      "name": "Отжимания на брусьях",
+      "category": "Руки",
+      "before": [
+        "Грудь",
+        "Трицепс"
+      ]
+    },
+    {
+      "id": "f9ec3e07-a88c-43ff-8f2b-7bda9671d92f",
+      "contentId": "outdoor_running",
+      "name": "Бег на улице",
+      "category": "Кардио",
+      "before": [
+        "Сердечно-сосудистая система"
+      ]
+    },
+    {
+      "id": "fc2456a1-4659-554f-9cf4-42c4b4c61352",
+      "contentId": "marching_in_place",
+      "name": "Марш на месте",
+      "category": "Кардио",
+      "before": [
+        "Квадрицепс",
+        "Сгибатели бедра"
+      ]
+    },
+    {
+      "id": "fcc2359a-43ac-4433-b5a9-bb0fd9274dc4",
+      "contentId": "russian_twist_bodyweight",
+      "name": "Русские скручивания (без веса)",
+      "category": "Пресс",
+      "before": [
+        "Косая",
+        "Косые",
+        "Косые мышцы"
+      ]
+    },
+    {
+      "id": "fcd65c0d-064c-57ac-84e0-816c5f3f46a3",
+      "contentId": "dumbbell_romanian_deadlift",
+      "name": "Румынская тяга с гантелями",
+      "category": "Ноги",
+      "before": [
+        "Бицепс бедра",
+        "Большая ягодичная мышца"
+      ]
+    },
+    {
+      "id": "fd90f40e-a4d0-5220-b7a3-75ad2e34f6e5",
+      "contentId": "standing_band_pull_apart",
+      "name": "Разведение резинки перед грудью",
+      "category": "Плечи",
+      "before": [
+        "Задние дельты",
+        "Ромбовидные",
+        "Трапеция — средняя"
+      ]
+    },
+    {
+      "id": "fe2707dd-a389-5138-8ff9-6973c768d7c4",
+      "contentId": "ski_erg",
+      "name": "Лыжный тренажёр (SkiErg)",
+      "category": "Кардио",
+      "before": [
+        "Квадрицепс",
+        "Прямая мышца живота",
+        "Трицепс",
+        "Широчайшие мышцы спины"
+      ]
+    },
+    {
+      "id": "ffdeed2f-e51b-4658-9f4e-c95742f0fb21",
+      "contentId": "barbell_lunge",
+      "name": "Выпады со штангой",
+      "category": "Ноги",
+      "before": [
+        "Квадрицепс",
+        "Ягодицы"
+      ]
+    }
+  ]
+}

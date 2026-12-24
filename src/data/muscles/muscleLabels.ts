@@ -18,7 +18,7 @@ export const muscleLabels: Record<MuscleKey, string> = {
   core: 'Мышцы кора',
   core_muscles: 'Мышцы кора',
   quads: 'Квадрицепсы',
-  hamstrings: 'Бицепсы бедра',
+  hamstrings: 'Задняя поверхность бедра',
   glutes: 'Ягодичные мышцы',
   adductors: 'Приводящие мышцы бедра',
   abductors: 'Отводящие мышцы бедра',
