@@ -261,3 +261,23 @@ test('saved workout card uses same gender variant as catalog without changing en
   assert.match(male,/\/exercises\/legs\/side_lying_clamshell\.png/);
   assert.match(female,/45/); assert.match(male,/45/);
 });
+
+test('compact saved card still renders media actions, safety, and full technique', () => {
+  const html = renderToStaticMarkup(
+    <WorkoutExerciseCardSheet isOpen={true}
+      entry={{...entry, exercise:{...entry.exercise!, catalog_content_id:'gymnastics_bridge', name:'Гимнастический мостик'}}}
+      illustrationSex="female" onClose={()=>{}} />,
+  );
+  assert.match(html, /data-exercise-detail-layout="compact"/);
+  assert.match(html, /data-exercise-technique-image="true"/);
+  assert.match(html, /data-muscle-map-size="detail"/);
+  assert.match(html, /gymnastics_bridge-female\.webp/);
+  const safety = html.indexOf('data-exercise-safety');
+  const collapsed = html.indexOf('aria-expanded="false"');
+  assert.ok(safety >= 0 && collapsed > safety);
+  assert.match(html.slice(safety, collapsed), /Безопасность/);
+  assert.match(html, /Выполнение/);
+  assert.match(html, /Ошибки/);
+  assert.match(html, /Загрузить фото\/видео/);
+  assert.match(html, /Сохранить/);
+});

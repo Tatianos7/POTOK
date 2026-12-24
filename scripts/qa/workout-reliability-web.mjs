@@ -319,6 +319,32 @@ try {
   await rdlCard.getByText('Задняя поверхность бедра',{exact:false}).first().waitFor();
   assert.equal(await rdlCard.locator('[id="glutes"]').getAttribute('stroke'),'#D23E4F');
   assert.equal(await rdlCard.locator('[id="erectors"]').getAttribute('stroke'),'#E795A2');
+  // Compact detail card: assert geometry and actual access to safety and full technique.
+  for (const [width,height] of [[320,568],[360,800],[390,844],[430,932]]) {
+    await setCardViewport(width,height);
+    await rdlCard.locator('[data-exercise-detail-layout="compact"]').waitFor();
+    assert.equal(await rdlCard.getByRole('button',{name:'Техника',exact:true}).getAttribute('aria-expanded'),'false');
+    await rdlCard.locator('[data-exercise-safety]').scrollIntoViewIfNeeded();
+    assert.ok(await rdlCard.locator('[data-exercise-safety]').isVisible());
+    await rdlCard.getByRole('button',{name:'Техника',exact:true}).click();
+    await rdlCard.getByText('Выполнение',{exact:true}).scrollIntoViewIfNeeded();
+    await page.waitForTimeout(250);
+    const geometry=await rdlCard.evaluate(node=>{
+      const body=node.querySelector('.exercise-card-body'), image=node.querySelector('[data-exercise-technique-image]'), map=node.querySelector('[data-muscle-map]');
+      return {panelScroll:node.scrollWidth,panelClient:node.clientWidth,bodyScroll:body.scrollWidth,bodyClient:body.clientWidth,imageHeight:image.getBoundingClientRect().height, mapWidth:map.getBoundingClientRect().width, viewport:window.visualViewport.width};
+    });
+    assert.ok(geometry.panelScroll<=geometry.panelClient+1 && geometry.bodyScroll<=geometry.bodyClient+1, 'no horizontal overflow '+JSON.stringify(geometry));
+    assert.ok(geometry.imageHeight>0 && geometry.imageHeight<=240.5 && geometry.mapWidth<=geometry.bodyClient);
+    await assertCardReachable('Карточка упражнения','Добавить в тренировку');
+    if(width===390 && process.env.POTOK_COMPACT_SCREENSHOTS) {
+      await page.screenshot({path:process.env.POTOK_COMPACT_SCREENSHOTS+'/potok-compact-card-390.png'});
+      await rdlCard.getByText('Карта мышц',{exact:true}).scrollIntoViewIfNeeded();
+      await page.screenshot({path:process.env.POTOK_COMPACT_SCREENSHOTS+'/potok-compact-card-anatomy-390.png'});
+    }
+    await rdlCard.getByRole('button',{name:'Техника',exact:true}).click();
+  }
+  await setCardViewport(360,800);
+  console.log('PASS compact RDL detail card safety, expansion, image/map size, no horizontal overflow at 320/360/390/430');
   await button('Закрыть карточку упражнения').click();
   await rdlCard.waitFor({state:'hidden'});
   await page.reload();
@@ -943,6 +969,21 @@ try {
   await visible('Ракушка лёжа на боку');
   await button('Открыть карточку тренировки для Ракушка лёжа на боку').click();
   await page.waitForFunction(()=>[...document.images].some(img=>img.src.includes('side_lying_clamshell.png') && img.naturalWidth>0));
+  const historyCard=page.getByRole('dialog',{name:'Карточка тренировки'});
+  for(const [width,height] of [[320,568],[390,844],[430,932]]) {
+    await setCardViewport(width,height);
+    await historyCard.getByRole('button',{name:'Техника',exact:true}).click();
+    await historyCard.getByText('Выполнение',{exact:true}).scrollIntoViewIfNeeded();
+    await page.waitForTimeout(250);
+    const geometry=await historyCard.evaluate(node=>{
+      const body=node.querySelector('.exercise-card-body'),image=node.querySelector('[data-exercise-technique-image]');return {panel:node.scrollWidth<=node.clientWidth+1,body:body.scrollWidth<=body.clientWidth+1,image:image.getBoundingClientRect().height<=240.5};
+    });
+    assert.ok(geometry.panel&&geometry.body&&geometry.image,JSON.stringify(geometry));
+    await assertCardReachable('Карточка тренировки','Сохранить');
+    if(width===390 && process.env.POTOK_COMPACT_SCREENSHOTS) await page.screenshot({path:process.env.POTOK_COMPACT_SCREENSHOTS+'/potok-compact-history-card-390.png'});
+    await historyCard.getByRole('button',{name:'Техника',exact:true}).click();
+  }
+  console.log('PASS compact history card complete technique and no horizontal overflow at 320/390/430');
   assert.equal(getRows(today).find(x=>x.exercise_id===expansionExercises[4].id).id,saved.id);
   console.log('PASS confirmed profile switches female/male illustration in catalog and saved workout, retaining the exact entry');
 

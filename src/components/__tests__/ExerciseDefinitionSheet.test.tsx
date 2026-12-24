@@ -152,3 +152,22 @@ test('definition card selects female variant without replacing technique or musc
   assert.match(female,/Основные мышцы/); assert.match(male,/Основные мышцы/);
   assert.match(female,/Ракушка лёжа на боку/); assert.match(male,/Ракушка лёжа на боку/);
 });
+
+test('compact definition keeps safety visible, complete collapsed technique and selected illustration', () => {
+  const html = renderToStaticMarkup(
+    <ExerciseDefinitionSheet isOpen={true}
+      exercise={{...exercise, catalog_content_id:'gymnastics_bridge', name:'Гимнастический мостик'}}
+      illustrationSex="female" onClose={()=>{}} onAddToWorkout={()=>{}} />,
+  );
+  assert.match(html, /data-exercise-detail-layout="compact"/);
+  assert.match(html, /data-exercise-technique-image="true"/);
+  assert.match(html, /data-muscle-map-size="detail"/);
+  assert.match(html, /gymnastics_bridge-female\.webp/);
+  const safety = html.indexOf('data-exercise-safety');
+  const collapsed = html.indexOf('aria-expanded="false"');
+  assert.ok(safety >= 0 && collapsed > safety, 'safety text is outside the collapsed technique');
+  assert.match(html.slice(safety, collapsed), /Безопасность/);
+  assert.match(html, /Исходное положение/);
+  assert.match(html, /Выполнение/);
+  assert.match(html, /Ошибки/);
+});

@@ -24,8 +24,8 @@ import { selectExerciseIllustration } from '../utils/exerciseIllustration';
 import type { ExerciseIllustrationSex } from '../data/exerciseIllustrationVariants';
 
 const EXERCISE_DEFINITION_SHEET_ANIMATION_MS = 180;
-const SECTION_ICON_CLASS = 'h-4 w-4';
-const SECTION_HEADING_ROW_CLASS = 'flex items-center gap-2';
+const SECTION_ICON_CLASS = 'h-4 w-4 shrink-0';
+const SECTION_HEADING_ROW_CLASS = 'flex min-w-0 items-center gap-1.5';
 const ICON_COLORS = {
   technique: 'text-violet-500',
   primary: 'text-amber-500',
@@ -165,7 +165,7 @@ const ExerciseDefinitionSheet = ({
       />
       <div ref={viewportRef} className="exercise-card-viewport z-[80] flex items-center justify-center">
         <div
-          className={`exercise-card-panel flex w-full max-w-md flex-col overflow-x-hidden rounded-[24px] bg-white shadow-2xl transition-all duration-200 ease-out ${
+          className={`exercise-card-panel flex w-full max-w-md flex-col overflow-x-hidden rounded-2xl bg-white shadow-2xl transition-all duration-200 ease-out ${
             isVisible ? 'translate-y-0 scale-100 opacity-100' : 'translate-y-2 scale-[0.985] opacity-0'
           }`}
           role="dialog"
@@ -173,7 +173,7 @@ const ExerciseDefinitionSheet = ({
           aria-label="Карточка упражнения"
           onClick={(event) => event.stopPropagation()}
         >
-          <div className="flex shrink-0 items-center justify-between border-b border-emerald-100 bg-emerald-50/60 px-3 py-2">
+          <div className="flex shrink-0 items-center justify-between border-b border-emerald-100 bg-emerald-50/60 px-3 py-1">
             <div className="w-11 shrink-0" aria-hidden="true" />
             <h2 className="min-w-0 flex-1 text-center text-[13px] font-semibold uppercase tracking-[0.08em] [overflow-wrap:anywhere] text-emerald-950">
               Карточка упражнения
@@ -187,23 +187,23 @@ const ExerciseDefinitionSheet = ({
             </button>
           </div>
 
-          <div className="exercise-card-body min-w-0 flex-1 overflow-y-auto overscroll-contain bg-white px-3 py-4 min-[376px]:px-5">
+          <div className="exercise-card-body min-w-0 flex-1 overflow-y-auto overscroll-contain bg-white px-3 py-2.5 min-[376px]:px-4">
             {isLoading ? (
               <div className="flex items-center justify-center py-12">
                 <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-green-500" />
               </div>
             ) : renderExercise ? (
-              <div className="space-y-4">
-                <section className="space-y-4 rounded-xl border border-emerald-100 bg-emerald-50/45 px-4 py-4">
+              <div className="min-w-0 space-y-3" data-exercise-detail-layout="compact">
+                <section className="min-w-0 space-y-2">
                   <div>
                     <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-emerald-700">
                       Упражнение
                     </div>
-                    <h3 className="mt-1 text-xl font-semibold leading-6 text-emerald-950">{renderExercise.name}</h3>
+                    <h3 className="mt-0.5 text-lg font-semibold leading-6 text-emerald-950 [overflow-wrap:anywhere]">{renderExercise.name}</h3>
                   </div>
 
                   {referenceImageUrl ? (
-                    <div className="overflow-hidden rounded-xl border border-white bg-white shadow-sm">
+                    <div className="overflow-hidden rounded-lg bg-white">
                       <img
                         src={referenceImageUrl}
                         alt={renderExercise.name}
@@ -213,13 +213,13 @@ const ExerciseDefinitionSheet = ({
                           }
                           event.currentTarget.style.display = 'none';
                         }}
-                        className="w-full object-contain"
+                        className="mx-auto block h-auto max-h-[240px] max-w-full object-contain" data-exercise-technique-image
                       />
-                      {illustration.isUnreviewedFallback && <p className="px-3 py-2 text-xs text-gray-600">Пока показана исходная иллюстрация.</p>}
+                      {illustration.isUnreviewedFallback && <p className="px-1 pt-1 text-xs text-gray-600">Пока показана исходная иллюстрация.</p>}
                     </div>
                   ) : !isUserCreatedExercise ? (
-                    <div className="flex items-center gap-3 rounded-xl border border-dashed border-emerald-200 bg-white/75 px-4 py-4 text-sm leading-5 text-emerald-800">
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700">
+                    <div className="flex items-center gap-2 rounded-lg bg-emerald-50/80 px-2.5 py-2 text-sm leading-5 text-emerald-800">
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700">
                         <ImageIcon className="h-4 w-4" />
                       </span>
                       <span>Изображение техники пока не добавлено.</span>
@@ -228,12 +228,12 @@ const ExerciseDefinitionSheet = ({
                 </section>
 
                 {shouldRenderPrimaryMuscles ? (
-                  <section className="space-y-2 rounded-xl border border-amber-100 bg-amber-50/60 px-4 py-3">
-                    <h4 className={`${SECTION_HEADING_ROW_CLASS} text-sm font-bold uppercase text-amber-950`}>
+                  <section className="space-y-1 border-t border-slate-100 pt-2.5">
+                    <h4 className={`${SECTION_HEADING_ROW_CLASS} text-xs font-semibold text-amber-950`}>
                       <Activity className={`${SECTION_ICON_CLASS} ${ICON_COLORS.primary}`} />
                       <span>Основные мышцы</span>
                     </h4>
-                    <p className="text-sm leading-6 text-amber-900">
+                    <p className="text-sm leading-5 text-amber-900">
                       {primaryLabels.length > 0
                         ? primaryLabels.join(', ')
                         : 'Не указаны'}
@@ -242,12 +242,12 @@ const ExerciseDefinitionSheet = ({
                 ) : null}
 
                 {shouldRenderSecondaryMuscles ? (
-                  <section className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
-                    <h4 className={`${SECTION_HEADING_ROW_CLASS} text-sm font-bold uppercase text-slate-900`}>
+                  <section className="space-y-1">
+                    <h4 className={`${SECTION_HEADING_ROW_CLASS} text-xs font-semibold text-slate-900`}>
                       <CircleDot className={`${SECTION_ICON_CLASS} ${ICON_COLORS.secondary}`} />
                       <span>Второстепенные мышцы</span>
                     </h4>
-                    <p className="text-sm leading-6 text-slate-700">
+                    <p className="text-sm leading-5 text-slate-700">
                       {secondaryLabels.length > 0
                         ? secondaryLabels.join(', ')
                         : 'Не указаны'}
@@ -255,26 +255,36 @@ const ExerciseDefinitionSheet = ({
                   </section>
                 ) : null}
 
+                {techniqueContent?.safety?.trim() ? (
+                  <section className="flex min-w-0 items-start gap-2 rounded-lg bg-amber-50 px-2.5 py-2 text-amber-950" data-exercise-safety>
+                    <Shield className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+                    <div className="min-w-0">
+                      <h4 className="text-xs font-semibold">Безопасность</h4>
+                      <p className="mt-0.5 whitespace-pre-wrap text-sm leading-5">{techniqueContent.safety}</p>
+                    </div>
+                  </section>
+                ) : null}
+
                 {shouldRenderMuscleMap ? (
-                  <section className="space-y-3 rounded-xl border border-emerald-100 bg-white px-4 py-4 shadow-sm">
-                    <h4 className="text-sm font-bold uppercase text-emerald-950">Карта мышц</h4>
+                  <section className="space-y-1.5">
+                    <h4 className="text-xs font-semibold text-emerald-950">Карта мышц</h4>
                     <MuscleMap
                       primaryMuscles={primaryMuscleKeys}
                       secondaryMuscles={secondaryMuscleKeys}
-                      size="compact"
+                      size="detail"
                     />
                   </section>
                 ) : null}
 
                 {shouldRenderTechniqueBlock ? (
-                <section className="space-y-5 rounded-xl border border-violet-100 bg-violet-50/35 px-4 py-4">
+                <section className="min-w-0 border-t border-slate-100">
                   <button
                     type="button"
                     onClick={() => setIsTechniqueExpanded((current) => !current)}
-                    className="flex w-full items-center justify-between text-left"
+                    className="flex min-h-[44px] w-full items-center justify-between gap-2 text-left"
                     aria-expanded={isTechniqueExpanded}
                   >
-                    <h4 className={`${SECTION_HEADING_ROW_CLASS} text-sm font-bold uppercase text-violet-950`}>
+                    <h4 className={`${SECTION_HEADING_ROW_CLASS} text-sm font-semibold text-violet-950`}>
                       <Activity className={`${SECTION_ICON_CLASS} ${ICON_COLORS.technique}`} />
                       <span>Техника</span>
                     </h4>
@@ -289,34 +299,33 @@ const ExerciseDefinitionSheet = ({
                     className={`grid transition-all duration-200 ease-out ${isTechniqueExpanded ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}
                   >
                     <div className="overflow-hidden">
-                      <div className="space-y-5 pt-1">
+                      <div className="space-y-2.5 pb-1">
                         {hasStructuredTechniqueText ? (
                           <>
-                            {techniqueSections.map((section) => (
-                              <div key={section.label} className="space-y-2 rounded-lg bg-white/75 px-3 py-3 shadow-sm">
-                                <div className={`${SECTION_HEADING_ROW_CLASS} text-xs font-bold uppercase text-violet-900`}>
+                            {techniqueSections.filter((section) => section.label !== 'Безопасность').map((section) => (
+                              <div key={section.label} className="space-y-1 border-t border-slate-100 pt-2.5">
+                                <div className={`${SECTION_HEADING_ROW_CLASS} text-xs font-semibold text-violet-900`}>
                                   {section.label === 'Исходное положение' ? <ArrowUpFromLine className={`${SECTION_ICON_CLASS} ${ICON_COLORS.start}`} /> : null}
                                   {section.label === 'Выполнение' ? <Play className={`${SECTION_ICON_CLASS} ${ICON_COLORS.execution}`} /> : null}
                                   {section.label === 'Верхняя точка' ? <ArrowUp className={`${SECTION_ICON_CLASS} ${ICON_COLORS.top}`} /> : null}
                                   {section.label === 'Возврат' ? <ArrowDown className={`${SECTION_ICON_CLASS} ${ICON_COLORS.return}`} /> : null}
                                   {section.label === 'Дыхание' ? <Wind className={`${SECTION_ICON_CLASS} ${ICON_COLORS.breathing}`} /> : null}
-                                  {section.label === 'Безопасность' ? <Shield className={`${SECTION_ICON_CLASS} ${ICON_COLORS.safety}`} /> : null}
                                   {section.label === 'Примечания' ? <CircleDot className={`${SECTION_ICON_CLASS} ${ICON_COLORS.notes}`} /> : null}
                                   <span>{section.label}</span>
                                 </div>
-                                <p className="max-w-[68ch] whitespace-pre-wrap text-[15px] leading-7 text-gray-700">
+                                <p className="max-w-[68ch] whitespace-pre-wrap text-sm leading-6 text-gray-700">
                                   {section.value}
                                 </p>
                               </div>
                             ))}
 
                             {techniqueMistakes.length > 0 ? (
-                              <div className="space-y-2 rounded-lg border border-red-100 bg-white px-3 py-3 shadow-sm">
-                                <div className={`${SECTION_HEADING_ROW_CLASS} text-xs font-bold uppercase text-red-900`}>
+                              <div className="space-y-1 border-t border-red-100 pt-2.5">
+                                <div className={`${SECTION_HEADING_ROW_CLASS} text-xs font-semibold text-red-900`}>
                                   <AlertTriangle className={`${SECTION_ICON_CLASS} ${ICON_COLORS.mistakes}`} />
                                   <span>Ошибки</span>
                                 </div>
-                                <ul className="max-w-[68ch] list-disc space-y-2 pl-5 text-[15px] leading-7 text-gray-700 marker:text-gray-400">
+                                <ul className="max-w-[68ch] list-disc space-y-1 pl-4 text-sm leading-6 text-gray-700 marker:text-gray-400">
                                   {techniqueMistakes.map((item) => (
                                     <li key={item} className="whitespace-pre-wrap">{item}</li>
                                   ))}
@@ -327,24 +336,24 @@ const ExerciseDefinitionSheet = ({
                         ) : (
                           <>
                             {exerciseDescription || !isUserCreatedExercise ? (
-                              <section className="space-y-2 rounded-lg bg-white/75 px-3 py-3 shadow-sm">
-                                <h4 className={`${SECTION_HEADING_ROW_CLASS} text-sm font-bold uppercase text-violet-950`}>
+                              <section className="space-y-1 border-t border-slate-100 pt-2.5">
+                                <h4 className={`${SECTION_HEADING_ROW_CLASS} text-sm font-semibold text-violet-950`}>
                                   <Activity className={`${SECTION_ICON_CLASS} ${ICON_COLORS.technique}`} />
                                   <span>{isUserCreatedExercise ? 'Описание упражнения' : 'Техника'}</span>
                                 </h4>
-                                <p className="max-w-[68ch] whitespace-pre-wrap text-[15px] leading-7 text-gray-700">
+                                <p className="max-w-[68ch] whitespace-pre-wrap text-sm leading-6 text-gray-700">
                                   {exerciseDescription || 'Описание техники пока не заполнено.'}
                                 </p>
                               </section>
                             ) : null}
 
                             {exerciseMistakesText ? (
-                              <section className="space-y-2 rounded-lg border border-red-100 bg-white px-3 py-3 shadow-sm">
-                                <h4 className={`${SECTION_HEADING_ROW_CLASS} text-sm font-bold uppercase text-red-900`}>
+                              <section className="space-y-1 border-t border-red-100 pt-2.5">
+                                <h4 className={`${SECTION_HEADING_ROW_CLASS} text-xs font-semibold text-red-900`}>
                                   <AlertTriangle className={`${SECTION_ICON_CLASS} ${ICON_COLORS.mistakes}`} />
                                   <span>Основные рекомендации и ошибки</span>
                                 </h4>
-                                <p className="max-w-[68ch] whitespace-pre-wrap text-[15px] leading-7 text-gray-700">
+                                <p className="max-w-[68ch] whitespace-pre-wrap text-sm leading-6 text-gray-700">
                                   {exerciseMistakesText}
                                 </p>
                               </section>
@@ -364,7 +373,7 @@ const ExerciseDefinitionSheet = ({
             )}
           </div>
 
-          <div className="shrink-0 border-t border-emerald-100 bg-white px-3 py-3 min-[376px]:px-5">
+          <div className="shrink-0 border-t border-emerald-100 bg-white px-3 py-2 min-[376px]:px-4">
             <button
               type="button"
               onClick={onAddToWorkout}

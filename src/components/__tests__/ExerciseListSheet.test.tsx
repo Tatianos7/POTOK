@@ -7,6 +7,9 @@ import ExerciseListSheet, {
   buildClearedExerciseListFilterState,
   dedupeExercisesForList,
   getExerciseMusclesForList,
+  getCompactExerciseMuscleSummary,
+  getExerciseListThumbnailUrl,
+  isSecondaryExerciseListMatch,
   removeExerciseSelection,
   toggleExerciseSelection,
 } from '../ExerciseListSheet';
@@ -305,4 +308,55 @@ test('equipment filters use the same accessible trigger, clearing both draft and
   const state=buildClearedExerciseListFilterState();
   assert.equal(state.selectedEquipment.size,0);
   assert.equal(state.tempSelectedEquipment.size,0);
+});
+
+const backCategory = {id:'back',name:'Спина',order:4};
+const legsCategory = {id:'legs',name:'Ноги',order:5};
+const romanianDeadlift: Exercise = {id:'d7bd1c61-07cb-489f-8eb8-14db6602862b',name:'Румынская становая тяга',is_custom:false,
+  category_id:backCategory.id,category:backCategory,catalog_content_id:'romanian_deadlift',muscles:[]};
+
+test('compact primary summary shortens a long list but keeps full card information intact', () => {
+  const row: Exercise = {...romanianDeadlift,id:'row',name:'Тяга штанги в наклоне',catalog_content_id:'barbell_row'};
+  assert.equal(getCompactExerciseMuscleSummary(row),'Широчайшие · Ромбовидные +1');
+  assert.equal(getExerciseMusclesForList(row),'Широчайшие мышцы спины, Ромбовидные мышцы, Средняя часть трапеций');
+  assert.equal(getCompactExerciseMuscleSummary(romanianDeadlift),'Задняя часть бедра · Большая ягодичная');
+  assert.equal(getCompactExerciseMuscleSummary({...customExercise,muscles:[]}),'Мышцы не указаны');
+});
+
+test('reviewed thumbnails use the existing sex-specific asset and never personal media or unreviewed URLs', () => {
+  const female = getExerciseListThumbnailUrl(romanianDeadlift,'female');
+  const male = getExerciseListThumbnailUrl(romanianDeadlift,'male');
+  assert.match(female,/^\/exercises-variants\/romanian_deadlift-female\.webp$/);
+  assert.match(male,/^\/exercises\/back\/romanian_deadlift\.png$/);
+  assert.notEqual(female,male);
+  const customWithMedia = {...customExercise,catalog_content_id:'romanian_deadlift',media:[{type:'image' as const,url:'https://private.example/photo?secret=token',order:1}]};
+  assert.equal(getExerciseListThumbnailUrl(customWithMedia,'female'),'');
+  assert.equal(getExerciseListThumbnailUrl({...romanianDeadlift,catalog_content_id:null},'female'),'');
+  const html = renderToStaticMarkup(<ExerciseListSheet isOpen category={category} exercises={[customWithMedia]} onClose={()=>{}} onExercisesSelect={()=>{}} />);
+  assert.doesNotMatch(html,/private\.example|secret=token|<img/);
+  assert.match(html,/data-exercise-list-thumbnail/);
+});
+
+test('secondary match badge reflects actual scope of category, muscle and search, not every accessory muscle', () => {
+  assert.equal(isSecondaryExerciseListMatch(romanianDeadlift,backCategory,new Set(),'all'),true);
+  assert.equal(isSecondaryExerciseListMatch(romanianDeadlift,backCategory,new Set(['Разгибатели спины']),'all'),true);
+  assert.equal(isSecondaryExerciseListMatch(romanianDeadlift,legsCategory,new Set(),'all'),false);
+  assert.equal(isSecondaryExerciseListMatch(romanianDeadlift,backCategory,new Set(),'primary'),false);
+  assert.equal(isSecondaryExerciseListMatch(romanianDeadlift,legsCategory,new Set(),'all','Разгибатели спины'),true);
+  assert.equal(isSecondaryExerciseListMatch(customExercise,backCategory,new Set(),'all'),false);
+});
+
+test('compact row renders a decorative lazy thumbnail, full accessible name, short summary and separate selection hit target', () => {
+  const html=renderToStaticMarkup(<ExerciseListSheet isOpen category={legsCategory} exercises={[romanianDeadlift]} illustrationSex="female" onClose={()=>{}} onExercisesSelect={()=>{}} />);
+  assert.match(html,/data-exercise-list-row/);
+  assert.match(html,/romanian_deadlift-female\.webp/);
+  assert.match(html,/loading="lazy"/);
+  assert.match(html,/decoding="async"/);
+  assert.match(html,/alt=""/);
+  assert.match(html,/aria-label="Открыть карточку упражнения Румынская становая тяга"/);
+  assert.match(html,/aria-label="Выбрать Румынская становая тяга"/);
+  assert.match(html,/aria-describedby="exercise-list-summary-0"/);
+  assert.match(html,/Задняя часть бедра · Большая ягодичная/);
+  assert.match(html,/Задняя поверхность бедра, Большая ягодичная мышца/);
+  assert.doesNotMatch(html,/Вспомогательные мышцы:<\/span>|Вспомогательные: /);
 });

@@ -14,7 +14,7 @@ type MuscleMapProps = {
   secondaryMuscles?: readonly unknown[];
   view?: MuscleMapView;
   className?: string;
-  size?: 'default' | 'compact';
+  size?: 'default' | 'compact' | 'detail';
 };
 
 type ResolvedView = Exclude<MuscleMapView, 'auto'>;
@@ -115,19 +115,24 @@ export function MuscleMap({
     return buildRegionToneMap(primary, secondary, 'back');
   }, [primary, secondary]);
 
-  const isCompact = size === 'compact';
+  const isDetail = size === 'detail';
+  const isCompact = size === 'compact' || isDetail;
   const wrapperClassName = isCompact ? 'mx-auto max-w-[320px]' : '';
-  const splitGridClassName = isCompact ? 'grid grid-cols-2 gap-3' : 'grid gap-4 sm:grid-cols-2';
+  const splitGridClassName = isDetail ? 'grid grid-cols-2 gap-1.5' : isCompact ? 'grid grid-cols-2 gap-3' : 'grid gap-4 sm:grid-cols-2';
   const splitItemClassName = isCompact
     ? 'flex min-w-0 flex-col items-center gap-1.5'
     : 'flex min-w-0 flex-col items-center gap-2';
-  const panelClassName = isCompact
+  const panelClassName = isDetail
+    ? 'flex w-full min-w-0 flex-1 items-center justify-center'
+    : isCompact
     ? 'flex min-h-[252px] w-full min-w-0 flex-1 items-center justify-center rounded-2xl border border-slate-200 bg-white/80 p-1 shadow-sm'
     : 'flex min-h-[312px] min-w-0 flex-1 items-center justify-center rounded-3xl border border-slate-200 bg-white/80 p-2.5 shadow-sm';
   const labelClassName = isCompact
     ? 'text-center text-[10px] font-medium uppercase tracking-[0.12em] whitespace-nowrap text-slate-500'
     : 'text-center text-xs font-medium uppercase tracking-[0.14em] whitespace-nowrap text-slate-500';
-  const svgClassName = isCompact
+  const svgClassName = isDetail
+    ? 'block h-[190px] w-full max-w-full'
+    : isCompact
     ? 'block h-[238px] w-full max-w-full'
     : 'block h-[292px] w-full max-w-full';
 
@@ -165,10 +170,10 @@ export function MuscleMap({
         )
       ))}
       {includesMedius && (
-        <p className="mt-2 text-xs text-slate-600">Средняя ягодичная мышца: выделена только видимая часть.</p>
+        <p className={isDetail ? "mt-1 text-xs text-slate-600 dark:text-gray-300" : "mt-2 text-xs text-slate-600"}>Средняя ягодичная мышца: выделена только видимая часть.</p>
       )}
       {hasDeepMuscles && (
-        <div data-deep-muscles className="mt-2 rounded-xl border border-slate-200 bg-slate-50 p-2 text-xs text-slate-700">
+        <div data-deep-muscles className={isDetail ? "mt-1 text-xs leading-5 text-slate-700 dark:text-gray-200" : "mt-2 rounded-xl border border-slate-200 bg-slate-50 p-2 text-xs text-slate-700"}>
           <p>Глубокие мышцы указаны отдельно: на поверхностной схеме они не выделяются.</p>
           {deepPrimary.length > 0 && (
             <p className="mt-1">Основные: {deepPrimary.map(getMuscleLabel).join(', ')}</p>

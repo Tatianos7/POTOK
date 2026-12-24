@@ -12,6 +12,7 @@ on:
       - 'public/exercises-variants/**'
       - 'scripts/catalog/**'
       - 'scripts/qa/workout-reliability-web.mjs'
+      - 'scripts/qa/exercise-list-compact-web.mjs'
       - 'scripts/tests/exercise-expansion-db.test.mjs'
       - 'scripts/tests/exercise-muscle-audit-db.test.mjs'
       - 'supabase/migration_drafts/20261224_exercise_muscle_audit_v1.sql'
@@ -69,3 +70,4 @@ jobs:
           trap 'kill "$PREVIEW_PID" 2>/dev/null || true' EXIT
           for i in {1..25}; do curl -fsS http://127.0.0.1:4217/POTOK/ >/dev/null 2>&1 && break; sleep .3; done
           node scripts/qa/workout-reliability-web.mjs
+          node scripts/qa/exercise-list-compact-web.mjs

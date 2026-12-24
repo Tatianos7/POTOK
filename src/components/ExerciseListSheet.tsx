@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useRef, type MouseEvent, type KeyboardEvent } from 'react';
-import { Archive, RotateCcw, X, Search, Check, Filter, Edit } from 'lucide-react';
+import { Archive, RotateCcw, X, Search, Check, Filter, Edit, Dumbbell } from 'lucide-react';
 import { Exercise, ExerciseCategory } from '../types/workout';
 import { deriveAvailableMuscles, filterExercisesForList, getCategoryFilterKey, matchesExerciseBrowseCategory, type ExerciseMuscleScope } from '../utils/exerciseListFilters';
 import { dedupeExercisesForUi } from '../utils/exerciseDedup';
@@ -9,7 +9,8 @@ import ExerciseDefinitionSheet from './ExerciseDefinitionSheet';
 import { exerciseService } from '../services/exerciseService';
 import { deriveAvailableEquipment, getExerciseEquipmentLabel, type EquipmentKey } from '../data/exerciseEquipment';
 import { useExerciseCardViewport } from '../hooks/useExerciseCardViewport';
-import type { ExerciseIllustrationSex } from '../data/exerciseIllustrationVariants';
+import { exerciseIllustrationVariants, exerciseIllustrationRowVariants, type ExerciseIllustrationSex } from '../data/exerciseIllustrationVariants';
+import { selectExerciseIllustration } from '../utils/exerciseIllustration';
 
 interface ExerciseListSheetProps {
   isOpen: boolean;
@@ -70,6 +71,90 @@ export function getExerciseMusclesForList(exercise: Exercise) {
     .map((muscle) => muscle.name)
     .filter((name): name is string => Boolean(name?.trim()))
     .join(', ');
+}
+
+// Only reviewed, project-owned static assets are allowed as list thumbnails.
+// Never dereference a personal media URL or fetch exercise definitions per row.
+const reviewedListIllustrationPaths = new Set([...Object.values(exerciseIllustrationVariants), ...Object.values(exerciseIllustrationRowVariants)]
+  .flatMap(pair => Object.values(pair)));
+
+export function getExerciseListThumbnailUrl(exercise: Exercise, illustrationSex?: ExerciseIllustrationSex | null): string {
+  if (exercise.is_custom || exercise.created_by_user_id) return '';
+  const content = getExerciseContentForExercise(exercise);
+  if (!content) return '';
+  const selection = selectExerciseIllustration(exercise, content.exercise_id, illustrationSex, content.technique_image_url ?? '');
+  const base = (import.meta as ImportMeta & { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
+  const prefix = base.replace(/\/$/, '');
+  const path = selection.url.startsWith(prefix + '/') ? selection.url.slice(prefix.length) : '';
+  return !selection.isUnreviewedFallback && reviewedListIllustrationPaths.has(path) ? selection.url : '';
+}
+
+const SHORT_MUSCLE_LABELS: Readonly<Record<string, string>> = {
+  'Передняя поверхность шеи': 'Мышцы шеи',
+  'Широчайшие мышцы спины': 'Широчайшие',
+  'Ромбовидные мышцы': 'Ромбовидные',
+  'Трапециевидная мышца': 'Трапеция',
+  'Средняя часть трапеций': 'Средняя трапеция',
+  'Нижняя часть трапеций': 'Нижняя трапеция',
+  'Грудные мышцы': 'Грудные',
+  'Верх грудных мышц': 'Верх груди',
+  'Ягодичные мышцы': 'Ягодичные',
+  'Большая ягодичная мышца': 'Большая ягодичная',
+  'Средняя ягодичная мышца': 'Средняя ягодичная',
+  'Малая ягодичная мышца': 'Малая ягодичная',
+  'Задняя поверхность бедра': 'Задняя часть бедра',
+  'Плечевая мышца (брахиалис)': 'Брахиалис',
+  'Приводящие мышцы бедра': 'Приводящие бедра',
+  'Отводящие мышцы бедра': 'Отводящие бедра',
+  'Косые мышцы живота': 'Косые мышцы',
+  'Поперечная мышца живота': 'Поперечная мышца',
+  'Мышцы кора': 'Кор',
+  'Вращательная манжета плеча': 'Манжета плеча',
+  'Передняя зубчатая мышца': 'Передняя зубчатая',
+  'Передняя поверхность голени': 'Передняя часть голени',
+  'Передняя большеберцовая мышца': 'Передняя большеберцовая',
+  'Икроножная мышца': 'Икроножная',
+  'Камбаловидная мышца': 'Камбаловидная',
+  'Большая круглая мышца': 'Большая круглая',
+  'Надостная мышца': 'Надостная',
+};
+
+export function getCompactExerciseMuscleSummary(exercise: Exercise): string {
+  const content = getExerciseContentForExercise(exercise);
+  const reviewedLabels = content ? describeWorkoutMuscleRoles(content.primary_muscles, content.secondary_muscles).primaryLabels : [];
+  const labels = reviewedLabels.length ? reviewedLabels : (exercise.muscles ?? []).map(muscle => muscle.name).filter(Boolean);
+  const short = [...new Set(labels.map(label => Object.prototype.hasOwnProperty.call(SHORT_MUSCLE_LABELS, label) ? SHORT_MUSCLE_LABELS[label] : label))];
+  if (!short.length) return 'Мышцы не указаны';
+  const remaining = short.length - 2;
+  return short.slice(0, 2).join(' · ') + (remaining > 0 ? ` +${remaining}` : '');
+}
+
+/** A badge means the active category/muscle filter admits the card via its
+ * secondary targets, not merely that the exercise also has secondary muscles. */
+export function isSecondaryExerciseListMatch(
+  exercise: Exercise,
+  category: ExerciseCategory | null,
+  selectedMuscles: Set<string>,
+  scope: ExerciseMuscleScope,
+  searchTerm = '',
+): boolean {
+  if (scope !== 'all' || !getCategoryFilterKey(category) || !getExerciseContentForExercise(exercise)) return false;
+  return filterExercisesForList([exercise], searchTerm, selectedMuscles, category, {restrictToCategory: true, muscleScope: 'all'}).length > 0
+    && filterExercisesForList([exercise], searchTerm, selectedMuscles, category, {restrictToCategory: true, muscleScope: 'primary'}).length === 0;
+}
+
+function ExerciseListThumbnail({exercise, illustrationSex}: {exercise: Exercise; illustrationSex?: ExerciseIllustrationSex | null}) {
+  const url = getExerciseListThumbnailUrl(exercise, illustrationSex);
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  return (
+    <span aria-hidden="true" data-exercise-list-thumbnail
+      className="relative flex h-12 w-[58px] min-[376px]:h-[54px] min-[376px]:w-[70px] shrink-0 items-center justify-center overflow-hidden rounded-lg border border-gray-200 bg-white dark:border-gray-700">
+      {url && failedUrl !== url ? (
+        <img key={url} src={url} alt="" loading="lazy" decoding="async" width={70} height={54}
+          className="block h-full w-full object-contain" onError={() => setFailedUrl(url)} />
+      ) : <Dumbbell className="h-5 w-5 text-gray-400" />}
+    </span>
+  );
 }
 
 export function buildClearedExerciseListFilterState() {
@@ -675,21 +760,21 @@ const ExerciseListSheet = ({
               )}
             </div>
           ) : (
-            <div className="px-4 py-2 space-y-2">
+            <div className="px-2 min-[376px]:px-3 py-2 space-y-1.5">
               {filteredExercises.map((exercise, index) => {
                 const isSelected = selectedExercises.has(exercise.id);
                 const exerciseMuscles = getExerciseMusclesForList(exercise);
-                const content = getExerciseContentForExercise(exercise);
-                const exerciseRoles = content ? describeWorkoutMuscleRoles(content.primary_muscles, content.secondary_muscles) : null;
+                const summary = getCompactExerciseMuscleSummary(exercise);
+                const isSecondaryMatch = isSecondaryExerciseListMatch(exercise, category, selectedMuscles, muscleScope, localSearchTerm);
                 const isExerciseArchived = Boolean(exercise.archived_at);
-                
-                // Используем уникальный key: название + id + индекс для избежания конфликтов
-                const uniqueKey = `${exercise.name}-${exercise.id}-${index}`;
+                const summaryId = `exercise-list-summary-${index}`;
+                const equipmentLabel = selectedEquipment.size > 0 ? getExerciseEquipmentLabel(exercise) : '';
 
                 return (
                   <div
-                    key={uniqueKey}
-                    className={`w-full px-3 min-[376px]:px-4 py-2.5 min-[376px]:py-3 text-left rounded-xl transition-colors flex items-start gap-2 min-[376px]:gap-3 ${
+                    key={exercise.id}
+                    data-exercise-list-row
+                    className={`w-full min-w-0 px-1.5 py-1.5 text-left rounded-xl transition-colors flex items-center gap-1 ${
                       isSelected
                         ? 'bg-green-50 dark:bg-green-900/20 border-2 border-green-500'
                         : isExerciseArchived
@@ -697,53 +782,51 @@ const ExerciseListSheet = ({
                           : 'bg-gray-50 dark:bg-gray-800 hover:bg-gray-100 dark:hover:bg-gray-700 border-2 border-transparent'
                     }`}
                   >
+                    <button
+                      type="button"
+                      onClick={() => void handleOpenExerciseCard(exercise)}
+                      className="flex min-h-[56px] min-w-0 flex-1 items-center gap-2 rounded-lg text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-green-500"
+                      aria-label={`Открыть карточку упражнения ${exercise.name}`}
+                      aria-describedby={summaryId}
+                    >
+                      <ExerciseListThumbnail exercise={exercise} illustrationSex={illustrationSex} />
+                      <span className="block flex-1 min-w-0 py-0.5">
+                        <span className="block text-sm font-medium leading-[1.25] text-gray-900 dark:text-white break-words [overflow-wrap:anywhere]">
+                          {exercise.name}
+                        </span>
+                        <span className="mt-0.5 block text-xs leading-[1.25] text-gray-500 dark:text-gray-400 break-words [overflow-wrap:anywhere] line-clamp-2"
+                          title={exerciseMuscles || 'Мышцы не указаны'}>
+                          {summary}
+                        </span>
+                        {equipmentLabel && <span className="mt-0.5 block text-[11px] leading-[1.25] text-gray-500 dark:text-gray-400 break-words [overflow-wrap:anywhere]">{equipmentLabel}</span>}
+                        {isSecondaryMatch && (
+                          <span data-secondary-match className="mt-0.5 inline-block rounded bg-amber-100 px-1.5 py-0.5 text-[10px] leading-3 font-medium text-amber-800 dark:bg-amber-950/50 dark:text-amber-300">
+                            Вспомогательные мышцы
+                          </span>
+                        )}
+                        <span id={summaryId} className="sr-only">{exerciseMuscles || 'Мышцы не указаны'}{equipmentLabel ? '. Инвентарь: ' + equipmentLabel : ''}{isSecondaryMatch ? '. Совпадение по вспомогательным мышцам.' : ''}</span>
+                      </span>
+                    </button>
                     {isExerciseArchived ? (
-                      <div
-                        className="mt-0.5 flex h-5 w-5 flex-shrink-0 items-center justify-center rounded border border-gray-300 text-gray-400 min-[376px]:h-6 min-[376px]:w-6 dark:border-gray-600 dark:text-gray-500"
+                      <span
+                        className="flex h-11 w-10 shrink-0 items-center justify-center text-gray-400 dark:text-gray-500"
                         title="Архивное упражнение нельзя добавить до восстановления"
                       >
-                        <Archive className="w-3 h-3 min-[376px]:w-4 min-[376px]:h-4" />
-                      </div>
+                        <Archive className="h-4 w-4" />
+                      </span>
                     ) : (
                       <button
                         type="button"
                         onClick={() => handleToggleExercise(exercise.id)}
-                        className={`mt-0.5 flex h-5 w-5 flex-shrink-0 items-center justify-center rounded border-2 min-[376px]:h-6 min-[376px]:w-6 ${
-                          isSelected
-                            ? 'bg-green-500 border-green-500'
-                            : 'border-gray-300 dark:border-gray-600'
-                        }`}
+                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-green-500"
                         aria-label={`${isSelected ? 'Убрать' : 'Выбрать'} ${exercise.name}`}
                         aria-pressed={isSelected}
                       >
-                        {isSelected && <Check className="w-3 h-3 min-[376px]:w-4 min-[376px]:h-4 text-white" />}
+                        <span aria-hidden="true" className={`flex h-5 w-5 items-center justify-center rounded border-2 ${isSelected ? 'bg-green-500 border-green-500' : 'border-gray-300 dark:border-gray-600'}`}>
+                          {isSelected && <Check className="h-3.5 w-3.5 text-white" />}
+                        </span>
                       </button>
                     )}
-                    <button
-                      type="button"
-                      onClick={() => void handleOpenExerciseCard(exercise)}
-                      className="flex-1 min-w-0 text-left"
-                      aria-label={`Открыть карточку упражнения ${exercise.name}`}
-                    >
-                      <p className="text-sm min-[376px]:text-base font-medium text-gray-900 dark:text-white break-words overflow-wrap-anywhere">
-                        {exercise.name}
-                      </p>
-                      {exerciseMuscles && (
-                        <p className="mt-1 text-xs min-[376px]:text-sm leading-5 text-gray-500 dark:text-gray-400 break-words overflow-wrap-anywhere">
-                          {exerciseMuscles}
-                        </p>
-                      )}
-                      {muscleScope === 'all' && exerciseRoles?.secondaryLabels.length ? (
-                        <p className="mt-1 text-xs leading-5 text-gray-500 dark:text-gray-400 break-words">
-                          Вспомогательные: {exerciseRoles.secondaryLabels.join(', ')}
-                        </p>
-                      ) : null}
-                      {selectedEquipment.size > 0 && (
-                        <p className="mt-1 text-xs leading-5 text-gray-500 dark:text-gray-400 break-words overflow-wrap-anywhere">
-                          {getExerciseEquipmentLabel(exercise)}
-                        </p>
-                      )}
-                    </button>
                     {exercise.is_custom && (onEditExercise || onArchiveExercise || onRestoreExercise) && (
                       <div className="flex flex-shrink-0 flex-col items-center gap-1">
                         {!isExerciseArchived && onEditExercise && (
