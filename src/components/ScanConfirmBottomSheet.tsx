@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { Food } from '../types';
 import { X } from 'lucide-react';
-import { getFoodDisplayName } from '../utils/foodDisplayName';
+import { GramProductDetails } from './ProductLabelDetails';
 import { submitModalAction } from '../utils/asyncModalSubmit';
 import { FoodDisplayUnit, foodDisplayUnits } from '../utils/foodUnits';
 
@@ -161,38 +161,7 @@ const ScanConfirmBottomSheet = ({ food, isOpen, onConfirm, onReject }: ScanConfi
                 />
               )}
               <div className="flex-1 min-w-0">
-                <h3 className="text-base font-semibold text-gray-900 dark:text-white mb-1">
-                  {getFoodDisplayName(food)}
-                </h3>
-                <div className="flex items-center gap-4 text-sm">
-                  <div>
-                    <span className="text-gray-600 dark:text-gray-400">Калории: </span>
-                    <span className="font-semibold text-gray-900 dark:text-white">
-                      {Math.round(food.calories)} ккал
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-gray-600 dark:text-gray-400">Б: </span>
-                    <span className="font-semibold text-gray-900 dark:text-white">
-                      {food.protein.toFixed(1)}г
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-gray-600 dark:text-gray-400">Ж: </span>
-                    <span className="font-semibold text-gray-900 dark:text-white">
-                      {food.fat.toFixed(1)}г
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-gray-600 dark:text-gray-400">У: </span>
-                    <span className="font-semibold text-gray-900 dark:text-white">
-                      {food.carbs.toFixed(1)}г
-                    </span>
-                  </div>
-                </div>
-                <p className="text-xs text-gray-500 dark:text-gray-400 mt-2">
-                  на 100 г
-                </p>
+                <GramProductDetails food={food} nameClassName="text-base font-semibold" />
               </div>
             </div>
           </div>
@@ -233,7 +202,7 @@ const ScanConfirmBottomSheet = ({ food, isOpen, onConfirm, onReject }: ScanConfi
                 onChange={handleWeightChange}
                 min="1"
                 step={unit === 'шт' ? '1' : '0.1'}
-                className="w-full px-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-green-500 text-center text-lg font-semibold"
+                className="flex-1 min-w-0 px-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-green-500 text-center text-lg font-semibold"
                 placeholder="100"
                 required
               />
@@ -241,7 +210,7 @@ const ScanConfirmBottomSheet = ({ food, isOpen, onConfirm, onReject }: ScanConfi
                 value={unit}
                 disabled={isSaving}
                 onChange={(e) => setUnit(e.target.value as FoodDisplayUnit)}
-                className="px-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-green-500"
+                className="shrink-0 px-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-green-500"
               >
                 {foodDisplayUnits.map((option) => (
                   <option key={option} value={option}>

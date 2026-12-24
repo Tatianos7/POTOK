@@ -701,11 +701,29 @@ try {
       assert.ok(rows.every(r=>r.normalized_grams===null));
     }
     console.log('PASS: Android mobile UI retains exact barcode and original ml/portion unit, repeated lookup and save without gram conversion');
-    const onlyCode='4006381333931', onlyName='Личный напиток только QA';
+    const onlyCode='4006381333931', onlyName='Личный напиток только QA '+ 'ДлинноеНазвание'.repeat(7), onlyBrand='Марка QA '+ 'ДлиннаяМарка'.repeat(7);
+    const assertNativeCard = async (needsBarcode) => {
+      const item=page.locator('[data-product-identity]').filter({hasText:onlyName}).last();
+      for(const width of [320,390]){
+        await page.setViewportSize({width,height:844});
+        await item.waitFor();
+        assert.equal(await item.locator('[data-product-name]').innerText(),onlyName);
+        assert.equal(await item.locator('[data-product-brand]').innerText(),'Марка: '+onlyBrand);
+        if(needsBarcode)assert.equal(await item.locator('[data-product-barcode]').innerText(),'Штрихкод: '+onlyCode);
+        else assert.equal(await item.locator('[data-product-barcode]').count(),0);
+        const overflow=await item.evaluate(el=>[...el.querySelectorAll('[data-product-name],[data-product-brand],[data-product-barcode]')].some(node=>
+          node.scrollWidth>node.clientWidth+1||node.scrollHeight>node.clientHeight+1||getComputedStyle(node).webkitLineClamp!=='none'));
+        assert.equal(overflow,false);
+        const nutrition=item.locator('..').locator('[data-product-nutrition]');
+        assert.ok(await nutrition.getByText('КБЖУ на 100 мл',{exact:true}).isVisible());
+        assert.ok(await nutrition.getByText('80 ккал',{exact:true}).isVisible());
+      }
+    };
     await openCode(onlyCode,true);
     await page.getByText(onlyCode,{exact:true}).waitFor();
     await page.getByText('На 100 мл',{exact:true}).click();
     await page.getByPlaceholder('Введите название продукта').fill(onlyName);
+    await page.locator('#manual-brand').fill(onlyBrand);
     for(const [field,value] of Object.entries({калории:'80',белки:'2',жиры:'3',углеводы:'5'}))
       await page.getByLabel(field,{exact:true}).fill(value);
     await page.getByText('Сохранить в мои продукты',{exact:true}).click();
@@ -717,13 +735,15 @@ try {
     if(await later.isVisible())await later.click();
     await page.getByText('Продукт сохранён в «Мои продукты», в дневник не добавлен.',{exact:true}).waitFor();
     const onlyLabel=(await db.query('select public.lookup_native_manual_food_barcode_v2($1::text) as data',[onlyCode])).rows[0].data;
-    assert.equal(onlyLabel.status,'native');assert.equal(onlyLabel.label.name,onlyName);assert.equal(onlyLabel.label.unit,'ml');
+    assert.equal(onlyLabel.status,'native');assert.equal(onlyLabel.label.name,onlyName);assert.equal(onlyLabel.label.brand,onlyBrand);assert.equal(onlyLabel.label.unit,'ml');
     assert.deepEqual((await db.query('select public.read_native_manual_food_diary_day_v1($1::date) as data',[day])).rows[0].data,before);
     await page.getByRole('button',{name:'ДОБАВИТЬ ПРОДУКТ',exact:true}).click();
     await page.getByRole('button',{name:'Мои продукты',exact:true}).click();
     await page.getByRole('button',{name:'Обед',exact:true}).click();
+    await assertNativeCard(false);
     await page.getByRole('button',{name:new RegExp(onlyName)}).click();
     const onlyForm=page.getByRole('region',{name:'Добавить сохранённый продукт'});
+    await assertNativeCard(false);
     await onlyForm.getByLabel('Количество сохранённого продукта').fill('125');
     await onlyForm.getByRole('button',{name:'Добавить в дневник',exact:true}).click();
     await onlyForm.waitFor({state:'detached'});
@@ -732,6 +752,9 @@ try {
     assert.equal(after.find(x=>x.food_id===onlyLabel.label.id).totals.calories,'100.000');
     await openCode(onlyCode,true);
     await page.getByRole('button',{name:'Указать количество',exact:true}).waitFor();
+    await assertNativeCard(true);
+    await page.getByRole('button',{name:'Указать количество',exact:true}).click();
+    await assertNativeCard(true);
     assert.equal(await page.getByRole('button',{name:'Добавить свой продукт',exact:true}).count(),0);
     assert.deepEqual((await db.query('select public.read_native_manual_food_diary_day_v1($1::date) as data',[day])).rows[0].data,after);
     console.log('PASS: native private product saved without diary, reused by name and barcode, recorded only on explicit later addition');

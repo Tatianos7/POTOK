@@ -14,6 +14,7 @@ import { validProductBarcode } from '../utils/productBarcode';
 import { Food } from '../types';
 import { foodService } from '../services/foodService';
 import ProductCard from './ProductCard';
+import { NativeProductDetails } from './ProductLabelDetails';
 import { ScanLine, Loader2, X, Camera } from 'lucide-react';
 
 interface BarcodeScannerProps {
@@ -183,7 +184,7 @@ const BarcodeScanner = ({ onSelect, userId, scannedBarcode, onClose, onOpenCamer
       {/* Barcode Input */}
       <div className="mb-4">
         <div className="flex items-center gap-2">
-          <div className="flex-1 relative">
+          <div className="flex-1 min-w-0 relative">
             <ScanLine className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
             <input
               type="text"
@@ -289,8 +290,10 @@ const BarcodeScanner = ({ onSelect, userId, scannedBarcode, onClose, onOpenCamer
       {foundNative && nativeContext && userId && (
         <div className="space-y-3">
           {!choosingAmount && <>
-            <h4 className="font-semibold">{foundNative.label.name}</h4>
-            <p className="text-sm">Ваш продукт · КБЖУ на {foundNative.label.unit === 'ml' ? '100 мл' : '1 порцию'}</p>
+            <div className="rounded-lg border border-gray-200 p-3 dark:border-gray-700">
+              <NativeProductDetails label={foundNative.label} barcode={foundNative.barcode} />
+              <p className="mt-1 text-xs text-green-700 dark:text-green-300">Ваш продукт</p>
+            </div>
             {nativeContext.day > getLocalDayKey() ? <p role="alert">Продукт в мл и порциях можно добавить только сегодня или за прошедший день.</p> : <>
               <label className="block text-sm">Приём пищи
                 <select className="block w-full rounded-lg border p-2" value={nativeMeal} onChange={event => setNativeMeal(event.target.value as NativeManualDiaryRowV1['mealType'])}>

@@ -45,6 +45,7 @@ jobs:
           npm run test:diary
           node --import tsx --test src/utils/__tests__/diaryNutrientDisplay.test.ts src/utils/__tests__/diaryAddIntent.test.ts src/utils/__tests__/recentDiaryFoods.test.ts
           node --import tsx --test src/lib/__tests__/supabaseRetryPolicy.test.ts
+          node --import tsx --test src/components/__tests__/ProductLabelDetails.test.tsx src/components/__tests__/ProductCardMultiAddAction.test.tsx src/components/__tests__/MealEntryUnitPresetsUI.test.tsx src/components/__tests__/AddProductModal.test.tsx
 
       # Isolated label and evidence contracts do not use a hosted database.
       - name: Nutrition Integrity V1 contract tests when present

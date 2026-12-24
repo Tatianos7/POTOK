@@ -182,7 +182,11 @@ test('my products filtering keeps only current user private foods', () => {
   assert.deepEqual(filtered.map((food) => food.id), [visible.id]);
   assert.match(html, /Домашний творог/);
   assert.match(html, /Кухня/);
-  assert.match(html, /120 ккал · Б 16 · Ж 5 · У 3 \/ 100 г/);
+  assert.match(html, /КБЖУ на 100 г/);
+  assert.match(html, /120 ккал/);
+  assert.match(html, /Б: 16 г/);
+  assert.match(html, /Ж: 5 г/);
+  assert.match(html, /У: 3 г/);
   assert.doesNotMatch(html, /Гречка/);
   assert.doesNotMatch(html, /Батончик/);
   assert.doesNotMatch(html, /Чужой продукт/);

@@ -7,7 +7,7 @@ import { X, Calendar, Plus, Coffee, UtensilsCrossed, Utensils, Apple, ChevronUp,
 import { DailyMeals, MealEntry, Food, UserCustomFood } from '../types';
 import { diaryDayMetadataSyncEnabled, mealService, type MealSyncStatus } from '../services/mealService';
 import { foodService, isSuspiciousAllZeroCatalogFood } from '../services/foodService';
-import { getFoodDisplayName } from '../utils/foodDisplayName';
+import { ProductIdentity } from '../components/ProductLabelDetails';
 import ProductSearch from '../components/ProductSearch';
 import BarcodeScanner from '../components/BarcodeScanner';
 import CameraBarcodeScanner from '../components/CameraBarcodeScanner';
@@ -1256,7 +1256,7 @@ const FoodDiaryForAccount = () => {
                     : {})}
                   className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm dark:text-white">
                   <span className="min-w-0">
-                    <span className="block truncate font-medium">{[row.name, row.brand].filter(Boolean).join(' · ')}</span>
+                    <ProductIdentity name={row.name} brand={row.brand} showBarcode={false} nameClassName="text-sm font-medium" />
                     <span className="text-xs text-gray-600 dark:text-gray-300">
                       {formatNativeDiaryNumber(row.snapshot.amount)} {row.snapshot.unit === 'ml' ? 'мл' : 'порц.'}
                     </span>
@@ -1276,15 +1276,13 @@ const FoodDiaryForAccount = () => {
                       className="flex-1 min-w-0 max-w-full cursor-pointer overflow-hidden"
                       onClick={summaryReady ? () => handleEntryClick(entry, mealType) : undefined}
                     >
-                      <p className="text-sm font-medium text-gray-900 dark:text-white mb-0.5 inline-flex items-center gap-1.5 max-w-full">
-                        <span className="min-w-0 truncate">
-                          {getFoodDisplayName(entry.food)}
-                        </span>
+                      <ProductIdentity name={entry.food.name} brand={entry.food.brand} showBarcode={false} nameClassName="text-sm font-medium" />
+                      <div className="flex flex-wrap items-center gap-1.5 mb-0.5 max-w-full">
                         <FoodSourceBadge food={entry.food} className="flex-shrink-0" />
-                        <span className="text-xs text-gray-500 dark:text-gray-400 whitespace-nowrap" style={{ marginLeft: '10px' }}>
+                        <span className="text-xs text-gray-500 dark:text-gray-400 break-words">
                           {formatDisplayAmount(entry.displayAmount, entry.displayUnit) || `${Math.round(Number(entry.weight) || 0)} г`}
                         </span>
-                      </p>
+                      </div>
                       <div className="flex items-center gap-1.5 mobile-lg:gap-2 text-xs text-gray-500 dark:text-gray-400 flex-wrap">
                         <span className="shrink-0">{entry.protein.toFixed(2).replace('.', ',')}</span>
                         <span className="shrink-0">{entry.fat.toFixed(2).replace('.', ',')}</span>

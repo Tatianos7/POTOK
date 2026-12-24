@@ -3,6 +3,7 @@ import { createNativeManualFoodLabelsV1, type NativeManualFoodLabelV1, type Reus
 import { nativeManualFoodStagingTransport } from '../services/nativeManualFoodStaging';
 import { createNativeManualFoodSnapshotV1 } from '../utils/nativeManualFoodSnapshotV1';
 import { formatNativeDiaryNumber as fmt } from './NativeManualDiaryEditor';
+import { NativeProductDetails } from './ProductLabelDetails';
 
 type Meal = ReuseNativeManualFoodLabelV1['mealType'];
 const mealNames: Record<Meal, string> = { breakfast: 'Завтрак', lunch: 'Обед', dinner: 'Ужин', snack: 'Перекус' };
@@ -104,7 +105,8 @@ export default function NativeLabelReusePicker({ owner, day, pilot, meal, requir
   };
 
   if (selection || pending) return <section className="space-y-2 rounded-xl border border-gray-200 p-3" aria-label="Добавить сохранённый продукт">
-    <h5 className="text-sm font-semibold">{selection?.label.name ?? 'Незавершённое добавление'}</h5>
+    {selection ? <NativeProductDetails label={selection.label} barcode={barcode} />
+      : <h5 className="text-sm font-semibold">Незавершённое добавление</h5>}
     <p className="text-xs text-gray-600">{mealNames[pending?.mealType ?? selection!.meal]}</p>
     {selection && <label className="block text-xs">
       {selection.label.unit === 'ml' ? 'Объём (мл)' : 'Количество порций'}
@@ -112,9 +114,10 @@ export default function NativeLabelReusePicker({ owner, day, pilot, meal, requir
         className="mt-1 w-full rounded-lg border px-3 py-2" disabled={busy || !!pending}
         onChange={event => { setAmount(event.target.value); setError(''); }} />
     </label>}
-    {preview && <p className="text-xs" aria-label="КБЖУ сохранённого продукта">
-      {fmt(preview.totals.calories)} ккал · Б {fmt(preview.totals.protein)} г · Ж {fmt(preview.totals.fat)} г · У {fmt(preview.totals.carbs)} г
-    </p>}
+    {preview && <div className="text-xs" aria-label="КБЖУ сохранённого продукта">
+      <p className="text-gray-600 dark:text-gray-300">На выбранное количество:</p>
+      <p style={{overflowWrap:'anywhere'}}>{fmt(preview.totals.calories)} ккал · Б {fmt(preview.totals.protein)} г · Ж {fmt(preview.totals.fat)} г · У {fmt(preview.totals.carbs)} г</p>
+    </div>}
     {!selection && pending && <p className="text-xs">Можно завершить добавление без дубля.</p>}
     {error && <p role="alert" className="text-xs text-red-700">{error}</p>}
     <div className="flex justify-end gap-3">
@@ -137,9 +140,7 @@ export default function NativeLabelReusePicker({ owner, day, pilot, meal, requir
     <h5 className="text-xs font-semibold">В миллилитрах и порциях</h5>
     {distinct.map(label => <button key={label.id} type="button" className="block w-full rounded-xl border border-gray-200 p-3 text-left"
       onClick={() => {if (!meal) {requireMeal();return;} setSelection({label,meal}); setAmount(label.unit === 'ml' ? '100' : '1'); setError('');}}>
-      <span className="block text-xs font-semibold">{label.name}{label.brand ? ` · ${label.brand}` : ''}</span>
-      <span className="block text-xs text-gray-600">{fmt(label.perBasis.calories)} ккал / {label.unit === 'ml' ? '100 мл' : '1 порция'}</span>
-      <span className="text-xs text-gray-600">Б {fmt(label.perBasis.protein)} г · Ж {fmt(label.perBasis.fat)} г · У {fmt(label.perBasis.carbs)} г</span>
+      <NativeProductDetails label={label} nameClassName="text-xs font-semibold" />
     </button>)}
     {loading && <p role="status" className="text-xs">Загружаем сохранённые продукты…</p>}
     {loadError && <p className="text-xs text-red-700">Не удалось загрузить весь список. <button type="button" className="underline" onClick={() => void load(cursor)}>Повторить</button></p>}

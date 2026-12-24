@@ -732,7 +732,7 @@ const FoodSearch = ({ initialTab = 'search' }: { initialTab?: 'search' | 'favori
                 <div key={row.favorite?.rowId ?? key} className="flex items-center gap-2 px-3 py-2">
                   <button type="button" onClick={() => handleSavedFoodSelection(row, 'details')}
                     disabled={pending || isBatchSaving} className="flex-1 min-w-0 text-left py-2">
-                    <div className="text-sm font-semibold text-gray-900 dark:text-white truncate">{row.foodName}</div>
+                    <div className="text-sm font-semibold text-gray-900 dark:text-white break-words" style={{overflowWrap:'anywhere'}}>{row.foodName}</div>
                     <div className="text-xs text-green-700 dark:text-green-400">{row.weight} г</div>
                   </button>
                   <button type="button" onClick={() => handleSavedFoodSelection(row, 'basket')}
@@ -789,7 +789,7 @@ const FoodSearch = ({ initialTab = 'search' }: { initialTab?: 'search' | 'favori
                             <div className="flex-1 min-w-0">
                               <div className="flex items-center gap-2 mb-1">
                                 <ArrowRight className="w-4 h-4 text-gray-500 flex-shrink-0" />
-                                <span className="text-sm font-medium text-gray-800 dark:text-gray-200 truncate">
+                                <span className="text-sm font-medium text-gray-800 dark:text-gray-200 min-w-0 break-words" style={{overflowWrap:'anywhere'}}>
                                   {item.foodName}
                                 </span>
                               </div>

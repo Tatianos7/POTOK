@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { X } from 'lucide-react';
 import type { Food } from '../types';
-import { getFoodDisplayName } from '../utils/foodDisplayName';
+import { GramProductDetails } from './ProductLabelDetails';
 import NativeLabelReusePicker from './NativeLabelReusePicker';
 
 type MealType = 'breakfast' | 'lunch' | 'dinner' | 'snack';
@@ -246,11 +246,7 @@ export const MyProductsView = ({
             className="flex w-full items-center gap-3 rounded-xl border border-gray-200 bg-white px-3 py-3 text-left hover:bg-gray-50 transition-colors"
           >
             <div className="min-w-0 flex-1">
-              <p className="truncate text-xs font-semibold text-gray-900">{getFoodDisplayName(food)}</p>
-              {food.brand && <p className="mt-1 truncate text-[11px] text-gray-500">{food.brand}</p>}
-              <p className="mt-1 text-[11px] text-gray-600">
-                {Math.round(food.calories)} ккал · Б {formatMacro(food.protein)} · Ж {formatMacro(food.fat)} · У {formatMacro(food.carbs)} / 100 г
-              </p>
+              <GramProductDetails food={food} nameClassName="text-xs font-semibold" />
             </div>
             <span className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full border border-gray-500 text-sm font-semibold text-gray-800">
               +
@@ -261,11 +257,6 @@ export const MyProductsView = ({
     )}
   </div>
 );
-
-const formatMacro = (value: number): string => {
-  if (!Number.isFinite(value)) return '0';
-  return Number(value.toFixed(1)).toString();
-};
 
 const ModalButton = ({
   label,

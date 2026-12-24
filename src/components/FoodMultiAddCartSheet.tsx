@@ -1,6 +1,7 @@
 import { X, Trash2 } from 'lucide-react';
 import { FoodDisplayUnit } from '../utils/foodUnits';
 import { getFoodDisplayName } from '../utils/foodDisplayName';
+import { ProductIdentity } from './ProductLabelDetails';
 import { getSupportedFoodDisplayUnits } from '../utils/foodMeasurementPresets';
 import {
   FoodDiaryMultiAddDraft,
@@ -84,9 +85,7 @@ const FoodMultiAddCartSheet = ({
               >
                 <div className="flex items-center gap-2">
                   <div className="flex-1 min-w-0">
-                    <div className="text-sm font-medium text-gray-900 dark:text-white truncate">
-                      {getFoodDisplayName(draft.food)}
-                    </div>
+                    <ProductIdentity name={draft.food.name} brand={draft.food.brand} showBarcode={false} nameClassName="text-sm font-medium" />
                     <div className={`text-[11px] mt-0.5 ${
                       preview.isValid
                         ? 'text-gray-500 dark:text-gray-400'

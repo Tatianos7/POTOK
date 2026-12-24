@@ -106,19 +106,21 @@ try {
     const L = ['0001101','0011001','0010011','0111101','0100011','0110001','0101111','0111011','0110111','0001011'];
     const parity = ['LLLLLL','LLGLGG','LLGGLG','LLGGGL','LGLLGG','LGGLLG','LGGGLL','LGLGLG','LGLGGL','LGGLGL'];
     const inv = bits => bits.replace(/[01]/g, b => b === '1' ? '0' : '1');
-    const barcodeCanvas = () => {
+    const barcodeCanvas = (code = window.fixtureBarcode) => {
       const canvas = document.createElement('canvas');
       canvas.width = 640; canvas.height = 480;
       const ctx = canvas.getContext('2d');
-      const code = window.fixtureBarcode;
-      let bars = '101';
-      for (let i=1;i<=6;i++) {
-        const bits = L[Number(code[i])];
-        bars += parity[Number(code[0])][i-1] === 'L' ? bits : inv(bits).split('').reverse().join('');
+      let bars = '';
+      if (code) {
+        bars = '101';
+        for (let i=1;i<=6;i++) {
+          const bits = L[Number(code[i])];
+          bars += parity[Number(code[0])][i-1] === 'L' ? bits : inv(bits).split('').reverse().join('');
+        }
+        bars += '01010';
+        for (let i=7;i<=12;i++) bars += inv(L[Number(code[i])]);
+        bars += '101';
       }
-      bars += '01010';
-      for (let i=7;i<=12;i++) bars += inv(L[Number(code[i])]);
-      bars += '101';
       const draw = () => {
         ctx.fillStyle = '#fff'; ctx.fillRect(0,0,640,480);
         ctx.fillStyle = '#000';
@@ -141,30 +143,34 @@ try {
       context.drawImage(source,100,115,440,250,3050,330,330,190);
       return image.toDataURL('image/jpeg',.84).split(',')[1];
     };
-    window.fixtureCamera = { requests: [], focusRequests: [], tracks: [], overlap: false, hold: false, release: null };
-    Object.defineProperty(navigator.mediaDevices, 'enumerateDevices', { value: async () => [
+    window.fixtureCamera = { requests: [], focusRequests: [], tracks: [], overlap: false, hold: false, release: null, deny:false, codes:{}, devices:[
       {kind:'videoinput',deviceId:'front',label:'Front Camera'},
       {kind:'videoinput',deviceId:'rear-a',label:'camera2 0 facing back'},
       {kind:'videoinput',deviceId:'rear-b',label:'camera2 2 facing back'},
-    ] });
+    ] };
+    Object.defineProperty(navigator.mediaDevices, 'enumerateDevices', { value: async () => window.fixtureCamera.devices });
     Object.defineProperty(navigator.mediaDevices, 'getUserMedia', { value: async constraints => {
       const fixture=window.fixtureCamera;
       fixture.overlap ||= fixture.tracks.some(track => track.readyState === 'live');
       let requested=structuredClone(constraints.video);
       fixture.requests.push(requested);
+      if (fixture.deny) {
+        fixture.deny=false;
+        throw new DOMException('Denied','NotAllowedError');
+      }
       if (fixture.hold) {
         fixture.hold=false;
         await new Promise(resolve=>{fixture.release=resolve;});
       }
       const selected=requested.deviceId?.exact ?? 'rear-a';
       let focusMode='manual';
-      const { canvas, draw } = barcodeCanvas();
+      const { canvas, draw } = barcodeCanvas(Object.hasOwn(fixture.codes,selected)?fixture.codes[selected]:window.fixtureBarcode);
       const stream = canvas.captureStream(12);
       const track = stream.getVideoTracks()[0];
       fixture.tracks.push(track);
       const nativeSettings=track.getSettings.bind(track);
       Object.defineProperties(track,{
-        getSettings:{value:()=>({...nativeSettings(),deviceId:selected,focusMode})},
+        getSettings:{value:()=>({...nativeSettings(),deviceId:selected,focusMode,facingMode:selected==='front'?'user':'environment'})},
         getCapabilities:{value:()=>({focusMode:['manual','continuous']})},
         getConstraints:{value:()=>requested},
         applyConstraints:{value:async next=>{
@@ -226,26 +232,59 @@ try {
   assert.deepEqual(cleared.deletes.slice(-2), Array(2).fill({ ids: [id(3)], owner, day, meal: 'lunch' }));
 
   await button('Сканировать штрих-код').click({timeout:5000});
-  // Multi-lens mobile camera: the previous stream must be released before
-  // switching, the autofocus request must retain the camera and geometry,
-  // and a close must release both streams before the later live-scan tests.
-  await page.evaluate(()=>{window.fixtureBarcode='4601234567894';});
+  // Multi-lens mobile camera: default rear lens yields empty frames; the
+  // second lens reads real EAN-13. No manual switch, and no front preview.
+  await page.evaluate(code=>{window.fixtureCamera.codes={'rear-a':null,'rear-b':code};},barcode);
   await button('Сканировать через камеру').click({timeout:5000});
-  await button('Сменить камеру').waitFor();
-  await button('Сменить камеру').click();
-  await page.waitForFunction(()=>window.fixtureCamera.focusRequests.length===2);
+  assert.equal(await button('Сменить камеру').count(),0);
+  await page.getByText('Добавить продукт',{exact:true}).waitFor({timeout:20000});
+  assert.equal(await page.getByRole('textbox',{name:'Штрих-код'}).inputValue(),barcode);
   const lensCheck=await page.evaluate(()=>({
     requests:window.fixtureCamera.requests,focus:window.fixtureCamera.focusRequests,
     tracks:window.fixtureCamera.tracks.map(track=>track.readyState),overlap:window.fixtureCamera.overlap,
   }));
   const ideal={width:{ideal:1280},height:{ideal:1280},aspectRatio:{ideal:1}};
-  assert.deepEqual(lensCheck.requests.slice(0,2),[{...ideal,facingMode:'environment'},{...ideal,deviceId:{exact:'rear-b'}}]);
+  assert.deepEqual(lensCheck.requests,[{...ideal,facingMode:{exact:'environment'}},{...ideal,deviceId:{exact:'rear-b'}}]);
   assert.deepEqual(lensCheck.focus,lensCheck.requests.map(request=>({...request,focusMode:{exact:'continuous'}})));
-  assert.deepEqual(lensCheck.tracks,['ended','live']);
+  assert.deepEqual(lensCheck.tracks,['ended','ended']);
   assert.equal(lensCheck.overlap,false);
+  assert.equal(await page.locator('[id^="barcode-reader-"]').count(),0);
+  const reopenScanner=async()=>{
+    await page.getByRole('button',{name:'Закрыть сканер'}).click();
+    await button('Сканировать штрих-код').click();
+  };
+  // Once a lens has read a valid GTIN, the next scan starts immediately with
+  // that same rear lens in this JS session; it does not repeat the search.
+  await reopenScanner();
+  await button('Сканировать через камеру').click();
+  await page.getByText('Добавить продукт',{exact:true}).waitFor({timeout:10000});
+  assert.equal(await page.getByRole('textbox',{name:'Штрих-код'}).inputValue(),barcode);
+  assert.deepEqual(await page.evaluate(()=>window.fixtureCamera.requests.slice(2)),[{...ideal,deviceId:{exact:'rear-b'}}]);
+  await reopenScanner();
+
+  // A single rear camera and a known front camera: stay on the rear lens,
+  // keep manual fallback visible, and do not start a pointless cycle.
+  await page.evaluate(()=>{
+    const fixture=window.fixtureCamera;
+    fixture.devices=fixture.devices.filter(device=>device.deviceId!=='rear-a');
+    fixture.codes={'rear-b':null};
+  });
+  await button('Сканировать через камеру').click();
+  await page.getByText('Наведите камеру на штрих-код',{exact:true}).waitFor();
+  await page.waitForTimeout(5000);
+  assert.equal(await page.evaluate(()=>window.fixtureCamera.requests.length),4);
+  assert.equal(await button('Сменить камеру').count(),0);
+  assert.equal(await button('Ввести код вручную').isVisible(),true);
   await page.getByRole('button',{name:'Закрыть камеру'}).click();
   await page.waitForFunction(()=>window.fixtureCamera.tracks.every(track=>track.readyState==='ended'));
-  assert.equal(await page.locator('[id^="barcode-reader-"]').count(),0);
+
+  // A real permission denial may not trigger a retry or camera probe.
+  await page.evaluate(()=>{window.fixtureCamera.deny=true;});
+  await button('Сканировать через камеру').click();
+  await page.getByText('Не удалось открыть камеру. Проверьте разрешения или введите код вручную.',{exact:true}).waitFor();
+  assert.equal(await page.evaluate(()=>window.fixtureCamera.requests.length),5);
+  await page.getByRole('button',{name:'Закрыть камеру'}).click();
+
   // Cancel while permission is still pending, then immediately reopen.
   // The pending acquisition may resolve after unmount; it must stop without
   // any unhandled play() rejection or second simultaneous live track.
@@ -255,14 +294,15 @@ try {
   await page.getByRole('button',{name:'Закрыть камеру'}).click();
   await button('Сканировать через камеру').click();
   await page.waitForTimeout(100);
-  assert.equal(await page.evaluate(()=>window.fixtureCamera.requests.length),3);
+  assert.equal(await page.evaluate(()=>window.fixtureCamera.requests.length),6);
   await page.evaluate(()=>{window.fixtureCamera.release();window.fixtureCamera.release=null;});
-  await page.waitForFunction(()=>window.fixtureCamera.requests.length===4 && window.fixtureCamera.tracks.length===4);
-  await button('Сменить камеру').waitFor();
+  await page.waitForFunction(()=>window.fixtureCamera.requests.length===7 && window.fixtureCamera.tracks.length===6);
+  await page.getByText('Наведите камеру на штрих-код',{exact:true}).waitFor();
   await page.getByRole('button',{name:'Закрыть камеру'}).click();
   await page.waitForFunction(()=>window.fixtureCamera.tracks.every(track=>track.readyState==='ended'));
   assert.equal(await page.evaluate(()=>window.fixtureCamera.overlap),false);
-  await page.evaluate(code=>{window.fixtureBarcode=code;},barcode);
+  assert.equal(await page.evaluate(()=>window.fixtureCamera.requests.some(request=>request.deviceId?.exact==='front')),false);
+  await page.evaluate(code=>{window.fixtureBarcode=code;window.fixtureCamera.codes={};},barcode);
   await button('Сфотографировать штрих-код').waitFor();
   const fileInput=page.locator('input[capture="environment"]');
   const blank=await page.evaluate(()=>{const canvas=document.createElement('canvas');canvas.width=640;canvas.height=480;return canvas.toDataURL('image/png').split(',')[1];});
@@ -315,7 +355,9 @@ try {
   assert.equal(await page.getByText(unknownBarcode, { exact: true }).isVisible(), true);
   assert.equal(await page.evaluate(() => window.diaryFixture.inserts.length), 1);
   await page.evaluate(() => { window.diaryFixture.insertMode = 'ok'; });
-  for (const [field,value] of Object.entries({name:'Новый продукт QA',protein:'5',fat:'4',carbs:'10',calories:'96',portion:'100'})) {
+  const fullName='Новый продукт QA '+ 'ДлинноеНазвание'.repeat(7);
+  const fullBrand='Сырки QA '+ 'ДлиннаяМарка'.repeat(7);
+  for (const [field,value] of Object.entries({name:fullName,brand:fullBrand,protein:'5.25',fat:'0',carbs:'10.01',calories:'61.04',portion:'100'})) {
     await page.locator('#manual-'+field).fill(value);
   }
   await page.getByText('Сохранить в мои продукты',{exact:true}).click();
@@ -328,17 +370,43 @@ try {
   await page.getByText('Продукт сохранён в «Мои продукты», в дневник не добавлен.',{exact:true}).waitFor();
   assert.equal(saved.length,1);
   assert.equal(saved[0].barcode,unknownBarcode);
+  assert.equal(saved[0].name,fullName);assert.equal(saved[0].brand,fullBrand);assert.equal(saved[0].fat,0);
   assert.equal(saved[0].source,'user');
   assert.equal(saved[0].created_by_user_id,owner);
   await button('Сканировать штрих-код').click();
   await button('Сканировать через камеру').click();
-  await page.getByText('Новый продукт QA',{exact:true}).last().waitFor();
+  await page.getByText(fullName,{exact:true}).last().waitFor();
+  const assertFullCard=async()=>{
+    const label=page.locator('[data-product-identity]').filter({hasText:fullName}).last();
+    for(const width of [320,390]){
+      await page.setViewportSize({width,height:844});
+      await label.waitFor();
+      assert.equal(await label.locator('[data-product-name]').innerText(),fullName);
+      assert.equal(await label.locator('[data-product-brand]').innerText(),'Марка: '+fullBrand);
+      assert.equal(await label.locator('[data-product-barcode]').innerText(),'Штрихкод: '+unknownBarcode);
+      const geometry=await label.evaluate(el=>[...el.querySelectorAll('[data-product-name],[data-product-brand],[data-product-barcode]')].map(node=>({
+        text:node.textContent,visible:node.scrollWidth<=node.clientWidth+1&&node.scrollHeight<=node.clientHeight+1,
+        lineClamp:getComputedStyle(node).webkitLineClamp,
+      })));
+      assert.ok(geometry.every(x=>x.visible&&x.lineClamp==='none'),JSON.stringify(geometry));
+      const nutrition=label.locator('..').locator('[data-product-nutrition]');
+      assert.ok(await nutrition.getByText('КБЖУ на 100 г',{exact:true}).isVisible());
+      assert.ok(await nutrition.getByText('61,04 ккал',{exact:true}).isVisible());
+      assert.ok(await nutrition.getByText('Ж: 0 г',{exact:true}).isVisible());
+    }
+  };
+  await assertFullCard();
   assert.equal(await page.getByRole('textbox',{name:'Штрих-код'}).inputValue(),unknownBarcode);
   assert.equal(await button('Добавить свой продукт').count(),0);
   assert.equal(await page.evaluate(()=>window.diaryFixture.personalFoods.length),1);
   assert.equal(await page.evaluate(()=>window.diaryFixture.inserts.length),1,'A repeat scan must not save a meal by itself');
+  await page.getByText('Добавить продукт',{exact:true}).click();
+  await page.getByText('Продукт найден',{exact:true}).waitFor();
+  await assertFullCard();
+  await button('Отклонить').click();
+  assert.equal(await page.evaluate(()=>window.diaryFixture.inserts.length),1,'Preview and cancel are not diary writes');
   assert.deepEqual(pageErrors, []);
-  console.log('Mobile diary: denied single delete stays visible, lost clear reply retries safely, real bundled EAN-13 decoder, scan retry saves one correct portion, unknown scan saves private product with exact barcode without creating diary row; repeated scan finds it.');
+  console.log('Mobile diary: denied single delete stays visible, lost clear reply retries safely, real bundled EAN-13 decoder, scan retry saves one correct portion, unknown scan saves private product with exact barcode without creating diary row; repeated scan finds it with full name, brand, barcode, exact KБЖУ on 320/390px and confirm sheet.');
 } finally {
   await browser?.close();
   await server.close();

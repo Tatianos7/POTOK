@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {barcodeCameraConstraints,nextBarcodeCamera,requestContinuousBarcodeFocus,validProductBarcode} from '../productBarcode';
+import {barcodeCameraConstraints,isFrontBarcodeCamera,isRearBarcodeCamera,rearBarcodeCameraCandidates,requestContinuousBarcodeFocus,validProductBarcode} from '../productBarcode';
 import {resolveExactBarcode} from '../../services/exactBarcodeLookup';
 import {saveManualFoodDiaryPortion} from '../manualFoodFlow';
 
@@ -32,22 +32,30 @@ test('unknown scan -> cancel (no write) -> save private gram product -> exact sc
   assert.equal(await resolveExactBarcode(barcode,'test-b',reader('test-b')),null);
 });
 
-test('live barcode requests square HD ideals, preserves camera selection and keeps alternatives local', () => {
+test('live barcode requests rear-only HD and never probes known front or unsafe generic cameras', () => {
   const ideal = {width:{ideal:1280},height:{ideal:1280},aspectRatio:{ideal:1}};
-  assert.deepEqual(barcodeCameraConstraints(),{...ideal,facingMode:'environment'});
+  assert.deepEqual(barcodeCameraConstraints(),{...ideal,facingMode:{exact:'environment'}});
   assert.deepEqual(barcodeCameraConstraints('rear-b'),{...ideal,deviceId:{exact:'rear-b'}});
+  assert.deepEqual(barcodeCameraConstraints('generic',true),{...ideal,deviceId:{exact:'generic'},facingMode:{exact:'environment'}});
   const cameras = [
     {kind:'videoinput',deviceId:'front',label:'Front Camera'},
     {kind:'videoinput',deviceId:'rear-a',label:'camera2 0 facing back'},
     {kind:'videoinput',deviceId:'rear-b',label:'camera2 2 facing back'},
     {kind:'videoinput',deviceId:'rear-a',label:'Duplicate rear'},
+    {kind:'videoinput',deviceId:'generic',label:'Camera 3'},
+    {kind:'videoinput',deviceId:'ambiguous',label:'Camera 4'},
+    {kind:'videoinput',deviceId:'ambiguous',label:'Front Camera'},
+    {kind:'videoinput',deviceId:'default',label:''},
     {kind:'audioinput',deviceId:'mic',label:'Microphone'},
   ] satisfies Pick<MediaDeviceInfo, 'kind' | 'deviceId' | 'label'>[];
-  assert.equal(nextBarcodeCamera(cameras,'rear-a'),'rear-b');
-  assert.equal(nextBarcodeCamera(cameras,'rear-b'),'rear-a');
-  assert.equal(nextBarcodeCamera(cameras,'front'),'rear-a');
-  assert.equal(nextBarcodeCamera(cameras,''),undefined);
-  assert.equal(nextBarcodeCamera(cameras.slice(0,2),'rear-a'),undefined);
+  const known=[{id:'rear-a',requireRear:false},{id:'rear-b',requireRear:false}];
+  assert.deepEqual(rearBarcodeCameraCandidates(cameras,false),known);
+  assert.deepEqual(rearBarcodeCameraCandidates(cameras,true),[...known,{id:'generic',requireRear:true}]);
+  assert.equal(isFrontBarcodeCamera('Camera 3','user'),true);
+  assert.equal(isFrontBarcodeCamera('Фронтальная камера','environment'),true);
+  assert.equal(isRearBarcodeCamera('Camera 3'),false);
+  assert.equal(isRearBarcodeCamera('Camera 3','environment'),true);
+  assert.equal(isRearBarcodeCamera('front','environment'),false);
 });
 
 test('camera requests continuous autofocus only when supported and preserves all previous capture constraints', async()=>{

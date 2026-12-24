@@ -12,9 +12,10 @@ export function validProductBarcode(value: unknown): string | null {
 // Keep the formerly working square video profile as an ideal, not a hard
 // requirement. Explicit resolution avoids choosing a low-resolution preview;
 // unsupported ideals do not prevent the browser from opening its camera.
-export function barcodeCameraConstraints(deviceId?: string): MediaTrackConstraints {
+export function barcodeCameraConstraints(deviceId?: string, requireRear = !deviceId): MediaTrackConstraints {
   return {
-    ...(deviceId ? { deviceId: { exact: deviceId } } : { facingMode: 'environment' }),
+    ...(deviceId ? { deviceId: { exact: deviceId } } : {}),
+    ...(requireRear ? { facingMode: { exact: 'environment' } } : {}),
     width: { ideal: 1280 },
     height: { ideal: 1280 },
     aspectRatio: { ideal: 1 },
@@ -54,18 +55,30 @@ export async function requestContinuousBarcodeFocus(track: CameraTrack): Promise
   }
 }
 
-// On devices with several lenses, facingMode can choose a fixed-focus or
-// unsuitable back camera. Expose one local camera-switch action, only after
-// permission and only if a distinct non-front camera has been listed.
-export function nextBarcodeCamera(
+// Empty/ambiguous camera labels are common even after permission. Never
+// select those blindly: probe only with exact environment constraints.
+const frontCameraLabel = /\b(front|selfie|user|frontal)\b|передн|фронт|avant|vordere|delanter|前置|前面|전면/i;
+const rearCameraLabel = /\b(back|rear|environment|outward)\b|задн|тылов|arrière|traser|rück|后置|後置|背面|후면/i;
+
+export function isFrontBarcodeCamera(label: string, facingMode?: string): boolean {
+  return facingMode === 'user' || frontCameraLabel.test(label);
+}
+export function isRearBarcodeCamera(label: string, facingMode?: string): boolean {
+  return !isFrontBarcodeCamera(label,facingMode) && (facingMode === 'environment' || rearCameraLabel.test(label));
+}
+
+export interface BarcodeRearCamera { id: string; requireRear: boolean }
+export function rearBarcodeCameraCandidates(
   devices: Pick<MediaDeviceInfo, 'kind' | 'deviceId' | 'label'>[],
-  currentId: string,
-): string | undefined {
-  if (!currentId) return undefined;
-  const nonFront = devices.filter(device => device.kind === 'videoinput' &&
-    !!device.deviceId && !/\b(front|selfie|user|frontal)\b|передн|фронт/i.test(device.label));
-  const cameras = [...new Set(nonFront.map(device => device.deviceId))];
-  const index = cameras.indexOf(currentId);
-  if (index < 0) return cameras[0];
-  return cameras.length > 1 ? cameras[(index + 1) % cameras.length] : undefined;
+  canConstrainRear: boolean,
+): BarcodeRearCamera[] {
+  const videoDevices = devices.filter(device => device.kind === 'videoinput' && !!device.deviceId && !['default','communications'].includes(device.deviceId));
+  const knownFront = new Set(videoDevices.filter(device=>isFrontBarcodeCamera(device.label)).map(device=>device.deviceId));
+  const knownRear = [...new Set(videoDevices.filter(device=>!knownFront.has(device.deviceId) &&
+    isRearBarcodeCamera(device.label)).map(device=>device.deviceId))];
+  const unknown = canConstrainRear ? [...new Set(videoDevices.filter(device=>!knownFront.has(device.deviceId) &&
+    !knownRear.includes(device.deviceId)).map(device=>device.deviceId))] : [];
+  // A generic lens may only be requested with an exact rear constraint, and
+  // must be confirmed rear again by the acquired track before preview/decode.
+  return [...knownRear.map(id=>({id,requireRear:false})),...unknown.map(id=>({id,requireRear:true}))];
 }
