@@ -439,11 +439,12 @@ test('empty required-slot package admits an explicit empty set, no synthesized s
  const set=sealSet({contract:trustedMealWarningEvidenceSetContractV1,validationEvidenceDigest:empty.digest,validationPoliciesDigest:policies.digest,entries:[]});
  assert.deepEqual(await decodeTrustedMealWarningEvidenceSetRawV1(JSON.stringify(set),JSON.stringify(policies),rawContext,emptyPlanRaw),set);
 });
-test('runtime/AST export audit: five raw-only functions, four constants; policy integration uses RawV2 only',()=>{
+test('runtime/AST export audit: seven raw-only functions, four constants; policy integration uses RawV2 only',()=>{
  const functions=Object.entries(warningModule).filter(([,v])=>typeof v==='function').map(([k])=>k).sort();
  assert.deepEqual(functions,['decodeMealWarningEvidenceRawV1','decodeTrustedMealWarningEvidenceSetRawV1',
-  'mealWarningEvidenceCanonicalBytesRawV1','trustedMealWarningEvidenceSetCanonicalBytesRawV1','assertTrustedMealWarningEvidenceSetPinnedRawV1'].sort());
- assert.equal(Object.keys(warningModule).length,9);
+  'mealWarningEvidenceCanonicalBytesRawV1','trustedMealWarningEvidenceSetCanonicalBytesRawV1','assertTrustedMealWarningEvidenceSetPinnedRawV1',
+  'decodePreparedMealWarningEvidenceRawV2','createPreparedMealWarningDecoderRawV2'].sort());
+ assert.equal(Object.keys(warningModule).length,11);
  const source=readFileSync(new URL('../trustedMealWarningEvidenceV1.ts',import.meta.url),'utf8');
  const ast=ts.createSourceFile('warning.ts',source,ts.ScriptTarget.Latest,true);
  for(const node of ast.statements) if(ts.isFunctionDeclaration(node)&&node.modifiers?.some(m=>m.kind===ts.SyntaxKind.ExportKeyword)) {
@@ -508,4 +509,24 @@ test('evaluated Graph must contain exactly the required slot/date/order/type cov
  const f=await warningFixture();const graph=structuredClone(f.plan.graph);graph.days[0].slots=[];graph.days[0].nutritionTotal=zero;
  const changed=await bindGeneratedWeekPlanV1(JSON.parse(f.inputRaw),graph);
  await assert.rejects(decodeTrustedMealWarningEvidenceSetRawV1(f.setRaw,f.aggregateRaw,f.contextRaw,JSON.stringify(changed)),/WARNING_EVALUATED_SLOT_COVERAGE_MISMATCH/);
+});
+
+
+test('prepared warning decoder remains raw-only and binds the exact pinned meal, not a different slot',async()=>{
+ const f=await warningFixture(true);
+ const meals=f.plan.graph.days.flatMap(day=>day.slots.map(slot=>slot.mealSnapshot));
+ const exact=meals.find(meal=>meal.mealSlotId===f.entry.slotId)!;
+ const other=meals.find(meal=>meal.mealSlotId!==f.entry.slotId)!;
+ const prepared=await warningModule.createPreparedMealWarningDecoderRawV2(f.aggregateRaw,f.contextRaw);
+ assert.ok(Object.isFrozen(prepared));
+ assert.deepEqual(await prepared.decode(f.entryRaw,JSON.stringify(exact)),f.entry);
+ assert.deepEqual(await warningModule.decodePreparedMealWarningEvidenceRawV2(f.entryRaw,f.aggregateRaw,f.contextRaw,JSON.stringify(exact)),f.entry);
+ await assert.rejects(prepared.decode(f.entryRaw,JSON.stringify(other)),/WARNING_(MEAL_STATE_MISMATCH|SLOT_UNKNOWN)/);
+ let trapped=0;const trap=new Proxy({}, {get(){trapped++;throw Error('TRAP');},ownKeys(){trapped++;throw Error('TRAP');}});
+ const hostile=trap as unknown as string;
+ await assert.rejects(warningModule.createPreparedMealWarningDecoderRawV2(hostile,f.contextRaw),/RAW_JSON_STRING_REQUIRED/);
+ await assert.rejects(prepared.decode(hostile,JSON.stringify(exact)),/RAW_JSON_STRING_REQUIRED/);
+ await assert.rejects(prepared.decode(f.entryRaw,hostile),/RAW_JSON_STRING_REQUIRED/);
+ await assert.rejects(warningModule.decodePreparedMealWarningEvidenceRawV2(f.entryRaw,hostile,f.contextRaw,JSON.stringify(exact)),/RAW_JSON_STRING_REQUIRED/);
+ assert.equal(trapped,0);
 });

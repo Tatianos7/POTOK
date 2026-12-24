@@ -3,7 +3,7 @@ import {GenerationPlanReadbackServiceV2,type GenerationPlanReadClientV2} from '.
 import {GenerationPlanEntryControllerV2,type GenerationPlanEntryStateV2} from './generationPlanEntryV2';
 
 export type GenerationFlowPhaseV2 = 'idle' | 'requesting' | 'pending' | 'checking' | 'opening'
-  | 'restricted' | 'not_ready' | 'ready' | 'unknown' | 'rejected' | 'conflict' | 'denied' | 'unavailable';
+  | 'restricted' | 'goal_review' | 'not_ready' | 'ready' | 'unknown' | 'rejected' | 'conflict' | 'denied' | 'unavailable';
 export interface GenerationFlowStateV2 {
   readonly phase: GenerationFlowPhaseV2;
   readonly requestOperationId: string | null;
@@ -147,6 +147,19 @@ export class GenerationRequestFlowV2 {
           && 'message' in error && error.message === 'GENERATOR_NOT_READY') {
         this.publish('not_ready');
         return;
+      }
+      // Only a definitive rejection before a request identity exists can be a
+      // goal review. Unknown status of a previously accepted request remains unknown.
+      if (!pinned.requestOperationId && error && typeof error === 'object' && 'code' in error
+          && 'message' in error) {
+        if (error.code === 'PT422' && error.message === 'GOAL_NUTRITION_TARGET_REVIEW_REQUIRED') {
+          this.publish('goal_review');
+          return;
+        }
+        if (error.code === 'PT409' && error.message === 'GOAL_NUTRITION_TARGET_STALE') {
+          this.publish('conflict');
+          return;
+        }
       }
       if(!status)throw new Error('GENERATION_REQUEST_UNKNOWN');
       if(pinned.requestOperationId && status.requestOperationId!==pinned.requestOperationId)throw new Error('GENERATION_REQUEST_MISMATCH');
