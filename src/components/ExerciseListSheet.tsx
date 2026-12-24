@@ -11,6 +11,7 @@ import { deriveAvailableEquipment, getExerciseEquipmentLabel, type EquipmentKey 
 import { useExerciseCardViewport } from '../hooks/useExerciseCardViewport';
 import { exerciseIllustrationVariants, exerciseIllustrationRowVariants, type ExerciseIllustrationSex } from '../data/exerciseIllustrationVariants';
 import { selectExerciseIllustration } from '../utils/exerciseIllustration';
+import exerciseThumbnailCrops from '../data/exerciseThumbnailCrops.json';
 
 interface ExerciseListSheetProps {
   isOpen: boolean;
@@ -143,15 +144,52 @@ export function isSecondaryExerciseListMatch(
     && filterExercisesForList([exercise], searchTerm, selectedMuscles, category, {restrictToCategory: true, muscleScope: 'primary'}).length === 0;
 }
 
+// Crop coordinates are manually reviewed against each original static image.
+type ThumbnailCrop = readonly [number, number, number, number, number, number];
+export function getReviewedExerciseThumbnailCrop(url: string): ThumbnailCrop | null {
+  const base = (import.meta as ImportMeta & { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
+  const prefix = base.replace(/\/$/, '');
+  const path = url.startsWith(prefix + '/') ? url.slice(prefix.length) : '';
+  if (!reviewedListIllustrationPaths.has(path) || !Object.prototype.hasOwnProperty.call(exerciseThumbnailCrops, path)) return null;
+  const bounds = (exerciseThumbnailCrops as Readonly<Record<string, number[]>>)[path];
+  if (!Array.isArray(bounds) || bounds.length !== 6 || !bounds.every(Number.isSafeInteger)) return null;
+  const [width, height, left, top, right, bottom] = bounds;
+  if (width <= 0 || height <= 0 || left < 0 || top < 0 || right > width || bottom > height || left >= right || top >= bottom) return null;
+  return [width, height, left, top, right, bottom];
+}
+
+export function getExerciseThumbnailCropGeometry([width, height, left, top, right, bottom]: ThumbnailCrop) {
+  const cropWidth = right - left;
+  const cropHeight = bottom - top;
+  return {
+    aspectRatio: cropWidth / cropHeight,
+    imageWidth: 100 * width / cropWidth + '%',
+    imageHeight: 100 * height / cropHeight + '%',
+    imageLeft: -100 * left / cropWidth + '%',
+    imageTop: -100 * top / cropHeight + '%',
+  };
+}
+
 function ExerciseListThumbnail({exercise, illustrationSex}: {exercise: Exercise; illustrationSex?: ExerciseIllustrationSex | null}) {
   const url = getExerciseListThumbnailUrl(exercise, illustrationSex);
+  const crop = getReviewedExerciseThumbnailCrop(url);
+  const geometry = crop && getExerciseThumbnailCropGeometry(crop);
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   return (
     <span aria-hidden="true" data-exercise-list-thumbnail
-      className="relative flex h-12 w-[58px] min-[376px]:h-[54px] min-[376px]:w-[70px] shrink-0 items-center justify-center overflow-hidden rounded-lg border border-gray-200 bg-white dark:border-gray-700">
-      {url && failedUrl !== url ? (
-        <img key={url} src={url} alt="" loading="lazy" decoding="async" width={70} height={54}
-          className="block h-full w-full object-contain" onError={() => setFailedUrl(url)} />
+      className="relative flex h-12 w-[58px] min-[376px]:h-[54px] min-[376px]:w-[70px] shrink-0 items-center justify-center overflow-hidden rounded-lg border border-gray-200 bg-white dark:border-gray-700 [--exercise-thumb-inner-height:46px] min-[376px]:[--exercise-thumb-inner-height:52px]">
+      {url && crop && geometry && failedUrl !== url ? (
+        <span data-exercise-thumbnail-crop className="relative block shrink-0 overflow-hidden"
+          style={{width: `min(100%, calc(${geometry.aspectRatio} * var(--exercise-thumb-inner-height)))`, aspectRatio: geometry.aspectRatio}}>
+          <img key={url} src={url} alt="" loading="lazy" decoding="async" width={crop[0]} height={crop[1]}
+            className="absolute block max-w-none"
+            style={{width: geometry.imageWidth, height: geometry.imageHeight, left: geometry.imageLeft, top: geometry.imageTop}}
+            onLoad={event => {
+              // A stale crop must not be used if the original image has changed size.
+              if (event.currentTarget.naturalWidth !== crop[0] || event.currentTarget.naturalHeight !== crop[1]) setFailedUrl(url);
+            }}
+            onError={() => setFailedUrl(url)} />
+        </span>
       ) : <Dumbbell className="h-5 w-5 text-gray-400" />}
     </span>
   );

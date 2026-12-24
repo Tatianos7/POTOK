@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
 import { installGoalWeightFixture } from '../android/goal-weight-fixture.mjs';
@@ -9,6 +9,8 @@ import { installGoalWeightFixture } from '../android/goal-weight-fixture.mjs';
 const app = new URL(process.env.POTOK_QA_URL || 'http://127.0.0.1:4217/POTOK/');
 assert.ok(['localhost','127.0.0.1'].includes(app.hostname));
 const host = 'potok-workout-fixture.supabase.co';
+const cropManifest = JSON.parse(await readFile(new URL('../../src/data/exerciseThumbnailCrops.json',import.meta.url), 'utf8'));
+
 const browserArgs = process.env.POTOK_CHROMIUM_MODULE
   ? await import(process.env.POTOK_CHROMIUM_MODULE).then(async ({default:c}) => ({executablePath:await c.executablePath(),args:c.args}))
   : {executablePath:process.env.POTOK_CHROMIUM_PATH || undefined};
@@ -82,6 +84,25 @@ try {
   assert.equal(await thumb.getAttribute('loading'),'lazy');
   await thumb.scrollIntoViewIfNeeded();
   await page.waitForFunction(()=>[...document.querySelectorAll('[data-exercise-list-thumbnail] img')].some(img=>img.src.endsWith('/romanian_deadlift-female.webp')&&img.complete&&img.naturalWidth>0));
+  const assertCrop = async (item, path) => {
+    const expected = cropManifest[path];
+    assert.ok(expected, 'fixture illustration has a reviewed crop');
+    const [w,h,l,t,r,b] = expected;
+    await item.locator('[data-exercise-thumbnail-crop] img').scrollIntoViewIfNeeded();
+    await item.locator('[data-exercise-thumbnail-crop] img').evaluate(img=>img.decode());
+    const geometry = await item.locator('[data-exercise-thumbnail-crop]').evaluate(clip=>{
+      const image=clip.querySelector('img'),c=clip.getBoundingClientRect(),i=image.getBoundingClientRect(),p=clip.parentElement.getBoundingClientRect();
+      return {cw:c.width,ch:c.height,iw:i.width,ih:i.height,dx:i.left-c.left,dy:i.top-c.top,w:image.naturalWidth,h:image.naturalHeight,
+        inside:c.left>=p.left&&c.right<=p.right&&c.top>=p.top&&c.bottom<=p.bottom,overflow:getComputedStyle(clip).overflow,style:getComputedStyle(image).position};
+    });
+    const close=(actual,expected)=>Math.abs(actual-expected)<1;
+    assert.equal(geometry.w,w);assert.equal(geometry.h,h);
+    assert.ok(geometry.inside&&geometry.overflow==='hidden'&&geometry.style==='absolute');
+    assert.ok(close(geometry.iw,geometry.cw*w/(r-l))&&close(geometry.ih,geometry.ch*h/(b-t))
+      &&close(geometry.dx,-geometry.cw*l/(r-l))&&close(geometry.dy,-geometry.ch*t/(b-t)), JSON.stringify(geometry));
+    assert.ok(close(geometry.cw,geometry.ch*(r-l)/(b-t)), 'crop aspect ratio must be preserved');
+  };
+  await assertCrop(row(rdl),'/exercises-variants/romanian_deadlift-female.webp');
   assert.equal(definitionReads,0,'list never fetches individual card definitions');
   const failed=row('Приседания с поясом в тренажёре');
   await failed.scrollIntoViewIfNeeded();
@@ -90,6 +111,7 @@ try {
   for(const width of [320,360,430]){
     await page.setViewportSize({width,height:700});
     await page.locator('[data-exercise-list-row]').first().scrollIntoViewIfNeeded();
+    await assertCrop(row(rdl),'/exercises-variants/romanian_deadlift-female.webp');
     const geometry=await page.locator('[data-exercise-list-row]').evaluateAll(nodes=>{
       const container=nodes[0].parentElement.parentElement.getBoundingClientRect();
       return {viewport:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth,
@@ -106,6 +128,7 @@ try {
   await btn('Открыть карточку упражнения '+rdl).click();
   const card=page.getByRole('dialog',{name:'Карточка упражнения'});
   await card.waitFor();
+  assert.equal(await card.locator('[data-exercise-thumbnail-crop]').count(),0,'full technique card stays uncropped');
   await card.getByText('Задняя поверхность бедра',{exact:false}).first().waitFor();
   await card.getByText('Большая ягодичная мышца',{exact:false}).first().waitFor();
   await card.getByText('Разгибатели спины',{exact:false}).first().waitFor();
@@ -147,7 +170,8 @@ try {
   profileSex='male';
   await open('НОГИ');
   assert.match(await row(rdl).locator('img').getAttribute('src'),/romanian_deadlift\.png$/);
-  console.log('PASS female/male image preference');
+  await assertCrop(row(rdl),'/exercises/back/romanian_deadlift.png');
+  console.log('PASS female/male reviewed single-pose geometry');
   await open('МОИ УПРАЖНЕНИЯ');
   await row(custom.name).locator('[data-exercise-list-thumbnail] svg').waitFor();
   assert.equal(await row(custom.name).locator('img').count(),0);
