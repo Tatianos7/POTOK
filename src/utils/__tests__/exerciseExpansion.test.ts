@@ -4,6 +4,9 @@ import { readFileSync } from 'node:fs';
 import { exerciseExpansionCandidates as candidates, exerciseExpansionV1Candidates, exerciseExpansionV2Candidates, exerciseExpansionV3Candidates, exerciseExpansionV4Candidates, exerciseExpansionV5Candidates } from '../../data/exerciseExpansion/candidates';
 import { bandEquipmentProfiles, matchesBandEquipment } from '../../data/exerciseExpansion/bandEquipment';
 import { exerciseContentMap } from '../../data/exerciseContent';
+import { exerciseContentMap as legacyExerciseContentMap } from '../../data/exerciseContentBase';
+import { appendExerciseExpansionContent } from '../../data/exerciseExpansion/content';
+import { reviewedExerciseMuscles } from '../../data/exerciseMuscleReview';
 import { getExerciseContentForExercise } from '../exerciseContentLookup';
 import { deriveAvailableMuscles, filterExercisesForList } from '../exerciseListFilters';
 import { createDefaultSelectedExercise } from '../../components/SelectedExercisesEditor';
@@ -28,11 +31,18 @@ test('every expansion card bound, unique, deliberately does not claim names in l
   assert.equal(new Set(candidates.map(c=>c.id)).size,candidates.length);
   const names=candidates.flatMap(c=>[c.name,...c.aliases]).map(x=>x.trim().toLowerCase().replace(/ё/g,'е').replace(/\s+/g,' '));
   assert.equal(new Set(names).size,names.length,'new names and aliases must not duplicate across packages');
+  const historical = appendExerciseExpansionContent({});
   for(const c of candidates) {
+    // Historical candidate inputs still drive immutable migration generation.
+    assert.deepEqual(historical[c.id].primary_muscles,c.primaryMuscles);
+    assert.deepEqual(historical[c.id].secondary_muscles,c.secondaryMuscles);
     const card = getExerciseContentForExercise(bound(c.id));
     assert.equal(card?.exercise_id,c.id);
-    assert.deepEqual(card.primary_muscles,c.primaryMuscles);
-    assert.deepEqual(card.secondary_muscles,c.secondaryMuscles);
+    const reviewed = reviewedExerciseMuscles[c.id];
+    assert.deepEqual(card.primary_muscles,reviewed?.primary_muscles ?? c.primaryMuscles);
+    assert.deepEqual(card.secondary_muscles,reviewed?.secondary_muscles ?? c.secondaryMuscles);
+    assert.ok(card.primary_muscles.every(k=>!card.secondary_muscles.includes(k)));
+    assert.ok([...card.primary_muscles,...card.secondary_muscles].every(k=>isMuscleKey(k)&&(k==='cardio'||hasMuscleMapPresentation(k))));
     assert.equal(card.default_metric_type,c.metricType);
     assert.ok(card.equipment && card.equipment!==c.equipment);
     assert.ok(c.sourceUrls.every(url=>url.startsWith('https://')));
@@ -45,7 +55,7 @@ test('every expansion card bound, unique, deliberately does not claim names in l
   assert.equal(exerciseContentMap.glute_bridge.exercise_id,'glute_bridge');
 });
 
-test('general grouping includes specific glutes and exact filters distinguish them without assigning old group',()=>{
+test('general grouping includes reviewed legacy and detailed glutes while exact filters distinguish primary targets',()=>{
   const ex=bound('side_lying_hip_abduction'), clamshell=bound('side_lying_clamshell'), thrust=bound('barbell_hip_thrust');
   const old:Exercise={id:'legacy',name:'Ягодичный мост',category_id:'legs',is_custom:false,catalog_content_id:'glute_bridge',muscles:[]};
   const items=[ex,clamshell,thrust,old];
@@ -54,7 +64,7 @@ test('general grouping includes specific glutes and exact filters distinguish th
   assert.ok(names.includes('Большая ягодичная мышца') && names.includes('Средняя ягодичная мышца') && names.includes('Малая ягодичная мышца'));
   assert.deepEqual(filterExercisesForList(items,'',new Set(['Ягодичные мышцы']),cat).map(x=>x.id),items.map(x=>x.id));
   assert.deepEqual(filterExercisesForList(items,'',new Set(['Средняя ягодичная мышца']),cat).map(x=>x.id),[ex.id,clamshell.id]);
-  assert.deepEqual(filterExercisesForList(items,'',new Set(['Большая ягодичная мышца']),cat).map(x=>x.id),[thrust.id]);
+  assert.deepEqual(filterExercisesForList(items,'',new Set(['Большая ягодичная мышца']),cat).map(x=>x.id),[thrust.id,old.id]);
   assert.deepEqual(filterExercisesForList(items,'',new Set(['Малая ягодичная мышца']),cat).map(x=>x.id),[ex.id]);
 });
 
@@ -168,4 +178,42 @@ test('gymnastics bridge is a distinct reviewed back mobility card, not the legac
   const selected=createDefaultSelectedExercise(ex);
   assert.equal(selected.metricType,'time');
   assert.equal(selected.weight,0);
+});
+
+
+test('reviewed training classification is separate from unchanged media identity and no role is duplicated',()=> {
+  const rdl = getExerciseContentForExercise({catalog_content_id:'romanian_deadlift'})!;
+  assert.equal(rdl.category,'back');
+  assert.equal(rdl.reviewed_training_category,'legs');
+  assert.equal(rdl.technique_image_url,'/exercises/back/romanian_deadlift.png');
+  assert.deepEqual(rdl.primary_muscles,['hamstrings','gluteus_maximus']);
+  assert.ok(rdl.secondary_muscles.includes('erectors'));
+  assert.ok(!rdl.primary_muscles.includes('erectors'));
+  const historical = appendExerciseExpansionContent(legacyExerciseContentMap);
+  assert.deepEqual(Object.keys(exerciseContentMap).sort(),Object.keys(historical).sort());
+  for(const [id, old] of Object.entries(historical)) {
+    const {primary_muscles: _p, secondary_muscles: _s, reviewed_training_category: _c, ...rest} = exerciseContentMap[id];
+    const {primary_muscles: _oldP, secondary_muscles: _oldS, ...oldRest} = old;
+    assert.deepEqual(rest,oldRest,id+' identity, equipment, technique and media unchanged');
+  }
+  for(const [id, review] of Object.entries(reviewedExerciseMuscles)) {
+    const card=exerciseContentMap[id];
+    assert.ok(card,id);
+    assert.deepEqual(card.primary_muscles,review.primary_muscles,id);
+    assert.deepEqual(card.secondary_muscles,review.secondary_muscles,id);
+    assert.equal(card.reviewed_training_category,review.reviewed_training_category,id);
+    assert.ok(card.primary_muscles.length,id);
+    assert.equal(new Set(card.primary_muscles).size,card.primary_muscles.length,id);
+    assert.equal(new Set(card.secondary_muscles).size,card.secondary_muscles.length,id);
+    assert.ok(card.primary_muscles.every(k=>!card.secondary_muscles.includes(k)),id);
+  }
+  for(const id of ['dumbbell_romanian_deadlift','smith_romanian_deadlift','long_band_romanian_deadlift']) {
+    assert.ok(exerciseContentMap[id].primary_muscles.includes('hamstrings'));
+    assert.ok(exerciseContentMap[id].primary_muscles.includes('gluteus_maximus'));
+    assert.ok(exerciseContentMap[id].secondary_muscles.includes('erectors'));
+  }
+  for(const id of ['treadmill_running','outdoor_cycling','ski_erg']) {
+    assert.ok(exerciseContentMap[id].primary_muscles.includes('cardio'),id);
+    assert.ok(exerciseContentMap[id].primary_muscles.length>1,id);
+  }
 });

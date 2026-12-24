@@ -5,7 +5,8 @@
       "codex/diary-native-label-foundation": false,
       "codex/free-exercise-expansion-20261223": false,
       "codex/free-android-parity-20261222": false,
-      "codex/free-android-retest-20261224": false
+      "codex/free-android-retest-20261224": false,
+      "codex/free-workout-muscle-audit-20261224": false
     }
   },
   "buildCommand": "node scripts/security/staging-preview-guard.mjs && npm run build -- --mode staging-preview",

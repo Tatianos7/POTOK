@@ -76,6 +76,8 @@ const workoutMuscleNameAliases: Record<string, MuscleKey | MuscleKey[]> = {
   Квадрицепсы: 'quads',
   'Бицепс бедра': 'hamstrings',
   'Бицепсы бедра': 'hamstrings',
+  'Сердечно-сосудистая система': 'cardio',
+  'Задняя поверхность бедра': 'hamstrings',
   Приводящие: 'adductors',
   'Приводящие мышцы': 'adductors',
   'Большая ягодичная': 'glutes',
@@ -157,4 +159,42 @@ export function resolveWorkoutMuscleKeys(values: readonly unknown[]): MuscleKey[
   });
 
   return resolved;
+}
+
+/** A shared role representation for card text and surface map. Legacy aliases
+ * may map to the same muscle, but generic groups are never guessed as a
+ * specific anatomical muscle. Unknown labels remain readable, not highlighted. */
+export function describeWorkoutMuscleRoles(primary: readonly string[], secondary: readonly string[]) {
+  // These are exact nomenclature aliases rather than parent/child muscle groups.
+  const aliases: Partial<Record<MuscleKey, MuscleKey>> = {
+    middle_delts: 'side_delts', traps: 'trapezoid', trapezius: 'trapezoid',
+    upper_traps: 'traps_upper', middle_traps: 'traps_middle', core: 'core_muscles',
+  };
+  const collect = (values: readonly string[], excludedKeys = new Set<MuscleKey>(), excludedLabels = new Set<string>()) => {
+    const keys: MuscleKey[] = [];
+    const labels: string[] = [];
+    const seenKeys = new Set(excludedKeys);
+    const seenLabels = new Set(excludedLabels);
+    for (const value of values) {
+      const resolved = resolveWorkoutMuscleKeys([value]);
+      const pairs = resolved.length ? resolved.map(original => {
+        const key = aliases[original] ?? original;
+        return {key, label: muscleLabels[key]};
+      }) : [{ key: undefined, label: value.trim() }];
+      for (const pair of pairs) {
+        if (pair.key && !seenKeys.has(pair.key)) {
+          seenKeys.add(pair.key);
+          keys.push(pair.key);
+        }
+        if (!pair.label || seenLabels.has(pair.label)) continue;
+        seenLabels.add(pair.label);
+        labels.push(pair.label);
+      }
+    }
+    return { keys, labels, seenKeys, seenLabels };
+  };
+  const primaryRole = collect(primary);
+  const secondaryRole = collect(secondary, primaryRole.seenKeys, primaryRole.seenLabels);
+  return { primaryKeys: primaryRole.keys, secondaryKeys: secondaryRole.keys,
+    primaryLabels: primaryRole.labels, secondaryLabels: secondaryRole.labels };
 }

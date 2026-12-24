@@ -12,7 +12,10 @@ on:
       - 'public/exercises-variants/**'
       - 'scripts/catalog/**'
       - 'scripts/qa/workout-reliability-web.mjs'
+      - 'scripts/qa/exercise-list-compact-web.mjs'
       - 'scripts/tests/exercise-expansion-db.test.mjs'
+      - 'scripts/tests/exercise-muscle-audit-db.test.mjs'
+      - 'supabase/migration_drafts/20261224_exercise_muscle_audit_v1.sql'
       - 'scripts/tests/workout-*-notes-stage-repair.test.mjs'
       - 'scripts/tests/workout-fact-idempotency-stage-repair.test.mjs'
       - 'supabase/migration_drafts/20261223_workout_*_notes_stage_repair.sql'
@@ -46,13 +49,15 @@ jobs:
           node --import tsx scripts/catalog/build-exercise-expansion-v1.ts --v3 --check
           node --import tsx scripts/catalog/build-exercise-expansion-v1.ts --v4 --check
           node --import tsx scripts/catalog/build-exercise-expansion-v1.ts --v5 --check
+          node --import tsx scripts/catalog/build-exercise-muscle-audit.ts --check
+          node --import tsx scripts/catalog/check-exercise-browse-audit.ts
           node --import tsx scripts/validateExerciseMedia.ts
-          node --import tsx --test src/utils/__tests__/exerciseExpansion.test.ts src/utils/__tests__/exerciseIllustration.test.ts src/utils/__tests__/exerciseListFilters.test.ts src/utils/__tests__/exerciseContentLookup.test.ts src/utils/__tests__/workoutMuscleKeyResolver.test.ts src/components/__tests__/MuscleMap.test.tsx src/components/__tests__/CreateExerciseModal.test.tsx src/components/__tests__/ExerciseDefinitionSheet.test.tsx src/components/__tests__/WorkoutExerciseCardSheet.test.tsx src/components/__tests__/ExerciseListSheet.test.tsx src/components/__tests__/SelectedExercisesEditor.test.tsx
+          node --import tsx --test src/utils/__tests__/exerciseExpansion.test.ts src/utils/__tests__/exerciseIllustration.test.ts src/utils/__tests__/exerciseListFilters.test.ts src/utils/__tests__/exerciseContentLookup.test.ts src/utils/__tests__/workoutMuscleKeyResolver.test.ts src/components/__tests__/MuscleMap.test.tsx src/components/__tests__/CreateExerciseModal.test.tsx src/components/__tests__/ExerciseDefinitionSheet.test.tsx src/components/__tests__/WorkoutExerciseCardSheet.test.tsx src/components/__tests__/ExerciseListSheet.test.tsx src/components/__tests__/SelectedExercisesEditor.test.tsx src/components/__tests__/ExerciseCategorySheet.test.ts src/services/__tests__/exerciseService.test.ts
       - name: Exercise catalog changes in disposable PostgreSQL
         run: |
           npm install --prefix "$RUNNER_TEMP/potok-exercise-pg" --no-audit --no-fund @electric-sql/pglite@0.3.15 @sparticuz/chromium@131.0.1
           export POTOK_PGLITE_MODULE="$RUNNER_TEMP/potok-exercise-pg/node_modules/@electric-sql/pglite/dist/index.js"
-          node --test scripts/tests/exercise-expansion-db.test.mjs scripts/tests/workout-day-notes-stage-repair.test.mjs scripts/tests/workout-entry-notes-stage-repair.test.mjs scripts/tests/workout-fact-idempotency-stage-repair.test.mjs
+          node --test scripts/tests/exercise-expansion-db.test.mjs scripts/tests/exercise-muscle-audit-db.test.mjs scripts/tests/workout-day-notes-stage-repair.test.mjs scripts/tests/workout-entry-notes-stage-repair.test.mjs scripts/tests/workout-fact-idempotency-stage-repair.test.mjs
       - name: Exercise card, save, reload, history and regression browser
         env:
           VITE_SUPABASE_URL: https://potok-workout-fixture.supabase.co
@@ -65,3 +70,4 @@ jobs:
           trap 'kill "$PREVIEW_PID" 2>/dev/null || true' EXIT
           for i in {1..25}; do curl -fsS http://127.0.0.1:4217/POTOK/ >/dev/null 2>&1 && break; sleep .3; done
           node scripts/qa/workout-reliability-web.mjs
+          node scripts/qa/exercise-list-compact-web.mjs

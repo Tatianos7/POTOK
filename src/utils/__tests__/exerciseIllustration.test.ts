@@ -90,3 +90,14 @@ test('every active exercise illustration profile has a distinct reviewed asset f
     assert.notEqual(pair.female,pair.male,`Gender variants must be independent: ${id}`);
   }
 });
+
+test('reviewed technique corrections select new male, female and default illustrations without changing catalog IDs', () => {
+  for(const [id,category] of [['lying_french_press','arms'],['overhead_cable_triceps_extension','arms'],['band_face_pull','back']]) {
+    const old=`/exercises/${category}/${id}.png`;
+    for(const sex of ['male','female',undefined] as const) {
+      const selection=selectExerciseIllustration(source,id,sex,old);
+      assert.equal(selection.url,`/exercises-variants/${id}-v2-${sex??'male'}.webp`);
+      assert.ok(!selection.isUnreviewedFallback);
+    }
+  }
+});

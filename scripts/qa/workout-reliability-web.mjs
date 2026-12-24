@@ -50,6 +50,11 @@ const bridgeExercise = {id:'f4700449-7029-4eba-97d9-33430e0640de',name:'Гимн
   is_custom:false,category:back,category_id:back.id,muscleNames:['Разгибатели спины','Большая ягодичная мышца','Трицепс','Квадрицепс'],
   exercise_muscles:['Разгибатели спины','Большая ягодичная мышца','Трицепс','Квадрицепс'].map(name=>({muscle:{id:name,name}})),
 };
+const rdlExercise = {id:'d7bd1c61-07cb-489f-8eb8-14db6602862b',name:'Румынская становая тяга',
+  catalog_content_id:'romanian_deadlift', canonical_exercise_id:'d7bd1c61-07cb-489f-8eb8-14db6602862b',
+  is_custom:false,category:back,category_id:back.id,muscleNames:['Поясница','Ягодицы'],
+  exercise_muscles:['Поясница','Ягодицы'].map(name=>({muscle:{id:name,name}})),
+};
 const legacyExercise = { ...exercise, id: '60ad7806-7cc2-4c62-8cb9-14532e46a137',
   canonical_exercise_id: exercise.id };
 const separateExercise = { ...exercise, id: '1c406b2c-08df-4e31-befe-4f686c654522',
@@ -73,7 +78,7 @@ const addRow = (date, weight, exerciseId = exercise.id) => entries.push({
 const getRows = (date) => entries.filter((row) => row.workout_day_id === days.get(date)?.id);
 const hydrate = (row) => ({
   ...row, workout_day: [...days.values()].find((day) => day.id === row.workout_day_id),
-  exercise: [exercise, legacyExercise, separateExercise,...expansionExercises,...cardioExercises,bridgeExercise].find((item) => item.id === row.exercise_id),
+  exercise: [exercise, legacyExercise, separateExercise,...expansionExercises,...cardioExercises,bridgeExercise,rdlExercise].find((item) => item.id === row.exercise_id),
   // PostgREST embeds the inner join on the actual source for history aggregation.
   workout_days: [...days.values()].find((day) => day.id === row.workout_day_id),
 });
@@ -105,14 +110,15 @@ await context.exposeFunction('__workoutBackend', async ({ url, method, data, sin
   if (table === 'user_profiles' && method === 'GET' && profileSex) rows = [{id_user:userId,user_id:userId,first_name:'QA',age:30,exercise_visual_sex:profileSex,profile_intro_status:'completed',created_at:'2020-01-01T00:00:00Z',updated_at:today+'T12:00:00Z'}];
   if (table === 'exercise_categories') rows = [category,legs,cardio,back].filter(row=>match(row,'id'));
   if (table === 'muscles') rows = [muscle];
+  if (table === 'exercises_full_view' && mode === 'catalog-error') return fail();
   if (table === 'exercises_full_view') rows = [{
     id: exercise.id, exercise_id: exercise.id, exercise_name: exercise.name, category: category.name,
     muscle_name: muscle.name, muscles: [muscle],
-  },...[...expansionExercises,...cardioExercises,bridgeExercise].map(e=>({id:e.id, exercise_name:e.name,category:e.category.name,
+  },...[...expansionExercises,...cardioExercises,bridgeExercise,rdlExercise].map(e=>({id:e.id, exercise_name:e.name,category:e.category.name,
     muscles:e.muscleNames,canonical_exercise_id:e.id,catalog_content_id:e.catalog_content_id}))].filter(row=>match(row,'category'));
   if (table === 'exercise_definition_cards') rows = [];
   if (table === 'exercises') rows = searchParams.has('id')
-    ? [exercise, legacyExercise, separateExercise,...expansionExercises,...cardioExercises,bridgeExercise].filter((row) => match(row, 'id')) : [];
+    ? [exercise, legacyExercise, separateExercise,...expansionExercises,...cardioExercises,bridgeExercise,rdlExercise].filter((row) => match(row, 'id')) : [];
   if (table === 'user_exercise_media') {
     if (method === 'POST') {
       rows = data.filter((item) => !media.some((existing) => existing.id === item.id))
@@ -296,6 +302,87 @@ async function openEditor() {
   await button(/далее/i).click();
 }
 try {
+  await go('workouts');
+  await button('ДОБАВИТЬ').click();
+  await button('НОГИ').click();
+  const scopeCheckbox = page.getByRole('checkbox', {name:'Учитывать вспомогательные мышцы'});
+  assert.equal(await scopeCheckbox.getAttribute('aria-checked'),'false');
+  await button('Фильтр по мышцам и инвентарю').click();
+  await button('Ягодичные мышцы').click();
+  await button('ОК').click();
+  await button('Выбрать Румынская становая тяга').waitFor();
+  assert.equal(await button('Выбрать Румынская становая тяга').count(),1);
+  assert.equal(await button('Выбрать Езда на велосипеде (на улице)').count(),0);
+  await button('Открыть карточку упражнения Румынская становая тяга').click();
+  const rdlCard = page.getByRole('dialog',{name:'Карточка упражнения'});
+  await rdlCard.waitFor();
+  await rdlCard.getByText('Задняя поверхность бедра',{exact:false}).first().waitFor();
+  assert.equal(await rdlCard.locator('[id="glutes"]').getAttribute('stroke'),'#D23E4F');
+  assert.equal(await rdlCard.locator('[id="erectors"]').getAttribute('stroke'),'#E795A2');
+  // Compact detail card: assert geometry and actual access to safety and full technique.
+  for (const [width,height] of [[320,568],[360,800],[390,844],[430,932]]) {
+    await setCardViewport(width,height);
+    await rdlCard.locator('[data-exercise-detail-layout="compact"]').waitFor();
+    assert.equal(await rdlCard.getByRole('button',{name:'Техника',exact:true}).getAttribute('aria-expanded'),'false');
+    await rdlCard.locator('[data-exercise-safety]').scrollIntoViewIfNeeded();
+    assert.ok(await rdlCard.locator('[data-exercise-safety]').isVisible());
+    await rdlCard.getByRole('button',{name:'Техника',exact:true}).click();
+    await rdlCard.getByText('Выполнение',{exact:true}).scrollIntoViewIfNeeded();
+    await page.waitForTimeout(250);
+    const geometry=await rdlCard.evaluate(node=>{
+      const body=node.querySelector('.exercise-card-body'), image=node.querySelector('[data-exercise-technique-image]'), map=node.querySelector('[data-muscle-map]');
+      return {panelScroll:node.scrollWidth,panelClient:node.clientWidth,bodyScroll:body.scrollWidth,bodyClient:body.clientWidth,imageHeight:image.getBoundingClientRect().height, mapWidth:map.getBoundingClientRect().width, viewport:window.visualViewport.width};
+    });
+    assert.ok(geometry.panelScroll<=geometry.panelClient+1 && geometry.bodyScroll<=geometry.bodyClient+1, 'no horizontal overflow '+JSON.stringify(geometry));
+    assert.ok(geometry.imageHeight>0 && geometry.imageHeight<=240.5 && geometry.mapWidth<=geometry.bodyClient);
+    await assertCardReachable('Карточка упражнения','Добавить в тренировку');
+    if(width===390 && process.env.POTOK_COMPACT_SCREENSHOTS) {
+      await page.screenshot({path:process.env.POTOK_COMPACT_SCREENSHOTS+'/potok-compact-card-390.png'});
+      await rdlCard.getByText('Карта мышц',{exact:true}).scrollIntoViewIfNeeded();
+      await page.screenshot({path:process.env.POTOK_COMPACT_SCREENSHOTS+'/potok-compact-card-anatomy-390.png'});
+    }
+    await rdlCard.getByRole('button',{name:'Техника',exact:true}).click();
+  }
+  await setCardViewport(360,800);
+  console.log('PASS compact RDL detail card safety, expansion, image/map size, no horizontal overflow at 320/360/390/430');
+  await button('Закрыть карточку упражнения').click();
+  await rdlCard.waitFor({state:'hidden'});
+  await page.reload();
+  await button('ДОБАВИТЬ').click();
+  await button('СПИНА').click();
+  await scopeCheckbox.waitFor();
+  assert.equal(await button('Выбрать Румынская становая тяга').count(),0);
+  await scopeCheckbox.click();
+  await button('Выбрать Румынская становая тяга').waitFor();
+  assert.equal(await button('Выбрать Румынская становая тяга').count(),1);
+  await button('Фильтр по мышцам и инвентарю').click();
+  await button('Разгибатели спины').click();
+  await button('ОК').click();
+  await button('Выбрать Румынская становая тяга').waitFor();
+  await scopeCheckbox.click();
+  assert.equal(await button('Выбрать Румынская становая тяга').count(),0);
+  await scopeCheckbox.click();
+  await button('Выбрать Румынская становая тяга').click();
+  await button(/далее/i).click();
+  await sets().fill('2');
+  await weight().fill('10');
+  await button('СОХРАНИТЬ').click();
+  await page.getByText('ВЫБРАННЫЕ УПРАЖНЕНИЯ',{exact:true}).waitFor({state:'hidden'});
+  assert.equal(getRows(today)[0].exercise_id,rdlExercise.id);
+  console.log('PASS cross-category RDL: primary Legs, optional secondary Back, no duplicate, same canonical write ID and correct map tones');
+  // Old per-section data must not masquerade as a verified multi-section read.
+  await page.evaluate((id) => localStorage.removeItem('exercises_browse_v2_' + id),legs.id);
+  mode='catalog-error';
+  await page.reload();
+  await button('ДОБАВИТЬ').click();
+  await button('НОГИ').click();
+  await page.getByRole('alert').filter({hasText:'Не удалось загрузить каталог упражнений.'}).waitFor();
+  mode='';
+  await button('НОГИ').click();
+  await button('Выбрать Румынская становая тяга').waitFor();
+  console.log('PASS failed complete catalog read is explained, retry restores cross-category result');
+
+  entries.length=0; days.clear();
   await go('workouts');
   await button('ДОБАВИТЬ').click();
   await button('НОГИ').click();
@@ -882,6 +969,21 @@ try {
   await visible('Ракушка лёжа на боку');
   await button('Открыть карточку тренировки для Ракушка лёжа на боку').click();
   await page.waitForFunction(()=>[...document.images].some(img=>img.src.includes('side_lying_clamshell.png') && img.naturalWidth>0));
+  const historyCard=page.getByRole('dialog',{name:'Карточка тренировки'});
+  for(const [width,height] of [[320,568],[390,844],[430,932]]) {
+    await setCardViewport(width,height);
+    await historyCard.getByRole('button',{name:'Техника',exact:true}).click();
+    await historyCard.getByText('Выполнение',{exact:true}).scrollIntoViewIfNeeded();
+    await page.waitForTimeout(250);
+    const geometry=await historyCard.evaluate(node=>{
+      const body=node.querySelector('.exercise-card-body'),image=node.querySelector('[data-exercise-technique-image]');return {panel:node.scrollWidth<=node.clientWidth+1,body:body.scrollWidth<=body.clientWidth+1,image:image.getBoundingClientRect().height<=240.5};
+    });
+    assert.ok(geometry.panel&&geometry.body&&geometry.image,JSON.stringify(geometry));
+    await assertCardReachable('Карточка тренировки','Сохранить');
+    if(width===390 && process.env.POTOK_COMPACT_SCREENSHOTS) await page.screenshot({path:process.env.POTOK_COMPACT_SCREENSHOTS+'/potok-compact-history-card-390.png'});
+    await historyCard.getByRole('button',{name:'Техника',exact:true}).click();
+  }
+  console.log('PASS compact history card complete technique and no horizontal overflow at 320/390/430');
   assert.equal(getRows(today).find(x=>x.exercise_id===expansionExercises[4].id).id,saved.id);
   console.log('PASS confirmed profile switches female/male illustration in catalog and saved workout, retaining the exact entry');
 
