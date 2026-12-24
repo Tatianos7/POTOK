@@ -1,15 +1,18 @@
-import { useState, useEffect, useMemo, useRef, type MouseEvent, type KeyboardEvent } from 'react';
-import { Archive, RotateCcw, X, Search, Check, Filter, Edit } from 'lucide-react';
+import { useState, useEffect, useMemo, useRef, type MouseEvent, type KeyboardEvent, type CSSProperties } from 'react';
+import { Archive, RotateCcw, X, Search, Check, Filter, Edit, Dumbbell } from 'lucide-react';
 import { Exercise, ExerciseCategory } from '../types/workout';
-import { deriveAvailableMuscles, filterExercisesForList } from '../utils/exerciseListFilters';
+import { deriveAvailableMuscles, filterExercisesForList, getCategoryFilterKey, matchesExerciseBrowseCategory, type ExerciseMuscleScope } from '../utils/exerciseListFilters';
 import { dedupeExercisesForUi } from '../utils/exerciseDedup';
 import { getExerciseContentForExercise } from '../utils/exerciseContentLookup';
-import { getMuscleLabel } from '../utils/muscleLabels';
+import { describeWorkoutMuscleRoles } from '../utils/workoutMuscleKeyResolver';
 import ExerciseDefinitionSheet from './ExerciseDefinitionSheet';
 import { exerciseService } from '../services/exerciseService';
 import { deriveAvailableEquipment, getExerciseEquipmentLabel, type EquipmentKey } from '../data/exerciseEquipment';
 import { useExerciseCardViewport } from '../hooks/useExerciseCardViewport';
-import type { ExerciseIllustrationSex } from '../data/exerciseIllustrationVariants';
+import { exerciseIllustrationVariants, exerciseIllustrationRowVariants, type ExerciseIllustrationSex } from '../data/exerciseIllustrationVariants';
+import { selectExerciseIllustration } from '../utils/exerciseIllustration';
+import exerciseThumbnailCrops from '../data/exerciseThumbnailCrops.json';
+import { getExerciseThumbnailFill, sampleExerciseThumbnailFill } from '../utils/exerciseThumbnailBackground';
 
 interface ExerciseListSheetProps {
   isOpen: boolean;
@@ -60,9 +63,7 @@ export function dedupeExercisesForList(exercises: Exercise[]) {
 export function getExerciseMusclesForList(exercise: Exercise) {
   const content = getExerciseContentForExercise(exercise);
 
-  const primaryMuscles = content?.primary_muscles
-    ?.map((muscleKey) => getMuscleLabel(muscleKey))
-    .filter((label): label is string => Boolean(label?.trim()));
+  const primaryMuscles = content ? describeWorkoutMuscleRoles(content.primary_muscles, content.secondary_muscles).primaryLabels : undefined;
 
   if (primaryMuscles?.length) {
     return primaryMuscles.join(', ');
@@ -72,6 +73,136 @@ export function getExerciseMusclesForList(exercise: Exercise) {
     .map((muscle) => muscle.name)
     .filter((name): name is string => Boolean(name?.trim()))
     .join(', ');
+}
+
+// Only reviewed, project-owned static assets are allowed as list thumbnails.
+// Never dereference a personal media URL or fetch exercise definitions per row.
+const reviewedListIllustrationPaths = new Set([...Object.values(exerciseIllustrationVariants), ...Object.values(exerciseIllustrationRowVariants)]
+  .flatMap(pair => Object.values(pair)));
+
+export function getExerciseListThumbnailUrl(exercise: Exercise, illustrationSex?: ExerciseIllustrationSex | null): string {
+  if (exercise.is_custom || exercise.created_by_user_id) return '';
+  const content = getExerciseContentForExercise(exercise);
+  if (!content) return '';
+  const selection = selectExerciseIllustration(exercise, content.exercise_id, illustrationSex, content.technique_image_url ?? '');
+  const base = (import.meta as ImportMeta & { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
+  const prefix = base.replace(/\/$/, '');
+  const path = selection.url.startsWith(prefix + '/') ? selection.url.slice(prefix.length) : '';
+  return !selection.isUnreviewedFallback && reviewedListIllustrationPaths.has(path) ? selection.url : '';
+}
+
+const SHORT_MUSCLE_LABELS: Readonly<Record<string, string>> = {
+  'Передняя поверхность шеи': 'Мышцы шеи',
+  'Широчайшие мышцы спины': 'Широчайшие',
+  'Ромбовидные мышцы': 'Ромбовидные',
+  'Трапециевидная мышца': 'Трапеция',
+  'Средняя часть трапеций': 'Средняя трапеция',
+  'Нижняя часть трапеций': 'Нижняя трапеция',
+  'Грудные мышцы': 'Грудные',
+  'Верх грудных мышц': 'Верх груди',
+  'Ягодичные мышцы': 'Ягодичные',
+  'Большая ягодичная мышца': 'Большая ягодичная',
+  'Средняя ягодичная мышца': 'Средняя ягодичная',
+  'Малая ягодичная мышца': 'Малая ягодичная',
+  'Задняя поверхность бедра': 'Задняя часть бедра',
+  'Плечевая мышца (брахиалис)': 'Брахиалис',
+  'Приводящие мышцы бедра': 'Приводящие бедра',
+  'Отводящие мышцы бедра': 'Отводящие бедра',
+  'Косые мышцы живота': 'Косые мышцы',
+  'Поперечная мышца живота': 'Поперечная мышца',
+  'Мышцы кора': 'Кор',
+  'Вращательная манжета плеча': 'Манжета плеча',
+  'Передняя зубчатая мышца': 'Передняя зубчатая',
+  'Передняя поверхность голени': 'Передняя часть голени',
+  'Передняя большеберцовая мышца': 'Передняя большеберцовая',
+  'Икроножная мышца': 'Икроножная',
+  'Камбаловидная мышца': 'Камбаловидная',
+  'Большая круглая мышца': 'Большая круглая',
+  'Надостная мышца': 'Надостная',
+};
+
+export function getCompactExerciseMuscleSummary(exercise: Exercise): string {
+  const content = getExerciseContentForExercise(exercise);
+  const reviewedLabels = content ? describeWorkoutMuscleRoles(content.primary_muscles, content.secondary_muscles).primaryLabels : [];
+  const labels = reviewedLabels.length ? reviewedLabels : (exercise.muscles ?? []).map(muscle => muscle.name).filter(Boolean);
+  const short = [...new Set(labels.map(label => Object.prototype.hasOwnProperty.call(SHORT_MUSCLE_LABELS, label) ? SHORT_MUSCLE_LABELS[label] : label))];
+  if (!short.length) return 'Мышцы не указаны';
+  const remaining = short.length - 2;
+  return short.slice(0, 2).join(' · ') + (remaining > 0 ? ` +${remaining}` : '');
+}
+
+/** A badge means the active category/muscle filter admits the card via its
+ * secondary targets, not merely that the exercise also has secondary muscles. */
+export function isSecondaryExerciseListMatch(
+  exercise: Exercise,
+  category: ExerciseCategory | null,
+  selectedMuscles: Set<string>,
+  scope: ExerciseMuscleScope,
+  searchTerm = '',
+): boolean {
+  if (scope !== 'all' || !getCategoryFilterKey(category) || !getExerciseContentForExercise(exercise)) return false;
+  return filterExercisesForList([exercise], searchTerm, selectedMuscles, category, {restrictToCategory: true, muscleScope: 'all'}).length > 0
+    && filterExercisesForList([exercise], searchTerm, selectedMuscles, category, {restrictToCategory: true, muscleScope: 'primary'}).length === 0;
+}
+
+// Crop coordinates are manually reviewed against each original static image.
+type ThumbnailCrop = readonly [number, number, number, number, number, number];
+export function getReviewedExerciseThumbnailCrop(url: string): ThumbnailCrop | null {
+  const base = (import.meta as ImportMeta & { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
+  const prefix = base.replace(/\/$/, '');
+  const path = url.startsWith(prefix + '/') ? url.slice(prefix.length) : '';
+  if (!reviewedListIllustrationPaths.has(path) || !Object.prototype.hasOwnProperty.call(exerciseThumbnailCrops, path)) return null;
+  const bounds = (exerciseThumbnailCrops as Readonly<Record<string, number[]>>)[path];
+  if (!Array.isArray(bounds) || bounds.length !== 6 || !bounds.every(Number.isSafeInteger)) return null;
+  const [width, height, left, top, right, bottom] = bounds;
+  if (width <= 0 || height <= 0 || left < 0 || top < 0 || right > width || bottom > height || left >= right || top >= bottom) return null;
+  return [width, height, left, top, right, bottom];
+}
+
+export function getExerciseThumbnailCropGeometry([width, height, left, top, right, bottom]: ThumbnailCrop) {
+  const cropWidth = right - left;
+  const cropHeight = bottom - top;
+  return {
+    aspectRatio: cropWidth / cropHeight,
+    imageWidth: 100 * width / cropWidth + '%',
+    imageHeight: 100 * height / cropHeight + '%',
+    imageLeft: -100 * left / cropWidth + '%',
+    imageTop: -100 * top / cropHeight + '%',
+  };
+}
+
+function ExerciseListThumbnail({exercise, illustrationSex}: {exercise: Exercise; illustrationSex?: ExerciseIllustrationSex | null}) {
+  const url = getExerciseListThumbnailUrl(exercise, illustrationSex);
+  const crop = getReviewedExerciseThumbnailCrop(url);
+  const geometry = crop && getExerciseThumbnailCropGeometry(crop);
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const [sample, setSample] = useState<{url: string; colors: ReturnType<typeof sampleExerciseThumbnailFill>} | null>(null);
+  const colors = sample?.url === url && failedUrl !== url ? sample.colors : null;
+  const fill = colors && geometry ? getExerciseThumbnailFill(colors, geometry.aspectRatio) : null;
+  return (
+    <span aria-hidden="true" data-exercise-list-thumbnail
+      data-exercise-thumbnail-fill={fill ? "matched" : "neutral"}
+      className="relative flex h-12 w-[58px] min-[376px]:h-[54px] min-[376px]:w-[70px] shrink-0 items-center justify-center overflow-hidden rounded-lg border border-transparent bg-gray-100 dark:bg-gray-800 [--exercise-thumb-inner-height:46px] min-[376px]:[--exercise-thumb-inner-height:52px] [background-image:var(--exercise-thumb-fill-compact)] min-[376px]:[background-image:var(--exercise-thumb-fill-large)]"
+      style={fill ? { "--exercise-thumb-fill-compact": fill.compact, "--exercise-thumb-fill-large": fill.large } as CSSProperties : undefined}>
+      {url && crop && geometry && failedUrl !== url ? (
+        <span data-exercise-thumbnail-crop className="relative block shrink-0 overflow-hidden"
+          style={{width: `min(100%, calc(${geometry.aspectRatio} * var(--exercise-thumb-inner-height)))`, aspectRatio: geometry.aspectRatio}}>
+          <img key={url} src={url} alt="" loading="lazy" decoding="async" width={crop[0]} height={crop[1]}
+            className="absolute block max-w-none"
+            style={{width: geometry.imageWidth, height: geometry.imageHeight, left: geometry.imageLeft, top: geometry.imageTop}}
+            onLoad={event => {
+              // A stale crop must not be used if the original image has changed size.
+              const image = event.currentTarget;
+              if (image.naturalWidth !== crop[0] || image.naturalHeight !== crop[1]) { setFailedUrl(url); return; }
+              // Sample ONLY the same-origin, reviewed static artwork already loaded for this row.
+              // Extending its background preserves the entire selected pose and equipment.
+              setSample({url, colors: sampleExerciseThumbnailFill(image, crop)});
+            }}
+            onError={() => setFailedUrl(url)} />
+        </span>
+      ) : <Dumbbell className="h-5 w-5 text-gray-400" />}
+    </span>
+  );
 }
 
 export function buildClearedExerciseListFilterState() {
@@ -103,6 +234,7 @@ const ExerciseListSheet = ({
   const [selectedExercises, setSelectedExercises] = useState<Set<string>>(new Set());
   const [localSearchTerm, setLocalSearchTerm] = useState(searchTerm);
   const [selectedMuscles, setSelectedMuscles] = useState<Set<string>>(new Set());
+  const [muscleScope, setMuscleScope] = useState<ExerciseMuscleScope>('primary');
   const [tempSelectedMuscles, setTempSelectedMuscles] = useState<Set<string>>(new Set());
   const [selectedEquipment, setSelectedEquipment] = useState<Set<EquipmentKey>>(new Set());
   const [tempSelectedEquipment, setTempSelectedEquipment] = useState<Set<EquipmentKey>>(new Set());
@@ -110,6 +242,7 @@ const ExerciseListSheet = ({
   const [filterSection, setFilterSection] = useState<'muscles' | 'equipment'>('muscles');
   const filterViewport = useExerciseCardViewport(isOpen && isFilterOpen);
   const filterTrigger = useRef<HTMLButtonElement>(null);
+  const cardRequest = useRef(0);
   const filterDialog = useRef<HTMLDivElement>(null);
   const filterDialogWasOpen = useRef(false);
   const [activeExercise, setActiveExercise] = useState<Exercise | null>(null);
@@ -134,8 +267,10 @@ const ExerciseListSheet = ({
       setLocalSearchTerm(clearedFilters.localSearchTerm);
       setSelectedMuscles(clearedFilters.selectedMuscles);
       setTempSelectedMuscles(clearedFilters.tempSelectedMuscles);
+      setMuscleScope('primary');
       setSelectedEquipment(clearedFilters.selectedEquipment);
       setTempSelectedEquipment(clearedFilters.tempSelectedEquipment);
+      cardRequest.current += 1;
       setActiveExercise(null);
       setActiveExerciseDefinition(null);
       setDefinitionError(null);
@@ -174,25 +309,26 @@ const ExerciseListSheet = ({
   useEffect(() => {
     setLocalSearchTerm(searchTerm);
   }, [searchTerm]);
+  const restrictToCategory = getCategoryFilterKey(category) !== null;
   const availableMuscles = useMemo(
-    () => deriveAvailableMuscles(exercises, category, { includeArchived: isArchivedCustomView }),
-    [category, exercises, isArchivedCustomView],
+    () => deriveAvailableMuscles(exercises, category, { includeArchived: isArchivedCustomView, muscleScope: muscleScope, restrictToCategory }),
+    [category, exercises, isArchivedCustomView, muscleScope, restrictToCategory],
   );
-
-  const availableEquipment = useMemo(() => deriveAvailableEquipment(exercises, isArchivedCustomView), [exercises, isArchivedCustomView]);
+  const availableEquipment = useMemo(() => deriveAvailableEquipment(exercises.filter(exercise =>
+    !restrictToCategory || matchesExerciseBrowseCategory(exercise, category, muscleScope)), isArchivedCustomView),
+    [category, exercises, isArchivedCustomView, muscleScope, restrictToCategory]);
   const appliedFilterCount = selectedMuscles.size + selectedEquipment.size;
   const tempFilterCount = tempSelectedMuscles.size + tempSelectedEquipment.size;
 
-  // Фильтруем и дедуплицируем упражнения по запросу, мышцам и инвентарю
   const filteredExercises = useMemo(
     () => dedupeExercisesForList(filterExercisesForList(
       exercises,
       localSearchTerm,
       selectedMuscles,
       category,
-      { includeArchived: isArchivedCustomView, selectedEquipment },
+      { includeArchived: isArchivedCustomView, selectedEquipment, muscleScope, restrictToCategory },
     )),
-    [category, exercises, isArchivedCustomView, localSearchTerm, selectedMuscles, selectedEquipment],
+    [category, exercises, isArchivedCustomView, localSearchTerm, selectedMuscles, selectedEquipment, muscleScope, restrictToCategory],
   );
 
   const handleToggleExercise = (exerciseId: string) => {
@@ -258,6 +394,7 @@ const ExerciseListSheet = ({
   };
 
   const handleOpenExerciseCard = async (exercise: Exercise) => {
+    const request = ++cardRequest.current;
     setActiveExercise(exercise);
     setActiveExerciseDefinition(exercise);
     setDefinitionError(null);
@@ -265,6 +402,7 @@ const ExerciseListSheet = ({
 
     try {
       const definition = await exerciseService.getExerciseDefinitionCard(exercise.id);
+      if (request !== cardRequest.current) return;
       setActiveExerciseDefinition(definition ? {
         ...definition,
         // The catalogue's vetted binding wins over legacy definition rows.
@@ -274,11 +412,12 @@ const ExerciseListSheet = ({
         category: definition.category ?? exercise.category,
       } : exercise);
     } catch (error: any) {
+      if (request !== cardRequest.current) return;
       console.error('Ошибка загрузки карточки упражнения:', error);
       setDefinitionError(error?.message || 'Не удалось загрузить карточку упражнения');
       setActiveExerciseDefinition(exercise);
     } finally {
-      setIsDefinitionLoading(false);
+      if (request === cardRequest.current) setIsDefinitionLoading(false);
     }
   };
 
@@ -294,6 +433,15 @@ const ExerciseListSheet = ({
     if (onSearchChange) {
       onSearchChange(value);
     }
+  };
+
+  const handleToggleMuscleScope = () => {
+    const nextScope: ExerciseMuscleScope = muscleScope === 'primary' ? 'all' : 'primary';
+    const nextMuscles = new Set(deriveAvailableMuscles(exercises, category, { includeArchived: isArchivedCustomView, muscleScope: nextScope, restrictToCategory }).map(x => x.name));
+    const nextEquipment = new Set(deriveAvailableEquipment(exercises.filter(exercise => matchesExerciseBrowseCategory(exercise, category, nextScope)), isArchivedCustomView).map(x => x.id));
+    setMuscleScope(nextScope);
+    setSelectedMuscles(current => new Set([...current].filter(x => nextMuscles.has(x))));
+    setSelectedEquipment(current => new Set([...current].filter(x => nextEquipment.has(x))));
   };
 
   const handleToggleMuscle = (muscleName: string) => {
@@ -316,8 +464,10 @@ const ExerciseListSheet = ({
   };
 
   const handleApplyFilter = () => {
-    setSelectedMuscles(new Set(tempSelectedMuscles));
-    setSelectedEquipment(new Set(tempSelectedEquipment));
+    const currentMuscles = new Set(availableMuscles.map(m => m.name));
+    const currentEquipment = new Set(availableEquipment.map(e => e.id));
+    setSelectedMuscles(new Set([...tempSelectedMuscles].filter(m => currentMuscles.has(m))));
+    setSelectedEquipment(new Set([...tempSelectedEquipment].filter(e => currentEquipment.has(e))));
     setIsFilterOpen(false);
   };
 
@@ -356,6 +506,7 @@ const ExerciseListSheet = ({
     setLocalSearchTerm(clearedFilters.localSearchTerm);
     setSelectedMuscles(clearedFilters.selectedMuscles);
     setTempSelectedMuscles(clearedFilters.tempSelectedMuscles);
+    setMuscleScope('primary');
     setSelectedEquipment(clearedFilters.selectedEquipment);
     setTempSelectedEquipment(clearedFilters.tempSelectedEquipment);
     setIsFilterOpen(clearedFilters.isFilterOpen);
@@ -363,6 +514,7 @@ const ExerciseListSheet = ({
   };
 
   const handleCloseExerciseCard = () => {
+    cardRequest.current += 1;
     setActiveExercise(null);
     setActiveExerciseDefinition(null);
     setDefinitionError(null);
@@ -432,6 +584,7 @@ const ExerciseListSheet = ({
                         setSelectedExercises(new Set());
                         setSelectedMuscles(new Set());
                         setTempSelectedMuscles(new Set());
+                        setMuscleScope('primary');
                         setSelectedEquipment(new Set());
                         setTempSelectedEquipment(new Set());
                         setRestoreError(null);
@@ -554,7 +707,7 @@ const ExerciseListSheet = ({
                           <p className="text-xs leading-relaxed text-gray-500 dark:text-gray-400 mb-2">
                             {filterSection === 'equipment'
                               ? 'Выберите всё, что у вас есть. Покажем упражнения, для которых достаточно выбранного инвентаря. Свой вес без инвентаря можно выбрать отдельно.'
-                              : 'Выберите одну или несколько мышц. Учитываются основные мышцы упражнения.'}
+                              : 'Выберите одну или несколько мышц. Подойдёт упражнение, которое задействует хотя бы одну из выбранных мышц.'}
                           </p>
                           {(filterSection === 'muscles' ? availableMuscles : availableEquipment).length === 0 ? (
                             <p className="text-sm text-gray-500 dark:text-gray-400 text-center py-4">
@@ -622,6 +775,16 @@ const ExerciseListSheet = ({
                 )}
               </div>
             </div>
+            {restrictToCategory && (
+              <button type="button" role="checkbox" aria-checked={muscleScope === 'all'}
+                onClick={handleToggleMuscleScope}
+                className="mt-2 flex min-h-11 w-full items-center gap-2 text-left text-xs text-gray-700 dark:text-gray-300">
+                <span aria-hidden="true" className={`flex h-5 w-5 shrink-0 items-center justify-center rounded border-2 ${muscleScope === 'all' ? 'border-green-500 bg-green-500 text-white' : 'border-gray-300 dark:border-gray-600'}`}>
+                  {muscleScope === 'all' && <Check className="h-3 w-3" />}
+                </span>
+                Учитывать вспомогательные мышцы
+              </button>
+            )}
           </div>
 
           {/* Exercises List */}
@@ -645,19 +808,21 @@ const ExerciseListSheet = ({
               )}
             </div>
           ) : (
-            <div className="px-4 py-2 space-y-2">
+            <div className="px-2 min-[376px]:px-3 py-2 space-y-1.5">
               {filteredExercises.map((exercise, index) => {
                 const isSelected = selectedExercises.has(exercise.id);
                 const exerciseMuscles = getExerciseMusclesForList(exercise);
+                const summary = getCompactExerciseMuscleSummary(exercise);
+                const isSecondaryMatch = isSecondaryExerciseListMatch(exercise, category, selectedMuscles, muscleScope, localSearchTerm);
                 const isExerciseArchived = Boolean(exercise.archived_at);
-                
-                // Используем уникальный key: название + id + индекс для избежания конфликтов
-                const uniqueKey = `${exercise.name}-${exercise.id}-${index}`;
+                const summaryId = `exercise-list-summary-${index}`;
+                const equipmentLabel = selectedEquipment.size > 0 ? getExerciseEquipmentLabel(exercise) : '';
 
                 return (
                   <div
-                    key={uniqueKey}
-                    className={`w-full px-3 min-[376px]:px-4 py-2.5 min-[376px]:py-3 text-left rounded-xl transition-colors flex items-start gap-2 min-[376px]:gap-3 ${
+                    key={exercise.id}
+                    data-exercise-list-row
+                    className={`w-full min-w-0 px-1.5 py-1.5 text-left rounded-xl transition-colors flex items-center gap-1 ${
                       isSelected
                         ? 'bg-green-50 dark:bg-green-900/20 border-2 border-green-500'
                         : isExerciseArchived
@@ -665,48 +830,51 @@ const ExerciseListSheet = ({
                           : 'bg-gray-50 dark:bg-gray-800 hover:bg-gray-100 dark:hover:bg-gray-700 border-2 border-transparent'
                     }`}
                   >
+                    <button
+                      type="button"
+                      onClick={() => void handleOpenExerciseCard(exercise)}
+                      className="flex min-h-[56px] min-w-0 flex-1 items-center gap-2 rounded-lg text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-green-500"
+                      aria-label={`Открыть карточку упражнения ${exercise.name}`}
+                      aria-describedby={summaryId}
+                    >
+                      <ExerciseListThumbnail exercise={exercise} illustrationSex={illustrationSex} />
+                      <span className="block flex-1 min-w-0 py-0.5">
+                        <span className="block text-sm font-medium leading-[1.25] text-gray-900 dark:text-white break-words [overflow-wrap:anywhere]">
+                          {exercise.name}
+                        </span>
+                        <span className="mt-0.5 block text-xs leading-[1.25] text-gray-500 dark:text-gray-400 break-words [overflow-wrap:anywhere] line-clamp-2"
+                          title={exerciseMuscles || 'Мышцы не указаны'}>
+                          {summary}
+                        </span>
+                        {equipmentLabel && <span className="mt-0.5 block text-[11px] leading-[1.25] text-gray-500 dark:text-gray-400 break-words [overflow-wrap:anywhere]">{equipmentLabel}</span>}
+                        {isSecondaryMatch && (
+                          <span data-secondary-match className="mt-0.5 inline-block rounded bg-amber-100 px-1.5 py-0.5 text-[10px] leading-3 font-medium text-amber-800 dark:bg-amber-950/50 dark:text-amber-300">
+                            Вспомогательные мышцы
+                          </span>
+                        )}
+                        <span id={summaryId} className="sr-only">{exerciseMuscles || 'Мышцы не указаны'}{equipmentLabel ? '. Инвентарь: ' + equipmentLabel : ''}{isSecondaryMatch ? '. Совпадение по вспомогательным мышцам.' : ''}</span>
+                      </span>
+                    </button>
                     {isExerciseArchived ? (
-                      <div
-                        className="mt-0.5 flex h-5 w-5 flex-shrink-0 items-center justify-center rounded border border-gray-300 text-gray-400 min-[376px]:h-6 min-[376px]:w-6 dark:border-gray-600 dark:text-gray-500"
+                      <span
+                        className="flex h-11 w-10 shrink-0 items-center justify-center text-gray-400 dark:text-gray-500"
                         title="Архивное упражнение нельзя добавить до восстановления"
                       >
-                        <Archive className="w-3 h-3 min-[376px]:w-4 min-[376px]:h-4" />
-                      </div>
+                        <Archive className="h-4 w-4" />
+                      </span>
                     ) : (
                       <button
                         type="button"
                         onClick={() => handleToggleExercise(exercise.id)}
-                        className={`mt-0.5 flex h-5 w-5 flex-shrink-0 items-center justify-center rounded border-2 min-[376px]:h-6 min-[376px]:w-6 ${
-                          isSelected
-                            ? 'bg-green-500 border-green-500'
-                            : 'border-gray-300 dark:border-gray-600'
-                        }`}
+                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-green-500"
                         aria-label={`${isSelected ? 'Убрать' : 'Выбрать'} ${exercise.name}`}
                         aria-pressed={isSelected}
                       >
-                        {isSelected && <Check className="w-3 h-3 min-[376px]:w-4 min-[376px]:h-4 text-white" />}
+                        <span aria-hidden="true" className={`flex h-5 w-5 items-center justify-center rounded border-2 ${isSelected ? 'bg-green-500 border-green-500' : 'border-gray-300 dark:border-gray-600'}`}>
+                          {isSelected && <Check className="h-3.5 w-3.5 text-white" />}
+                        </span>
                       </button>
                     )}
-                    <button
-                      type="button"
-                      onClick={() => void handleOpenExerciseCard(exercise)}
-                      className="flex-1 min-w-0 text-left"
-                      aria-label={`Открыть карточку упражнения ${exercise.name}`}
-                    >
-                      <p className="text-sm min-[376px]:text-base font-medium text-gray-900 dark:text-white break-words overflow-wrap-anywhere">
-                        {exercise.name}
-                      </p>
-                      {exerciseMuscles && (
-                        <p className="mt-1 text-xs min-[376px]:text-sm leading-5 text-gray-500 dark:text-gray-400 break-words overflow-wrap-anywhere">
-                          {exerciseMuscles}
-                        </p>
-                      )}
-                      {selectedEquipment.size > 0 && (
-                        <p className="mt-1 text-xs leading-5 text-gray-500 dark:text-gray-400 break-words overflow-wrap-anywhere">
-                          {getExerciseEquipmentLabel(exercise)}
-                        </p>
-                      )}
-                    </button>
                     {exercise.is_custom && (onEditExercise || onArchiveExercise || onRestoreExercise) && (
                       <div className="flex flex-shrink-0 flex-col items-center gap-1">
                         {!isExerciseArchived && onEditExercise && (

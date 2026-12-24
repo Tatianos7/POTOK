@@ -158,45 +158,82 @@ export async function requestOwnFreeData(owner: string, signal: AbortSignal): Pr
   return collectOwnFreeData(owner, ownFreeExportTransport(),signal);
 }
 
-// The outer subscription begins before the picker and remains until the write
-// completes. Even an A -> B -> A account switch invalidates this attempt.
+// Prepare an owner-verified, size-checked snapshot before SAF creates a file.
+// Keep it in memory only. Account switches permanently invalidate this attempt.
+type ExportPhase = 'preparing' | 'selecting' | 'saving';
+const nativeExportTimeouts = { preparing: 30_000, selecting: 300_000, saving: 30_000 };
 export async function saveOwnFreeDataToNativeDocument(owner: string, transport: ExportTransport,
-  target: NativeDocument, signal: AbortSignal, stillCurrent: () => boolean): Promise<'ready' | 'partial' | 'cancelled'> {
-  let changed = false;
+  target: NativeDocument, signal: AbortSignal, stillCurrent: () => boolean,
+  onPhase: (phase: ExportPhase) => void = () => {},
+  timeouts = nativeExportTimeouts): Promise<'ready' | 'partial' | 'cancelled'> {
   let token: string | undefined;
   let deadline: ReturnType<typeof setTimeout> | undefined;
-  const network = new AbortController();
-  const abort = () => network.abort();
+  const operation = new AbortController();
+  const abort = () => operation.abort(new Error('export_session_changed'));
+  const discard = (value: string) => {
+    // Never block the UI on cleanup or delete a user-selected provider document.
+    void Promise.resolve().then(() => target.discard({token:value})).catch(()=>undefined);
+  };
   signal.addEventListener('abort', abort, {once:true});
   if (signal.aborted) abort();
-  const unsubscribe = transport.observeOwnerChange(next => {
-    if (next !== owner) { changed = true; network.abort(); }
+  const unsubscribe = transport.observeOwnerChange(next => { if (next !== owner) abort(); });
+  const phase = (value: ExportPhase) => {
+    if (deadline !== undefined) clearTimeout(deadline);
+    onPhase(value);
+    deadline = setTimeout(() => operation.abort(new Error('export_timeout')), timeouts[value]);
+  };
+  const check = () => {
+    if (operation.signal.aborted) throw operation.signal.reason;
+    if (!stillCurrent()) throw new Error('export_session_changed');
+  };
+  // Auth and bridge calls are not inherently AbortSignal-aware. Bound *every*
+  // await, including calls whose underlying work cannot be cancelled.
+  const bounded = <T>(start: () => Promise<T>): Promise<T> => new Promise((resolve,reject) => {
+    check();
+    const interrupted = () => { reject(operation.signal.reason); };
+    operation.signal.addEventListener('abort', interrupted, {once:true});
+    Promise.resolve().then(() => { check(); return start(); }).then(resolve,reject).finally(() => {
+      operation.signal.removeEventListener('abort', interrupted);
+    });
   });
   const assertCurrent = async () => {
-    if (network.signal.aborted || changed || !stillCurrent() || await transport.currentOwner() !== owner ||
-        network.signal.aborted || changed || !stillCurrent()) throw new Error('export_session_changed');
+    check();
+    if (await bounded(() => transport.currentOwner()) !== owner) throw new Error('export_session_changed');
+    check();
   };
+  const verify = async () => {
+    await assertCurrent();
+    if (await bounded(() => transport.verifyOwner()) !== owner) throw new Error('export_session_changed');
+    await assertCurrent();
+  };
+  const validToken = (picked: unknown): picked is { status: 'chosen'; token: string } =>
+    isRow(picked) && picked.status === 'chosen' && typeof picked.token === 'string' && documentToken.test(picked.token);
   try {
-    await assertCurrent();
-    const picked = await target.choose(); // no owner, export payload or URI is passed
-    if (isRow(picked) && picked.status === 'cancelled') return 'cancelled';
-    if (!isRow(picked) || picked.status !== 'chosen' || typeof picked.token !== 'string' ||
-        !documentToken.test(picked.token)) throw new Error('export_picker_invalid');
-    token = picked.token;
-    // The user's time in the picker does not consume the network deadline.
-    deadline = setTimeout(abort, 30_000);
-    await assertCurrent();
-    if (await transport.verifyOwner() !== owner) throw new Error('export_session_changed');
-    await assertCurrent();
-    // Never collect data before the picker has returned a valid token.
-    const response = await transport.read(network.signal);
+    phase('preparing');
+    await verify();
+    const response = await bounded(() => transport.read(operation.signal));
     await assertCurrent();
     const data = parseOwnFreeDataExport(response,owner);
     const {text,bytes} = serializeFreeExport(data);
-    if (await transport.verifyOwner() !== owner) throw new Error('export_session_changed');
-    await assertCurrent();
-    if (network.signal.aborted || changed || !stillCurrent()) throw new Error('export_session_changed');
-    const written = await target.write({token,text});
+    await verify();
+    phase('selecting');
+    const picked = await bounded(async () => {
+      const result = await target.choose(); // no payload, owner or URI crosses the bridge
+      // After timeout, logout or leaving this screen, a late SAF callback must
+      // never trigger a write. Dispose of only its opaque token.
+      if ((operation.signal.aborted || !stillCurrent()) && validToken(result)) {
+        discard(result.token);
+        check();
+      }
+      return result;
+    });
+    if (validToken(picked)) token = picked.token;
+    check();
+    if (isRow(picked) && picked.status === 'cancelled') return 'cancelled';
+    if (!token) throw new Error('export_picker_invalid');
+    phase('saving');
+    await verify();
+    const written = await bounded(() => target.write({token:token!,text}));
     if (!isRow(written) || written.status !== 'saved' || written.bytes !== bytes) {
       throw new Error('export_write_unconfirmed');
     }
@@ -206,15 +243,14 @@ export async function saveOwnFreeDataToNativeDocument(owner: string, transport: 
     if (deadline !== undefined) clearTimeout(deadline);
     signal.removeEventListener('abort', abort);
     unsubscribe();
-    // Discard only the opaque token; never delete or modify a provider document
-    // on a failure. The system may have created an empty/partial document.
-    if (token) await target.discard({token}).catch(()=>undefined);
+    if (token) discard(token);
   }
 }
 
-export async function exportNativeOwnFreeData(owner:string, signal:AbortSignal, stillCurrent:()=>boolean) {
+export async function exportNativeOwnFreeData(owner:string, signal:AbortSignal, stillCurrent:()=>boolean,
+  onPhase?: (phase: ExportPhase) => void) {
   if (!supportsNativeFreeDataDownload()) throw new Error('export_download_unavailable');
-  return saveOwnFreeDataToNativeDocument(owner,ownFreeExportTransport(),documentPlugin,signal,stillCurrent);
+  return saveOwnFreeDataToNativeDocument(owner,ownFreeExportTransport(),documentPlugin,signal,stillCurrent,onPhase);
 }
 
 export function downloadOwnFreeData(data: FreeDataExport): void {

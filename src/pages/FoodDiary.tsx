@@ -7,7 +7,7 @@ import { X, Calendar, Plus, Coffee, UtensilsCrossed, Utensils, Apple, ChevronUp,
 import { DailyMeals, MealEntry, Food, UserCustomFood } from '../types';
 import { diaryDayMetadataSyncEnabled, mealService, type MealSyncStatus } from '../services/mealService';
 import { foodService, isSuspiciousAllZeroCatalogFood } from '../services/foodService';
-import { getFoodDisplayName } from '../utils/foodDisplayName';
+import { ProductIdentity } from '../components/ProductLabelDetails';
 import ProductSearch from '../components/ProductSearch';
 import BarcodeScanner from '../components/BarcodeScanner';
 import CameraBarcodeScanner from '../components/CameraBarcodeScanner';
@@ -149,7 +149,9 @@ const FoodDiaryForAccount = () => {
   // Modal states
   const [isSearchModalOpen, setIsSearchModalOpen] = useState(false);
   const [isBarcodeModalOpen, setIsBarcodeModalOpen] = useState(false);
+  const [scannedBarcode, setScannedBarcode] = useState<string>();
   const [isCameraModalOpen, setIsCameraModalOpen] = useState(false);
+  useEffect(() => { setScannedBarcode(undefined); setIsBarcodeModalOpen(false); setIsCameraModalOpen(false); }, [user?.id, selectedDate]);
   const [isAddFoodModalOpen, setIsAddFoodModalOpen] = useState(false);
   const [isCreateCustomFoodModalOpen, setIsCreateCustomFoodModalOpen] = useState(false);
   const [isConfirmScannedFoodModalOpen, setIsConfirmScannedFoodModalOpen] = useState(false);
@@ -665,30 +667,22 @@ const FoodDiaryForAccount = () => {
     setIsAddFoodModalOpen(true);
   };
 
-  const handleCameraScan = async (barcode: string) => {
-    if (!user?.id) return;
-
-    const scope = diaryScope;
-    setIsCameraModalOpen(false);
-
-    try {
-      const food = await foodService.findByBarcode(barcode, user.id);
-      if (activeNativeScope.current !== scope) return;
-
-      if (food && isSuspiciousAllZeroCatalogFood(food)) {
-        alert('Этот продукт временно скрыт: в каталоге повреждены КБЖУ. Выберите другой продукт.');
-      } else if (food) {
-        setScannedFood(food);
-        setIsConfirmScannedFoodModalOpen(true);
-      } else {
-        // Если продукт не найден, можно показать ошибку или открыть модальное окно создания
-        alert('Продукт не найден');
-      }
-    } catch (error) {
-      if (activeNativeScope.current !== scope) return;
-      console.error('Error finding food by barcode:', error);
-      alert('Ошибка при поиске продукта');
+  const handleBarcodeFoodSelect = (food: Food) => {
+    if (!user?.id || activeNativeScope.current !== diaryScope) return;
+    if (isSuspiciousAllZeroCatalogFood(food)) {
+      alert('Этот продукт временно скрыт: в каталоге повреждены КБЖУ. Выберите другой продукт.');
+      return;
     }
+    setScannedFood(food);
+    setIsBarcodeModalOpen(false);
+    setIsConfirmScannedFoodModalOpen(true);
+  };
+
+  const handleCameraScan = (barcode: string) => {
+    if (!user?.id || activeNativeScope.current !== diaryScope) return;
+    setScannedBarcode(barcode);
+    setIsCameraModalOpen(false);
+    setIsBarcodeModalOpen(true);
   };
 
   const handleConfirmScannedFood = async (
@@ -1262,7 +1256,7 @@ const FoodDiaryForAccount = () => {
                     : {})}
                   className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm dark:text-white">
                   <span className="min-w-0">
-                    <span className="block truncate font-medium">{[row.name, row.brand].filter(Boolean).join(' · ')}</span>
+                    <ProductIdentity name={row.name} brand={row.brand} showBarcode={false} nameClassName="text-sm font-medium" />
                     <span className="text-xs text-gray-600 dark:text-gray-300">
                       {formatNativeDiaryNumber(row.snapshot.amount)} {row.snapshot.unit === 'ml' ? 'мл' : 'порц.'}
                     </span>
@@ -1282,15 +1276,13 @@ const FoodDiaryForAccount = () => {
                       className="flex-1 min-w-0 max-w-full cursor-pointer overflow-hidden"
                       onClick={summaryReady ? () => handleEntryClick(entry, mealType) : undefined}
                     >
-                      <p className="text-sm font-medium text-gray-900 dark:text-white mb-0.5 inline-flex items-center gap-1.5 max-w-full">
-                        <span className="min-w-0 truncate">
-                          {getFoodDisplayName(entry.food)}
-                        </span>
+                      <ProductIdentity name={entry.food.name} brand={entry.food.brand} showBarcode={false} nameClassName="text-sm font-medium" />
+                      <div className="flex flex-wrap items-center gap-1.5 mb-0.5 max-w-full">
                         <FoodSourceBadge food={entry.food} className="flex-shrink-0" />
-                        <span className="text-xs text-gray-500 dark:text-gray-400 whitespace-nowrap" style={{ marginLeft: '10px' }}>
+                        <span className="text-xs text-gray-500 dark:text-gray-400 break-words">
                           {formatDisplayAmount(entry.displayAmount, entry.displayUnit) || `${Math.round(Number(entry.weight) || 0)} г`}
                         </span>
-                      </p>
+                      </div>
                       <div className="flex items-center gap-1.5 mobile-lg:gap-2 text-xs text-gray-500 dark:text-gray-400 flex-wrap">
                         <span className="shrink-0">{entry.protein.toFixed(2).replace('.', ',')}</span>
                         <span className="shrink-0">{entry.fat.toFixed(2).replace('.', ',')}</span>
@@ -1341,15 +1333,18 @@ const FoodDiaryForAccount = () => {
     (location.state as { favoriteUnconfirmedFor?: string } | null)?.favoriteUnconfirmedFor === user.id);
   const catalogOfferSubmitted = Boolean(user?.id &&
     (location.state as { catalogOfferSubmittedFor?: string } | null)?.catalogOfferSubmittedFor === user.id);
+  const personalProductSaved = Boolean(user?.id &&
+    (location.state as { personalProductSavedFor?: string } | null)?.personalProductSavedFor === user.id);
   const containerStatus = runtimeStatus === 'loading' ? 'loading' : 'active';
 
   return (
     <>
     <ScreenContainer backgroundColor="#FFFFFF">
+        {personalProductSaved && <p role="status" className="mb-3 text-sm">Продукт сохранён в «Мои продукты», в дневник не добавлен.</p>}
         {catalogOfferSubmitted && <p role="status" className="mb-3 text-sm">Продукт отправлен на проверку.</p>}
         {favoriteUnconfirmed && (
           <p role="status" className="mb-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
-            Продукт записан в дневник. Добавление в избранное не подтверждено: его можно повторить через поиск.
+            {personalProductSaved ? 'Продукт сохранён в «Мои продукты».' : 'Продукт записан в дневник.'} Добавление в избранное не подтверждено: его можно повторить через поиск.
           </p>
         )}
         <header style={{ marginBottom: spacing.lg }}>
@@ -1628,7 +1623,7 @@ const FoodDiaryForAccount = () => {
 
       <BottomDockActions>
         <FoodDiaryBottomActions
-          onBarcode={() => setIsBarcodeModalOpen(true)}
+          onBarcode={() => {setScannedBarcode(undefined);setIsBarcodeModalOpen(true);}}
           onAdd={() => setShowAddProductModal(true)}
           onProgress={() => navigate('/progress/nutrition')}
         />
@@ -1664,7 +1659,16 @@ const FoodDiaryForAccount = () => {
             onClick={(e) => e.stopPropagation()}
           >
             <BarcodeScanner
-              onSelect={handleFoodSelect}
+              key={`${user.id}:${selectedDate}`}
+              scannedBarcode={scannedBarcode}
+              nativeContext={{day:selectedDate, initialMeal:selectedMealType ?? 'lunch', onSaved: mealType => {
+                if (activeNativeScope.current !== diaryScope) return;
+                setIsBarcodeModalOpen(false);
+                setExpandedMeals(previous => ({...previous,[mealType]:true}));
+                void reloadMeals({silent:true});
+              }}}
+              onUnknownBarcode={(barcode,resumeMeal) => { if(activeNativeScope.current !== diaryScope) return; setIsBarcodeModalOpen(false); navigate("/nutrition/create-custom-product",{state:{selectedDate,mealType:resumeMeal ?? selectedMealType ?? "lunch",barcode,barcodeOwner:user.id}}); }}
+              onSelect={handleBarcodeFoodSelect}
               userId={user.id}
               onClose={() => setIsBarcodeModalOpen(false)}
               onOpenCamera={() => {
@@ -1678,13 +1682,14 @@ const FoodDiaryForAccount = () => {
 
       {isCameraModalOpen && (
         <CameraBarcodeScanner
+          key={`camera:${user.id}:${selectedDate}`}
           onScan={handleCameraScan}
-          onClose={() => setIsCameraModalOpen(false)}
+          onClose={() => {setIsCameraModalOpen(false);setIsBarcodeModalOpen(true);}}
         />
       )}
 
       <ScanConfirmBottomSheet
-        key={`${user.id}:${selectedDate}`}
+        key={`confirm:${user.id}:${selectedDate}`}
         food={scannedFood}
         isOpen={isConfirmScannedFoodModalOpen}
         onConfirm={handleConfirmScannedFood}

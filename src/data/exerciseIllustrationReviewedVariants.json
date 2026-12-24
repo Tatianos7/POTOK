@@ -129,8 +129,15 @@
     "identity": "content",
     "id": "band_face_pull",
     "sex": "female",
-    "path": "/exercises-variants/band_face_pull-female.webp",
-    "sha256": "39e8aacaee15b2f812d59bc088a0d81d271c0138225def924d7e9ecef9fffa3d"
+    "path": "/exercises-variants/band_face_pull-v2-female.webp",
+    "sha256": "5c31f6dc5003dbca2ed5c1c1c12372b59241c54b72d9fe2457b6a2ecfe0f6a06"
+  },
+  {
+    "identity": "content",
+    "id": "band_face_pull",
+    "sex": "male",
+    "path": "/exercises-variants/band_face_pull-v2-male.webp",
+    "sha256": "118e4ce4da095ec1fc52401cdb176c2b6d597e8d7c7c11da840d56d6a1206341"
   },
   {
     "identity": "content",
@@ -1095,8 +1102,15 @@
     "identity": "content",
     "id": "lying_french_press",
     "sex": "female",
-    "path": "/exercises-variants/lying_french_press-female.webp",
-    "sha256": "e85b206d0bf8cbbb9973191ef3ac693c4ad3b9e8e44481eae9cfd66cee62e40d"
+    "path": "/exercises-variants/lying_french_press-v2-female.webp",
+    "sha256": "fc8694ec1b29654bfd7a75215d27f567168dd14f3129544639fa9782ae3517da"
+  },
+  {
+    "identity": "content",
+    "id": "lying_french_press",
+    "sex": "male",
+    "path": "/exercises-variants/lying_french_press-v2-male.webp",
+    "sha256": "7399599a4f42e5496279fa13af3463fb8d681cc82e6b1bf150d0dcfe10621c1d"
   },
   {
     "identity": "content",
@@ -1263,8 +1277,15 @@
     "identity": "content",
     "id": "overhead_cable_triceps_extension",
     "sex": "female",
-    "path": "/exercises-variants/overhead_cable_triceps_extension-female.webp",
-    "sha256": "c22bdfa34dc5960fd50d1f2e124a01288f8b90bb1114c793a831fb36677b729e"
+    "path": "/exercises-variants/overhead_cable_triceps_extension-v2-female.webp",
+    "sha256": "a27ddb73cdbdb7bf9a389fa5558e493e7729062c6f606786198390fade6ac064"
+  },
+  {
+    "identity": "content",
+    "id": "overhead_cable_triceps_extension",
+    "sex": "male",
+    "path": "/exercises-variants/overhead_cable_triceps_extension-v2-male.webp",
+    "sha256": "282e1459158d113a920664bc3c2200e561abef565ddd0270ca774a52914fd0a0"
   },
   {
     "identity": "content",

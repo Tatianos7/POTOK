@@ -7,6 +7,7 @@ interface ExerciseCategorySheetProps {
   onClose: () => void;
   categories: ExerciseCategory[];
   isLoadingCategories?: boolean;
+  categoryLoadError?: string | null;
   onRetryCategories?: () => void;
   onCategorySelect: (category: ExerciseCategory) => void;
   onMyExercisesSelect?: () => void;
@@ -22,6 +23,7 @@ const ExerciseCategorySheet = ({
   onClose,
   categories,
   isLoadingCategories = false,
+  categoryLoadError,
   onRetryCategories,
   onCategorySelect,
   onMyExercisesSelect,
@@ -84,6 +86,9 @@ const ExerciseCategorySheet = ({
 
           {/* Categories Grid */}
           <div className="px-4 py-4 overflow-y-auto flex-1">
+          {categoryLoadError && (
+            <p role="alert" className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/30 dark:text-red-300">{categoryLoadError}</p>
+          )}
           {categories.length === 0 ? (
             <div className="py-8 text-center">
               <p role="status" className="text-sm text-gray-500 dark:text-gray-400 mb-4">
@@ -113,59 +118,19 @@ const ExerciseCategorySheet = ({
             </div>
           ) : (
             <div className="grid grid-cols-3 gap-0 border border-gray-200 dark:border-gray-700 rounded-lg overflow-hidden mb-4">
-              {/* Первая строка: ПЛЕЧИ, РУКИ, ГРУДЬ */}
-              {categories.slice(0, 3).map((category, index) => {
-                const isLastInRow = index === 2;
-                return (
-                  <button
-                    key={category.id}
-                    onClick={() => handleCategoryClick(category)}
-                    className={`px-3 min-[376px]:px-4 py-3 min-[376px]:py-4 text-xs min-[376px]:text-sm font-semibold text-gray-900 dark:text-white border-r border-b border-gray-200 dark:border-gray-700 transition-colors bg-white dark:bg-gray-900 hover:bg-gray-50 dark:hover:bg-gray-800 ${
-                      isLastInRow ? 'border-r-0' : ''
-                    }`}
-                  >
-                    {category.name.toUpperCase()}
-                  </button>
-                );
-              })}
-              
-              {/* Вторая строка: СПИНА, НОГИ, ПРЕСС */}
-              {categories.slice(3, 6).map((category, index) => {
-                const isLastInRow = index === 2;
-                return (
-                  <button
-                    key={category.id}
-                    onClick={() => handleCategoryClick(category)}
-                    className={`px-3 min-[376px]:px-4 py-3 min-[376px]:py-4 text-xs min-[376px]:text-sm font-semibold text-gray-900 dark:text-white border-r border-b border-gray-200 dark:border-gray-700 transition-colors bg-white dark:bg-gray-900 hover:bg-gray-50 dark:hover:bg-gray-800 ${
-                      isLastInRow ? 'border-r-0' : ''
-                    }`}
-                  >
-                    {category.name.toUpperCase()}
-                  </button>
-                );
-              })}
-              
-              {/* Третья строка: КАРДИО (1 колонка), МОИ УПРАЖНЕНИЯ (2 колонки) */}
-              {categories.length >= 7 ? (
-                <>
-                  <button
-                    onClick={() => handleCategoryClick(categories[6])}
-                    className="px-3 min-[376px]:px-4 py-3 min-[376px]:py-4 text-xs min-[376px]:text-sm font-semibold text-gray-900 dark:text-white border-r border-b-0 border-gray-200 dark:border-gray-700 transition-colors bg-white dark:bg-gray-900 hover:bg-gray-50 dark:hover:bg-gray-800"
-                  >
-                    {categories[6].name.toUpperCase()}
-                  </button>
-                  <button
-                    onClick={handleMyExercisesClick}
-                    className="col-span-2 px-3 min-[376px]:px-4 py-3 min-[376px]:py-4 text-xs min-[376px]:text-sm font-semibold text-gray-900 dark:text-white border-r-0 border-b-0 border-gray-200 dark:border-gray-700 transition-colors bg-white dark:bg-gray-900 hover:bg-gray-50 dark:hover:bg-gray-800"
-                  >
-                    МОИ УПРАЖНЕНИЯ
-                  </button>
-                </>
-              ) : (
-                // Если категорий меньше 7, показываем только "МОИ УПРАЖНЕНИЯ" на всю ширину
+              {categories.map((category, index) => (
+                <button
+                  key={category.id}
+                  onClick={() => handleCategoryClick(category)}
+                  className={`px-3 min-[376px]:px-4 py-3 min-[376px]:py-4 text-xs min-[376px]:text-sm font-semibold text-gray-900 dark:text-white border-b border-gray-200 dark:border-gray-700 transition-colors bg-white dark:bg-gray-900 hover:bg-gray-50 dark:hover:bg-gray-800 ${index % 3 === 2 ? '' : 'border-r'}`}
+                >
+                  {category.name.toUpperCase()}
+                </button>
+              ))}
+              {onMyExercisesSelect && (
                 <button
                   onClick={handleMyExercisesClick}
-                  className="col-span-3 px-3 min-[376px]:px-4 py-3 min-[376px]:py-4 text-xs min-[376px]:text-sm font-semibold text-gray-900 dark:text-white border-r-0 border-b-0 border-gray-200 dark:border-gray-700 transition-colors bg-white dark:bg-gray-900 hover:bg-gray-50 dark:hover:bg-gray-800"
+                  className={`${categories.length % 3 === 1 ? 'col-span-2' : categories.length % 3 === 2 ? 'col-span-1' : 'col-span-3'} px-3 min-[376px]:px-4 py-3 min-[376px]:py-4 text-xs min-[376px]:text-sm font-semibold text-gray-900 dark:text-white transition-colors bg-white dark:bg-gray-900 hover:bg-gray-50 dark:hover:bg-gray-800`}
                 >
                   МОИ УПРАЖНЕНИЯ
                 </button>

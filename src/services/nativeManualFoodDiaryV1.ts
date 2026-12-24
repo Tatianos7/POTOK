@@ -1,3 +1,5 @@
+import { parseLabel, type NativeManualFoodLabelV1 } from './nativeManualFoodLabelsV1';
+import { validProductBarcode } from '../utils/productBarcode';
 /** Versioned native-label diary adapter. Keep off the gram-only Food/MealEntry path. */
 import type { DailyMeals } from '../types';
 import type { NutritionValuesV1 } from '../utils/nutritionIntegrityV1';
@@ -26,6 +28,7 @@ export type NativeManualDiaryRowV1 = Readonly<{
 export interface SaveNativeManualDiaryV1 {
   entryId: string;
   foodId: string;
+  barcode?: string | null;
   date: string;
   mealType: MealType;
   name: string;
@@ -33,6 +36,14 @@ export interface SaveNativeManualDiaryV1 {
   perBasis: NutritionValuesV1;
   basis: NativeManualLabelBasisV1;
   quantity: { unit: 'ml' | 'portion'; amount: string };
+}
+
+export type SaveNativeManualLabelV2 = Pick<SaveNativeManualDiaryV1, 'foodId' | 'barcode' | 'name' | 'brand' | 'perBasis' | 'basis'>;
+
+/** Check the declared nutrition at its exact label basis, not a diary portion. */
+export function validateNativeManualLabelV2(input: SaveNativeManualLabelV2, ownerId: string) {
+  return createNativeManualFoodSnapshotV1({ ownerId, foodId: input.foodId, basis: input.basis, perBasis: input.perBasis },
+    input.basis === 'PER_100_ML' ? { unit: 'ml', amount: '100' } : { unit: 'portion', amount: '1' });
 }
 
 export interface NativeManualDiaryTransportV1 {
@@ -127,6 +138,30 @@ export function createNativeManualFoodDiaryV1(transport: NativeManualDiaryTransp
       if (error || data !== null) throw Object.assign(new Error('native_diary_delete_failed'), { code: error?.code });
     },
 
+    async saveLabel(input: SaveNativeManualLabelV2): Promise<NativeManualFoodLabelV1> {
+      const foodId = input.foodId.toLowerCase();
+      const name = input.name.trim(), brand = input.brand?.trim() || null;
+      const barcode = input.barcode ?? null;
+      const snapshot = validateNativeManualLabelV2(input, ownerId);
+      if (!isId(foodId) || !name || Array.from(name).length > 200 ||
+          (brand && Array.from(brand).length > 120) || !snapshot ||
+          (barcode !== null && validProductBarcode(barcode) !== barcode))
+        throw new Error('native_label_invalid_input');
+      const { data, error } = await transport.rpc('save_native_manual_food_label_only_v2', {
+        p_food_id: foodId, p_name: name, p_brand: brand, p_basis: input.basis,
+        p_per_basis: snapshot.perBasis, p_barcode: barcode,
+      });
+      if (error) throw Object.assign(new Error('native_label_save_failed'), { code: error.code });
+      const row = parseLabel(data);
+      // Exact duplicate labels may be reused by the server, so verify all values and
+      // the barcode, not merely the requested UUID.
+      if (row.name !== name || row.brand !== brand || row.basis !== input.basis ||
+          obj(data)?.barcode !== barcode ||
+          !nutritionKeys.every(key => decimalEquivalent(row.perBasis[key], input.perBasis[key])))
+        throw new Error('native_label_invalid_response');
+      return row;
+    },
+
     async save(input: SaveNativeManualDiaryV1): Promise<NativeManualDiaryRowV1> {
       const foodId = input.foodId.toLowerCase();
       const entryId = input.entryId.toLowerCase();
@@ -140,7 +175,10 @@ export function createNativeManualFoodDiaryV1(transport: NativeManualDiaryTransp
       }, input.quantity);
       if (!snapshot) throw new Error('native_diary_invalid_input');
 
-      const { data, error } = await transport.rpc('save_native_manual_food_diary_v1', {
+      const barcode = input.barcode ?? null;
+      if (barcode !== null && validProductBarcode(barcode) !== barcode) throw new Error('native_diary_invalid_input');
+      const { data, error } = await transport.rpc(barcode ? 'save_native_manual_food_diary_barcode_v2' : 'save_native_manual_food_diary_v1', {
+        ...(barcode ? {p_barcode: barcode} : {}),
         p_food_id: foodId, p_entry_id: entryId, p_day: input.date,
         p_meal_type: input.mealType, p_name: name, p_brand: brand,
         p_basis: snapshot.basis, p_unit: snapshot.unit,
@@ -149,7 +187,7 @@ export function createNativeManualFoodDiaryV1(transport: NativeManualDiaryTransp
       });
       if (error) throw Object.assign(new Error('native_diary_save_failed'), { code: error.code });
       const row = readRow(data, ownerId, input.date);
-      if (row.id !== entryId || row.snapshot.foodId !== foodId ||
+      if ((barcode && obj(data)?.barcode !== barcode) || row.id !== entryId || row.snapshot.foodId !== foodId ||
           row.mealType !== input.mealType || row.name !== name || row.brand !== brand ||
           row.snapshot.amount !== snapshot.amount || row.snapshot.basis !== snapshot.basis ||
           !nutritionKeys.every((key) => decimalEquivalent(row.snapshot.perBasis[key], snapshot.perBasis[key]))) {

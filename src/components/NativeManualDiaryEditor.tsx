@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { resizeNativeManualFoodSnapshotV1 } from '../utils/nativeManualFoodSnapshotV1';
 import type { NativeManualDiaryRowV1 } from '../services/nativeManualFoodDiaryV1';
+import { ProductIdentity } from './ProductLabelDetails';
 
 export function formatNativeDiaryNumber(value: string) {
   return new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 3 }).format(Number(value));
@@ -45,8 +46,8 @@ export default function NativeManualDiaryEditor({ row, onChange, onDelete, onClo
   return (
     <div className="fixed inset-0 z-[90] flex items-end justify-center bg-black/50 sm:items-center">
       <section role="dialog" aria-modal="true" aria-labelledby="native-diary-title"
-        className="w-full max-w-md rounded-t-2xl bg-white p-5 text-gray-900 shadow-lg sm:rounded-2xl dark:bg-gray-800 dark:text-white">
-        <h2 id="native-diary-title" className="text-base font-semibold">{row.name}</h2>
+        className="w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-t-2xl bg-white p-5 text-gray-900 shadow-lg sm:rounded-2xl dark:bg-gray-800 dark:text-white">
+        <h2 id="native-diary-title"><ProductIdentity name={row.name} brand={row.brand} showBarcode={false} nameClassName="text-base font-semibold" /></h2>
         <p className="mt-1 text-xs text-gray-600 dark:text-gray-300">
           {unit === 'ml' ? 'КБЖУ по этикетке на 100 мл' : 'КБЖУ по этикетке на одну порцию'}
         </p>

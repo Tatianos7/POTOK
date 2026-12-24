@@ -63,3 +63,9 @@ test('custom product save payload stores whitespace-only optional brand as null'
 
   assert.equal(payload.brand, null);
 });
+
+test('custom product preserves exact EAN-13 in its private create payload', () => {
+  const barcode = '0123456789012';
+  const payload = buildCustomProductCreateData({...baseInput,brandName:'',barcode});
+  assert.equal(payload.barcode,barcode);
+});

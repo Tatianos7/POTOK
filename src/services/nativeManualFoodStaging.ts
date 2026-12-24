@@ -56,6 +56,18 @@ export async function fetchNativeManualDiaryPilotAccess(ownerId: string, signal:
   return data;
 }
 
+// Explicit release opt-in; production/staging modes are tied to the exact backend.
+export function isNativeBarcodeV2Enabled(flag: unknown, backend: unknown, mode: unknown, native: boolean, platform: unknown): boolean {
+  return isNativeManualDiaryCompatReader(flag, backend) &&
+    (native ? platform === 'android' && mode === 'mobile' : mode === (flag === 'staging' ? 'staging-preview' : 'production'));
+}
+export const nativeBarcodeV2Enabled = isNativeBarcodeV2Enabled(env?.VITE_POTOK_NATIVE_BARCODE_V2, env?.VITE_SUPABASE_URL,
+  env?.MODE, Capacitor.isNativePlatform(), Capacitor.getPlatform());
+// The independent label-only endpoint is deployed separately; never offer it on an old backend.
+export const nativeManualLabelOnlyEnabled = nativeBarcodeV2Enabled &&
+  env?.VITE_NATIVE_MANUAL_SAVE_LABEL_ONLY === 'true';
+const barcodeV2Rpcs = new Set(['save_native_manual_food_diary_barcode_v2', 'lookup_native_manual_food_barcode_v2', 'save_native_manual_food_label_only_v2']);
+
 const diaryReadNames = new Set([
   'read_native_manual_food_diary_day_v1', 'read_native_manual_diary_progress_v1',
 ]);
@@ -78,14 +90,24 @@ function nativeManualDiaryTransport(ownerId: string, readOnly: boolean, pilot = 
   const sb = supabase;
   return {
     async rpc(name, args) {
-      if (readOnly && !isNativeManualDiaryReadRpc(name)) {
+      if ((name === 'save_native_manual_food_label_only_v2' && !nativeManualLabelOnlyEnabled) ||
+          (barcodeV2Rpcs.has(name) && !nativeBarcodeV2Enabled) || (readOnly && !isNativeManualDiaryReadRpc(name))) {
         return { data: null, error: { code: '42501' } };
       }
       const session = await sb.auth.getSession();
       if (session.error || session.data.session?.user.id !== ownerId) {
         return { data: null, error: { code: '42501' } };
       }
-      return sb.rpc(name, args);
+      if (!barcodeV2Rpcs.has(name) && !(nativeBarcodeV2Enabled && name === 'reuse_native_manual_food_label_v1')) return sb.rpc(name, args);
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 12_000);
+      try {
+        const response = await sb.rpc(name, args).setHeader('Authorization', 'Bearer ' + session.data.session.access_token).abortSignal(controller.signal);
+        const after = await sb.auth.getSession();
+        if (after.error || after.data.session?.user.id !== ownerId || after.data.session.access_token !== session.data.session.access_token)
+          return { data: null, error: { code: '42501' } };
+        return response;
+      } finally { clearTimeout(timer); }
     },
   };
 }

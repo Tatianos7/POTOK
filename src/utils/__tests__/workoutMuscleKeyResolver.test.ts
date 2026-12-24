@@ -62,3 +62,21 @@ test('explicit detailed muscle names resolve without changing legacy aliases', (
     ['glutes', 'gluteus_maximus', 'gluteus_medius', 'gluteus_minimus', 'transversus_abdominis', 'soleus'],
   );
 });
+
+test('hamstrings broad label and legacy synonyms agree; role aliases are not repeated', async () => {
+  const { describeWorkoutMuscleRoles } = await import('../workoutMuscleKeyResolver');
+  const roles = describeWorkoutMuscleRoles(['hamstrings','gluteus_maximus','middle_delts'], ['Бицепс бедра','Задняя поверхность бедра','side_delts','erectors']);
+  assert.deepEqual(roles.primaryLabels,['Задняя поверхность бедра','Большая ягодичная мышца','Средние дельты']);
+  assert.deepEqual(roles.secondaryKeys,['erectors']);
+  assert.deepEqual(roles.secondaryLabels,['Разгибатели спины']);
+});
+
+test('cardio label maps to conditioning, not a muscle region; exact trap aliases do not overlap roles', async () => {
+  const { describeWorkoutMuscleRoles } = await import('../workoutMuscleKeyResolver');
+  const { hasMuscleMapPresentation } = await import('../../data/muscles/muscleMapRegions');
+  assert.deepEqual(resolveWorkoutMuscleKeys(['Сердечно-сосудистая система']), ['cardio']);
+  assert.equal(hasMuscleMapPresentation('cardio'),false);
+  const roles = describeWorkoutMuscleRoles(['upper_traps','middle_delts'], ['traps_upper','side_delts','middle_traps']);
+  assert.deepEqual(roles.primaryKeys,['traps_upper','side_delts']);
+  assert.deepEqual(roles.secondaryKeys,['traps_middle']);
+});

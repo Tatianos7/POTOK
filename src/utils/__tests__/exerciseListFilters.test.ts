@@ -213,7 +213,7 @@ test('edited custom exercise stays discoverable by updated name in browse search
   assert.equal(filtered[0].name, 'Тяга в наклоне узким хватом');
 });
 
-test('arms category exposes only biceps and triceps muscle filters', () => {
+test('arms category exposes reviewed primary muscles including brachialis and close-grip chest', () => {
   const exercises = [
     createContentExercise('standing_barbell_biceps_curl', 'Подъём штанги на бицепс', 'arms'),
     createContentExercise('close_grip_bench_press', 'Жим узким хватом', 'arms'),
@@ -221,7 +221,7 @@ test('arms category exposes only biceps and triceps muscle filters', () => {
 
   const muscles = deriveAvailableMuscles(exercises, { id: 'arms', name: 'Руки', order: 1 });
 
-  assert.deepEqual(muscles.map((muscle) => muscle.name), ['Бицепс', 'Трицепс']);
+  assert.deepEqual(muscles.map((muscle) => muscle.name), ['Бицепс', 'Плечевая мышца (брахиалис)', 'Трицепс', 'Грудные мышцы']);
   assert.equal(muscles.some((muscle) => muscle.name === 'Широчайшие'), false);
   assert.equal(muscles.some((muscle) => muscle.name === 'Средний пучок'), false);
 });
@@ -240,12 +240,14 @@ test('back category exposes all vetted primary targets including deadlift glutes
   assert.deepEqual(muscles.map((muscle) => muscle.name), [
     'Широчайшие',
     'Трапециевидные',
+    'Ромбовидные мышцы',
     'Поясница',
-    'Разгибатели спины',
-    'Ягодичные мышцы',
+    'Большая ягодичная мышца',
+    'Задняя поверхность бедра',
+    'Квадрицепсы',
   ]);
   assert.equal(muscles.some((muscle) => muscle.name === 'Бицепс'), false);
-  assert.equal(muscles.some((muscle) => muscle.name === 'Ягодичные мышцы'), true);
+  assert.equal(muscles.some((muscle) => muscle.name === 'Большая ягодичная мышца'), true);
 });
 
 test('legs category exposes abductors filter', () => {
@@ -286,7 +288,7 @@ test('abs category exposes user-facing abs filters without core technical labels
 
   const muscles = deriveAvailableMuscles(exercises, { id: 'abs', name: 'Пресс', order: 3 });
 
-  assert.deepEqual(muscles.map((muscle) => muscle.name), ['Пресс', 'Косые мышцы живота']);
+  assert.deepEqual(muscles.map((muscle) => muscle.name), ['Пресс', 'Поперечная мышца живота', 'Косые мышцы живота']);
   assert.equal(muscles.some((muscle) => muscle.name === 'Кор'), false);
   assert.equal(muscles.some((muscle) => muscle.name === 'Нижний кор'), false);
 });
@@ -310,7 +312,7 @@ test('curated category filters use primary muscles and do not expose secondary m
     { id: 'back', name: 'Спина', order: 2 },
   );
 
-  assert.deepEqual(muscles.map((muscle) => muscle.name), ['Широчайшие']);
+  assert.deepEqual(muscles.map((muscle) => muscle.name), ['Широчайшие', 'Трапециевидные', 'Ромбовидные мышцы']);
   assert.equal(filteredByLats.length, 1);
   assert.equal(filteredByBiceps.length, 0);
 });
@@ -328,8 +330,7 @@ test('trapezius curated filter matches trapezius primary aliases', () => {
     { id: 'back', name: 'Спина', order: 2 },
   );
 
-  assert.equal(filtered.length, 1);
-  assert.equal(filtered[0].name, 'Шраги со штангой');
+  assert.deepEqual(filtered.map(exercise => exercise.name), ['Шраги со штангой','Тяга штанги в наклоне']);
 });
 
 test('all shown curated category muscle filters return at least one exercise from content catalog', () => {
@@ -442,13 +443,13 @@ test('mixed primary groups and entirely foreign primary groups are offered; seco
     catalog_content_id:id,
   }));
   const options = deriveAvailableMuscles(fixtures,category);
-  assert.ok(options.some(option=>option.name==='Ягодичные мышцы'));
+  assert.ok(options.some(option=>option.name==='Большая ягодичная мышца'));
   assert.ok(options.some(option=>option.name==='Ромбовидные мышцы'));
   assert.ok(!options.some(option=>option.name==='Бицепсы'));
-  assert.deepEqual(filterExercisesForList(fixtures,'',new Set(['Ягодичные мышцы']),category).map(row=>row.catalog_content_id),
+  assert.deepEqual(filterExercisesForList(fixtures,'',new Set(['Большая ягодичная мышца']),category).map(row=>row.catalog_content_id),
     ['deadlift_classic','reverse_hyperextension']);
   assert.deepEqual(filterExercisesForList(fixtures,'',new Set(['Ромбовидные мышцы']),category).map(row=>row.catalog_content_id),
-    ['band_face_pull']);
+    ['barbell_row','band_face_pull']);
 });
 
 function equipmentFixture(contentId:string, name = exerciseContentMap[contentId]?.exercise_name ?? contentId, id = 'runtime-'+contentId): Exercise {
@@ -542,4 +543,72 @@ test('equipment, aliases, category and muscles work together; archived custom re
   assert.deepEqual(deriveAvailableEquipment(fixtures).map(option=>option.id),['bodyweight','mini_loop']);
   assert.deepEqual(deriveAvailableEquipment(fixtures,true).map(option=>option.id),['bodyweight','mini_loop','unknown']);
   assert.match(getExerciseEquipmentLabel(equipmentFixture('band_lat_pulldown')),/Резинка \(длинная\).*Надёжное крепление/);
+});
+
+test('Romanian deadlift is a leg target, available in Back only with secondary scope, same identity', () => {
+  const back = { id: 'legacy-back-id', name: 'Спина', order: 4 };
+  const legs = { id: 'legs-id', name: 'Ноги', order: 5 };
+  const rdl = createExercise('d7bd1c61-07cb-489f-8eb8-14db6602862b', 'Румынская становая тяга', ['Поясница', 'Ягодицы'], back.id);
+  rdl.catalog_content_id = 'romanian_deadlift';
+  rdl.canonical_exercise_id = rdl.id;
+  rdl.category = back;
+  const options = { restrictToCategory: true };
+  assert.deepEqual(filterExercisesForList([rdl], '', new Set(), legs, options), [rdl]);
+  assert.equal(filterExercisesForList([rdl], '', new Set(['Ягодичные мышцы']), legs, options).length, 1);
+  assert.equal(filterExercisesForList([rdl], '', new Set(['Задняя поверхность бедра']), legs, options).length, 1);
+  assert.equal(filterExercisesForList([rdl], '', new Set(), back, options).length, 0);
+  assert.deepEqual(filterExercisesForList([rdl], '', new Set(['Разгибатели спины']), back, {...options, muscleScope: 'all'}), [rdl]);
+  assert.equal(rdl.category_id, back.id);
+  assert.equal(rdl.id, rdl.canonical_exercise_id);
+});
+
+test('secondary scope is optional, broad and detailed glutes are not conflated, and filters combine with equipment', () => {
+  const legs = { id: 'legs-id', name: 'Ноги', order: 5 };
+  const broad = {...createExercise('legacy-unbound', 'Старая карточка', ['Ягодицы'], legs.id), category:legs, catalog_content_id:null};
+  const dumbbell = {...createExercise('dumbbell', 'Румынская тяга с гантелями', [], legs.id), category:legs, catalog_content_id:'dumbbell_romanian_deadlift'};
+  const candidates = [broad,dumbbell];
+  const options = { restrictToCategory: true };
+  assert.deepEqual(filterExercisesForList(candidates, '', new Set(['Ягодичные мышцы']), legs, options), candidates);
+  assert.deepEqual(filterExercisesForList(candidates, '', new Set(['Большая ягодичная мышца']), legs, options), [dumbbell]);
+  assert.equal(filterExercisesForList(candidates, '', new Set(['Большая ягодичная мышца']), legs, {...options, selectedEquipment:new Set<EquipmentKey>(['barbell'])}).length, 0);
+  assert.deepEqual(filterExercisesForList(candidates, '', new Set(['Большая ягодичная мышца']), legs, {...options, selectedEquipment:new Set<EquipmentKey>(['dumbbells'])}), [dumbbell]);
+});
+
+test('cardio remains a separate modality and unvetted/custom exercises retain original category', () => {
+  const cardio = {id:'cardio-id',name:'Кардио',order:7};
+  const legs = {id:'legs-id',name:'Ноги',order:5};
+  const bike = {...createExercise('bike','Велосипед',[],cardio.id),category:cardio,catalog_content_id:'outdoor_cycling'};
+  const legacy = {...createExercise('old','Старое упражнение',[],legs.id),category:legs,catalog_content_id:null};
+  const custom = {...createExercise('custom','Мой велосипед',['Ягодицы'],cardio.id),category:cardio,is_custom:true};
+  const options = {restrictToCategory:true,muscleScope:'all' as const};
+  assert.deepEqual(filterExercisesForList([bike,legacy,custom],'',new Set(),legs,options),[legacy]);
+  assert.deepEqual(filterExercisesForList([bike,legacy,custom],'',new Set(),cardio,options),[bike,custom]);
+});
+
+test('reviewed duplicate browse aliases pick the stored category representative and preserve all history IDs', () => {
+  const chest = {id:'chest-id',name:'Грудь',order:1};
+  const arms = {id:'arms-id',name:'Руки',order:2};
+  const a = {...createExercise('28a45398-b157-4cc9-ac8b-552cb6bd12d1','Жим штанги лёжа узким хватом',[],chest.id),category:chest,catalog_content_id:'close_grip_bench_press'};
+  const b = {...createExercise('ae86d718-e26c-4428-93b6-c0aee328419b','Жим лёжа узким хватом',[],arms.id),category:arms,catalog_content_id:'close_grip_bench_press'};
+  const unrelated = {...createExercise('not-reviewed-id','Жим лёжа узким хватом',[],arms.id),category:arms,catalog_content_id:'close_grip_bench_press'};
+  const opts = {restrictToCategory:true};
+  assert.deepEqual(filterExercisesForList([a,b],'жим лёжа узким',new Set(),chest,opts).map(x=>x.id), [a.id]);
+  assert.deepEqual(filterExercisesForList([a,b],'жим штанги лёжа узким',new Set(),arms,opts).map(x=>x.id), [b.id]);
+  assert.deepEqual(filterExercisesForList([a,b,unrelated],'',new Set(),arms,opts).map(x=>x.id), [b.id,unrelated.id]);
+  assert.deepEqual(filterExercisesForList([a,b],'',new Set(),undefined).map(x=>x.id), [a.id,b.id]);
+  assert.equal(a.category_id,chest.id); assert.equal(b.category_id,arms.id);
+});
+
+test('scoped Back chips omit unrelated leg and arm targets while secondary RDL remains available', () => {
+  const back = {id:'back-id',name:'Спина',order:1};
+  const rdl = {...createExercise('rdl','Румынская тяга',[],back.id),category:back,catalog_content_id:'romanian_deadlift'};
+  const row = {...createExercise('row','Тяга штанги в наклоне',[],back.id),category:back,catalog_content_id:'barbell_row'};
+  const legacy = {...createExercise('unknown','Старое упражнение',['Неуточнённая мышца'],back.id),category:back,catalog_content_id:null};
+  const filters = deriveAvailableMuscles([rdl,row,legacy],back,{restrictToCategory:true,muscleScope:'all'}).map(x=>x.name);
+  assert.ok(filters.includes('Разгибатели спины'));
+  assert.ok(filters.includes('Неуточнённая мышца'));
+  assert.ok(!filters.includes('Задняя поверхность бедра'));
+  assert.ok(!filters.includes('Большая ягодичная мышца'));
+  assert.ok(!filters.includes('Бицепсы'));
+  assert.ok(filterExercisesForList([rdl,row,legacy],'',new Set(['Разгибатели спины']),back,{restrictToCategory:true,muscleScope:'all'}).some(row=>row.id === rdl.id));
 });

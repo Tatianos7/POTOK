@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo, useRef } from 'react';
 import { Food, MealEntry } from '../types';
 import { X } from 'lucide-react';
 import { convertDisplayToGrams, FoodDisplayUnit } from '../utils/foodUnits';
-import { getFoodDisplayName } from '../utils/foodDisplayName';
+import { GramProductDetails } from './ProductLabelDetails';
 import FoodSourceBadge from './FoodSourceBadge';
 import { getQuickFoodPresets, getSafeDisplayUnit, getSupportedFoodDisplayUnits } from '../utils/foodMeasurementPresets';
 import { parseDiaryDisplayAmount } from '../utils/manualFoodFlow';
@@ -162,18 +162,9 @@ const AddFoodToMealModal = ({ food, isOpen, onClose, onAdd, defaultWeight }: Add
                 }}
               />
             )}
-            <div className="flex-1 min-w-0 overflow-hidden">
-              <div className="flex items-center gap-2 overflow-hidden">
-                <h3 
-                  className="text-sm font-semibold text-gray-900 dark:text-white truncate flex-1 min-w-0"
-                >
-                  {getFoodDisplayName(food)}
-                </h3>
-                <FoodSourceBadge food={food} className="flex-shrink-0" />
-                <p className="text-xs text-gray-600 dark:text-gray-300 whitespace-nowrap flex-shrink-0">
-                  {Math.round(food.calories)} ккал / 100г
-                </p>
-              </div>
+            <div className="flex-1 min-w-0">
+              <GramProductDetails food={food} />
+              <FoodSourceBadge food={food} className="mt-1" />
             </div>
           </div>
 

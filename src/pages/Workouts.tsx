@@ -207,6 +207,7 @@ const WorkoutDayScreen = ({ selectedDate, setSelectedDate }: {
   const [editingCustomExercise, setEditingCustomExercise] = useState<Exercise | null>(null);
   const [categories, setCategories] = useState<ExerciseCategory[]>([]);
   const [isLoadingCategories, setIsLoadingCategories] = useState(true);
+  const [categoryLoadError, setCategoryLoadError] = useState<string | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<ExerciseCategory | null>(null);
   const [exercises, setExercises] = useState<Exercise[]>([]);
   const [customExerciseView, setCustomExerciseView] = useState<CustomExerciseView>('active');
@@ -1010,6 +1011,7 @@ const WorkoutDayScreen = ({ selectedDate, setSelectedDate }: {
     setSelectedCategory(category);
     setCustomExerciseView('active');
     setIsLoading(true);
+    setCategoryLoadError(null);
     
     try {
       const exs = await exerciseService.getExercisesByCategory(category.id, user?.id);
@@ -1017,6 +1019,7 @@ const WorkoutDayScreen = ({ selectedDate, setSelectedDate }: {
       applyFlowLayer(getFlowLayerAfterCategoryExercisesLoad(true));
     } catch (error) {
       console.error('Ошибка загрузки упражнений:', error);
+      setCategoryLoadError('Не удалось загрузить каталог упражнений. Проверьте соединение и попробуйте снова.');
       applyFlowLayer(getFlowLayerAfterCategoryExercisesLoad(false));
     } finally {
       setIsLoading(false);
@@ -1475,6 +1478,7 @@ const WorkoutDayScreen = ({ selectedDate, setSelectedDate }: {
         onClose={() => applyFlowLayer('root')}
         categories={categories}
         isLoadingCategories={isLoadingCategories}
+        categoryLoadError={categoryLoadError}
         onRetryCategories={() => void loadCategories()}
         onCategorySelect={handleCategorySelect}
         onMyExercisesSelect={handleOpenCustomExercises}

@@ -140,8 +140,8 @@ try {
       });
       adb('shell','input','keyevent','4');
       await waitFor('cancelled picker never reports success',()=>text('Сохранение отменено. Данные не выгружены.'));
-      assert.equal(await evaluate('window.__potokAndroidGoalFixture.exportReads'),0);
-      console.log('PASS: Native Android document picker cancels before any export data request');
+      assert.equal(await evaluate('window.__potokAndroidGoalFixture.exportReads'),1);
+      console.log('PASS: Native Android document picker cancels after snapshot preparation without saving');
       // A second picker exercises an actual SAF write to the emulator's Downloads
       // folder, never a production account or device. UI vendor variations may
       // prevent choosing Downloads; if so cancel and explicitly leave save
@@ -208,17 +208,17 @@ try {
         if(saveTapped) throw error;
         console.warn('UNVERIFIED: Android SAF write; could not select Downloads with the expected system picker controls.');
         // Close only the test picker; an open navigation drawer may require
-        // a separate back press. No export collection may have occurred.
+        // a separate back press. The snapshot was prepared in memory; no document was saved.
         for(let attempt=0;attempt<3&&pickerOpen();attempt++){
           adb('shell','input','keyevent','4');
           await delay(350);
         }
         await waitFor('unselected save attempt cancelled',()=>text('Сохранение отменено. Данные не выгружены.'));
-        assert.equal(await evaluate('window.__potokAndroidGoalFixture.exportReads'),0);
+        assert.equal(await evaluate('window.__potokAndroidGoalFixture.exportReads'),2);
       }
       if(saveTapped) {
         await waitFor('native document write confirmation',()=>text('Файл сохранён в выбранном месте.'));
-        assert.equal(await evaluate('window.__potokAndroidGoalFixture.exportReads'),1);
+        assert.equal(await evaluate('window.__potokAndroidGoalFixture.exportReads'),2);
         const file=await waitFor('new exported Downloads document',()=>{
           const newFiles=downloads().filter(path=>!priorFiles.has(path));
           return newFiles.length===1 ? newFiles[0] : false;

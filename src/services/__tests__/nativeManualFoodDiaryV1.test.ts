@@ -93,3 +93,52 @@ test('invalid input, backend error, malformed snapshots and duplicate rows fail 
   error = null;
   await assert.rejects(reader.save(input), /invalid_response/);
 });
+
+test('barcode save is explicit v2, preserves leading zero and native amount on identical retry', async () => {
+  const barcode = '0123456789012';
+  const calls: unknown[] = [];
+  let data: unknown = {...wire, barcode};
+  const writer = createNativeManualFoodDiaryV1({rpc: async (method,args) => {
+    calls.push([method,args]); return {data,error:null};
+  }}, owner);
+  await writer.save({...input, barcode});
+  await writer.save({...input, barcode});
+  assert.deepEqual(calls[0], calls[1]);
+  const [name,args] = calls[0] as [string,Record<string,unknown>];
+  assert.equal(name,'save_native_manual_food_diary_barcode_v2');
+  assert.equal(args.p_barcode,barcode);
+  assert.equal(args.p_unit,'ml');
+  assert.equal(args.p_amount,'200.000');
+  data = wire;
+  await assert.rejects(writer.save({...input, barcode}), /invalid_response/);
+  data = {...wire, barcode:'4006381333931'};
+  await assert.rejects(writer.save({...input, barcode}), /invalid_response/);
+  await assert.rejects(writer.save({...input, barcode:'0123456789013'}), /invalid_input/);
+  assert.equal(calls.length, 4);
+});
+
+test('native label-only save validates exact barcode and basis without an entry, date or quantity', async () => {
+  const calls: unknown[]=[];
+  const barcode='0123456789012', label={id:foodId,name:'Напиток',brand:null,basis:'PER_100_ML',unit:'ml',per_basis:wire.per_basis,barcode};
+  const rpc: NativeManualDiaryTransportV1['rpc']=async (name,args)=>{calls.push([name,args]);return {data:label,error:null};};
+  const writer=createNativeManualFoodDiaryV1({rpc},owner);
+  const payload={foodId,name:' Напиток ',brand:' ',basis:'PER_100_ML' as const,barcode,perBasis:p};
+  assert.equal((await writer.saveLabel(payload)).id,foodId);
+  assert.deepEqual(calls,[['save_native_manual_food_label_only_v2',{
+    p_food_id:foodId,p_name:'Напиток',p_brand:null,p_basis:'PER_100_ML',p_per_basis:p,p_barcode:barcode,
+  }]]);
+  await assert.rejects(writer.saveLabel({...payload,barcode:'0123456789013'}),/invalid_input/);
+  const forged=createNativeManualFoodDiaryV1({rpc:async()=>({data:{...label,barcode:null},error:null})},owner);
+  await assert.rejects(forged.saveLabel(payload),/invalid_response/);
+  const reused=createNativeManualFoodDiaryV1({rpc:async()=>({data:{...label,id:entryId},error:null})},owner);
+  assert.equal((await reused.saveLabel(payload)).id,entryId);
+});
+
+test('native label-only trims surrounding whitespace without truncating Latin names', async () => {
+  const snapshot={id:foodId,name:'Tart',brand:'Brand',basis:'PER_PORTION',unit:'portion',per_basis:wire.per_basis,barcode:null};
+  const writer=createNativeManualFoodDiaryV1({rpc:async(name,args)=>{
+    assert.equal(name,'save_native_manual_food_label_only_v2');assert.equal(args.p_name,'Tart');assert.equal(args.p_brand,'Brand');
+    return {data:snapshot,error:null};
+  }},owner);
+  assert.equal((await writer.saveLabel({foodId,name:'  Tart\t',brand:'  Brand\n',basis:'PER_PORTION',perBasis:p})).name,'Tart');
+});

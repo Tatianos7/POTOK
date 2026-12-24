@@ -396,3 +396,22 @@ test('opening exercise definition card can safely render missing content placeho
   assert.deepEqual(mapped.primary_muscles, []);
   assert.deepEqual(mapped.secondary_muscles, []);
 });
+
+test('shared catalog canonical IDs, not display names, define identity across categories', () => {
+  const service = exerciseService as any;
+  const a = createExercise('Жим', ['Грудь'], {id:'row-a',canonical_exercise_id:'row-a',catalog_content_id:'bench_press'});
+  const b = createExercise('Жим', ['Трицепс'], {id:'row-b',canonical_exercise_id:'row-b',catalog_content_id:'close_grip_bench_press'});
+  assert.deepEqual((service.mergeExerciseRecords([a,b,a]) as Exercise[]).map(x => x.id), ['row-a','row-b']);
+});
+
+test('cross-category fallback refuses old incomplete cache; verified cache never returns custom rows', () => {
+  const service = exerciseService as any;
+  const own = createExercise('Пользовательский',[],{is_custom:true,created_by_user_id:'owner'});
+  const shared = createExercise('Румынская тяга',['Ягодицы']);
+  service.saveExercisesByCategoryToLocalStorage('legs', [shared]);
+  assert.throws(() => service.verifiedBrowseCacheOrUnavailable('legs'),/Не удалось загрузить каталог/);
+  service.saveVerifiedBrowseCategoryCache('legs',[own,shared]);
+  assert.deepEqual(service.verifiedBrowseCacheOrUnavailable('legs').map((x:Exercise)=>x.id),[shared.id]);
+  service.saveVerifiedBrowseCategoryCache('empty',[]);
+  assert.deepEqual(service.verifiedBrowseCacheOrUnavailable('empty'),[]);
+});

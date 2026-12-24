@@ -68,6 +68,7 @@ const ProfileScreen = () => {
   const [pinNotice, setPinNotice] = useState<string | null>(null);
   const [exportStatus, setExportStatus] = useState<'idle' | 'loading' | 'ready' | 'partial' | 'cancelled' | 'error'>('idle');
   const exportRequest = useRef<AbortController | null>(null);
+  const [exportPhase,setExportPhase] = useState<'preparing' | 'selecting' | 'saving'>('preparing');
 
   const handleDataExport = async () => {
     const owner = user?.id;
@@ -75,12 +76,13 @@ const ProfileScreen = () => {
     const controller = new AbortController();
     exportRequest.current = controller;
     setExportStatus('loading');
+    setExportPhase('preparing');
     const native = supportsNativeFreeDataDownload();
     const stillCurrent = () => mounted.current && avatarOwner.current === owner && !controller.signal.aborted;
     const timeout = native ? undefined : window.setTimeout(() => controller.abort(),30000);
     try {
       if (native) {
-        const status = await exportNativeOwnFreeData(owner,controller.signal,stillCurrent);
+        const status = await exportNativeOwnFreeData(owner,controller.signal,stillCurrent,phase => { if (stillCurrent()) setExportPhase(phase); });
         if (stillCurrent()) setExportStatus(status);
       } else {
         const data = await requestOwnFreeData(owner,controller.signal);
@@ -89,7 +91,7 @@ const ProfileScreen = () => {
         setExportStatus(data.status === 'partial' ? 'partial' : 'ready');
       }
     } catch {
-      if (mounted.current && avatarOwner.current === owner) setExportStatus('error');
+      if (mounted.current && avatarOwner.current === owner && exportRequest.current === controller) setExportStatus('error');
     } finally {
       if (timeout !== undefined) window.clearTimeout(timeout);
       if (exportRequest.current === controller) {
@@ -182,6 +184,13 @@ const ProfileScreen = () => {
   useEffect(() => {
     loadProfileState();
   }, [loadProfileState]);
+
+  useEffect(() => {
+    exportRequest.current?.abort();
+    exportRequest.current = null;
+    setExportStatus('idle');
+    setExportPhase('preparing');
+  }, [user?.id]);
 
   useEffect(() => {
     setPinEnabled(isPinLockEnabled(user?.id));
@@ -552,7 +561,7 @@ const ProfileScreen = () => {
                     disabled={exportStatus === 'loading' || !supportsFreeDataDownload() || authStatus !== 'authenticated'}
                     className="rounded-xl border border-gray-300 py-2 text-xs font-semibold uppercase text-gray-700 dark:border-gray-700 dark:text-gray-200 disabled:opacity-60"
                   >
-                    {exportStatus === 'loading' ? 'Готовим файл…' : 'Экспорт данных Free (JSON)'}
+                    {exportStatus === 'loading' ? (exportPhase === 'selecting' ? 'Выберите место сохранения…' : exportPhase === 'saving' ? 'Сохраняем файл…' : 'Готовим файл…') : 'Экспорт данных Free (JSON)'}
                   </button>
                   <p className="text-xs text-gray-600 dark:text-gray-400">
                     Сохранённые на сервере записи поддерживаемых разделов Free. Самих фото и видео, черновиков устройства, служебных и удалённых записей в файле нет. Для остальных данных обратитесь в поддержку.
@@ -564,7 +573,7 @@ const ProfileScreen = () => {
                     {exportStatus === 'ready' && (supportsNativeFreeDataDownload() ? 'Файл сохранён в выбранном месте. Храните его в безопасности.' : 'Файл сформирован. Проверьте загрузки браузера. Храните его в безопасном месте.')}
                     {exportStatus === 'partial' && 'Файл сформирован частично: не все разделы удалось получить. В файле указаны их статусы. Для остальных данных обратитесь в поддержку.'}
                     {exportStatus === 'cancelled' && 'Сохранение отменено. Данные не выгружены.'}
-                    {exportStatus === 'error' && (supportsNativeFreeDataDownload() ? 'Сохранение не подтверждено. В выбранном месте мог остаться пустой или неполный файл. Попробуйте снова.' : 'Не удалось подготовить выгрузку. Попробуйте снова при стабильном соединении или обратитесь в поддержку.')}
+                    {exportStatus === 'error' && (supportsNativeFreeDataDownload() ? (exportPhase === 'preparing' ? 'Не удалось подготовить выгрузку. Новый файл не создан. Попробуйте снова при стабильном соединении.' : 'Сохранение не подтверждено. В выбранном месте мог остаться пустой или неполный файл. Попробуйте снова.') : 'Не удалось подготовить выгрузку. Попробуйте снова при стабильном соединении или обратитесь в поддержку.')}
                   </p>}
                   {['Оферта и условия', 'Юридические согласия (РФ)'].map(label => (
                     <p key={label} className={unavailableActionClass}>{label}: недоступно в приложении</p>

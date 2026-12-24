@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { MealEntry } from '../types';
 import { X, Pencil, Camera } from 'lucide-react';
-import { getFoodDisplayName } from '../utils/foodDisplayName';
+import { ProductIdentity } from './ProductLabelDetails';
 import { mealEntryNotesService } from '../services/mealEntryNotesService';
 import { useAuth } from '../context/AuthContext';
 import MealNoteModal from './MealNoteModal';
@@ -238,16 +238,12 @@ const EditMealEntryModal = ({
         {/* Content */}
         <div className="space-y-6" style={{ padding: '10px' }}>
           {/* Food Name and Weight Input */}
-          <div className="flex items-center justify-between gap-3 mobile-lg:gap-4 w-full max-w-full overflow-hidden">
-            <div className="flex items-center gap-2 flex-1 min-w-0 overflow-hidden">
-              <p 
-                className="text-base font-medium text-gray-900 dark:text-white truncate min-w-0"
-              >
-                {getFoodDisplayName(entry.food)}
-              </p>
-              <FoodSourceBadge food={entry.food} className="flex-shrink-0" />
+          <div className="flex flex-col gap-3 w-full max-w-full min-w-0">
+            <div className="min-w-0">
+              <ProductIdentity name={entry.food.name} brand={entry.food.brand} barcode={entry.food.barcode} nameClassName="text-base font-medium" />
+              <FoodSourceBadge food={entry.food} className="mt-1" />
             </div>
-            <div className="flex items-center gap-2 flex-shrink-0">
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
               <span className="text-sm text-gray-500 dark:text-gray-400 whitespace-nowrap">Количество</span>
               <input
                 type="text"

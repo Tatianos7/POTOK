@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { Capacitor } from '@capacitor/core';
+import { captureNativeStillPhoto } from '../services/nativeStillCamera';
 import { Camera, Image } from 'lucide-react';
 import type { LabelBasis, ParsedNutritionLabel } from '../utils/nutritionLabelOcr';
 import { labelDiagnosticCodes, labelDiagnosticEnabled, labelDiagnosticSummary, type LabelDiagnosticCode, type LabelTrace } from '../services/nutritionLabelDiagnostics';
@@ -17,12 +19,15 @@ export default function NutritionLabelPhoto({ preferred, supportsNativeBasis, on
   const cameraInput = useRef<HTMLInputElement>(null);
   const galleryInput = useRef<HTMLInputElement>(null);
   const request = useRef<AbortController | null>(null);
+  const captureRequest = useRef<object | null>(null);
+  const [capturing, setCapturing] = useState(false);
+  const nativeAndroid = Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
   const [busy, setBusy] = useState(false);
   const [draft, setDraft] = useState<ParsedNutritionLabel | null>(null);
   const [message, setMessage] = useState('');
   const [diagnostics, setDiagnostics] = useState<{ stages: LabelDiagnosticCode[]; missing: string[] } | null>(null);
   const diagnosticsEnabled = labelDiagnosticEnabled(import.meta.env.MODE, import.meta.env.VITE_POTOK_STAGING_PREVIEW, window.location.search);
-  useEffect(() => () => { request.current?.abort(); request.current = null; }, []);
+  useEffect(() => () => { request.current?.abort(); request.current = null; captureRequest.current = null; }, []);
 
   const analyze = async (file: File) => {
     request.current?.abort();
@@ -81,16 +86,43 @@ export default function NutritionLabelPhoto({ preferred, supportsNativeBasis, on
     if (file) void analyze(file);
   };
 
+  const takePhoto = async () => {
+    if (!nativeAndroid) { cameraInput.current?.click(); return; }
+    if (captureRequest.current || request.current) return;
+    const pending = {};
+    captureRequest.current = pending;
+    setCapturing(true);
+    setMessage('');
+    try {
+      const file = await captureNativeStillPhoto();
+      if (captureRequest.current !== pending || !file) return;
+      void analyze(file);
+    } catch (error) {
+      if (captureRequest.current !== pending) return;
+      const code = (error as { code?: string } | null)?.code;
+      setMessage(code === 'CAMERA_DENIED'
+        ? 'Разрешите ПОТОКУ доступ к камере в настройках Android или выберите фото из галереи.'
+        : code === 'CAMERA_SIZE'
+          ? 'Фото больше 15 МБ. Снимите этикетку в меньшем разрешении или выберите фото из галереи.'
+          : 'Камера недоступна. Попробуйте снова или выберите фото из галереи.');
+    } finally {
+      if (captureRequest.current === pending) {
+        captureRequest.current = null;
+        setCapturing(false);
+      }
+    }
+  };
+
   const basis = draft?.basis;
   return <section aria-label="КБЖУ с этикетки" className="space-y-2 rounded-xl border border-gray-300 p-3 dark:border-gray-700">
-    <input ref={cameraInput} hidden type="file" accept="image/jpeg,image/png,image/webp" capture="environment"
-      onChange={handlePhotoChoice} />
+    {!nativeAndroid && <input ref={cameraInput} hidden type="file" accept="image/jpeg,image/png,image/webp" capture="environment"
+      onChange={handlePhotoChoice} />}
     <input ref={galleryInput} hidden type="file" accept="image/jpeg,image/png,image/webp"
       onChange={handlePhotoChoice} />
     <div className="flex flex-wrap gap-x-4">
-      <button type="button" className="flex min-h-11 items-center gap-2 font-semibold underline" disabled={busy}
-        onClick={() => cameraInput.current?.click()}><Camera size={18} aria-hidden />Сфотографировать этикетку</button>
-      <button type="button" className="flex min-h-11 items-center gap-2 font-semibold underline" disabled={busy}
+      <button type="button" className="flex min-h-11 items-center gap-2 font-semibold underline" disabled={busy || capturing}
+        onClick={() => void takePhoto()}><Camera size={18} aria-hidden />Сфотографировать этикетку</button>
+      <button type="button" className="flex min-h-11 items-center gap-2 font-semibold underline" disabled={busy || capturing}
         onClick={() => galleryInput.current?.click()}><Image size={18} aria-hidden />Выбрать из галереи</button>
     </div>
     <p className="text-sm text-gray-600 dark:text-gray-300">{preferred

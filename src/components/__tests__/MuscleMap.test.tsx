@@ -95,3 +95,19 @@ test('surface role precedence also protects broad and detailed muscle aliases sh
   assert.match(html, /id="glutes"[^>]*fill="#E34A5A"/);
   assert.match(html, /id="abductors"[^>]*fill="#F5A3B0"/);
 });
+
+test('detail map retains split and deep muscle presentation without changing compact map mode', () => {
+  const props = {primaryMuscles:['quads','gluteus_maximus'], secondaryMuscles:['gluteus_minimus']};
+  const detail = renderToStaticMarkup(<MuscleMap {...props} size="detail" />);
+  const compact = renderToStaticMarkup(<MuscleMap {...props} size="compact" />);
+  assert.match(detail, /data-muscle-map-size="detail"/);
+  assert.match(detail, /data-muscle-map-view="split"/);
+  assert.match(detail, /data-deep-muscles/);
+  assert.match(detail, /Вспомогательные: Малая ягодичная мышца/);
+  assert.doesNotMatch(detail, /min-h-\[252px\]/);
+  assert.match(compact, /min-h-\[252px\]/);
+  for (const html of [detail, compact]) {
+    assert.match(html, /id="glutes"[^>]*fill="#E34A5A"/);
+    assert.doesNotMatch(html, /id="gluteus_minimus"/);
+  }
+});

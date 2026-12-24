@@ -22,12 +22,13 @@ const makeLabel = (lines) => {
   return canvas.toDataURL('image/png').split(',')[1];
 };
 
-const runFixture = async (browser, mode, shouldOfferPhoto, action, release = false) => {
+const runFixture = async (browser, mode, shouldOfferPhoto, action, release = false, android = false) => {
   const server = await createServer({
     root, mode, configFile: false, envDir: path.join(root, 'tests'), plugins: [react()],
     resolve: { alias: [{ find: /^(?:\.\.\/)+context\/AuthContext$/, replacement: fixture }] },
     define: {
       'import.meta.env.VITE_POTOK_STAGING_PREVIEW': JSON.stringify('true'),
+      'import.meta.env.VITE_POTOK_ANDROID_FREE_PARITY': JSON.stringify(android ? 'staging' : ''),
       'import.meta.env.VITE_POTOK_LABEL_OCR': JSON.stringify('true'),
       'import.meta.env.VITE_NATIVE_MANUAL_DIARY_STAGING': JSON.stringify('true'),
       'import.meta.env.VITE_SUPABASE_URL': JSON.stringify(release ? 'https://dtsdnhbcwpbfrhcazqkb.supabase.co' : 'https://ozidryfvhkcbtpnulakq.supabase.co'),
@@ -41,12 +42,24 @@ const runFixture = async (browser, mode, shouldOfferPhoto, action, release = fal
     const origin = new URL(server.resolvedUrls.local[0]).origin;
     await page.route('**/*', route => new URL(route.request().url()).origin === origin
       ? route.continue() : route.abort());
+    if (android) await page.addInitScript(() => {
+      window.androidBridge = {};
+      window.labelCaptureCalls = [];
+      window.Capacitor = {
+        PluginHeaders: [{ name: 'NutritionLabelCamera', methods: [{ name: 'capture', rtype: 'promise' }] }],
+        nativePromise: (plugin, method, options) => {
+          window.labelCaptureCalls.push({ plugin, method, options });
+          if (window.labelCaptureDenied) return Promise.reject({ code: 'CAMERA_DENIED' });
+          return Promise.resolve(window.labelCaptureResult ?? { status: 'cancelled' });
+        },
+      };
+    });
     await page.goto(origin + '/tests/bottom-dock.html?ocrDiag=1' + (release ? '&catalog-offer-fixture=1' : ''));
     await page.locator('[data-test-route-links]').getByRole('link', { name: 'custom' }).click();
     await page.locator('#manual-calories').waitFor();
     if (shouldOfferPhoto) {
       await page.getByRole('button', { name: 'Выбрать из галереи' }).waitFor();
-      assert.equal(await page.locator('input[capture="environment"]').count(), 1);
+      assert.equal(await page.locator('input[capture="environment"]').count(), android ? 0 : 1);
     } else {
       assert.equal(await page.getByRole('button', { name: 'Выбрать из галереи' }).count(), 0);
     }
@@ -234,5 +247,95 @@ test('released web: partial OCR keeps manual input and cannot save unfilled macr
       assert.deepEqual(external, []);
       assert.deepEqual(writes, []);
     }, true);
+  } finally { await browser.close(); }
+});
+
+test('Android label camera uses only the native capture bridge and still offers local gallery', async () => {
+  const browser = await launch();
+  try {
+    await runFixture(browser, 'mobile', true, async (page, origin) => {
+      const connected = [];
+      page.on('request', request => {
+        if (!request.url().startsWith(origin + '/') && !request.url().startsWith('blob:')) connected.push(request.url());
+      });
+      const photo = page.getByRole('button', { name: 'Сфотографировать этикетку' });
+      const gallery = page.getByRole('button', { name: 'Выбрать из галереи' });
+      let fileChoosers = 0;
+      page.on('filechooser', () => fileChoosers++);
+      await photo.click(); // Cancellation should leave no draft and no gallery.
+      await photo.waitFor();
+      assert.equal(await page.getByText('Подставить в форму').count(), 0);
+      assert.equal(fileChoosers, 0);
+      await page.evaluate(() => { window.labelCaptureDenied = true; });
+      await photo.click();
+      await page.getByText('Разрешите ПОТОКУ доступ к камере', { exact: false }).waitFor();
+      const jpg = await page.evaluate(makeServingTable, {});
+      await page.evaluate(jpegBase64 => {
+        window.labelCaptureDenied = false;
+        window.labelCaptureResult = { status: 'captured', jpegBase64 };
+      }, jpg);
+      const old = await page.locator('#manual-calories').inputValue();
+      await photo.click();
+      const apply = page.getByRole('button', { name: 'Подставить в форму' });
+      await apply.waitFor({ timeout: 43_000 });
+      assert.equal(await page.locator('#manual-calories').inputValue(), old);
+      await apply.click();
+      assert.equal(await page.locator('#manual-calories').inputValue(), '325');
+      assert.equal(fileChoosers, 0);
+      const [chooser] = await Promise.all([page.waitForEvent('filechooser'), gallery.click()]);
+      assert.equal(await chooser.isMultiple(), false);
+      assert.equal(fileChoosers, 1);
+      const calls = await page.evaluate(() => window.labelCaptureCalls);
+      assert.deepEqual(calls.map(({plugin, method}) => [plugin, method]), Array(3).fill(['NutritionLabelCamera', 'capture']));
+      assert.deepEqual(connected, []);
+    }, false, true);
+  } finally { await browser.close(); }
+});
+
+
+// Browser regression: actual local decoding, not a mocked barcode result.
+// Use generated labels only; never commit a user's photograph.
+test('live barcode frames: tilted EAN-13, portrait/landscape, checksum rejection', async () => {
+  const browser = await launch();
+  try {
+    await runFixture(browser, 'staging-preview', true, async (page) => {
+      const results = await page.evaluate(async () => {
+        const {decodeBarcodeFrame,barcodeFrameAttemptCount} = await import('/src/services/barcodeFrame.ts');
+        const left = ['0001101','0011001','0010011','0111101','0100011','0110001','0101111','0111011','0110111','0001011'];
+        const parity = ['LLLLLL','LLGLGG','LLGGLG','LLGGGL','LGLLGG','LGGLLG','LGGGLL','LGLGLG','LGLGGL','LGGLGL'];
+        const inverse = value => value.replace(/[01]/g, bit => bit === '0' ? '1' : '0');
+        const make = (code,w,h,angle) => {
+          const frame=document.createElement('canvas');frame.width=w;frame.height=h;
+          const c=frame.getContext('2d');
+          c.fillStyle='#b68754';c.fillRect(0,0,w,h);
+          for(let i=0;i<15;i++){
+            c.fillStyle=i%2?'#694634':'#6d7342';
+            c.fillRect((i*97)%w,(i*133)%h,w*.2,h*.2);
+          }
+          if(!code){c.fillStyle='white';c.fillRect(0,0,w,h);return frame;}
+          const d=[...code].map(Number);
+          const bits='101'+d.slice(1,7).map((v,i)=>parity[d[0]][i]==='L'?left[v]:inverse([...left[v]].reverse().join(''))).join('')+'01010'+d.slice(7).map(v=>inverse(left[v])).join('')+'101';
+          const s=w*.42/95;
+          c.translate(w*.44,h*.48);c.rotate(angle);
+          c.fillStyle='#ede8db';c.fillRect(-57.5*s,-h*.065,115*s,h*.13);
+          c.fillStyle='#421c26';[...bits].forEach((v,i)=>{if(v==='1')c.fillRect((i-47.5)*s,-h*.055,s,h*.098)});
+          return frame;
+        };
+        const variants = [
+          ['5901234123457',1080,1440,-.15], ['5901234123457',720,960,-.15],
+          ['5901234123457',1280,1280,.15], ['5901234123457',1280,720,Math.PI/2],
+          ['5901234123457',640,480,0], ['5901234123458',1080,1440,-.15], ['',640,480,0],
+        ];
+        return variants.map(([expected,w,h,angle])=>{
+          const frame=make(expected,w,h,angle);
+          const scratch=document.createElement('canvas');
+          let code=null;
+          for(let i=0;i<barcodeFrameAttemptCount&&!code;i++)code=decodeBarcodeFrame(frame,w,h,scratch,i);
+          scratch.width=0;scratch.height=0;
+          return code;
+        });
+      });
+      assert.deepEqual(results,[...Array(5).fill('5901234123457'),null,null]);
+    });
   } finally { await browser.close(); }
 });

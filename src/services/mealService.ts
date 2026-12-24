@@ -1,4 +1,5 @@
 import { canAccessPrivateDeviceCache } from './privateDeviceCache';
+import { recentFoodsFromDiary, type RecentFood } from '../utils/recentDiaryFoods';
 import { privateOperationDiagnostics } from '../utils/privateOperationDiagnostics';
 import { DIARY_OPTIONAL_WAIT_MS, readDiaryOptional } from '../utils/diaryOptionalRead';
 import { applyDayMetadata, legacyMetadata, metadataFields, parseDayMetadata, parseMetadataCell, type DayMetadata, type MetadataField, type MetadataValue } from './diaryDayMetadata';
@@ -665,6 +666,35 @@ class MealService {
   }
 
   // Get meals for a specific date from Supabase (primary source)
+  /** Owner-only minimal diary read for rebuilding recent products on a new install. */
+  async getRecentConfirmedFoods(userId: string): Promise<RecentFood[]> {
+    if (!supabase || !canAccessPrivateDeviceCache(userId)) throw new Error('auth_required');
+    const generation = this.syncGeneration;
+    const owner = await this.requireSessionUser(userId);
+    this.assertSyncGeneration(generation);
+    const columns = 'user_id,canonical_food_id,product_name,weight,created_at';
+    const read = (includePlanned: boolean) => supabase!
+      .from('food_diary_entries')
+      .select(includePlanned ? columns + ',planned' : columns)
+      .eq('user_id', owner)
+      .not('canonical_food_id', 'is', null)
+      .lte('date', getLocalDayKey())
+      .order('created_at', { ascending: false })
+      .order('id', { ascending: false })
+      .limit(200);
+    let response = await read(true);
+    // Historical schemas may omit planned entirely, as supported by diary copy.
+    if (response.error?.code === '42703' || response.error?.code === 'PGRST204') {
+      this.assertSyncGeneration(generation);
+      response = await read(false);
+    }
+    if (response.error) throw response.error;
+    await this.requireSessionUser(owner);
+    this.assertSyncGeneration(generation);
+    if (!canAccessPrivateDeviceCache(owner)) throw new Error('auth_mismatch');
+    return recentFoodsFromDiary((response.data ?? []) as unknown as Parameters<typeof recentFoodsFromDiary>[0], owner);
+  }
+
   async getFoodDiaryByDate(userId: string, date: string, options: { strict?: boolean; optionalEntryNotes?: boolean } = {}): Promise<DailyMeals> {
     // Если в localStorage нет, загружаем из Supabase
     const meals = this.createEmptyMeals(date);

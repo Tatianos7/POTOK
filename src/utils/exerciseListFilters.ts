@@ -4,6 +4,7 @@ import { getExerciseContentForExercise } from './exerciseContentLookup';
 import { normalizeExerciseMuscleName, normalizeExerciseMuscleNames } from './muscleNormalizer';
 import { getMuscleLabel } from './muscleLabels';
 import { matchesExerciseEquipment, type EquipmentKey } from '../data/exerciseEquipment';
+import { resolveWorkoutMuscleKeys } from './workoutMuscleKeyResolver';
 
 type CategoryMuscleFilter = {
   id: string;
@@ -12,7 +13,11 @@ type CategoryMuscleFilter = {
   muscleNames?: readonly string[];
 };
 
+export type ExerciseMuscleScope = 'primary' | 'all';
+
 type ExerciseListFilterOptions = {
+  muscleScope?: ExerciseMuscleScope;
+  restrictToCategory?: boolean;
   includeArchived?: boolean;
   selectedEquipment?: ReadonlySet<EquipmentKey>;
 };
@@ -105,9 +110,9 @@ const CATEGORY_MUSCLE_FILTERS: Record<string, readonly CategoryMuscleFilter[]> =
     },
     {
       id: 'legs-hamstrings',
-      name: 'Бицепс бедра',
+      name: 'Задняя поверхность бедра',
       muscleKeys: ['hamstrings'],
-      muscleNames: ['Бицепс бедра', 'Задняя поверхность бедра'],
+      muscleNames: ['Бицепс бедра', 'Бицепсы бедра', 'Задняя поверхность бедра'],
     },
     {
       id: 'legs-glutes',
@@ -162,7 +167,7 @@ const CATEGORY_MUSCLE_FILTERS: Record<string, readonly CategoryMuscleFilter[]> =
     { id: 'cardio-conditioning', name: 'Кардио', muscleKeys: ['cardio'] },
     { id: 'cardio-quads', name: 'Квадрицепс', muscleKeys: ['quads'], muscleNames: ['Квадрицепсы'] },
     { id: 'cardio-glutes', name: 'Ягодичные мышцы', muscleKeys: ['glutes','gluteus_maximus','gluteus_medius','gluteus_minimus'], muscleNames: ['Ягодицы','Ягодичная'] },
-    { id: 'cardio-hamstrings', name: 'Бицепс бедра', muscleKeys: ['hamstrings'], muscleNames: ['Задняя поверхность бедра'] },
+    { id: 'cardio-hamstrings', name: 'Задняя поверхность бедра', muscleKeys: ['hamstrings'], muscleNames: ['Бицепс бедра', 'Бицепсы бедра', 'Задняя поверхность бедра'] },
     { id: 'cardio-calves', name: 'Икроножные мышцы', muscleKeys: ['calves','gastrocnemius','soleus'], muscleNames: ['Икры'] },
     { id: 'cardio-hip-flexors', name: 'Сгибатели бедра', muscleKeys: ['hip_flexors'] },
     { id: 'cardio-core', name: 'Мышцы кора', muscleKeys: ['core','core_muscles','abs','obliques','transversus_abdominis'], muscleNames: ['Кор','Пресс'] },
@@ -173,7 +178,7 @@ function normalizeCategoryValue(value?: string | null) {
   return String(value ?? '').trim().toLowerCase();
 }
 
-function getCategoryFilterKey(category?: ExerciseCategory | null): string | null {
+export function getCategoryFilterKey(category?: ExerciseCategory | null): string | null {
   const candidates = [
     normalizeCategoryValue(category?.id),
     normalizeCategoryValue(category?.name),
@@ -184,54 +189,103 @@ function getCategoryFilterKey(category?: ExerciseCategory | null): string | null
   if (candidates.some((value) => value === 'back' || value === 'спина')) return 'back';
   if (candidates.some((value) => value === 'legs' || value === 'ноги')) return 'legs';
   if (candidates.some((value) => value === 'shoulders' || value === 'плечи')) return 'shoulders';
-  if (candidates.some((value) => value === 'glutes' || value === 'ягодицы' || value === 'ягодичные')) return 'legs';
+  if (candidates.some((value) => value === 'glutes' || value === 'ягодицы' || value === 'ягодичные')) return 'glutes';
   if (candidates.some((value) => value === 'cardio' || value === 'кардио')) return 'cardio';
   if (candidates.some((value) => value === 'abs' || value === 'core' || value === 'пресс')) return 'abs';
 
   return null;
 }
 
-function getExercisePrimaryMuscleKeys(exercise: Exercise): string[] {
+function getExerciseTargetMuscleKeys(exercise: Exercise, scope: ExerciseMuscleScope): string[] {
   const content = getExerciseContentForExercise(exercise);
+  if (!content) return [];
+  return [...new Set([...(content.primary_muscles ?? []), ...(scope === 'all' ? content.secondary_muscles ?? [] : [])])];
+}
 
-  return content?.primary_muscles ?? [];
+function muscleKeyMatches(keys: readonly string[], targetKeys: readonly string[]) {
+  // Match exact or equivalent legacy keys, never infer a precise muscle from a broad group.
+  const match = new Set([...targetKeys, ...resolveWorkoutMuscleKeys(targetKeys)]);
+  return [...keys, ...resolveWorkoutMuscleKeys(keys)].some(key => match.has(key));
 }
 
 function getCuratedFiltersForCategory(category?: ExerciseCategory | null) {
   const categoryKey = getCategoryFilterKey(category);
-  return categoryKey ? CATEGORY_MUSCLE_FILTERS[categoryKey] : undefined;
+  return categoryKey === 'glutes'
+    ? CATEGORY_MUSCLE_FILTERS.legs.filter(filter => filter.id.startsWith('legs-glut'))
+    : categoryKey ? CATEGORY_MUSCLE_FILTERS[categoryKey] : undefined;
 }
 
 function isActiveExerciseForList(exercise: Exercise) {
   return !exercise.archived_at;
 }
 
-function exerciseMatchesCuratedFilter(exercise: Exercise, filter: CategoryMuscleFilter) {
-  const primaryKeys = getExercisePrimaryMuscleKeys(exercise);
-  if (primaryKeys.length > 0) {
-    const filterKeys = new Set(filter.muscleKeys);
-    return primaryKeys.some((key) => filterKeys.has(key));
-  }
+function exerciseMatchesCuratedFilter(exercise: Exercise, filter: CategoryMuscleFilter, scope: ExerciseMuscleScope = 'primary') {
+  const targetKeys = getExerciseTargetMuscleKeys(exercise, scope);
+  if (targetKeys.length > 0) return muscleKeyMatches(targetKeys, filter.muscleKeys);
 
   const filterNames = new Set([filter.name, ...filter.muscleKeys.map(getMuscleLabel), ...(filter.muscleNames ?? [])].map(normalizeExerciseMuscleName));
-  return (exercise.muscles ?? []).some((muscle) => filterNames.has(normalizeExerciseMuscleName(muscle.name || '')));
+  return (exercise.muscles ?? []).some((muscle) => filterNames.has(normalizeExerciseMuscleName(muscle.name || ''))
+    || muscleKeyMatches([muscle.name || ''], filter.muscleKeys));
 }
 
-/** Add every vetted primary target not already represented by a category's
- * familiar filters. A deadlift in Back can also target glutes, and both must
- * remain reachable. Secondary muscles never create choices. For legacy
- * unbound records the raw links do not distinguish primary/secondary, so
- * keep existing curated behavior and only fall back if none matches. */
-function getUncoveredPrimaryMuscleLabels(exercise: Exercise, filters: readonly CategoryMuscleFilter[]): string[] {
-  const keys = getExercisePrimaryMuscleKeys(exercise);
+// Add vetted targets in the selected scope not covered by familiar filters.
+// Unbound legacy cards have no reliable roles: retain their linked names.
+function getUncoveredPrimaryMuscleLabels(
+  exercise: Exercise,
+  filters: readonly CategoryMuscleFilter[],
+  scope: ExerciseMuscleScope = 'primary',
+  scopedCategory?: ExerciseCategory | null,
+): string[] {
+  const keys = getExerciseTargetMuscleKeys(exercise, scope);
+  const notAGroupTarget = (nameOrKey: string) => !Object.values(CATEGORY_MUSCLE_FILTERS)
+    .some(entries => entries.some(filter => muscleKeyMatches([nameOrKey], filter.muscleKeys)
+      || (filter.muscleNames ?? []).includes(nameOrKey)));
+  const hasOrigin = !scopedCategory || exercise.category_id === scopedCategory.id;
   if (keys.length) {
     return [...new Set(keys
-      .filter((key) => !filters.some((filter) => filter.muscleKeys.includes(key)))
+      .filter((key) => !filters.some((filter) => muscleKeyMatches([key], filter.muscleKeys)))
+      // A section should not show chips belonging to other sections. Only
+      // unknown target labels on the original card remain reachable here.
+      .filter(key => !scopedCategory || (hasOrigin && notAGroupTarget(key)))
       .map(getMuscleLabel))];
   }
-  if (filters.some((filter) => exerciseMatchesCuratedFilter(exercise, filter))) return [];
+  if (!scopedCategory && filters.some((filter) => exerciseMatchesCuratedFilter(exercise, filter, scope))) return [];
   return [...new Set((exercise.muscles ?? [])
-    .map((muscle) => normalizeExerciseMuscleName(muscle.name || '')).filter(Boolean))];
+    .map((muscle) => normalizeExerciseMuscleName(muscle.name || '')).filter(Boolean)
+    .filter(name => !scopedCategory || (hasOrigin && notAGroupTarget(name))))];
+}
+
+/** Browse sections derive from the same vetted muscles as the card, not
+ * its single storage category. Cardio is a modality, not a strength target.
+ * Custom and unvetted cards preserve original placement; never guess their roles. */
+export function matchesExerciseBrowseCategory(
+  exercise: Exercise,
+  category?: ExerciseCategory | null,
+  scope: ExerciseMuscleScope = 'primary',
+): boolean {
+  if (!category) return true;
+  const key = getCategoryFilterKey(category);
+  const ownKey = getCategoryFilterKey(exercise.category ?? { id: exercise.category_id, name: '', order: 0 });
+  const origin = exercise.category_id === category.id || (key !== null && key === ownKey);
+  if (!key || exercise.is_custom || exercise.created_by_user_id) return origin;
+  const content = getExerciseContentForExercise(exercise);
+  if (!content) return origin;
+  const trainingCategory = (content as typeof content & { reviewed_training_category?: string }).reviewed_training_category ?? content.category;
+  const reviewedKey = getCategoryFilterKey({id: trainingCategory, name: trainingCategory, order: 0});
+  if (reviewedKey === 'cardio' || key === 'cardio') return reviewedKey === 'cardio' && key === 'cardio';
+  const keys = getExerciseTargetMuscleKeys(exercise, scope);
+  const filters = getCuratedFiltersForCategory(category) ?? [];
+  if (filters.some(filter => muscleKeyMatches(keys, filter.muscleKeys))) return true;
+  // Unknown targets must remain reachable under their original category.
+  const hasAnyKnownTarget = Object.entries(CATEGORY_MUSCLE_FILTERS)
+    .some(([group, entries]) => group !== 'cardio' && entries.some(filter => muscleKeyMatches(keys, filter.muscleKeys)));
+  return !hasAnyKnownTarget && (reviewedKey ? reviewedKey === key : origin);
+}
+
+function browseCandidates(exercises: Exercise[], category: ExerciseCategory | null | undefined, options: ExerciseListFilterOptions) {
+  return exercises.filter(exercise => (options.includeArchived || isActiveExerciseForList(exercise)) &&
+    (!options.restrictToCategory || !getCategoryFilterKey(category) ||
+      matchesExerciseBrowseCategory(exercise, category, options.muscleScope)));
 }
 
 export function deriveAvailableMuscles(
@@ -240,13 +294,14 @@ export function deriveAvailableMuscles(
   options: ExerciseListFilterOptions = {},
 ): Muscle[] {
   const curatedFilters = getCuratedFiltersForCategory(category);
-  const activeExercises = options.includeArchived ? exercises : exercises.filter(isActiveExerciseForList);
+  const activeExercises = browseCandidates(exercises, category, options);
+  const scope = options.muscleScope ?? 'primary';
 
   if (curatedFilters) {
     const available = curatedFilters
-      .filter((filter) => activeExercises.some((exercise) => exerciseMatchesCuratedFilter(exercise, filter)))
+      .filter((filter) => activeExercises.some((exercise) => exerciseMatchesCuratedFilter(exercise, filter, scope)))
       .map((filter) => ({ id: filter.id, name: filter.name }));
-    const fallback = new Set(activeExercises.flatMap((exercise) => getUncoveredPrimaryMuscleLabels(exercise, curatedFilters)));
+    const fallback = new Set(activeExercises.flatMap((exercise) => getUncoveredPrimaryMuscleLabels(exercise, curatedFilters, scope, options.restrictToCategory ? category : undefined)));
     for (const name of [...fallback].sort((a,b) => a.localeCompare(b,'ru'))) {
       if (!available.some((filter) => filter.name === name)) available.push({ id: 'primary:' + name, name });
     }
@@ -312,6 +367,42 @@ export function dedupeExercisesForList(exercises: Exercise[]): Exercise[] {
   return Array.from(exercisesMap.values());
 }
 
+// These exact legacy row IDs were reviewed as duplicate browse aliases, not
+// identities to migrate. Every workout/history ID remains distinct. Prefer the
+// original row in its own section, even when both are eligible in that section.
+const BROWSE_ALIAS_GROUPS = [
+  [{id:'28a45398-b157-4cc9-ac8b-552cb6bd12d1',content:'close_grip_bench_press',name:'Жим штанги лёжа узким хватом'},
+   {id:'ae86d718-e26c-4428-93b6-c0aee328419b',content:'close_grip_bench_press',name:'Жим лёжа узким хватом'}],
+  [{id:'981e7fd3-5ef7-4abd-b21f-cc81c948f900',content:'dumbbell_pullover',name:'Пулловер с гантелью лёжа'},
+   {id:'be8dcd3e-d131-4997-b10e-1dc924794e93',content:'dumbbell_pullover',name:'Пулловер с гантелью лёжа'}],
+  [{id:'45db4309-56a5-48ae-aee6-ceef58d485be',content:'chin_ups_underhand',name:'Подтягивания обратным хватом'},
+   {id:'f1c697f3-2bb7-4617-838b-80cb223f18f7',content:'chin_ups_underhand_back',name:'Подтягивания обратным хватом'}],
+] as const;
+
+function getReviewedBrowseAlias(exercise: Exercise) {
+  if (exercise.is_custom || exercise.created_by_user_id || exercise.archived_at) return undefined;
+  return BROWSE_ALIAS_GROUPS.find(group => group.some(row => row.id === exercise.id && row.content === exercise.catalog_content_id));
+}
+
+function dedupeReviewedBrowseAliases(exercises: Exercise[], category?: ExerciseCategory | null) {
+  const representatives = new Map<string, Exercise>();
+  const aliasKeys = new Map<string, string>();
+  for (const exercise of exercises) {
+    const group = getReviewedBrowseAlias(exercise);
+    if (!group) continue;
+    const key = group[0].id;
+    aliasKeys.set(exercise.id, key);
+    const current = representatives.get(key);
+    const own = category?.id === exercise.category_id;
+    const currentOwn = category?.id === current?.category_id;
+    if (!current || (own && !currentOwn) || (own === currentOwn && exercise.id < current.id)) representatives.set(key, exercise);
+  }
+  return exercises.filter(exercise => {
+    const key = aliasKeys.get(exercise.id);
+    return !key || representatives.get(key)?.id === exercise.id;
+  });
+}
+
 const normalizeExerciseSearch = (value: string) => value.normalize('NFC').trim().toLowerCase().replace(/ё/g, 'е');
 
 export function filterExercisesForList(
@@ -321,16 +412,21 @@ export function filterExercisesForList(
   category?: ExerciseCategory | null,
   options: ExerciseListFilterOptions = {},
 ): Exercise[] {
-  let filtered = dedupeExercisesForList(options.includeArchived ? exercises : exercises.filter(isActiveExerciseForList));
+  let filtered = dedupeExercisesForList(browseCandidates(exercises, category, options));
+  if (options.restrictToCategory && getCategoryFilterKey(category)) filtered = dedupeReviewedBrowseAliases(filtered, category);
+  const scope = options.muscleScope ?? 'primary';
 
   if (searchTerm.trim()) {
     const term = normalizeExerciseSearch(searchTerm);
     filtered = filtered.filter(
       (exercise) =>
         normalizeExerciseSearch(exercise.name).includes(term) ||
+        (options.restrictToCategory && getReviewedBrowseAlias(exercise)?.some(row => normalizeExerciseSearch(row.name).includes(term))) ||
         (Boolean(exercise.catalog_content_id) && !exercise.is_custom
           && getExerciseContentForExercise(exercise)?.aliases?.some((alias) => normalizeExerciseSearch(alias).includes(term))) ||
-        exercise.muscles?.some((muscle) => normalizeExerciseSearch(muscle.name || '').includes(term)),
+        getExerciseTargetMuscleKeys(exercise, scope).some(key => normalizeExerciseSearch(getMuscleLabel(key)).includes(term)
+          || (key === 'hamstrings' && ['бицепс бедра','бицепсы бедра'].some(alias => alias.includes(term)))) ||
+        (!getExerciseContentForExercise(exercise) && exercise.muscles?.some((muscle) => normalizeExerciseSearch(muscle.name || '').includes(term))),
     );
   }
 
@@ -340,8 +436,8 @@ export function filterExercisesForList(
     if (curatedFilters) {
       const selectedFilters = curatedFilters.filter((filter) => selectedMuscles.has(filter.name));
       filtered = filtered.filter((exercise) =>
-        selectedFilters.some((filter) => exerciseMatchesCuratedFilter(exercise, filter))
-        || getUncoveredPrimaryMuscleLabels(exercise, curatedFilters).some((label) => selectedMuscles.has(label)),
+        selectedFilters.some((filter) => exerciseMatchesCuratedFilter(exercise, filter, scope))
+        || getUncoveredPrimaryMuscleLabels(exercise, curatedFilters, scope, options.restrictToCategory ? category : undefined).some((label) => selectedMuscles.has(label)),
       );
     } else {
       filtered = filtered.filter((exercise) => {
