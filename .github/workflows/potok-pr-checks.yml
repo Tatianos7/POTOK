@@ -36,6 +36,7 @@ jobs:
         run: |
           npm run build
           node --import tsx --test scripts/security/pose-runtime-assets.test.ts
+          node --test scripts/security/production-client-guard.test.mjs
         env:
           VITE_SUPABASE_URL: ''
           VITE_SUPABASE_ANON_KEY: ''

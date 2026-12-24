@@ -41,6 +41,7 @@ jobs:
           if [ "$VITE_RECIPE_ANALYZER_CAPTURE_WEB" = true ] || [ "$VITE_POTOK_LABEL_OCR_WEB" = true ]; then
             test "$VITE_SUPABASE_URL" = 'https://dtsdnhbcwpbfrhcazqkb.supabase.co' || { echo 'POTOK web backend mismatch'; exit 1; }
             test -n "$VITE_SUPABASE_ANON_KEY" || { echo 'POTOK web public API key missing'; exit 1; }
+            node scripts/security/production-client-guard.mjs
           fi
           npm run build
         env:
@@ -51,6 +52,8 @@ jobs:
           VITE_FREE_DIARY_FORWARD_COPY: ${{ github.ref == 'refs/heads/master' && 'true' || 'false' }}
           VITE_FREE_DIARY_FORWARD_QUANTITY: ${{ github.ref == 'refs/heads/master' && 'true' || 'false' }}
           VITE_NATIVE_MANUAL_LABEL_REUSE: ${{ github.ref == 'refs/heads/master' && 'true' || 'false' }}
+          VITE_POTOK_NATIVE_BARCODE_V2: ${{ github.ref == 'refs/heads/master' && 'production' || '' }}
+          VITE_NATIVE_MANUAL_SAVE_LABEL_ONLY: ${{ github.ref == 'refs/heads/master' && 'true' || 'false' }}
           VITE_MIXED_MEAL_RECIPE: ${{ github.ref == 'refs/heads/master' && 'true' || 'false' }}
           VITE_DIARY_DAY_METADATA_SYNC: ${{ github.ref == 'refs/heads/master' && 'true' || 'false' }}
           VITE_NATIVE_MANUAL_DIARY_WEB_PILOT: ${{ github.ref == 'refs/heads/master' && 'true' || 'false' }}

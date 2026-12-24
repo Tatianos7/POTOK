@@ -78,6 +78,9 @@ jobs:
           VITE_NATIVE_MANUAL_MIXED_COPY_STAGING: ${{ matrix.mode == 'staging-writer' && 'true' || '' }}
           VITE_FREE_DIARY_FORWARD_COPY: ${{ matrix.mode == 'writer' && 'true' || '' }}
           VITE_NATIVE_MANUAL_DIARY_COMPAT_WRITE: ${{ matrix.mode == 'writer' && 'true' || '' }}
+          VITE_POTOK_NATIVE_BARCODE_V2: ${{ matrix.mode == 'writer' && 'production' || matrix.mode == 'staging-writer' && 'staging' || '' }}
+          VITE_NATIVE_MANUAL_SAVE_LABEL_ONLY: ${{ (matrix.mode == 'writer' || matrix.mode == 'staging-writer') && 'true' || '' }}
+          VITE_NATIVE_MANUAL_LABEL_REUSE: ${{ (matrix.mode == 'writer' || matrix.mode == 'staging-writer') && 'true' || '' }}
           POTOK_STAGING_KEY: ${{ matrix.mode != 'writer' && matrix.mode != 'default-reader' && secrets.POTOK_STAGING_PUBLISHABLE_KEY || '' }}
 
       - name: Sync assets to Android
