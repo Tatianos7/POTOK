@@ -39,7 +39,9 @@ const BarcodeScanner = ({ onSelect, userId, scannedBarcode, onClose, onOpenCamer
   const [error, setError] = useState<string | null>(null);
 
   const lookupVersion = useRef(0);
-  const handleScan = useCallback(async (value: string) => {
+  const addUnknownRef = useRef(onUnknownBarcode);
+  addUnknownRef.current = onUnknownBarcode;
+  const handleScan = useCallback(async (value: string, addIfMissing = false) => {
     const version = ++lookupVersion.current;
     setMissingBarcode(null);
     setResumeMeal(null);
@@ -60,6 +62,10 @@ const BarcodeScanner = ({ onSelect, userId, scannedBarcode, onClose, onOpenCamer
       if (validCode && storage && userId && nativeContext && canAccessPrivateDeviceCache(userId)) {
         const scope = findManualBarcodePending(storage,userId,nativeContext.day,validCode);
         if (scope) {
+          if (addIfMissing && addUnknownRef.current) {
+            addUnknownRef.current(validCode, scope.initialMeal as NativeManualDiaryRowV1['mealType']);
+            return;
+          }
           setResumeMeal(scope.initialMeal as NativeManualDiaryRowV1['mealType']);
           setMissingBarcode(validCode);
           setError('Есть незавершённое сохранение этого продукта. Завершите его без дубля.');
@@ -79,8 +85,12 @@ const BarcodeScanner = ({ onSelect, userId, scannedBarcode, onClose, onOpenCamer
       if (food) {
         setFoundFood(food);
       } else {
+        if (addIfMissing && validCode && addUnknownRef.current) {
+          addUnknownRef.current(validCode);
+          return;
+        }
         setError('Продукт не найден');
-        setMissingBarcode(validProductBarcode(value));
+        setMissingBarcode(validCode);
       }
     } catch (err) {
       if (version !== lookupVersion.current) return;
@@ -183,6 +193,23 @@ const BarcodeScanner = ({ onSelect, userId, scannedBarcode, onClose, onOpenCamer
             </button>
           </div>
         )}
+        {onUnknownBarcode && !foundFood && !foundNative && (
+          <div className="mt-3">
+            <button type="button" className="min-h-11 w-full rounded-lg bg-green-700 px-3 py-2 font-semibold text-white disabled:opacity-50 disabled:cursor-not-allowed"
+              disabled={isLoading || !validProductBarcode(barcode) || (nativeBarcodeV2Enabled && access.status === 'checking')}
+              onClick={() => {
+                const code = validProductBarcode(barcode);
+                if (!code) return;
+                if (missingBarcode === code) onUnknownBarcode(code, resumeMeal ?? undefined);
+                else void handleScan(code, true);
+              }}>
+              {resumeMeal ? 'Завершить сохранение' : 'Добавить свой продукт'}
+            </button>
+            <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
+              {validProductBarcode(barcode) ? 'Если продукта нет в базе, откроется форма КБЖУ.' : 'Введите или отсканируйте штрихкод, чтобы добавить свой продукт.'}
+            </p>
+          </div>
+        )}
       </div>
 
       {/* Error */}
@@ -190,7 +217,6 @@ const BarcodeScanner = ({ onSelect, userId, scannedBarcode, onClose, onOpenCamer
         <div className="mb-4 p-3 rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800">
           <p className="text-sm text-red-700 dark:text-red-300">{error}</p>
           {error === 'Продукт не найден' && !missingBarcode && <p className="mt-2 text-xs">Проверьте все цифры штрих-кода перед добавлением продукта.</p>}
-          {missingBarcode && onUnknownBarcode && <button type="button" className="mt-3 min-h-11 w-full rounded-lg bg-green-700 text-white font-semibold" onClick={()=>onUnknownBarcode(missingBarcode,resumeMeal ?? undefined)}>{resumeMeal ? 'Завершить сохранение' : 'Добавить свой продукт'}</button>}
         </div>
       )}
 

@@ -656,17 +656,20 @@ try {
     await page.getByText('80 кг',{exact:true}).waitFor({timeout:15000});
     assert.equal(await page.evaluate(()=>window.Capacitor.getPlatform()),'android');
     await go('/nutrition',{selectedDate:day,mealType:'lunch'});
-    const openCode = async code => {
+    const openCode = async (code, directAdd = false) => {
       await page.getByRole('button',{name:'Сканировать штрих-код',exact:true}).click();
+      const addButton=page.getByRole('button',{name:'Добавить свой продукт',exact:true});
+      await addButton.waitFor();
+      await page.getByRole('textbox',{name:'Штрих-код'}).fill('');
+      assert.equal(await addButton.isDisabled(),true);
       await page.getByRole('textbox',{name:'Штрих-код'}).fill(code);
-      await page.getByRole('button',{name:'Найти',exact:true}).click();
+      await page.getByRole('button',{name:directAdd?'Добавить свой продукт':'Найти',exact:true}).click();
     };
     for (const [code,name,basis,amount,reuseAmount] of [
       ['0123456789012','Напиток штрихкод QA','PER_100_ML','150','200'],
       ['4601234567893','Порция штрихкод QA','PER_PORTION','0,5','0,75'],
     ]) {
-      await openCode(code);
-      await page.getByRole('button',{name:'Добавить свой продукт',exact:true}).click();
+      await openCode(code,true);
       await page.getByText(code,{exact:true}).waitFor();
       await page.getByText(basis==='PER_100_ML'?'На 100 мл':'На 1 порцию',{exact:true}).click();
       await page.getByPlaceholder('Введите название продукта').fill(name);
@@ -677,8 +680,10 @@ try {
       await Promise.race([savedDialog.waitFor({timeout:15000}).catch(()=>{}), page.getByRole('button',{name:'Сканировать штрих-код',exact:true}).waitFor({timeout:15000})]);
       if(await savedDialog.isVisible()) await savedDialog.click();
       await page.getByRole('button',{name:'Сканировать штрих-код',exact:true}).waitFor();
-      await openCode(code);
+      await openCode(code,true);
+      // The direct add action must resolve the existing card instead of making a duplicate.
       await page.getByRole('button',{name:'Указать количество',exact:true}).click();
+      assert.equal(await page.getByRole('button',{name:'Добавить свой продукт',exact:true}).count(),0);
       const form=page.getByRole('region',{name:'Добавить сохранённый продукт'});
       await form.getByLabel('Количество сохранённого продукта').fill(reuseAmount);
       await form.getByRole('button',{name:'Добавить в дневник',exact:true}).click();
