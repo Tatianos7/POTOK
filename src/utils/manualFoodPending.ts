@@ -1,7 +1,7 @@
 import { validProductBarcode } from './productBarcode';
-import type { ManualFoodDiarySubmission } from './manualFoodFlow';
+import type { ManualFoodDiarySubmission, ManualFoodPersonalSubmission } from './manualFoodFlow';
 import { parseManualPortionGrams } from './manualFoodFlow';
-import type { SaveNativeManualDiaryV1 } from '../services/nativeManualFoodDiaryV1';
+import { validateNativeManualLabelV2, type SaveNativeManualDiaryV1, type SaveNativeManualLabelV2 } from '../services/nativeManualFoodDiaryV1';
 import { createNativeManualFoodSnapshotV1 } from './nativeManualFoodSnapshotV1';
 import { getInvalidFoodMacroReason } from './foodNormalizer';
 
@@ -10,7 +10,15 @@ type PendingStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 type Scope = { owner: string; variant: 'custom' | 'brand'; date: string; initialMeal: string; barcode?: string | null };
 export type PendingManualFood =
   | { kind: 'grams'; input: ManualFoodDiarySubmission; favorite: boolean }
-  | { kind: 'native'; input: SaveNativeManualDiaryV1; owner: string };
+  | { kind: 'native'; input: SaveNativeManualDiaryV1; owner: string }
+  | { kind: 'grams_personal'; input: ManualFoodPersonalSubmission; favorite: boolean }
+  | { kind: 'native_personal'; owner: string; input: SaveNativeManualLabelV2 & Pick<SaveNativeManualDiaryV1, 'date' | 'mealType'> };
+
+const operationId = (pending: PendingManualFood): string => {
+  if (pending.kind === 'grams' || pending.kind === 'grams_personal') return pending.input.requestId;
+  if (pending.kind === 'native_personal') return pending.input.foodId;
+  return pending.input.entryId;
+};
 
 const maxAge = 24 * 60 * 60 * 1000;
 const id = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
@@ -26,19 +34,35 @@ export function readManualFoodPending(storage: PendingStorage, scope: Scope, now
     const { createdAt, pending } = JSON.parse(raw) as { createdAt: unknown; pending: PendingManualFood };
     if (typeof createdAt !== 'number' || !Number.isFinite(createdAt) || createdAt > now ||
       now - createdAt > maxAge || pending.input.date !== scope.date || !meals.has(pending.input.mealType)) return null;
-    if (pending.kind === 'grams') {
+    if (pending.kind === 'grams' || pending.kind === 'grams_personal') {
       const { input, favorite } = pending;
       const { name, brand, calories, protein, fat, carbs, barcode } = input.foodData;
       const macros = { calories, protein, fat, carbs };
       if ((barcode ?? null) !== (scope.barcode ?? null) || (barcode != null && validProductBarcode(barcode) !== barcode) || input.userId !== scope.owner || typeof favorite !== 'boolean' || typeof input.requestId !== 'string' ||
-          !id.test(input.requestId) || typeof input.grams !== 'number' || parseManualPortionGrams(String(input.grams)) !== input.grams ||
+          !id.test(input.requestId) ||
+          (pending.kind === 'grams' && (typeof pending.input.grams !== 'number' || parseManualPortionGrams(String(pending.input.grams)) !== pending.input.grams)) ||
+          (pending.kind === 'grams_personal' && 'grams' in pending.input) ||
           !validText(name, 1, 200) || (brand !== null && !validText(brand, 0, 120)) ||
           Object.values(macros).some(n => typeof n !== 'number' || !Number.isFinite(n) ||
             n < 0 || n > 999999.99 || !/^\d+(?:\.\d{1,2})?$/.test(String(n))) ||
           getInvalidFoodMacroReason(macros, Object.fromEntries(Object.entries(macros).map(([k, v]) => [k, String(v)])))) return null;
-      return { kind: 'grams', favorite, input: { ...input, foodData: {
+      const base = { requestId: input.requestId, userId: input.userId, date: input.date, mealType: input.mealType, foodData: {
         name, brand, ...macros, unit: 'g', barcode: barcode ?? null, photo: null, fiber: null,
-      } } };
+      } };
+      return pending.kind === 'grams' ? { kind: 'grams', favorite, input: { ...base, grams: pending.input.grams } }
+        : { kind: 'grams_personal', favorite, input: base };
+    }
+    if (pending.kind === 'native_personal') {
+      const { input, owner } = pending;
+      if ((input.barcode ?? null) !== (scope.barcode ?? null) ||
+          (input.barcode != null && validProductBarcode(input.barcode) !== input.barcode) ||
+          owner !== scope.owner || typeof input.foodId !== 'string' || !id.test(input.foodId) ||
+          'entryId' in input || 'quantity' in input || !validText(input.name, 1, 200) ||
+          (input.brand != null && !validText(input.brand, 0, 120)) ||
+          !['PER_100_ML', 'PER_PORTION'].includes(input.basis) || input.perBasis.fiber !== null ||
+          [input.perBasis.calories, input.perBasis.protein, input.perBasis.fat, input.perBasis.carbs]
+            .some(n => typeof n !== 'string' || n.length > 30) || !validateNativeManualLabelV2(input, owner)) return null;
+      return pending;
     }
     if (pending.kind === 'native') {
       const { input, owner } = pending;
@@ -60,8 +84,7 @@ export function writeManualFoodPending(storage: PendingStorage, scope: Scope, pe
   // Retain original expiry on a replay, including when another tab step timed out.
   try {
     const previous = readManualFoodPending(storage, scope, now);
-    if (previous?.kind === 'grams' && pending.kind === 'grams' && previous.input.requestId === pending.input.requestId) return;
-    if (previous?.kind === 'native' && pending.kind === 'native' && previous.input.entryId === pending.input.entryId) return;
+    if (previous?.kind === pending.kind && operationId(previous) === operationId(pending)) return;
     storage.setItem(key(scope), JSON.stringify({ createdAt: now, pending }));
   } catch { /* The same mounted form can still retry using its refs. */ }
 }
@@ -71,7 +94,7 @@ export function clearManualFoodPending(storage: PendingStorage, scope: Scope, co
     const raw = storage.getItem(key(scope));
     if (!raw) return;
     const pending = (JSON.parse(raw) as { pending: PendingManualFood }).pending;
-    const storedId = pending.kind === 'grams' ? pending.input.requestId : pending.input.entryId;
+    const storedId = operationId(pending);
     if (storedId === completedRequestId) storage.removeItem(key(scope));
   } catch { /* Browser storage is optional. */ }
 }

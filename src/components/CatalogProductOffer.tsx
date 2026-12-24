@@ -1,8 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { clearCatalogProductOffer, readCatalogProductOffer, submitCatalogProductOffer } from '../services/catalogProductOffer';
 
-export default function CatalogProductOffer({ owner, offerKey, onFinish }: {
-  owner: string; offerKey: string; onFinish: (submitted: boolean) => void;
+export default function CatalogProductOffer({ owner, offerKey, onFinish, savedOnly = false }: {
+  owner: string; offerKey: string; onFinish: (submitted: boolean) => void; savedOnly?: boolean;
 }) {
   const title = useId();
   const description = useId();
@@ -52,12 +52,13 @@ export default function CatalogProductOffer({ owner, offerKey, onFinish }: {
     onCancel={(event) => { event.preventDefault(); later(); }}
     className="fixed inset-0 m-auto max-h-[85dvh] w-[calc(100%-2rem)] max-w-sm overflow-y-auto rounded-2xl bg-white p-5 text-gray-900 shadow-xl backdrop:bg-black/50 dark:bg-gray-800 dark:text-white">
     <h2 id={title} className="text-lg font-semibold">Продукт сохранён</h2>
+    {savedOnly && <p className="mt-2 text-sm text-green-700 dark:text-green-300">Сохранён в «Мои продукты», в дневник не добавлен.</p>}
     <p id={description} className="mt-2 text-sm leading-relaxed">
       Передать название, бренд, штрихкод и КБЖУ на проверку для общего каталога? Фото и данные аккаунта не отправляются.
     </p>
     {error && <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-300">Отправка не подтверждена. Твой продукт уже сохранён.</p>}
     <div className="mt-4 flex flex-wrap justify-end gap-2">
-      <button type="button" autoFocus className="min-h-11 rounded-lg px-4 font-medium" onClick={later}>{sending ? 'В дневник' : 'Потом'}</button>
+      <button type="button" autoFocus className="min-h-11 rounded-lg px-4 font-medium" onClick={later}>{sending ? (savedOnly ? 'Закрыть' : 'В дневник') : 'Потом'}</button>
       <button type="button" disabled={sending} className="min-h-11 rounded-lg bg-blue-700 px-4 font-medium text-white disabled:opacity-60" onClick={() => void submit()}>
         {sending ? 'Отправляем…' : 'Передать в базу'}
       </button>

@@ -127,11 +127,52 @@ try {
       draw();
       return { canvas, draw };
     };
-    window.fixtureBarcodeImage = () => barcodeCanvas().canvas.toDataURL('image/png').split(',')[1];
-    Object.defineProperty(navigator.mediaDevices, 'getUserMedia', { value: async () => {
+    window.fixtureBarcodeImage = () => {
+      // A realistic still photo: the barcode is a small off-centre part of a
+      // large package label, and JPEG compression is present.
+      const source = barcodeCanvas().canvas;
+      const image = document.createElement('canvas');
+      image.width = 4000; image.height = 3000;
+      const context = image.getContext('2d');
+      context.fillStyle = '#bf9c75'; context.fillRect(0,0,4000,3000);
+      context.fillStyle = '#f6f1e7'; context.fillRect(320,240,3360,2520);
+      context.font = '48px sans-serif'; context.fillStyle='#333';
+      for (let i=0;i<8;i++) context.fillText('Состав и пищевая ценность продукта',450,500+i*220);
+      context.drawImage(source,100,115,440,250,3050,330,330,190);
+      return image.toDataURL('image/jpeg',.84).split(',')[1];
+    };
+    window.fixtureCamera = { requests: [], focusRequests: [], tracks: [], overlap: false, hold: false, release: null };
+    Object.defineProperty(navigator.mediaDevices, 'enumerateDevices', { value: async () => [
+      {kind:'videoinput',deviceId:'front',label:'Front Camera'},
+      {kind:'videoinput',deviceId:'rear-a',label:'camera2 0 facing back'},
+      {kind:'videoinput',deviceId:'rear-b',label:'camera2 2 facing back'},
+    ] });
+    Object.defineProperty(navigator.mediaDevices, 'getUserMedia', { value: async constraints => {
+      const fixture=window.fixtureCamera;
+      fixture.overlap ||= fixture.tracks.some(track => track.readyState === 'live');
+      let requested=structuredClone(constraints.video);
+      fixture.requests.push(requested);
+      if (fixture.hold) {
+        fixture.hold=false;
+        await new Promise(resolve=>{fixture.release=resolve;});
+      }
+      const selected=requested.deviceId?.exact ?? 'rear-a';
+      let focusMode='manual';
       const { canvas, draw } = barcodeCanvas();
       const stream = canvas.captureStream(12);
       const track = stream.getVideoTracks()[0];
+      fixture.tracks.push(track);
+      const nativeSettings=track.getSettings.bind(track);
+      Object.defineProperties(track,{
+        getSettings:{value:()=>({...nativeSettings(),deviceId:selected,focusMode})},
+        getCapabilities:{value:()=>({focusMode:['manual','continuous']})},
+        getConstraints:{value:()=>requested},
+        applyConstraints:{value:async next=>{
+          fixture.focusRequests.push(structuredClone(next));
+          requested=next;
+          focusMode=next.focusMode?.exact??focusMode;
+        }},
+      });
       const timer = setInterval(() => {
         if (track.readyState === 'ended') { clearInterval(timer); return; }
         draw();
@@ -185,6 +226,43 @@ try {
   assert.deepEqual(cleared.deletes.slice(-2), Array(2).fill({ ids: [id(3)], owner, day, meal: 'lunch' }));
 
   await button('Сканировать штрих-код').click({timeout:5000});
+  // Multi-lens mobile camera: the previous stream must be released before
+  // switching, the autofocus request must retain the camera and geometry,
+  // and a close must release both streams before the later live-scan tests.
+  await page.evaluate(()=>{window.fixtureBarcode='4601234567894';});
+  await button('Сканировать через камеру').click({timeout:5000});
+  await button('Сменить камеру').waitFor();
+  await button('Сменить камеру').click();
+  await page.waitForFunction(()=>window.fixtureCamera.focusRequests.length===2);
+  const lensCheck=await page.evaluate(()=>({
+    requests:window.fixtureCamera.requests,focus:window.fixtureCamera.focusRequests,
+    tracks:window.fixtureCamera.tracks.map(track=>track.readyState),overlap:window.fixtureCamera.overlap,
+  }));
+  const ideal={width:{ideal:1280},height:{ideal:1280},aspectRatio:{ideal:1}};
+  assert.deepEqual(lensCheck.requests.slice(0,2),[{...ideal,facingMode:'environment'},{...ideal,deviceId:{exact:'rear-b'}}]);
+  assert.deepEqual(lensCheck.focus,lensCheck.requests.map(request=>({...request,focusMode:{exact:'continuous'}})));
+  assert.deepEqual(lensCheck.tracks,['ended','live']);
+  assert.equal(lensCheck.overlap,false);
+  await page.getByRole('button',{name:'Закрыть камеру'}).click();
+  await page.waitForFunction(()=>window.fixtureCamera.tracks.every(track=>track.readyState==='ended'));
+  assert.equal(await page.locator('[id^="barcode-reader-"]').count(),0);
+  // Cancel while permission is still pending, then immediately reopen.
+  // The pending acquisition may resolve after unmount; it must stop without
+  // any unhandled play() rejection or second simultaneous live track.
+  await page.evaluate(()=>{window.fixtureCamera.hold=true;});
+  await button('Сканировать через камеру').click();
+  await page.waitForFunction(()=>!!window.fixtureCamera.release);
+  await page.getByRole('button',{name:'Закрыть камеру'}).click();
+  await button('Сканировать через камеру').click();
+  await page.waitForTimeout(100);
+  assert.equal(await page.evaluate(()=>window.fixtureCamera.requests.length),3);
+  await page.evaluate(()=>{window.fixtureCamera.release();window.fixtureCamera.release=null;});
+  await page.waitForFunction(()=>window.fixtureCamera.requests.length===4 && window.fixtureCamera.tracks.length===4);
+  await button('Сменить камеру').waitFor();
+  await page.getByRole('button',{name:'Закрыть камеру'}).click();
+  await page.waitForFunction(()=>window.fixtureCamera.tracks.every(track=>track.readyState==='ended'));
+  assert.equal(await page.evaluate(()=>window.fixtureCamera.overlap),false);
+  await page.evaluate(code=>{window.fixtureBarcode=code;},barcode);
   await button('Сфотографировать штрих-код').waitFor();
   const fileInput=page.locator('input[capture="environment"]');
   const blank=await page.evaluate(()=>{const canvas=document.createElement('canvas');canvas.width=640;canvas.height=480;return canvas.toDataURL('image/png').split(',')[1];});
@@ -193,7 +271,7 @@ try {
   assert.equal(await page.getByRole('textbox',{name:'Штрих-код'}).inputValue(),'');
   assert.equal(await page.locator('[id^="barcode-photo-reader-"]').count(),0);
   const barcodeImage=await page.evaluate(()=>window.fixtureBarcodeImage());
-  await fileInput.setInputFiles({name:'barcode.png',mimeType:'image/png',buffer:Buffer.from(barcodeImage,'base64')});
+  await fileInput.setInputFiles({name:'barcode.jpg',mimeType:'image/jpeg',buffer:Buffer.from(barcodeImage,'base64')});
   await page.getByText('Добавить продукт',{exact:true}).waitFor({timeout:20000});
   assert.equal(await page.getByRole('textbox', { name: 'Штрих-код' }).inputValue(), barcode);
   assert.equal(await page.locator('[id^="barcode-photo-reader-"]').count(),0);
@@ -240,10 +318,14 @@ try {
   for (const [field,value] of Object.entries({name:'Новый продукт QA',protein:'5',fat:'4',carbs:'10',calories:'96',portion:'100'})) {
     await page.locator('#manual-'+field).fill(value);
   }
+  await page.getByText('Сохранить в мои продукты',{exact:true}).click();
+  assert.equal(await page.locator('#manual-portion').count(),0);
   await button('СОХРАНИТЬ').click();
   await button('Потом').waitFor({timeout:8000}).catch(async e=>{throw new Error(await page.locator('body').innerText(),{cause:e})});
   await button('Потом').click();
   const saved = await page.evaluate(()=>window.diaryFixture.personalFoods);
+  assert.equal(await page.evaluate(()=>window.diaryFixture.inserts.length),1,'Personal-only save must not create a diary entry');
+  await page.getByText('Продукт сохранён в «Мои продукты», в дневник не добавлен.',{exact:true}).waitFor();
   assert.equal(saved.length,1);
   assert.equal(saved[0].barcode,unknownBarcode);
   assert.equal(saved[0].source,'user');
@@ -254,8 +336,9 @@ try {
   assert.equal(await page.getByRole('textbox',{name:'Штрих-код'}).inputValue(),unknownBarcode);
   assert.equal(await button('Добавить свой продукт').count(),0);
   assert.equal(await page.evaluate(()=>window.diaryFixture.personalFoods.length),1);
+  assert.equal(await page.evaluate(()=>window.diaryFixture.inserts.length),1,'A repeat scan must not save a meal by itself');
   assert.deepEqual(pageErrors, []);
-  console.log('Mobile diary: denied single delete stays visible, lost clear reply retries safely, real bundled EAN-13 decoder, scan retry saves one correct portion, unknown scan opens form with exact barcode.');
+  console.log('Mobile diary: denied single delete stays visible, lost clear reply retries safely, real bundled EAN-13 decoder, scan retry saves one correct portion, unknown scan saves private product with exact barcode without creating diary row; repeated scan finds it.');
 } finally {
   await browser?.close();
   await server.close();

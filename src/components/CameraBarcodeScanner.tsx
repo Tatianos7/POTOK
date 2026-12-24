@@ -1,11 +1,25 @@
 import { useEffect, useRef, useState, useId } from 'react';
-import { Html5Qrcode, Html5QrcodeSupportedFormats } from 'html5-qrcode';
+import { Html5QrcodeSupportedFormats } from 'html5-qrcode';
+import { ZXingHtml5QrcodeDecoder } from 'html5-qrcode/esm/zxing-html5-qrcode-decoder';
 import { X, Loader2 } from 'lucide-react';
-import { requestContinuousBarcodeFocus, validProductBarcode } from '../utils/productBarcode';
+import { barcodeCameraConstraints, nextBarcodeCamera, requestContinuousBarcodeFocus, validProductBarcode } from '../utils/productBarcode';
 
 interface CameraBarcodeScannerProps {
   onScan: (barcode: string) => void;
   onClose: () => void;
+}
+
+// Own acquisition/playback so close/reopen cannot race an asynchronous
+// permission prompt or leave a camera playing on a detached element.
+// Reuse the same local bundled ZXing decoder; no camera upload/storage.
+let previousCameraRelease: Promise<void> = Promise.resolve();
+const formats = [Html5QrcodeSupportedFormats.EAN_13, Html5QrcodeSupportedFormats.EAN_8,
+  Html5QrcodeSupportedFormats.UPC_A, Html5QrcodeSupportedFormats.ITF];
+const silentLogger = { log() {}, warn() {}, logError() {}, logErrors() {} };
+function releaseTracks(stream?: MediaStream) {
+  for (const track of stream?.getTracks() ?? []) {
+    try { track.stop(); } catch { /* already stopped */ }
+  }
 }
 
 const CameraBarcodeScanner = ({ onScan, onClose }: CameraBarcodeScannerProps) => {
@@ -15,54 +29,128 @@ const CameraBarcodeScanner = ({ onScan, onClose }: CameraBarcodeScannerProps) =>
   const cancel = useRef<() => void>(()=>undefined);
   const [isScanning, setIsScanning] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [aspectRatio, setAspectRatio] = useState(1);
+  const [cameraId, setCameraId] = useState<string>();
+  const [nextCameraId, setNextCameraId] = useState<string>();
 
   useEffect(() => {
     let active = true;
-    let accepted = false;
-    let scanner: Html5Qrcode | undefined;
-    let started: Promise<null> | undefined;
-    let closing: Promise<void> | undefined;
-    const stop = () => closing ??= (async () => {
-      try { await started; } catch { /* start failed */ }
-      if (!scanner) return;
-      try { if (scanner.isScanning) await scanner.stop(); } catch { /* closed */ }
-      try { scanner.clear(); } catch { /* already removed */ }
-    })();
-    cancel.current = () => { active=false; void stop(); };
-    // Delay startup until the mounted element is stable (StrictMode's first
-    // effect is immediately cleaned up); never restart on callback renders.
-    const timer = setTimeout(() => {
-      if (!active) return;
-      try {
-        scanner = new Html5Qrcode(readerId, {
-          formatsToSupport: [Html5QrcodeSupportedFormats.EAN_13, Html5QrcodeSupportedFormats.EAN_8,
-            Html5QrcodeSupportedFormats.UPC_A, Html5QrcodeSupportedFormats.ITF],
-          // Android WebView BarcodeDetector support is inconsistent. Use the
-          // bundled decoder; scanning remains local/offline.
-          useBarCodeDetectorIfSupported: false, verbose:false,
-        });
-        started = scanner.start({ facingMode: 'environment' }, {
-          fps: 12, qrbox: (width,height)=>({width:Math.floor(width*.9),height:Math.floor(Math.min(height*.7,width*.6))}),
-        }, decoded => {
-          const code = validProductBarcode(decoded);
-          if (!active || accepted || !code) return;
-          accepted = true;
-          // Do not await start() synchronously from its decode callback.
-          void stop().then(() => { if (active) callbacks.current.onScan(code); });
-        }, () => {});
-        void started.then(() => {
-          if (active && !accepted && scanner) {
-            setIsScanning(true);
-            setError(null);
-            void requestContinuousBarcodeFocus(scanner);
-          } else void stop();
-        }, () => { if (active) { setError('Не удалось открыть камеру. Проверьте разрешения или введите код вручную.'); setIsScanning(false); } });
-      } catch {
-        if (active) setError('Не удалось открыть камеру. Введите код вручную.');
+    let stream: MediaStream | undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const previous = previousCameraRelease;
+    // Keep references even if the overlay is removed during permission.
+    const video = videoRef.current;
+    const canvas = document.createElement('canvas');
+    const decoder = new ZXingHtml5QrcodeDecoder(formats,false,silentLogger);
+    let attempts = 0;
+    const release = () => {
+      active = false;
+      clearTimeout(timer);
+      releaseTracks(stream);
+      if (video && stream && video.srcObject === stream) {
+        video.pause();
+        video.srcObject = null;
       }
-    },0);
-    return () => { active=false; clearTimeout(timer); void stop(); };
-  }, [readerId]);
+      canvas.width = 0;
+      canvas.height = 0;
+    };
+
+    // Wait until a prior capture is actually released before acquiring a new
+    // device. A cancelled permission prompt can resolve *after* unmount; that
+    // late stream is stopped immediately and no decoder is started.
+    const acquired = previous.catch(()=>{}).then(async () => {
+      if (!active || !video) return undefined;
+      const next = await navigator.mediaDevices.getUserMedia({
+        audio: false, video: barcodeCameraConstraints(cameraId),
+      });
+      if (!active) { releaseTracks(next); return undefined; }
+      stream = next;
+      return next;
+    });
+    const stop = () => {
+      release();
+      previousCameraRelease = acquired.then(()=>{ release(); },()=>{ release(); });
+    };
+    cancel.current = stop;
+
+    const scan = async () => {
+      if (!active || !video) return;
+      if (video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0) {
+        try {
+          // Crop the actual camera pixels, not the screen-sized CSS preview.
+          // Keep the frame shown to the user and a bounded decode canvas.
+          // Alternate orientation when a horizontal search has failed.
+          const sourceWidth = Math.floor(video.videoWidth * .90);
+          const sourceHeight = Math.floor(video.videoHeight * .60);
+          const scale = Math.min(1, 1280 / Math.max(sourceWidth,sourceHeight));
+          const width = Math.max(1,Math.floor(sourceWidth*scale));
+          const height = Math.max(1,Math.floor(sourceHeight*scale));
+          const rotate = (attempts++ % 2) === 1;
+          const canvasW = rotate ? height : width;
+          const canvasH = rotate ? width : height;
+          if (canvas.width !== canvasW) canvas.width=canvasW;
+          if (canvas.height !== canvasH) canvas.height=canvasH;
+          const ctx = canvas.getContext('2d',{willReadFrequently:true});
+          if (ctx) {
+            ctx.setTransform(rotate?0:1,rotate?1:0,rotate?-1:0,rotate?0:1,rotate?height:0,0);
+            ctx.drawImage(video,Math.floor((video.videoWidth-sourceWidth)/2),Math.floor((video.videoHeight-sourceHeight)/2),
+              sourceWidth,sourceHeight,0,0,width,height);
+            const result = await decoder.decodeAsync(canvas);
+            if (!active) return;
+            const code = validProductBarcode(result.text);
+            if (code) {
+              stop();
+              callbacks.current.onScan(code);
+              return;
+            }
+          }
+        } catch { /* no valid barcode in this local frame */ }
+      }
+      // Never overlap frame decoding. Keep the formerly working 10fps cap.
+      if (active) timer = setTimeout(()=>void scan(),100);
+    };
+
+    void acquired.then(async current => {
+      if (!active || !current || !video) return;
+      const track = current.getVideoTracks()[0];
+      if (!track) throw new Error('camera_track_missing');
+      // Keep existing geometry when changing supported focus mode.
+      await requestContinuousBarcodeFocus(track);
+      if (!active) return;
+      video.srcObject = current;
+      // The library previously called play() without catching rejection. We
+      // catch it here, including when a user closes during startup.
+      await video.play();
+      if (!active) return;
+      if (video.videoWidth && video.videoHeight) setAspectRatio(video.videoWidth/video.videoHeight);
+      setIsScanning(true);
+      setError(null);
+      void scan();
+      try {
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const currentId = cameraId || track.getSettings().deviceId ||
+          devices.find(device=>device.kind==='videoinput'&&device.label===track.label)?.deviceId || '';
+        if (active) setNextCameraId(nextBarcodeCamera(devices,currentId));
+      } catch { /* no additional camera exposed */ }
+    }).catch(() => {
+      if (active) {
+        setError('Не удалось открыть камеру. Проверьте разрешения или введите код вручную.');
+        setIsScanning(false);
+        stop();
+      }
+    });
+    return stop;
+  }, [readerId,cameraId]);
+
+  const switchCamera = () => {
+    if (!nextCameraId) return;
+    cancel.current();
+    setNextCameraId(undefined);
+    setIsScanning(false);
+    setError(null);
+    setCameraId(nextCameraId);
+  };
 
   const handleStop = () => { cancel.current(); callbacks.current.onClose(); };
 
@@ -84,7 +172,12 @@ const CameraBarcodeScanner = ({ onScan, onClose }: CameraBarcodeScannerProps) =>
 
       {/* Scanner */}
       <div className="w-full h-full flex items-center justify-center">
-        <div id={readerId} className="w-full h-full"></div>
+        <div id={readerId} className="relative overflow-hidden" style={{width:`min(100%, ${aspectRatio*65}vh)`,aspectRatio}}>
+          <video ref={videoRef} className="block h-full w-full object-contain" muted playsInline aria-label="Предпросмотр камеры" />
+          {isScanning && !error && <div aria-hidden="true" className="pointer-events-none absolute inset-0 flex items-center justify-center">
+            <div className="rounded border-2 border-white" style={{width:'90%',height:'60%',boxShadow:'0 0 0 100vmax rgba(0,0,0,.55)'}} />
+          </div>}
+        </div>
       </div>
 
       {/* Instructions */}
@@ -105,6 +198,7 @@ const CameraBarcodeScanner = ({ onScan, onClose }: CameraBarcodeScannerProps) =>
               <>
                 <p className="text-lg font-semibold mb-2">Наведите камеру на штрих-код</p>
                 <p className="text-sm text-gray-300">Держите код в рамке и немного отодвиньте телефон, если изображение размыто.</p>
+                {nextCameraId && <button type="button" onClick={switchCamera} className="mt-3 mr-2 min-h-11 rounded-lg border border-white px-4 py-2 text-sm font-semibold text-white">Сменить камеру</button>}
               </>
             ) : (
               <div className="flex items-center justify-center gap-2">

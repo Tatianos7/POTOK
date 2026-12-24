@@ -60,6 +60,7 @@ export function ProductEditorBottomActions({
   isSaving,
   canSave,
   showFavorites = true,
+  saveDescription,
 }: {
   variant: 'custom' | 'brand';
   addToFavorites: boolean;
@@ -68,6 +69,7 @@ export function ProductEditorBottomActions({
   isSaving: boolean;
   canSave: boolean;
   showFavorites?: boolean;
+  saveDescription?: string;
 }) {
   return (
     <footer className={`bg-white dark:bg-gray-900 border-t border-gray-200 dark:border-gray-700 ${variant === 'custom' ? 'px-2 sm:px-4 md:px-6 lg:px-8' : 'px-4'} py-4 space-y-3`}>
@@ -80,7 +82,9 @@ export function ProductEditorBottomActions({
         />
         <span className="text-sm font-medium text-gray-900 dark:text-white">Добавить в избранное</span>
       </label>}
+      {saveDescription && <p id="manual-save-destination-summary" className="text-center text-xs text-gray-600 dark:text-gray-300">{saveDescription}</p>}
       <button
+        aria-describedby={saveDescription ? 'manual-save-destination-summary' : undefined}
         onClick={onSave}
         disabled={isSaving || !canSave}
         className="w-full py-3 px-4 rounded-xl bg-gray-900 dark:bg-white text-white dark:text-gray-900 font-semibold text-sm uppercase hover:bg-gray-800 dark:hover:bg-gray-100 transition-colors disabled:opacity-50"

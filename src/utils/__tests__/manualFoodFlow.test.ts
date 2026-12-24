@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildDiaryReturnNavigationState, parseManualPortionGrams, saveManualFoodDiaryPortion } from '../manualFoodFlow';
+import { buildDiaryReturnNavigationState, parseManualPortionGrams, saveManualFoodDiaryPortion, saveManualFoodPersonalProduct } from '../manualFoodFlow';
 import { restoreSavedDiaryPortion } from '../foodMeasurementPresets';
 import type { Food } from '../../types';
 
@@ -52,4 +52,22 @@ test('when a historical display unit is unavailable the editor restores saved gr
   assert.deepEqual(restoreSavedDiaryPortion(42.25, 42.25, 'г', ['г']), { amount: 42.25, unit: 'г' });
   assert.deepEqual(restoreSavedDiaryPortion(250, 250, 'мл', ['г', 'мл']), { amount: 250, unit: 'мл' });
   assert.deepEqual(restoreSavedDiaryPortion(250, undefined, 'мл', ['г', 'мл']), { amount: 250, unit: 'г' });
+});
+
+test('personal-only gram save has no portion or diary mutation and reuses the same create request', async () => {
+  const operation = { requestId: 'request-1', userId: 'owner', date: '2026-03-24', mealType: 'snack' as const,
+    foodData: { name: 'Мой батончик', barcode: '0123456789012', unit: 'g', calories: 400, protein: 10, fat: 16, carbs: 26 },
+  };
+  const food: Food = { ...operation.foodData, id: 'request-1', source: 'user',
+    canonical_food_id: 'request-1', createdAt: '', updatedAt: '',
+  };
+  let creates = 0, adds = 0;
+  const deps = { create: async (owner: string, data: Parameters<Parameters<typeof saveManualFoodPersonalProduct>[1]['create']>[1], requestId: string) => {
+    assert.equal(owner, 'owner'); assert.deepEqual(data, operation.foodData); assert.equal(requestId, 'request-1');
+    if (++creates === 1) throw Error('lost receipt');
+    return food;
+  }, add: () => { adds++; } };
+  await assert.rejects(saveManualFoodPersonalProduct(operation, deps), /lost receipt/);
+  assert.equal(await saveManualFoodPersonalProduct(operation, deps), food);
+  assert.equal(creates, 2); assert.equal(adds, 0);
 });

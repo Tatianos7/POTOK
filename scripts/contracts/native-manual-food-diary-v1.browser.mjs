@@ -98,10 +98,13 @@ try {
           case when auth.uid()='${owner}' then 'a1000000-0000-4000-8000-000000000001' else 'b1000000-0000-4000-8000-000000000002' end)
       $$;`);
     await db.exec(await readFile(new URL('../../supabase/migration_drafts/20261224_native_label_barcode_v2.sql',import.meta.url),'utf8'));
+    await db.exec(await readFile(new URL('../../supabase/migration_drafts/20261224_native_label_save_only_v2.sql',import.meta.url),'utf8'));
   }
   await db.exec(`set role authenticated; set request.jwt.claim.sub = '${owner}'`);
   let page;
   const sql = {
+    save_native_manual_food_label_only_v2: ['select public.save_native_manual_food_label_only_v2($1::uuid,$2::text,$3::text,$4::text,$5::jsonb,$6::text) as data',
+      p=>[p.p_food_id,p.p_name,p.p_brand,p.p_basis,JSON.stringify(p.p_per_basis),p.p_barcode]],
     lookup_native_manual_food_barcode_v2: ['select public.lookup_native_manual_food_barcode_v2($1::text) as data', p=>[p.p_barcode]],
     save_native_manual_food_diary_barcode_v2: ['select public.save_native_manual_food_diary_barcode_v2($1::uuid,$2::uuid,$3::date,$4::text,$5::text,$6::text,$7::text,$8::text,$9::jsonb,$10::text,$11::text,$12::text) as data',
       p=>[p.p_food_id,p.p_entry_id,p.p_day,p.p_meal_type,p.p_name,p.p_basis,p.p_unit,p.p_amount,JSON.stringify(p.p_per_basis),p.p_brand,p.p_time_zone,p.p_barcode]],
@@ -698,6 +701,40 @@ try {
       assert.ok(rows.every(r=>r.normalized_grams===null));
     }
     console.log('PASS: Android mobile UI retains exact barcode and original ml/portion unit, repeated lookup and save without gram conversion');
+    const onlyCode='4006381333931', onlyName='Личный напиток только QA';
+    await openCode(onlyCode,true);
+    await page.getByText(onlyCode,{exact:true}).waitFor();
+    await page.getByText('На 100 мл',{exact:true}).click();
+    await page.getByPlaceholder('Введите название продукта').fill(onlyName);
+    for(const [field,value] of Object.entries({калории:'80',белки:'2',жиры:'3',углеводы:'5'}))
+      await page.getByLabel(field,{exact:true}).fill(value);
+    await page.getByText('Сохранить в мои продукты',{exact:true}).click();
+    assert.equal(await page.locator('#manual-portion').count(),0);
+    const before=(await db.query('select public.read_native_manual_food_diary_day_v1($1::date) as data',[day])).rows[0].data;
+    await submit();
+    const later=page.getByRole('button',{name:'Потом',exact:true});
+    await Promise.race([later.waitFor({timeout:15000}).catch(()=>{}),page.getByRole('button',{name:'Сканировать штрих-код',exact:true}).waitFor({timeout:15000})]);
+    if(await later.isVisible())await later.click();
+    await page.getByText('Продукт сохранён в «Мои продукты», в дневник не добавлен.',{exact:true}).waitFor();
+    const onlyLabel=(await db.query('select public.lookup_native_manual_food_barcode_v2($1::text) as data',[onlyCode])).rows[0].data;
+    assert.equal(onlyLabel.status,'native');assert.equal(onlyLabel.label.name,onlyName);assert.equal(onlyLabel.label.unit,'ml');
+    assert.deepEqual((await db.query('select public.read_native_manual_food_diary_day_v1($1::date) as data',[day])).rows[0].data,before);
+    await page.getByRole('button',{name:'ДОБАВИТЬ ПРОДУКТ',exact:true}).click();
+    await page.getByRole('button',{name:'Мои продукты',exact:true}).click();
+    await page.getByRole('button',{name:'Обед',exact:true}).click();
+    await page.getByRole('button',{name:new RegExp(onlyName)}).click();
+    const onlyForm=page.getByRole('region',{name:'Добавить сохранённый продукт'});
+    await onlyForm.getByLabel('Количество сохранённого продукта').fill('125');
+    await onlyForm.getByRole('button',{name:'Добавить в дневник',exact:true}).click();
+    await onlyForm.waitFor({state:'detached'});
+    const after=(await db.query('select public.read_native_manual_food_diary_day_v1($1::date) as data',[day])).rows[0].data;
+    assert.equal(after.length,before.length+1);
+    assert.equal(after.find(x=>x.food_id===onlyLabel.label.id).totals.calories,'100.000');
+    await openCode(onlyCode,true);
+    await page.getByRole('button',{name:'Указать количество',exact:true}).waitFor();
+    assert.equal(await page.getByRole('button',{name:'Добавить свой продукт',exact:true}).count(),0);
+    assert.deepEqual((await db.query('select public.read_native_manual_food_diary_day_v1($1::date) as data',[day])).rows[0].data,after);
+    console.log('PASS: native private product saved without diary, reused by name and barcode, recorded only on explicit later addition');
   }
   console.log('PASS: mobile UI → disposable database → retry, reload, edit, delete, and atomic copy and replay, mixed day totals and Progress');
 } finally { await browser.close(); await db.close(); }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {requestContinuousBarcodeFocus,validProductBarcode} from '../productBarcode';
+import {barcodeCameraConstraints,nextBarcodeCamera,requestContinuousBarcodeFocus,validProductBarcode} from '../productBarcode';
 import {resolveExactBarcode} from '../../services/exactBarcodeLookup';
 import {saveManualFoodDiaryPortion} from '../manualFoodFlow';
 
@@ -32,15 +32,45 @@ test('unknown scan -> cancel (no write) -> save private gram product -> exact sc
   assert.equal(await resolveExactBarcode(barcode,'test-b',reader('test-b')),null);
 });
 
-test('camera requests continuous autofocus only when supported and never breaks a scan', async()=>{
+test('live barcode requests square HD ideals, preserves camera selection and keeps alternatives local', () => {
+  const ideal = {width:{ideal:1280},height:{ideal:1280},aspectRatio:{ideal:1}};
+  assert.deepEqual(barcodeCameraConstraints(),{...ideal,facingMode:'environment'});
+  assert.deepEqual(barcodeCameraConstraints('rear-b'),{...ideal,deviceId:{exact:'rear-b'}});
+  const cameras = [
+    {kind:'videoinput',deviceId:'front',label:'Front Camera'},
+    {kind:'videoinput',deviceId:'rear-a',label:'camera2 0 facing back'},
+    {kind:'videoinput',deviceId:'rear-b',label:'camera2 2 facing back'},
+    {kind:'videoinput',deviceId:'rear-a',label:'Duplicate rear'},
+    {kind:'audioinput',deviceId:'mic',label:'Microphone'},
+  ] satisfies Pick<MediaDeviceInfo, 'kind' | 'deviceId' | 'label'>[];
+  assert.equal(nextBarcodeCamera(cameras,'rear-a'),'rear-b');
+  assert.equal(nextBarcodeCamera(cameras,'rear-b'),'rear-a');
+  assert.equal(nextBarcodeCamera(cameras,'front'),'rear-a');
+  assert.equal(nextBarcodeCamera(cameras,''),undefined);
+  assert.equal(nextBarcodeCamera(cameras.slice(0,2),'rear-a'),undefined);
+});
+
+test('camera requests continuous autofocus only when supported and preserves all previous capture constraints', async()=>{
   const applied: MediaTrackConstraints[]=[];
-  const base={getRunningTrackCapabilities:()=>({focusMode:['manual','continuous']} as MediaTrackCapabilities),applyVideoConstraints:async(value:MediaTrackConstraints)=>{applied.push(value);}};
+  const old = {...barcodeCameraConstraints('rear-b'),frameRate:{ideal:24},
+    focusMode:{ideal:'manual'},advanced:[{focusMode:'manual',torch:true},{zoom:1.2},{focusMode:'single-shot'}]};
+  const base={
+    getCapabilities:()=>({focusMode:['manual','continuous']} as MediaTrackCapabilities),
+    getConstraints:()=>old as unknown as MediaTrackConstraints,
+    getSettings:()=>({}),
+    applyConstraints:async(value:MediaTrackConstraints)=>{applied.push(value);},
+  };
   assert.equal(await requestContinuousBarcodeFocus(base),true);
-  assert.deepEqual(applied,[{advanced:[{focusMode:'continuous'}]}]);
+  assert.deepEqual(applied,[{...barcodeCameraConstraints('rear-b'),frameRate:{ideal:24},
+    advanced:[{torch:true},{zoom:1.2}],focusMode:{exact:'continuous'}}]);
+  assert.equal(old.advanced[0].focusMode,'manual');
   for(const modes of [undefined,[],['manual'],['single-shot']]){
-    assert.equal(await requestContinuousBarcodeFocus({...base,getRunningTrackCapabilities:()=>({focusMode:modes} as MediaTrackCapabilities)}),false);
+    assert.equal(await requestContinuousBarcodeFocus({...base,getCapabilities:()=>({focusMode:modes} as MediaTrackCapabilities)}),false);
   }
+  assert.equal(await requestContinuousBarcodeFocus({...base,getSettings:()=>({focusMode:'continuous'} as MediaTrackSettings)}),true);
   assert.equal(applied.length,1);
-  assert.equal(await requestContinuousBarcodeFocus({...base,applyVideoConstraints:async()=>{throw Error('NotSupportedError');}}),false);
-  assert.equal(await requestContinuousBarcodeFocus({...base,getRunningTrackCapabilities:()=>{throw Error('closed');}}),false);
+  assert.equal(await requestContinuousBarcodeFocus({...base,getSettings:()=>({focusMode:'manual'} as MediaTrackSettings)}),false);
+  assert.equal(applied.length,2);
+  assert.equal(await requestContinuousBarcodeFocus({...base,applyConstraints:async()=>{throw Error('NotSupportedError');}}),false);
+  assert.equal(await requestContinuousBarcodeFocus({...base,getCapabilities:()=>{throw Error('closed');}}),false);
 });

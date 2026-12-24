@@ -77,6 +77,7 @@ jobs:
           export POTOK_PGLITE_MODULE="$RUNNER_TEMP/potok-native-pg/node_modules/@electric-sql/pglite/dist/index.js"
           node --import tsx scripts/contracts/native-manual-food-diary-v1.acceptance.mts
           node scripts/contracts/native-manual-food-barcode-v2.acceptance.mjs
+          POTOK_TEST_NATIVE_BARCODE_STAGE=true node scripts/contracts/native-manual-food-barcode-v2.acceptance.mjs
           node --import tsx --test src/services/__tests__/nativeBarcodeV2.test.ts src/services/__tests__/nativeManualFoodDiaryV1.test.ts src/utils/__tests__/manualFoodPending.test.ts
           node scripts/contracts/recipe-analyzer-capture-v1.acceptance.mjs
           node scripts/contracts/diary-day-metadata-v1.acceptance.mjs
@@ -192,6 +193,7 @@ jobs:
           VITE_NATIVE_MANUAL_DIARY_COMPAT_READ: production
           VITE_POTOK_ANDROID_FREE_PARITY: production
           VITE_POTOK_NATIVE_BARCODE_V2: production
+          VITE_NATIVE_MANUAL_SAVE_LABEL_ONLY: 'true'
           VITE_NATIVE_MANUAL_DIARY_COMPAT_WRITE: 'true'
           VITE_FREE_DIARY_FORWARD_COPY: 'true'
           VITE_FREE_DIARY_FORWARD_QUANTITY: 'true'

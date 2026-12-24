@@ -98,3 +98,34 @@ test('barcode lookup resumes original pending create scope before a second add',
  writeManualFoodPending(storage,{...original,initialMeal:'snack'},item,epoch);
  assert.throws(()=>findManualBarcodePending(storage,owner,scope.date,barcode,epoch+1),/pending_ambiguous/);
 });
+
+test('personal gram pending resumes only the product, never gains a diary amount', () => {
+  const { storage, values } = backend();
+  const { grams, ...input } = gram.input;
+  const item: PendingManualFood = { kind: 'grams_personal', input, favorite: false };
+  writeManualFoodPending(storage, scope, item, epoch);
+  assert.deepEqual(readManualFoodPending(storage, scope, epoch+1), item);
+  const k=[...values.keys()][0]; const raw=JSON.parse(values.get(k)!);
+  raw.pending.input.grams=100;
+  values.set(k,JSON.stringify(raw));
+  assert.equal(readManualFoodPending(storage, scope, epoch+1), null);
+  clearManualFoodPending(storage, scope, requestId);
+  assert.equal(values.size,0);
+});
+
+test('native label-only pending has no entry or quantity and preserves owner, basis and barcode', () => {
+  const {storage,values}=backend();
+  const {entryId,quantity,...input}=native.input;
+  const barcode='0123456789012', barcodeScope={...scope,barcode};
+  const item: PendingManualFood = { kind:'native_personal',owner,input:{...input,barcode} };
+  writeManualFoodPending(storage,barcodeScope,item,epoch);
+  assert.deepEqual(readManualFoodPending(storage,barcodeScope,epoch+1),item);
+  assert.deepEqual(findManualBarcodePending(storage,owner,scope.date,barcode,epoch+1),barcodeScope);
+  assert.equal(readManualFoodPending(storage,{...barcodeScope,owner:requestId},epoch+1),null);
+  const k=[...values.keys()][0], raw=JSON.parse(values.get(k)!);
+  raw.pending.input.entryId=entryId;
+  values.set(k,JSON.stringify(raw));
+  assert.equal(readManualFoodPending(storage,barcodeScope,epoch+1),null);
+  clearManualFoodPending(storage,barcodeScope,requestId);
+  assert.equal(values.size,0);
+});

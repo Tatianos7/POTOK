@@ -41,6 +41,15 @@ export interface ManualFoodDiarySubmission {
   mealType: DiaryMealType;
 }
 
+export type ManualFoodPersonalSubmission = Omit<ManualFoodDiarySubmission, 'grams'>;
+
+export async function saveManualFoodPersonalProduct(submission: ManualFoodPersonalSubmission, deps: {
+  create: (owner: string, data: ManualFoodCreateData, requestId: string) => Promise<Food>;
+}): Promise<Food> {
+  const { requestId, userId, foodData } = submission;
+  return deps.create(userId, foodData, requestId);
+}
+
 export async function saveManualFoodDiaryPortion(submission: ManualFoodDiarySubmission, deps: {
   create: (owner: string, data: ManualFoodCreateData, requestId: string) => Promise<Food>;
   add: (owner: string, day: string, meal: DiaryMealType, entry: MealEntry) => Promise<unknown>;

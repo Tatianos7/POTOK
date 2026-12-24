@@ -1335,15 +1335,18 @@ const FoodDiaryForAccount = () => {
     (location.state as { favoriteUnconfirmedFor?: string } | null)?.favoriteUnconfirmedFor === user.id);
   const catalogOfferSubmitted = Boolean(user?.id &&
     (location.state as { catalogOfferSubmittedFor?: string } | null)?.catalogOfferSubmittedFor === user.id);
+  const personalProductSaved = Boolean(user?.id &&
+    (location.state as { personalProductSavedFor?: string } | null)?.personalProductSavedFor === user.id);
   const containerStatus = runtimeStatus === 'loading' ? 'loading' : 'active';
 
   return (
     <>
     <ScreenContainer backgroundColor="#FFFFFF">
+        {personalProductSaved && <p role="status" className="mb-3 text-sm">Продукт сохранён в «Мои продукты», в дневник не добавлен.</p>}
         {catalogOfferSubmitted && <p role="status" className="mb-3 text-sm">Продукт отправлен на проверку.</p>}
         {favoriteUnconfirmed && (
           <p role="status" className="mb-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
-            Продукт записан в дневник. Добавление в избранное не подтверждено: его можно повторить через поиск.
+            {personalProductSaved ? 'Продукт сохранён в «Мои продукты».' : 'Продукт записан в дневник.'} Добавление в избранное не подтверждено: его можно повторить через поиск.
           </p>
         )}
         <header style={{ marginBottom: spacing.lg }}>

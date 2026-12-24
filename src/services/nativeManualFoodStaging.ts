@@ -63,7 +63,10 @@ export function isNativeBarcodeV2Enabled(flag: unknown, backend: unknown, mode: 
 }
 export const nativeBarcodeV2Enabled = isNativeBarcodeV2Enabled(env?.VITE_POTOK_NATIVE_BARCODE_V2, env?.VITE_SUPABASE_URL,
   env?.MODE, Capacitor.isNativePlatform(), Capacitor.getPlatform());
-const barcodeV2Rpcs = new Set(['save_native_manual_food_diary_barcode_v2', 'lookup_native_manual_food_barcode_v2']);
+// The independent label-only endpoint is deployed separately; never offer it on an old backend.
+export const nativeManualLabelOnlyEnabled = nativeBarcodeV2Enabled &&
+  env?.VITE_NATIVE_MANUAL_SAVE_LABEL_ONLY === 'true';
+const barcodeV2Rpcs = new Set(['save_native_manual_food_diary_barcode_v2', 'lookup_native_manual_food_barcode_v2', 'save_native_manual_food_label_only_v2']);
 
 const diaryReadNames = new Set([
   'read_native_manual_food_diary_day_v1', 'read_native_manual_diary_progress_v1',
@@ -87,7 +90,8 @@ function nativeManualDiaryTransport(ownerId: string, readOnly: boolean, pilot = 
   const sb = supabase;
   return {
     async rpc(name, args) {
-      if ((barcodeV2Rpcs.has(name) && !nativeBarcodeV2Enabled) || (readOnly && !isNativeManualDiaryReadRpc(name))) {
+      if ((name === 'save_native_manual_food_label_only_v2' && !nativeManualLabelOnlyEnabled) ||
+          (barcodeV2Rpcs.has(name) && !nativeBarcodeV2Enabled) || (readOnly && !isNativeManualDiaryReadRpc(name))) {
         return { data: null, error: { code: '42501' } };
       }
       const session = await sb.auth.getSession();
