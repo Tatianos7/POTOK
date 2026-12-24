@@ -648,6 +648,13 @@ try {
     console.log('PASS: My products reuse ml and portions, refresh and retry with no duplicate');
   }
   if (nativeBarcode) {
+    // The two-device scenario above may finish on the separate Pages peer.
+    // The v2 flag is intentionally off there, so exercise the Android build.
+    await page.close();
+    page = await preparePage(other,origin,base,true);
+    await page.goto(origin.origin + base + '/goals');
+    await page.getByText('80 кг',{exact:true}).waitFor({timeout:15000});
+    assert.equal(await page.evaluate(()=>window.Capacitor.getPlatform()),'android');
     await go('/nutrition',{selectedDate:day,mealType:'lunch'});
     const openCode = async code => {
       await page.getByRole('button',{name:'Сканировать штрих-код',exact:true}).click();
