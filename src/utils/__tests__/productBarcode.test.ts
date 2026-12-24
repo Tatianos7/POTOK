@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {validProductBarcode} from '../productBarcode';
+import {requestContinuousBarcodeFocus,validProductBarcode} from '../productBarcode';
 import {resolveExactBarcode} from '../../services/exactBarcodeLookup';
 import {saveManualFoodDiaryPortion} from '../manualFoodFlow';
 
@@ -30,4 +30,17 @@ test('unknown scan -> cancel (no write) -> save private gram product -> exact sc
   assert.equal(foods.length,1);
   assert.equal((await resolveExactBarcode(barcode,owner,reader(owner)))?.barcode, barcode);
   assert.equal(await resolveExactBarcode(barcode,'test-b',reader('test-b')),null);
+});
+
+test('camera requests continuous autofocus only when supported and never breaks a scan', async()=>{
+  const applied: MediaTrackConstraints[]=[];
+  const base={getRunningTrackCapabilities:()=>({focusMode:['manual','continuous']} as MediaTrackCapabilities),applyVideoConstraints:async(value:MediaTrackConstraints)=>{applied.push(value);}};
+  assert.equal(await requestContinuousBarcodeFocus(base),true);
+  assert.deepEqual(applied,[{advanced:[{focusMode:'continuous'}]}]);
+  for(const modes of [undefined,[],['manual'],['single-shot']]){
+    assert.equal(await requestContinuousBarcodeFocus({...base,getRunningTrackCapabilities:()=>({focusMode:modes} as MediaTrackCapabilities)}),false);
+  }
+  assert.equal(applied.length,1);
+  assert.equal(await requestContinuousBarcodeFocus({...base,applyVideoConstraints:async()=>{throw Error('NotSupportedError');}}),false);
+  assert.equal(await requestContinuousBarcodeFocus({...base,getRunningTrackCapabilities:()=>{throw Error('closed');}}),false);
 });

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useId } from 'react';
 import { Html5Qrcode, Html5QrcodeSupportedFormats } from 'html5-qrcode';
 import { X, Loader2 } from 'lucide-react';
-import { validProductBarcode } from '../utils/productBarcode';
+import { requestContinuousBarcodeFocus, validProductBarcode } from '../utils/productBarcode';
 
 interface CameraBarcodeScannerProps {
   onScan: (barcode: string) => void;
@@ -51,7 +51,11 @@ const CameraBarcodeScanner = ({ onScan, onClose }: CameraBarcodeScannerProps) =>
           void stop().then(() => { if (active) callbacks.current.onScan(code); });
         }, () => {});
         void started.then(() => {
-          if (active) { setIsScanning(true); setError(null); } else void stop();
+          if (active && !accepted && scanner) {
+            setIsScanning(true);
+            setError(null);
+            void requestContinuousBarcodeFocus(scanner);
+          } else void stop();
         }, () => { if (active) { setError('Не удалось открыть камеру. Проверьте разрешения или введите код вручную.'); setIsScanning(false); } });
       } catch {
         if (active) setError('Не удалось открыть камеру. Введите код вручную.');
@@ -92,7 +96,7 @@ const CameraBarcodeScanner = ({ onScan, onClose }: CameraBarcodeScannerProps) =>
               onClick={handleStop}
               className="px-6 py-3 rounded-lg bg-white text-black font-semibold hover:bg-gray-200 transition-colors"
             >
-              Закрыть
+              Ввести код вручную
             </button>
           </div>
         ) : (
@@ -100,7 +104,7 @@ const CameraBarcodeScanner = ({ onScan, onClose }: CameraBarcodeScannerProps) =>
             {isScanning ? (
               <>
                 <p className="text-lg font-semibold mb-2">Наведите камеру на штрих-код</p>
-                <p className="text-sm text-gray-300">Штрих-код будет отсканирован автоматически</p>
+                <p className="text-sm text-gray-300">Держите код в рамке и немного отодвиньте телефон, если изображение размыто.</p>
               </>
             ) : (
               <div className="flex items-center justify-center gap-2">
@@ -108,6 +112,9 @@ const CameraBarcodeScanner = ({ onScan, onClose }: CameraBarcodeScannerProps) =>
                 <p className="text-sm">Инициализация камеры...</p>
               </div>
             )}
+            <button type="button" onClick={handleStop} className="mt-3 min-h-11 rounded-lg border border-white px-4 py-2 text-sm font-semibold text-white">
+              Ввести код вручную
+            </button>
           </div>
         )}
       </div>
