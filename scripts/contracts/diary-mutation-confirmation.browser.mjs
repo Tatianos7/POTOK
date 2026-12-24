@@ -106,7 +106,7 @@ try {
     const L = ['0001101','0011001','0010011','0111101','0100011','0110001','0101111','0111011','0110111','0001011'];
     const parity = ['LLLLLL','LLGLGG','LLGGLG','LLGGGL','LGLLGG','LGGLLG','LGGGLL','LGLGLG','LGLGGL','LGGLGL'];
     const inv = bits => bits.replace(/[01]/g, b => b === '1' ? '0' : '1');
-    Object.defineProperty(navigator.mediaDevices, 'getUserMedia', { value: async () => {
+    const barcodeCanvas = () => {
       const canvas = document.createElement('canvas');
       canvas.width = 640; canvas.height = 480;
       const ctx = canvas.getContext('2d');
@@ -125,6 +125,11 @@ try {
         for (let i=0;i<bars.length;i++) if (bars[i] === '1') ctx.fillRect(130+i*4,145,4,190);
       };
       draw();
+      return { canvas, draw };
+    };
+    window.fixtureBarcodeImage = () => barcodeCanvas().canvas.toDataURL('image/png').split(',')[1];
+    Object.defineProperty(navigator.mediaDevices, 'getUserMedia', { value: async () => {
+      const { canvas, draw } = barcodeCanvas();
       const stream = canvas.captureStream(12);
       const track = stream.getVideoTracks()[0];
       const timer = setInterval(() => {
@@ -180,9 +185,18 @@ try {
   assert.deepEqual(cleared.deletes.slice(-2), Array(2).fill({ ids: [id(3)], owner, day, meal: 'lunch' }));
 
   await button('Сканировать штрих-код').click({timeout:5000});
-  await button('Сканировать через камеру').click({timeout:5000});
-  await page.getByRole('textbox', { name: 'Штрих-код' }).waitFor({ timeout: 20_000 });
+  await button('Сфотографировать штрих-код').waitFor();
+  const fileInput=page.locator('input[capture="environment"]');
+  const blank=await page.evaluate(()=>{const canvas=document.createElement('canvas');canvas.width=640;canvas.height=480;return canvas.toDataURL('image/png').split(',')[1];});
+  await fileInput.setInputFiles({name:'blank.png',mimeType:'image/png',buffer:Buffer.from(blank,'base64')});
+  await page.getByText('Не удалось прочитать штрихкод с фото. Снимите его целиком или введите цифры вручную.',{exact:true}).waitFor();
+  assert.equal(await page.getByRole('textbox',{name:'Штрих-код'}).inputValue(),'');
+  assert.equal(await page.locator('[id^="barcode-photo-reader-"]').count(),0);
+  const barcodeImage=await page.evaluate(()=>window.fixtureBarcodeImage());
+  await fileInput.setInputFiles({name:'barcode.png',mimeType:'image/png',buffer:Buffer.from(barcodeImage,'base64')});
+  await page.getByText('Добавить продукт',{exact:true}).waitFor({timeout:20000});
   assert.equal(await page.getByRole('textbox', { name: 'Штрих-код' }).inputValue(), barcode);
+  assert.equal(await page.locator('[id^="barcode-photo-reader-"]').count(),0);
   await page.getByText('Добавить продукт', {exact: true}).click();
   await page.getByText('Продукт найден', { exact: true }).waitFor();
   await button('Завтрак').click();

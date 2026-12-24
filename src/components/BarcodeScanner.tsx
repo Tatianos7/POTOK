@@ -7,7 +7,9 @@ import { useNativeManualDiaryAccess } from '../hooks/useNativeManualDiaryPilot';
 import type { NativeManualFoodLabelV1 } from '../services/nativeManualFoodLabelsV1';
 import type { NativeManualDiaryRowV1 } from '../services/nativeManualFoodDiaryV1';
 import { getLocalDayKey } from '../utils/dayKey';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { Capacitor } from '@capacitor/core';
+import { captureNativeStillPhoto } from '../services/nativeStillCamera';
 import { validProductBarcode } from '../utils/productBarcode';
 import { Food } from '../types';
 import { foodService } from '../services/foodService';
@@ -28,6 +30,11 @@ interface BarcodeScannerProps {
 const BarcodeScanner = ({ onSelect, userId, scannedBarcode, onClose, onOpenCamera, onUnknownBarcode, nativeContext }: BarcodeScannerProps) => {
   const [barcode, setBarcode] = useState(scannedBarcode ?? '');
   const [isLoading, setIsLoading] = useState(false);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const photoInput = useRef<HTMLInputElement>(null);
+  const photoRequest = useRef<object | null>(null);
+  const nativeAndroid = Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
+  useEffect(() => () => { photoRequest.current = null; }, [userId,nativeContext?.day]);
   const [foundFood, setFoundFood] = useState<Food | null>(null);
   const [missingBarcode, setMissingBarcode] = useState<string | null>(null);
   const [resumeMeal,setResumeMeal] = useState<NativeManualDiaryRowV1['mealType'] | null>(null);
@@ -107,6 +114,46 @@ const BarcodeScanner = ({ onSelect, userId, scannedBarcode, onClose, onOpenCamer
     return () => { lookupVersion.current += 1; };
   }, [handleScan, scannedBarcode, access.status]);
 
+
+  const readPhoto = async (capture: () => Promise<File | null>) => {
+    if (photoRequest.current || isLoading || foundNative) return;
+    const pending = {};
+    photoRequest.current = pending;
+    setPhotoBusy(true);
+    setError(null);
+    try {
+      const file = await capture();
+      if (photoRequest.current !== pending || !file) return;
+      lookupVersion.current += 1;
+      setFoundFood(null);
+      setMissingBarcode(null);
+      setResumeMeal(null);
+      const { decodeBarcodePhoto } = await import('../services/barcodePhoto');
+      const code = await decodeBarcodePhoto(file);
+      if (photoRequest.current !== pending) return;
+      setBarcode(code);
+      await handleScan(code);
+    } catch (issue) {
+      if (photoRequest.current !== pending) return;
+      const code = (issue as {code?:string;message?:string}|null)?.code;
+      setError(code === 'CAMERA_DENIED' ? 'Разрешите ПОТОКУ доступ к камере в настройках Android.'
+        : 'Не удалось прочитать штрихкод с фото. Снимите его целиком или введите цифры вручную.');
+    } finally {
+      if (photoRequest.current === pending) { photoRequest.current = null; setPhotoBusy(false); }
+    }
+  };
+
+  const takeBarcodePhoto = () => {
+    if (nativeAndroid) void readPhoto(captureNativeStillPhoto);
+    else photoInput.current?.click();
+  };
+
+  const onBarcodePhoto = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = '';
+    if (file) void readPhoto(async () => file);
+  };
+
   const handleSelect = () => {
     if (foundFood) {
       onSelect(foundFood);
@@ -125,6 +172,7 @@ const BarcodeScanner = ({ onSelect, userId, scannedBarcode, onClose, onOpenCamer
           </h3>
           <button
             onClick={onClose}
+            aria-label="Закрыть сканер"
             className="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors"
           >
             <X className="w-5 h-5 text-gray-700 dark:text-gray-300" />
@@ -142,7 +190,7 @@ const BarcodeScanner = ({ onSelect, userId, scannedBarcode, onClose, onOpenCamer
               inputMode="numeric"
               aria-label="Штрих-код"
               value={barcode}
-              disabled={!!foundNative}
+              disabled={!!foundNative || photoBusy}
               onChange={(e) => {
                 lookupVersion.current += 1;
                 setIsLoading(false);
@@ -163,7 +211,7 @@ const BarcodeScanner = ({ onSelect, userId, scannedBarcode, onClose, onOpenCamer
           </div>
           <button
             onClick={() => void handleScan(barcode)}
-            disabled={isLoading || !barcode.trim() || !!foundNative || (nativeBarcodeV2Enabled && access.status === "checking")}
+            disabled={photoBusy || isLoading || !barcode.trim() || !!foundNative || (nativeBarcodeV2Enabled && access.status === "checking")}
             className="px-4 py-3 rounded-lg bg-gray-900 dark:bg-white text-white dark:text-gray-900 font-semibold hover:bg-gray-800 dark:hover:bg-gray-100 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
           >
             {isLoading ? (
@@ -191,12 +239,17 @@ const BarcodeScanner = ({ onSelect, userId, scannedBarcode, onClose, onOpenCamer
               <Camera className="w-5 h-5" />
               <span>Сканировать через камеру</span>
             </button>
+            {!nativeAndroid && <input ref={photoInput} hidden type="file" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={onBarcodePhoto} />}
+            <button type="button" onClick={takeBarcodePhoto} disabled={photoBusy || isLoading || !!foundNative || (nativeBarcodeV2Enabled && access.status === 'checking')}
+              className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-gray-300 px-3 py-2 font-semibold dark:border-gray-600 disabled:opacity-50">
+              <Camera size={18} aria-hidden />{photoBusy ? 'Читаем штрихкод…' : 'Сфотографировать штрих-код'}
+            </button>
           </div>
         )}
         {onUnknownBarcode && !foundFood && !foundNative && (
           <div className="mt-3">
             <button type="button" className="min-h-11 w-full rounded-lg bg-green-700 px-3 py-2 font-semibold text-white disabled:opacity-50 disabled:cursor-not-allowed"
-              disabled={isLoading || !validProductBarcode(barcode) || (nativeBarcodeV2Enabled && access.status === 'checking')}
+              disabled={photoBusy || isLoading || !validProductBarcode(barcode) || (nativeBarcodeV2Enabled && access.status === 'checking')}
               onClick={() => {
                 const code = validProductBarcode(barcode);
                 if (!code) return;
@@ -255,7 +308,7 @@ const BarcodeScanner = ({ onSelect, userId, scannedBarcode, onClose, onOpenCamer
       )}
 
       {/* Info */}
-      {!foundNative && !foundFood && !error && !isLoading && (
+      {!foundNative && !foundFood && !error && !isLoading && !photoBusy && (
         <div className="text-center py-8 text-gray-500 dark:text-gray-400">
           <ScanLine className="w-12 h-12 mx-auto mb-3 text-gray-400" />
           <p className="text-sm">Введите штрих-код продукта</p>

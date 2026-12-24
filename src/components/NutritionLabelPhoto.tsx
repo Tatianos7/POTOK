@@ -1,15 +1,12 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
-import { Capacitor, registerPlugin } from '@capacitor/core';
+import { Capacitor } from '@capacitor/core';
+import { captureNativeStillPhoto } from '../services/nativeStillCamera';
 import { Camera, Image } from 'lucide-react';
 import type { LabelBasis, ParsedNutritionLabel } from '../utils/nutritionLabelOcr';
 import { labelDiagnosticCodes, labelDiagnosticEnabled, labelDiagnosticSummary, type LabelDiagnosticCode, type LabelTrace } from '../services/nutritionLabelDiagnostics';
 
 declare const __LABEL_DIAGNOSTIC_BUILD__: string;
 const diagnosticsBuild = typeof __LABEL_DIAGNOSTIC_BUILD__ === 'string' ? __LABEL_DIAGNOSTIC_BUILD__ : 'OCR-D1';
-
-const labelCamera = registerPlugin<{
-  capture(): Promise<{ status: 'cancelled' } | { status: 'captured'; jpegBase64: string }>
-}>('NutritionLabelCamera');
 
 const units: Record<LabelBasis, string> = { grams: '100 г', PER_100_ML: '100 мл', PER_PORTION: 'порцию' };
 const labels = { calories: 'Ккал', protein: 'Белки', fat: 'Жиры', carbs: 'Углеводы' } as const;
@@ -97,11 +94,9 @@ export default function NutritionLabelPhoto({ preferred, supportsNativeBasis, on
     setCapturing(true);
     setMessage('');
     try {
-      const result = await labelCamera.capture();
-      if (captureRequest.current !== pending || result.status === 'cancelled') return;
-      const decoded = atob(result.jpegBase64);
-      const bytes = Uint8Array.from(decoded, char => char.charCodeAt(0));
-      void analyze(new File([bytes], 'label.jpg', { type: 'image/jpeg' }));
+      const file = await captureNativeStillPhoto();
+      if (captureRequest.current !== pending || !file) return;
+      void analyze(file);
     } catch (error) {
       if (captureRequest.current !== pending) return;
       const code = (error as { code?: string } | null)?.code;
