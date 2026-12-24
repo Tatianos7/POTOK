@@ -41,6 +41,9 @@ const parseMacro = (raw: string): number => {
   return /^-?\d+(?:\.\d{1,2})?$/.test(clean) ? Number(clean) : NaN;
 };
 
+const isDiarySubmission = (submission: ManualFoodPersonalSubmission): submission is ManualFoodDiarySubmission =>
+  'grams' in submission && typeof submission.grams === 'number';
+
 const CreateCustomProductPage = ({ variant = 'custom' }: { variant?: 'custom' | 'brand' }) => {
   const { user } = useAuth();
   const location = useLocation();
@@ -268,7 +271,7 @@ const CreateCustomProductForm = ({ owner, currentUserId, variant, selectedDate, 
       return variant === 'brand' ? foodService.createManualBrandedFood(owner, data, requestId)
         : foodService.createCustomFood(owner, data, requestId);
     };
-    if ('grams' in submission) {
+    if (isDiarySubmission(submission)) {
       request.current = submission;
       if (storage && scope) writeManualFoodPending(storage, scope, { kind: 'grams', input: submission, favorite: addToFavorites });
     } else {
@@ -277,7 +280,7 @@ const CreateCustomProductForm = ({ owner, currentUserId, variant, selectedDate, 
     }
     setLocked(true);
     try {
-      const food = 'grams' in submission
+      const food = isDiarySubmission(submission)
         ? await saveManualFoodDiaryPortion(submission, {
           create,
           add: (owner, date, mealType, entry) => {
@@ -295,7 +298,7 @@ const CreateCustomProductForm = ({ owner, currentUserId, variant, selectedDate, 
           favoriteSaveFailed = true;
         }
       }
-      if ('grams' in submission) try {
+      if (isDiarySubmission(submission)) try {
         // Keep the just-used weight in recent history, independently of favorites.
         const key = `recent_food_searches_${userId}`;
         const value: unknown = JSON.parse(localStorage.getItem(key) ?? '[]');
