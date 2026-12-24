@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState, useId } from 'react';
-import { Html5QrcodeSupportedFormats } from 'html5-qrcode';
-import { ZXingHtml5QrcodeDecoder } from 'html5-qrcode/esm/zxing-html5-qrcode-decoder';
+import { decodeBarcodeFrame, barcodeFrameAttemptCount } from '../services/barcodeFrame';
 import { X, Loader2 } from 'lucide-react';
-import { barcodeCameraConstraints, nextBarcodeCamera, requestContinuousBarcodeFocus, validProductBarcode } from '../utils/productBarcode';
+import { barcodeCameraConstraints, nextBarcodeCamera, requestContinuousBarcodeFocus } from '../utils/productBarcode';
 
 interface CameraBarcodeScannerProps {
   onScan: (barcode: string) => void;
@@ -11,11 +10,8 @@ interface CameraBarcodeScannerProps {
 
 // Own acquisition/playback so close/reopen cannot race an asynchronous
 // permission prompt or leave a camera playing on a detached element.
-// Reuse the same local bundled ZXing decoder; no camera upload/storage.
+// Use the same local high-accuracy ZXing decoder as still capture; no upload/storage.
 let previousCameraRelease: Promise<void> = Promise.resolve();
-const formats = [Html5QrcodeSupportedFormats.EAN_13, Html5QrcodeSupportedFormats.EAN_8,
-  Html5QrcodeSupportedFormats.UPC_A, Html5QrcodeSupportedFormats.ITF];
-const silentLogger = { log() {}, warn() {}, logError() {}, logErrors() {} };
 function releaseTracks(stream?: MediaStream) {
   for (const track of stream?.getTracks() ?? []) {
     try { track.stop(); } catch { /* already stopped */ }
@@ -42,7 +38,6 @@ const CameraBarcodeScanner = ({ onScan, onClose }: CameraBarcodeScannerProps) =>
     // Keep references even if the overlay is removed during permission.
     const video = videoRef.current;
     const canvas = document.createElement('canvas');
-    const decoder = new ZXingHtml5QrcodeDecoder(formats,false,silentLogger);
     let attempts = 0;
     const release = () => {
       active = false;
@@ -74,36 +69,17 @@ const CameraBarcodeScanner = ({ onScan, onClose }: CameraBarcodeScannerProps) =>
     };
     cancel.current = stop;
 
-    const scan = async () => {
+    const scan = () => {
       if (!active || !video) return;
       if (video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0) {
         try {
-          // Crop the actual camera pixels, not the screen-sized CSS preview.
-          // Keep the frame shown to the user and a bounded decode canvas.
-          // Alternate orientation when a horizontal search has failed.
-          const sourceWidth = Math.floor(video.videoWidth * .90);
-          const sourceHeight = Math.floor(video.videoHeight * .60);
-          const scale = Math.min(1, 1280 / Math.max(sourceWidth,sourceHeight));
-          const width = Math.max(1,Math.floor(sourceWidth*scale));
-          const height = Math.max(1,Math.floor(sourceHeight*scale));
-          const rotate = (attempts++ % 2) === 1;
-          const canvasW = rotate ? height : width;
-          const canvasH = rotate ? width : height;
-          if (canvas.width !== canvasW) canvas.width=canvasW;
-          if (canvas.height !== canvasH) canvas.height=canvasH;
-          const ctx = canvas.getContext('2d',{willReadFrequently:true});
-          if (ctx) {
-            ctx.setTransform(rotate?0:1,rotate?1:0,rotate?-1:0,rotate?0:1,rotate?height:0,0);
-            ctx.drawImage(video,Math.floor((video.videoWidth-sourceWidth)/2),Math.floor((video.videoHeight-sourceHeight)/2),
-              sourceWidth,sourceHeight,0,0,width,height);
-            const result = await decoder.decodeAsync(canvas);
-            if (!active) return;
-            const code = validProductBarcode(result.text);
-            if (code) {
-              stop();
-              callbacks.current.onScan(code);
-              return;
-            }
+          const code = decodeBarcodeFrame(video, video.videoWidth, video.videoHeight, canvas, attempts);
+          attempts = (attempts + 1) % barcodeFrameAttemptCount;
+          if (!active) return;
+          if (code) {
+            stop();
+            callbacks.current.onScan(code);
+            return;
           }
         } catch { /* no valid barcode in this local frame */ }
       }

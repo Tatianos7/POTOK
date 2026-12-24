@@ -291,3 +291,51 @@ test('Android label camera uses only the native capture bridge and still offers 
     }, false, true);
   } finally { await browser.close(); }
 });
+
+
+// Browser regression: actual local decoding, not a mocked barcode result.
+// Use generated labels only; never commit a user's photograph.
+test('live barcode frames: tilted EAN-13, portrait/landscape, checksum rejection', async () => {
+  const browser = await launch();
+  try {
+    await runFixture(browser, 'staging-preview', true, async (page) => {
+      const results = await page.evaluate(async () => {
+        const {decodeBarcodeFrame,barcodeFrameAttemptCount} = await import('/src/services/barcodeFrame.ts');
+        const left = ['0001101','0011001','0010011','0111101','0100011','0110001','0101111','0111011','0110111','0001011'];
+        const parity = ['LLLLLL','LLGLGG','LLGGLG','LLGGGL','LGLLGG','LGGLLG','LGGGLL','LGLGLG','LGLGGL','LGGLGL'];
+        const inverse = value => value.replace(/[01]/g, bit => bit === '0' ? '1' : '0');
+        const make = (code,w,h,angle) => {
+          const frame=document.createElement('canvas');frame.width=w;frame.height=h;
+          const c=frame.getContext('2d');
+          c.fillStyle='#b68754';c.fillRect(0,0,w,h);
+          for(let i=0;i<15;i++){
+            c.fillStyle=i%2?'#694634':'#6d7342';
+            c.fillRect((i*97)%w,(i*133)%h,w*.2,h*.2);
+          }
+          if(!code){c.fillStyle='white';c.fillRect(0,0,w,h);return frame;}
+          const d=[...code].map(Number);
+          const bits='101'+d.slice(1,7).map((v,i)=>parity[d[0]][i]==='L'?left[v]:inverse([...left[v]].reverse().join(''))).join('')+'01010'+d.slice(7).map(v=>inverse(left[v])).join('')+'101';
+          const s=w*.42/95;
+          c.translate(w*.44,h*.48);c.rotate(angle);
+          c.fillStyle='#ede8db';c.fillRect(-57.5*s,-h*.065,115*s,h*.13);
+          c.fillStyle='#421c26';[...bits].forEach((v,i)=>{if(v==='1')c.fillRect((i-47.5)*s,-h*.055,s,h*.098)});
+          return frame;
+        };
+        const variants = [
+          ['5901234123457',1080,1440,-.15], ['5901234123457',720,960,-.15],
+          ['5901234123457',1280,1280,.15], ['5901234123457',1280,720,Math.PI/2],
+          ['5901234123457',640,480,0], ['5901234123458',1080,1440,-.15], ['',640,480,0],
+        ];
+        return variants.map(([expected,w,h,angle])=>{
+          const frame=make(expected,w,h,angle);
+          const scratch=document.createElement('canvas');
+          let code=null;
+          for(let i=0;i<barcodeFrameAttemptCount&&!code;i++)code=decodeBarcodeFrame(frame,w,h,scratch,i);
+          scratch.width=0;scratch.height=0;
+          return code;
+        });
+      });
+      assert.deepEqual(results,[...Array(5).fill('5901234123457'),null,null]);
+    });
+  } finally { await browser.close(); }
+});
