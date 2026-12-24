@@ -43,7 +43,7 @@ jobs:
       - name: Diary contract tests
         run: |
           npm run test:diary
-          node --import tsx --test src/utils/__tests__/diaryNutrientDisplay.test.ts src/utils/__tests__/diaryAddIntent.test.ts
+          node --import tsx --test src/utils/__tests__/diaryNutrientDisplay.test.ts src/utils/__tests__/diaryAddIntent.test.ts src/utils/__tests__/recentDiaryFoods.test.ts
           node --import tsx --test src/lib/__tests__/supabaseRetryPolicy.test.ts
 
       # Isolated label and evidence contracts do not use a hosted database.
@@ -129,6 +129,7 @@ jobs:
           node scripts/contracts/profile-fields-pin-dialogs.browser.mjs
           node scripts/contracts/free-release-hardening.browser.mjs
           node scripts/contracts/free-data-export.browser.mjs
+          POTOK_TEST_ANDROID_PARITY=true node scripts/contracts/free-data-export.browser.mjs
           node --import tsx --test scripts/security/pose-runtime-assets.test.ts
           node scripts/contracts/pose-private-runtime.browser.mjs
           node scripts/contracts/free-no-maintenance-routes.browser.mjs

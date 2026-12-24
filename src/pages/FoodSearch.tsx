@@ -1,4 +1,5 @@
 import { canAccessPrivateDeviceCache } from '../services/privateDeviceCache';
+import { mergeDiaryRecentFoods, parseRecentFoodCache, type RecentFood } from '../utils/recentDiaryFoods';
 import { useMemo, useState, useEffect, useRef, useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Trash2, Check, Plus, Star } from 'lucide-react';
@@ -38,13 +39,6 @@ interface LocationState {
   preselectName?: string;
 }
 
-interface RecentFood {
-  foodId: string;
-  foodName: string;
-  weight: number; // в граммах
-  lastUsedAt: string; // ISO дата последнего использования
-}
-
 const FoodSearch = ({ initialTab = 'search' }: { initialTab?: 'search' | 'favorites' }) => {
   const navigate = useNavigate();
   const location = useLocation();
@@ -52,7 +46,10 @@ const FoodSearch = ({ initialTab = 'search' }: { initialTab?: 'search' | 'favori
   const state = location.state as LocationState | undefined;
 
   const [query, setQuery] = useState(initialTab === 'favorites' ? state?.preselectName ?? '' : '');
-  const [recent, setRecent] = useState<RecentFood[]>([]);
+  const [recentState, setRecentState] = useState<{ owner: string; rows: RecentFood[] } | null>(null);
+  const recent = recentState && user?.id && recentState.owner === user.id && canAccessPrivateDeviceCache(user.id)
+    ? recentState.rows : [];
+  const [recentLoadingOwner, setRecentLoadingOwner] = useState<string | null>(null);
   const [isBarcodeModalOpen, setIsBarcodeModalOpen] = useState(false);
   const [isBarcodeCameraOpen, setIsBarcodeCameraOpen] = useState(false);
   const [scannedBarcode, setScannedBarcode] = useState<string>();
@@ -297,7 +294,7 @@ const FoodSearch = ({ initialTab = 'search' }: { initialTab?: 'search' | 'favori
     // Сохраняем продукт в часто используемые с граммами и текущей датой использования
     // Используем getFoodDisplayName для отображения названия с маркой, если есть
     addRecent({
-      foodId: normalizedEntry.foodId,
+      foodId: canonicalFoodId,
       foodName: getFoodDisplayName(entry.food),
       weight: entry.weight,
       lastUsedAt: new Date().toISOString(),
@@ -367,7 +364,7 @@ const FoodSearch = ({ initialTab = 'search' }: { initialTab?: 'search' | 'favori
 
       entries.forEach((entry) => {
         addRecent({
-          foodId: entry.foodId,
+          foodId: entry.canonicalFoodId || entry.foodId,
           foodName: getFoodDisplayName(entry.food),
           weight: entry.weight,
           lastUsedAt: new Date().toISOString(),
@@ -427,79 +424,54 @@ const FoodSearch = ({ initialTab = 'search' }: { initialTab?: 'search' | 'favori
   }, [selectedMealType]);
 
   useEffect(() => {
-    if (user?.id) {
-      try {
-        const stored = localStorage.getItem(`recent_food_searches_${user.id}`);
-        if (stored) {
-          const parsed = JSON.parse(stored);
-          // Поддержка старого формата (массив строк) и нового формата (массив RecentFood)
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            let converted: RecentFood[];
-            
-            if (typeof parsed[0] === 'string') {
-              // Старый формат - конвертируем в новый
-              converted = parsed.map((name: string) => ({
-                foodId: '', // Будет заполнено при следующем использовании
-                foodName: name,
-                weight: 100, // Дефолтное значение
-                lastUsedAt: new Date().toISOString(), // Устанавливаем текущую дату
-              }));
-            } else {
-            // Новый формат - добавляем lastUsedAt если его нет (для совместимости)
-            converted = parsed.map((item: any) => ({
-              ...item,
-              lastUsedAt: item.lastUsedAt || new Date().toISOString(),
-            }));
-          }
-          
-          // Дедуплицируем: оставляем только последнюю запись для каждого foodId
-          // Если foodId пустой, дедуплицируем по имени
-          const deduplicated: RecentFood[] = [];
-          const seenIds = new Set<string>();
-          const seenNames = new Set<string>();
-          
-          // Проходим в обратном порядке, чтобы оставить последние записи
-          for (let i = converted.length - 1; i >= 0; i--) {
-            const item = converted[i];
-              if (item.foodId && item.foodId.trim()) {
-                // Если есть foodId - проверяем по ID
-                if (!seenIds.has(item.foodId)) {
-                  seenIds.add(item.foodId);
-                  deduplicated.unshift(item);
-                }
-              } else {
-                // Если нет foodId - проверяем по имени
-                const normalizedName = item.foodName.toLowerCase().trim();
-                if (!seenNames.has(normalizedName)) {
-                  seenNames.add(normalizedName);
-                  deduplicated.unshift(item);
-                }
-              }
-            }
-            
-            setRecent(deduplicated);
-            
-            // Сохраняем дедуплицированные данные обратно в localStorage
-            if (deduplicated.length !== converted.length) {
-              if (canAccessPrivateDeviceCache(user.id)) localStorage.setItem(`recent_food_searches_${user.id}`, JSON.stringify(deduplicated));
-            }
-          } else {
-            setRecent([]);
-          }
-        } else {
-          setRecent([]);
-        }
-      } catch {
-        setRecent([]);
-      }
+    const owner = user?.id;
+    let cancelled = false;
+    if (!owner || !canAccessPrivateDeviceCache(owner)) return;
+    const key = `recent_food_searches_${owner}`;
+    const seedKey = `${key}_diary_seed_v1`; // Private-device cache prefix ensures logout cleanup.
+    const readCache = () => {
+      try { return parseRecentFoodCache(localStorage.getItem(key)); } catch { return undefined; }
+    };
+    const cache = readCache();
+    let seeded = false;
+    try { seeded = localStorage.getItem(seedKey) === '1'; } catch { /* Optional cache. */ }
+    if (cache !== undefined) setRecentState({ owner, rows: cache });
+    else setRecentState(null);
+    if (cache?.length === 0 || (seeded && cache !== undefined)) {
+      setRecentLoadingOwner(null);
+      return;
     }
+    setRecentLoadingOwner(owner);
+    mealService.getRecentConfirmedFoods(owner).then(rows => {
+      if (cancelled || currentUserId.current !== owner || !canAccessPrivateDeviceCache(owner)) return;
+      setRecentState(current => {
+        if (cancelled || currentUserId.current !== owner || !canAccessPrivateDeviceCache(owner)) return current;
+        // A save/removal while reading wins over the fallback. Never resurrect a cleared list.
+        let alreadySeeded = false;
+        try { alreadySeeded = localStorage.getItem(seedKey) === '1'; } catch { /* Optional cache. */ }
+        const latest = readCache() ?? (current?.owner === owner ? current.rows : cache);
+        const merged = alreadySeeded && latest !== undefined ? latest : mergeDiaryRecentFoods(latest, rows);
+        try {
+          if (merged.length || latest !== undefined) localStorage.setItem(key, JSON.stringify(merged));
+          localStorage.setItem(seedKey, '1');
+        } catch { /* Optional cache. */ }
+        return { owner, rows: merged };
+      });
+    }).catch(() => { /* An optional read must never prevent adding food. */ })
+      .finally(() => {
+        if (!cancelled && currentUserId.current === owner) setRecentLoadingOwner(null);
+      });
+    return () => { cancelled = true; };
   }, [user?.id]);
 
   const addRecent = (recentFood: RecentFood) => {
-    if (!user?.id || !recentFood.foodName) return;
+    if (!user?.id || !recentFood.foodName || currentUserId.current !== user.id || !canAccessPrivateDeviceCache(user.id)) return;
     
     // Используем функциональное обновление состояния, чтобы всегда работать с актуальными данными
-    setRecent((currentRecent) => {
+    const owner = user.id;
+    setRecentState(current => {
+      if (currentUserId.current !== owner || !canAccessPrivateDeviceCache(owner)) return current;
+      const currentRecent = current?.owner === owner ? current.rows : [];
       const normalizedNewName = recentFood.foodName.toLowerCase().trim();
       
       // Удаляем все старые записи с тем же продуктом:
@@ -540,15 +512,18 @@ const FoodSearch = ({ initialTab = 'search' }: { initialTab?: 'search' | 'favori
         // Recent searches are optional; storage failure must not invalidate a saved diary entry.
       }
       
-      return updated;
+      return { owner, rows: updated };
     });
   };
 
-  // Удаление продукта из избранного
+  // Удаление продукта из локального списка недавних
   const removeRecent = (foodId: string, foodName?: string) => {
     if (!user?.id) return;
     
-    setRecent((currentRecent) => {
+    const owner = user.id;
+    setRecentState(current => {
+      if (currentUserId.current !== owner || !canAccessPrivateDeviceCache(owner)) return current;
+      const currentRecent = current?.owner === owner ? current.rows : [];
       const filtered = currentRecent.filter((rf) => {
         // Если передан foodId и он не пустой - удаляем по foodId
         if (foodId && foodId.trim()) {
@@ -561,8 +536,14 @@ const FoodSearch = ({ initialTab = 'search' }: { initialTab?: 'search' | 'favori
         // Если ничего не передано - не удаляем
         return true;
       });
-      try { if (canAccessPrivateDeviceCache(user.id)) localStorage.setItem(`recent_food_searches_${user.id}`, JSON.stringify(filtered)); } catch { /* Optional history. */ }
-      return filtered;
+      try {
+        if (canAccessPrivateDeviceCache(owner)) {
+          const key = `recent_food_searches_${owner}`;
+          localStorage.setItem(key, JSON.stringify(filtered));
+          localStorage.setItem(`${key}_diary_seed_v1`, '1');
+        }
+      } catch { /* Optional history. */ }
+      return { owner, rows: filtered };
     });
   };
 
@@ -789,7 +770,7 @@ const FoodSearch = ({ initialTab = 'search' }: { initialTab?: 'search' | 'favori
               if (recent.length > 0) {
                 return (
                   <div className="space-y-2">
-                    <div className="text-xs text-gray-500 dark:text-gray-400 mb-1">Часто используемые продукты</div>
+                    <div className="text-xs text-gray-500 dark:text-gray-400 mb-1">{recent.some(item => item.origin === 'diary') ? 'Недавно добавляли' : 'Часто используемые продукты'}</div>
                     {recent.map((item, index) => {
                       const food = item.foodId ? foodService.getFoodById(item.foodId, user?.id) : null;
                       const isAdded = selectedDraftKeys.has(resolvedKeys[candidateKey(item)] ?? (food ? getFoodDiaryMultiAddKey(food) : item.foodId));
@@ -840,8 +821,9 @@ const FoodSearch = ({ initialTab = 'search' }: { initialTab?: 'search' | 'favori
                   </div>
                 );
               }
-              // Если нет часто используемых продуктов и запрос пустой - ничего не показываем
-              return null;
+              return <p role="status" className="p-3 text-center text-sm text-gray-500 dark:text-gray-400">
+                {recentLoadingOwner === user?.id ? 'Загружаем недавние продукты…' : 'Недавние продукты появятся после добавления в дневник.'}
+              </p>;
             }
             
             // Если пользователь начал ввод, результаты уже показаны overlay под поиском.

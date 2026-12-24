@@ -13,6 +13,7 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import java.io.OutputStream;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 
@@ -130,6 +131,26 @@ public class FreeDataDocumentPlugin extends Plugin {
             // Do not leak document paths, content or provider errors into logs.
             // A SAF provider may have created an empty/partial file; never claim success.
             call.reject("Unable to confirm document write", "EXPORT_WRITE_FAILED");
+            return;
+        }
+        // Some providers can return a stream without persisting all bytes. Verify
+        // the selected document itself before reporting success. No content/URI
+        // is exposed to JS or logs. A provider that cannot read back is unconfirmed.
+        try (InputStream input = getContext().getContentResolver().openInputStream(uri)) {
+            if (input == null) throw new IllegalStateException("Input unavailable");
+            byte[] chunk = new byte[8192];
+            int offset = 0;
+            while (offset < bytes.length) {
+                int count = input.read(chunk, 0, Math.min(chunk.length, bytes.length - offset));
+                if (count <= 0) throw new IllegalStateException("Incomplete document");
+                for (int i = 0; i < count; i++) {
+                    if (chunk[i] != bytes[offset + i]) throw new IllegalStateException("Document mismatch");
+                }
+                offset += count;
+            }
+            if (input.read() != -1) throw new IllegalStateException("Document length mismatch");
+        } catch (Exception error) {
+            call.reject("Unable to verify saved document", "EXPORT_WRITE_UNCONFIRMED");
             return;
         }
         JSObject response = new JSObject();
