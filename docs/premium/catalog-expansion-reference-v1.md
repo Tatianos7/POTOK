@@ -110,3 +110,25 @@ formulations, review queue, exact arithmetic and fail-closed boundaries without
 access to Library or any hosted database. A local full-source replay also
 compares every output byte. The two JSON files are deliberately draft-only and
 must never be used as automatic import payloads.
+
+## Supplemental official archive reconciliation (same date)
+
+Downloaded the exact [USDA SR28 May 2016 abbreviated ASCII archive](https://www.ars.usda.gov/ARSUserFiles/80400535/DATA/SR/sr28/dnload/sr28abbr.zip)
+from its official [release page](https://www.ars.usda.gov/northeast-area/beltsville-md-bhnrc/beltsville-human-nutrition-research-center/methods-and-application-of-food-composition-laboratory/mafcl-site-pages/sr11-sr28/).
+The archive, data, documentation and selected raw record hashes are pinned;
+Table 16 defines the exact columns. Only targeted records are retained, no
+bulk catalog import was done. The source review queue now accounts for **all 43**
+of the remaining occurrences: 36 five-field matches to exact official rows
+(still need identity/state and server review), four conflicts (three yogurt
+occurrences and one bread occurrence), three generic 5% curd occurrences without
+an admitted complete primary source. The beef reference NDB 23359 was verified
+against the exact roast record, not a similarly named steak.
+
+Greek lowfat plain yogurt NDB 01287 in this edition has 73/9.95/1.92/3.94/0;
+the historical reference 73/9.5/2/3.6/0 is not the same vector. Commercial
+whole-wheat bread NDB 18075 has 252/12.45/3.50/42.71/6 including fiber, versus
+historical total carbs 43.1. No automatic replacement: Russian retail product/
+generic identity still needs review. A non-published sensitivity recalculation
+with those four changed reference occurrences still fits all four bands on
+7/7 days. The three curd occurrences remain provisional. Nothing was changed
+in any actual user recipe, Free catalog, confirmed goal or hosted database.

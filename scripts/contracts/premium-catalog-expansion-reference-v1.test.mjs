@@ -128,3 +128,53 @@ if(process.env.POTOK_PINNED_AUTHORING_FILE){
   assert.equal(JSON.stringify(actual,null,2)+'\n',bytes.toString());
  });
 }
+test('complete official SR28 archive review preserves source record hashes, exact five fields and conflicts',()=>{
+ const a=queue.completeArchiveReview;
+ assert.equal(a.sourceApproved,false);assert.equal(a.runtimePublishable,false);assert.equal(a.mayActivate,false);
+ assert.equal(a.archiveSha256,'39df5c0516a7d343ffb043bb5542ab8c29f2c9998c93608e7fd3feca82ce1cef');
+ assert.deepEqual(a.counts,{FIVE_FIELD_NUMERIC_MATCH_IDENTITY_STATE_REVIEW_REQUIRED:36,REFERENCE_CONFLICT_RECALCULATION_REQUIRED:4,GENERIC_CURD_PRIMARY_SOURCE_UNRESOLVED:3});
+ assert.equal(a.mappedRows.length,43);
+ const records=new Map(a.records.map(r=>[r.ndb,r]));
+ assert.equal(records.size,a.sourceRecordCount);
+ const originalRows=new Map(queue.rows.filter(r=>!r.candidateCurrentEvidence).map(r=>[r.recipe+'|'+r.row,r]));
+ for(const r of a.records){
+  assert.equal(sha(Buffer.from(r.rawLine,'latin1')),r.rawLineSha256);
+  const c=r.rawLine.split('^');assert.equal(c[0],'~'+r.ndb+'~');
+  const v=r.nutritionPer100gEdible;
+  for(const [k,i] of Object.entries({calories:3,protein:4,fat:5,totalCarbs:7,fiber:8})){assert.notEqual(c[i],'');assert.equal(v[k],c[i]);}
+  assert.equal(+v.availableCarbs,round(+v.totalCarbs-+v.fiber));assert.equal(r.runtimeEvidenceIssued,false);
+ }
+ for(const r of a.mappedRows){
+  const key=r.recipe+'|'+r.row,old=originalRows.get(key);assert.ok(old);originalRows.delete(key);
+  assert.equal(r.sourceApproved,false);assert.equal(r.runtimeEvidenceIssued,false);
+  if(!r.ndbCandidate){assert.equal(r.name,'Творог 5%');assert.equal(r.status,'GENERIC_CURD_PRIMARY_SOURCE_UNRESOLVED');continue;}
+  const ref=records.get(r.ndbCandidate).nutritionPer100gEdible;
+  const diffs=Object.fromEntries(['calories','protein','fat','totalCarbs','fiber'].map(k=>[k,round(+ref[k]-old.referencePer100g[k])]));
+  if(r.status==='FIVE_FIELD_NUMERIC_MATCH_IDENTITY_STATE_REVIEW_REQUIRED')assert.ok(Object.values(diffs).every(n=>n===0));
+  else{assert.equal(r.status,'REFERENCE_CONFLICT_RECALCULATION_REQUIRED');for(const k of Object.keys(diffs))assert.equal(+r.differencePer100g[k],diffs[k]);}
+ }
+ assert.equal(originalRows.size,0);
+ assert.equal(records.get('01287').nutritionPer100gEdible.protein,'9.95');
+ assert.equal(records.get('18075').nutritionPer100gEdible.totalCarbs,'42.71');
+});
+test('source-conflict what-if still fits all four bands without changing confirmed recipes',()=>{
+ const a=queue.completeArchiveReview, adjustments=new Map();
+ for(const r of a.mappedRows.filter(r=>r.status==='REFERENCE_CONFLICT_RECALCULATION_REQUIRED')){
+  const recipe=byId.get(r.recipe);
+  const i=recipe.basis==='NEW_UNAPPROVED_RECIPE_PROPOSAL'?recipe.ingredients.find(i=>i.key===r.row):recipe.ingredientReferenceRows.find(i=>i.rowId===r.row);
+  const grams=recipe.basis==='NEW_UNAPPROVED_RECIPE_PROPOSAL'?i.proposedEdibleInputGrams:i.weightG/recipe.declaredServings;
+  const changes={...r.differencePer100g,availableCarbs:+r.differencePer100g.totalCarbs-+r.differencePer100g.fiber};
+  const adjustment=adjustments.get(r.recipe)??{};
+  for(const [k,v] of Object.entries(changes))adjustment[k]=(adjustment[k]??0)+v*grams/100;
+  adjustments.set(r.recipe,adjustment);
+ }
+ assert.equal(a.whatIfOnly.status,'NOT_AUTHORIZED_REPLACEMENT');assert.equal(a.whatIfOnly.remainingCurdRowsUseProvisionalReference,true);
+ assert.equal(a.whatIfOnly.days.length,7);
+ for(const d of report.week.days){
+  const c=a.whatIfOnly.days[d.day-1];assert.equal(c.day,d.day);
+  const n=Object.fromEntries(Object.entries(d.nutrition).map(([k,v])=>[k,round(v+d.ids.reduce((s,id)=>s+(adjustments.get(id)?.[k]??0),0))]));
+  for(const [k,v] of Object.entries(n))assert.equal(round(+c.nutrition[k]),v);
+  assert.ok(fits(n));assert.equal(c.fitsRecordedFourBands,true);
+ }
+ assert.equal(a.whatIfOnly.daysFittingFourBands,7);
+});
