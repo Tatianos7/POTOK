@@ -93,10 +93,10 @@ try {
     await db.exec(`alter table public.foods add column barcode text;
       create table auth.sessions(id uuid primary key,user_id uuid not null references auth.users(id));
       insert into auth.sessions values ('a1000000-0000-4000-8000-000000000001','${owner}'),('b1000000-0000-4000-8000-000000000002','${other}');
-      create function auth.jwt() returns jsonb language sql stable as $
+      create function auth.jwt() returns jsonb language sql stable as $$
         select jsonb_build_object('sub',auth.uid(),'role','authenticated','session_id',
           case when auth.uid()='${owner}' then 'a1000000-0000-4000-8000-000000000001' else 'b1000000-0000-4000-8000-000000000002' end)
-      $;`);
+      $$;`);
     await db.exec(await readFile(new URL('../../supabase/migration_drafts/20261224_native_label_barcode_v2.sql',import.meta.url),'utf8'));
   }
   await db.exec(`set role authenticated; set request.jwt.claim.sub = '${owner}'`);
@@ -660,7 +660,7 @@ try {
     ]) {
       await openCode(code);
       await page.getByRole('button',{name:'Добавить свой продукт',exact:true}).click();
-      assert.equal(await page.getByText(code,{exact:true}).isVisible(),true);
+      await page.getByText(code,{exact:true}).waitFor();
       await page.getByText(basis==='PER_100_ML'?'На 100 мл':'На 1 порцию',{exact:true}).click();
       await page.getByPlaceholder('Введите название продукта').fill(name);
       for(const [field,value] of Object.entries({калории:'80',белки:'2',жиры:'3',углеводы:'5'})) await page.getByLabel(field,{exact:true}).fill(value);
