@@ -149,7 +149,9 @@ const FoodDiaryForAccount = () => {
   // Modal states
   const [isSearchModalOpen, setIsSearchModalOpen] = useState(false);
   const [isBarcodeModalOpen, setIsBarcodeModalOpen] = useState(false);
+  const [scannedBarcode, setScannedBarcode] = useState<string>();
   const [isCameraModalOpen, setIsCameraModalOpen] = useState(false);
+  useEffect(() => { setScannedBarcode(undefined); setIsBarcodeModalOpen(false); setIsCameraModalOpen(false); }, [user?.id, selectedDate]);
   const [isAddFoodModalOpen, setIsAddFoodModalOpen] = useState(false);
   const [isCreateCustomFoodModalOpen, setIsCreateCustomFoodModalOpen] = useState(false);
   const [isConfirmScannedFoodModalOpen, setIsConfirmScannedFoodModalOpen] = useState(false);
@@ -665,30 +667,22 @@ const FoodDiaryForAccount = () => {
     setIsAddFoodModalOpen(true);
   };
 
-  const handleCameraScan = async (barcode: string) => {
-    if (!user?.id) return;
-
-    const scope = diaryScope;
-    setIsCameraModalOpen(false);
-
-    try {
-      const food = await foodService.findByBarcode(barcode, user.id);
-      if (activeNativeScope.current !== scope) return;
-
-      if (food && isSuspiciousAllZeroCatalogFood(food)) {
-        alert('Этот продукт временно скрыт: в каталоге повреждены КБЖУ. Выберите другой продукт.');
-      } else if (food) {
-        setScannedFood(food);
-        setIsConfirmScannedFoodModalOpen(true);
-      } else {
-        // Если продукт не найден, можно показать ошибку или открыть модальное окно создания
-        alert('Продукт не найден');
-      }
-    } catch (error) {
-      if (activeNativeScope.current !== scope) return;
-      console.error('Error finding food by barcode:', error);
-      alert('Ошибка при поиске продукта');
+  const handleBarcodeFoodSelect = (food: Food) => {
+    if (!user?.id || activeNativeScope.current !== diaryScope) return;
+    if (isSuspiciousAllZeroCatalogFood(food)) {
+      alert('Этот продукт временно скрыт: в каталоге повреждены КБЖУ. Выберите другой продукт.');
+      return;
     }
+    setScannedFood(food);
+    setIsBarcodeModalOpen(false);
+    setIsConfirmScannedFoodModalOpen(true);
+  };
+
+  const handleCameraScan = (barcode: string) => {
+    if (!user?.id || activeNativeScope.current !== diaryScope) return;
+    setScannedBarcode(barcode);
+    setIsCameraModalOpen(false);
+    setIsBarcodeModalOpen(true);
   };
 
   const handleConfirmScannedFood = async (
@@ -1628,7 +1622,7 @@ const FoodDiaryForAccount = () => {
 
       <BottomDockActions>
         <FoodDiaryBottomActions
-          onBarcode={() => setIsBarcodeModalOpen(true)}
+          onBarcode={() => {setScannedBarcode(undefined);setIsBarcodeModalOpen(true);}}
           onAdd={() => setShowAddProductModal(true)}
           onProgress={() => navigate('/progress/nutrition')}
         />
@@ -1664,7 +1658,10 @@ const FoodDiaryForAccount = () => {
             onClick={(e) => e.stopPropagation()}
           >
             <BarcodeScanner
-              onSelect={handleFoodSelect}
+              key={`${user.id}:${selectedDate}`}
+              scannedBarcode={scannedBarcode}
+              onUnknownBarcode={barcode => { if(activeNativeScope.current !== diaryScope) return; setIsBarcodeModalOpen(false); navigate("/nutrition/create-custom-product",{state:{selectedDate,mealType:selectedMealType ?? "lunch",barcode,barcodeOwner:user.id}}); }}
+              onSelect={handleBarcodeFoodSelect}
               userId={user.id}
               onClose={() => setIsBarcodeModalOpen(false)}
               onOpenCamera={() => {
@@ -1678,13 +1675,14 @@ const FoodDiaryForAccount = () => {
 
       {isCameraModalOpen && (
         <CameraBarcodeScanner
+          key={`camera:${user.id}:${selectedDate}`}
           onScan={handleCameraScan}
-          onClose={() => setIsCameraModalOpen(false)}
+          onClose={() => {setIsCameraModalOpen(false);setIsBarcodeModalOpen(true);}}
         />
       )}
 
       <ScanConfirmBottomSheet
-        key={`${user.id}:${selectedDate}`}
+        key={`confirm:${user.id}:${selectedDate}`}
         food={scannedFood}
         isOpen={isConfirmScannedFoodModalOpen}
         onConfirm={handleConfirmScannedFood}

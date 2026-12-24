@@ -81,7 +81,7 @@ jobs:
           node scripts/contracts/personal-recipe-integrity-v1.acceptance.mjs
           node scripts/contracts/mixed-meal-recipe-v1.acceptance.mjs
           node scripts/contracts/free-account-parity-v1.acceptance.mjs
-          node --import tsx --test src/utils/__tests__/manualFoodPending.test.ts src/utils/__tests__/recipeAnalyzerDraft.test.ts src/services/__tests__/recipeDetailsSaveContract.test.ts src/utils/__tests__/recipeDiaryPortionPrecision.test.ts src/services/__tests__/recipeAnalyzerCaptureRelease.test.ts src/services/__tests__/androidFreeParity.test.ts src/services/__tests__/recipeAnalyzerReal.food-core.test.ts src/components/__tests__/RecipeAnalyzerResult.test.tsx
+          node --import tsx --test src/utils/__tests__/productBarcode.test.ts src/pages/__tests__/CreateCustomProductPage.test.ts src/utils/__tests__/manualFoodPending.test.ts src/utils/__tests__/recipeAnalyzerDraft.test.ts src/services/__tests__/recipeDetailsSaveContract.test.ts src/utils/__tests__/recipeDiaryPortionPrecision.test.ts src/services/__tests__/recipeAnalyzerCaptureRelease.test.ts src/services/__tests__/androidFreeParity.test.ts src/services/__tests__/recipeAnalyzerReal.food-core.test.ts src/components/__tests__/RecipeAnalyzerResult.test.tsx
 
       - name: Free security hardening in isolated database
         shell: bash
@@ -220,6 +220,7 @@ jobs:
         run: |
           export POTOK_CHROMIUM_MODULE="$RUNNER_TEMP/potok-native-pg/node_modules/@sparticuz/chromium/build/index.js"
           node scripts/contracts/diary-mutation-confirmation.browser.mjs
+          CHROME_PATH="$(node -e 'require(process.env.POTOK_CHROMIUM_MODULE).executablePath().then(console.log)')" node --test tests/nutrition-label-photo.browser.test.mjs
           node scripts/contracts/food-search-favorites.browser.mjs
 
       - name: P5-01 pending generation read-only regressions

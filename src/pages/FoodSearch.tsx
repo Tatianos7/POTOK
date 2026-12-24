@@ -871,7 +871,9 @@ const FoodSearch = ({ initialTab = 'search' }: { initialTab?: 'search' | 'favori
             onClick={(e) => e.stopPropagation()}
           >
             <BarcodeScanner
+              key={`${user.id}:${selectedDate}`}
               scannedBarcode={scannedBarcode}
+              onUnknownBarcode={barcode => { setIsBarcodeModalOpen(false); navigate('/nutrition/create-custom-product',{state:{selectedDate,mealType:selectedMealType,barcode,barcodeOwner:user.id}}); }}
               onSelect={(food) => {
                 handleSelect(food);
                 setIsBarcodeModalOpen(false);
@@ -885,7 +887,7 @@ const FoodSearch = ({ initialTab = 'search' }: { initialTab?: 'search' | 'favori
       )}
 
       {isBarcodeCameraOpen && user && (
-        <CameraBarcodeScanner onScan={acceptCameraBarcode} onClose={() => {
+        <CameraBarcodeScanner key={`${user.id}:${selectedDate}`} onScan={acceptCameraBarcode} onClose={() => {
           setScannedBarcode(undefined);
           setIsBarcodeCameraOpen(false);
           setIsBarcodeModalOpen(true);

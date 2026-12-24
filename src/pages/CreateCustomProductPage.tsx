@@ -1,3 +1,4 @@
+import { validProductBarcode } from '../utils/productBarcode';
 import { canAccessPrivateDeviceCache } from '../services/privateDeviceCache';
 import CatalogProductOffer from '../components/CatalogProductOffer';
 import { rememberCatalogProductOffer } from '../services/catalogProductOffer';
@@ -28,10 +29,10 @@ const NutritionLabelPhoto = nutritionLabelPhotoEnabled
   ? lazy(() => import('../components/NutritionLabelPhoto')) : null;
 
 export const buildCustomProductCreateData = ({
-  name, brandName, calories, protein, fat, carbs,
-}: { name: string; brandName: string; calories: number; protein: number; fat: number; carbs: number }): ManualFoodCreateData => ({
+  name, brandName, calories, protein, fat, carbs, barcode,
+}: { name: string; brandName: string; calories: number; protein: number; fat: number; carbs: number; barcode?: string | null }): ManualFoodCreateData => ({
   name: name.trim(), brand: brandName.trim() || null, calories, protein, fat, carbs,
-  barcode: null, photo: null, category: undefined, unit: 'g', fiber: null,
+  barcode: validProductBarcode(barcode), photo: null, category: undefined, unit: 'g', fiber: null,
 });
 
 const parseMacro = (raw: string): number => {
@@ -48,19 +49,22 @@ const CreateCustomProductPage = ({ variant = 'custom' }: { variant?: 'custom' | 
   const selectedDate = resolveDiarySelectedDateFromState(location.state, getLocalDayKey());
   const requestedMeal = (location.state as { mealType?: DiaryMealType } | null)?.mealType;
   const initialMeal = requestedMeal === 'breakfast' || requestedMeal === 'dinner' || requestedMeal === 'snack' ? requestedMeal : 'lunch';
-  return <CreateCustomProductForm key={JSON.stringify([user?.id, variant, selectedDate, initialMeal])}
+  const barcodeState = location.state as {barcode?: unknown; barcodeOwner?: string} | null;
+  const barcode = user?.id && barcodeState?.barcodeOwner === user.id ? validProductBarcode(barcodeState.barcode) : null;
+  return <CreateCustomProductForm key={JSON.stringify([user?.id, variant, selectedDate, initialMeal, barcode])}
+    barcode={barcode}
     owner={user?.id} currentUserId={currentUserId} variant={variant} selectedDate={selectedDate} initialMeal={initialMeal} />;
 };
 
-const CreateCustomProductForm = ({ owner, currentUserId, variant, selectedDate, initialMeal }: {
-  owner?: string; currentUserId: MutableRefObject<string | undefined>; variant: 'custom' | 'brand'; selectedDate: string; initialMeal: DiaryMealType;
+const CreateCustomProductForm = ({ owner, currentUserId, variant, selectedDate, initialMeal, barcode }: {
+  owner?: string; currentUserId: MutableRefObject<string | undefined>; variant: 'custom' | 'brand'; selectedDate: string; initialMeal: DiaryMealType; barcode: string | null;
 }) => {
   const navigate = useNavigate();
   const access = useNativeManualDiaryAccess(owner);
   const pilot = access.status === 'allowed';
   const nativeWriteEnabled = nativeManualFoodStagingEnabled || pilot;
   const storage = getManualFoodStorage();
-  const scope = owner ? { owner, variant, date: selectedDate, initialMeal } : undefined;
+  const scope = owner ? { owner, variant, date: selectedDate, initialMeal, barcode } : undefined;
   const [restored] = useState(() => scope && storage ? readManualFoodPending(storage, scope) : null);
   const restoredGrams = restored?.kind === 'grams' ? restored : null;
   const restoredNative = restored?.kind === 'native' ? restored : null;
@@ -115,6 +119,7 @@ const CreateCustomProductForm = ({ owner, currentUserId, variant, selectedDate, 
       setError('Аккаунт изменился. Откройте форму заново.');
       return;
     }
+    if (native && barcode) { setError('Штрих-код пока можно сохранить только с фактическими КБЖУ на 100 г. Не переводите значения из мл или порций без точных данных.'); return; }
     if (native && !nativeWriteEnabled) {
       setError('Не удалось подтвердить доступ к записи в мл и порциях. Проверьте соединение и попробуйте ещё раз.');
       return;
@@ -198,7 +203,7 @@ const CreateCustomProductForm = ({ owner, currentUserId, variant, selectedDate, 
     setError(null);
     const submission = request.current ?? {
       requestId: globalThis.crypto.randomUUID(), userId, grams: mealWeight, date: selectedDate, mealType: category,
-      foodData: buildCustomProductCreateData({ name, brandName, ...macros }),
+      foodData: buildCustomProductCreateData({ name, brandName, ...macros, barcode }),
     };
     request.current = submission;
     if (storage && scope) writeManualFoodPending(storage, scope, { kind: 'grams', input: submission, favorite: addToFavorites });
@@ -316,10 +321,11 @@ const CreateCustomProductForm = ({ owner, currentUserId, variant, selectedDate, 
           />
         </div>
 
+        {barcode && <div className="rounded-lg border p-3 text-sm"><p>Штрих-код: <strong>{barcode}</strong></p><p>Сохранится в ваших продуктах. Для штрих-кода пока доступны КБЖУ на 100 г; значения на 100 мл и порцию не пересчитывайте без точных данных.</p></div>}
         {NutritionLabelPhoto && owner && !locked && <Suspense fallback={null}>
-          <NutritionLabelPhoto preferred={false} supportsNativeBasis={nativeWriteEnabled}
+          <NutritionLabelPhoto preferred={false} supportsNativeBasis={nativeWriteEnabled && !barcode}
             onApply={({ basis: next, fields }) => {
-              if (next !== 'grams' && !nativeWriteEnabled) return;
+              if (next !== 'grams' && (!nativeWriteEnabled || barcode)) return;
               if (next !== basis) { editedMacros.current.clear(); setBasis(next); setNativeAmount(''); }
               setCalories(fields.calories ?? (next === basis && editedMacros.current.has('calories') ? calories : ''));
               setProtein(fields.protein ?? (next === basis && editedMacros.current.has('protein') ? protein : ''));
@@ -337,7 +343,7 @@ const CreateCustomProductForm = ({ owner, currentUserId, variant, selectedDate, 
             Пищевая ценность
           </label>
 
-          {(nativeWriteEnabled || native) ? (
+          {(!barcode && (nativeWriteEnabled || native)) ? (
             <fieldset className="mb-4 min-w-0">
               <legend className="mb-2 text-sm font-medium">На что указаны КБЖУ на этикетке?</legend>
               <div className="grid grid-cols-3 gap-2">

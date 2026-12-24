@@ -1,4 +1,4 @@
-/** Real mobile diary UI with in-memory PostgREST replies and a simulated camera decoder. */
+/** Real mobile diary UI with in-memory PostgREST replies and synthetic camera frames. */
 import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
@@ -6,7 +6,8 @@ import { createServer } from 'vite';
 import { installGoalWeightFixture } from '../android/goal-weight-fixture.mjs';
 
 const host = 'diary-confirmation-fixture.supabase.co';
-const barcode = '9900000000001';
+const barcode = '9900000000004';
+const unknownBarcode = '4601234567893';
 const owner = '0bdf0804-0bdf-4080-a0bf-08040bdf0804';
 const day = new Date().toISOString().slice(0, 10);
 const id = n => `50000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -19,18 +20,9 @@ const seed = (n, name, meal_type = 'lunch', date = day, user_id = owner) => ({
 });
 process.env.VITE_SUPABASE_URL = 'https://' + host;
 process.env.VITE_SUPABASE_ANON_KEY = 'test-fixture-only';
+process.env.VITE_POTOK_CATALOG_PROPOSAL = 'true';
 const server = await createServer({
   server: { host: '127.0.0.1', port: 0 },
-  plugins: [{
-    name: 'fixture-camera-decoder',
-    enforce: 'pre',
-    transform(_code, file) {
-      if (!file.endsWith('/CameraBarcodeScanner.tsx')) return;
-      return `export default function CameraFixture({ onScan }) {
-        return <button onClick={()=>onScan('${barcode}')}>Кадр со штрих-кодом QA</button>;
-      }`;
-    },
-  }],
 });
 let browser;
 try {
@@ -54,14 +46,33 @@ try {
     const test = window.diaryFixture = {
       rows: ${JSON.stringify([seed(2, 'Груша QA'), seed(3, 'Морковь QA'), seed(4, 'Другой приём QA', 'dinner'),
         seed(5, 'Другой день QA', 'lunch', '2020-06-01'), seed(6, 'Другой владелец QA', 'lunch', id(7))])},
-      deletes: [], inserts: [], deleteMode: 'reject', insertMode: 'lost', pending: null,
+      deletes: [], inserts: [], personalFoods: [], deleteMode: 'reject', insertMode: 'lost', pending: null,
     };
     const body = (data,status=200) => new Response(JSON.stringify(data), {status,headers:{'content-type':'application/json'}});
     const wait = () => new Promise(resolve => { test.pending = resolve; });
     window.fetch = async (input, init) => {
       const req = new Request(input, init), url = new URL(req.url);
       if (url.hostname !== ${JSON.stringify(host)}) return regular(input, init);
-      if (url.pathname === '/rest/v1/foods') return body([food]);
+      if (url.pathname === '/rest/v1/foods') {
+        if(req.method === 'POST') {
+          const row = await req.json();
+          if(row.source !== 'user' || row.created_by_user_id !== ${JSON.stringify(owner)}) return body({message:'Not an owner write'},403);
+          test.personalFoods.push(row);
+          return body(row,201);
+        }
+        let rows = [food, ...test.personalFoods];
+        const code = url.searchParams.get('barcode');
+        const foodId = url.searchParams.get('id');
+        const author = url.searchParams.get('created_by_user_id');
+        const source = url.searchParams.get('source');
+        if (code) rows = rows.filter(row => code === 'eq.' + row.barcode);
+        if (foodId?.startsWith('eq.')) rows = rows.filter(row => foodId === 'eq.' + row.id);
+        if (author === 'is.null') rows = rows.filter(row=>!row.created_by_user_id);
+        else if (author?.startsWith('eq.')) rows = rows.filter(row=>author === 'eq.'+row.created_by_user_id);
+        if (source === 'eq.user') rows = rows.filter(row=>row.source === 'user');
+        if (source?.startsWith('in.')) rows = rows.filter(row=>source.includes(row.source));
+        return body(req.headers.get('accept')?.includes('vnd.pgrst.object') ? rows[0] ?? null : rows);
+      }
       if (url.pathname !== '/rest/v1/food_diary_entries') return regular(input, init);
       const eq = key => url.searchParams.get(key)?.replace(/^eq\\./, '');
       const ids = url.searchParams.get('id')?.match(/[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}/g);
@@ -80,7 +91,7 @@ try {
       if (req.method === 'POST') {
         const payload = await req.json();
         test.inserts.push(payload);
-        const row = { ...payload, id: ${JSON.stringify(id(10))} };
+        const row = { ...payload, id: test.inserts.length === 1 ? ${JSON.stringify(id(10))} : ${JSON.stringify(id(11))} };
         test.rows.push(row);
         if (test.insertMode === 'lost') { await wait(); throw new TypeError('Fixture lost the reply'); }
         return body(row,201);
@@ -88,6 +99,41 @@ try {
       throw new Error('Unexpected fixture write');
     };
   `});
+  // Feed a generated EAN-13 test pattern as a camera stream. The actual
+  // bundled scanner, video lifecycle and checksum validation are exercised.
+  await page.addInitScript(() => {
+    window.fixtureBarcode = '9900000000004';
+    const L = ['0001101','0011001','0010011','0111101','0100011','0110001','0101111','0111011','0110111','0001011'];
+    const parity = ['LLLLLL','LLGLGG','LLGGLG','LLGGGL','LGLLGG','LGGLLG','LGGGLL','LGLGLG','LGLGGL','LGGLGL'];
+    const inv = bits => bits.replace(/[01]/g, b => b === '1' ? '0' : '1');
+    Object.defineProperty(navigator.mediaDevices, 'getUserMedia', { value: async () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 640; canvas.height = 480;
+      const ctx = canvas.getContext('2d');
+      const code = window.fixtureBarcode;
+      let bars = '101';
+      for (let i=1;i<=6;i++) {
+        const bits = L[Number(code[i])];
+        bars += parity[Number(code[0])][i-1] === 'L' ? bits : inv(bits).split('').reverse().join('');
+      }
+      bars += '01010';
+      for (let i=7;i<=12;i++) bars += inv(L[Number(code[i])]);
+      bars += '101';
+      const draw = () => {
+        ctx.fillStyle = '#fff'; ctx.fillRect(0,0,640,480);
+        ctx.fillStyle = '#000';
+        for (let i=0;i<bars.length;i++) if (bars[i] === '1') ctx.fillRect(130+i*4,145,4,190);
+      };
+      draw();
+      const stream = canvas.captureStream(12);
+      const track = stream.getVideoTracks()[0];
+      const timer = setInterval(() => {
+        if (track.readyState === 'ended') { clearInterval(timer); return; }
+        draw();
+      }, 83);
+      return stream;
+    }});
+  });
   await page.goto(origin + '/nutrition');
   const menu = page.getByRole('button', { name: 'Меню приёма пищи: обед', exact: true });
   const openClear = async () => {
@@ -133,9 +179,11 @@ try {
   assert.deepEqual(cleared.rows.map(row => row.id), [4,5,6,8].map(id));
   assert.deepEqual(cleared.deletes.slice(-2), Array(2).fill({ ids: [id(3)], owner, day, meal: 'lunch' }));
 
-  await button('Сканировать штрих-код').click();
-  await button('Сканировать через камеру').click();
-  await button('Кадр со штрих-кодом QA').click();
+  await button('Сканировать штрих-код').click({timeout:5000});
+  await button('Сканировать через камеру').click({timeout:5000});
+  await page.getByRole('textbox', { name: 'Штрих-код' }).waitFor({ timeout: 20_000 });
+  assert.equal(await page.getByRole('textbox', { name: 'Штрих-код' }).inputValue(), barcode);
+  await page.getByText('Добавить продукт', {exact: true}).click();
   await page.getByText('Продукт найден', { exact: true }).waitFor();
   await button('Завтрак').click();
   await page.locator('input[type=number]').last().fill('150');
@@ -164,8 +212,36 @@ try {
   }, { otherOwner: id(7), day, target: id(4) });
   assert.equal(authCheck, 'auth_mismatch');
   assert.equal(await page.evaluate(() => window.diaryFixture.deletes.length), cleared.deletes.length);
+  assert.equal(await page.locator('[id^="barcode-reader-"]').count(), 0, 'Camera overlay must be removed after saving');
+  await page.evaluate(code => { window.fixtureBarcode = code; }, unknownBarcode);
+  await button('Сканировать штрих-код').click({timeout:5000});
+  await button('Сканировать через камеру').click({timeout:5000});
+  await button('Добавить свой продукт').waitFor();
+  assert.equal(await page.getByRole('textbox', { name: 'Штрих-код' }).inputValue(), unknownBarcode);
+  await button('Добавить свой продукт').click();
+  await page.locator('#manual-calories').waitFor();
+  assert.equal(await page.getByText(unknownBarcode, { exact: true }).isVisible(), true);
+  assert.equal(await page.evaluate(() => window.diaryFixture.inserts.length), 1);
+  await page.evaluate(() => { window.diaryFixture.insertMode = 'ok'; });
+  for (const [field,value] of Object.entries({name:'Новый продукт QA',protein:'5',fat:'4',carbs:'10',calories:'96',portion:'100'})) {
+    await page.locator('#manual-'+field).fill(value);
+  }
+  await button('СОХРАНИТЬ').click();
+  await button('Потом').waitFor({timeout:8000}).catch(async e=>{throw new Error(await page.locator('body').innerText(),{cause:e})});
+  await button('Потом').click();
+  const saved = await page.evaluate(()=>window.diaryFixture.personalFoods);
+  assert.equal(saved.length,1);
+  assert.equal(saved[0].barcode,unknownBarcode);
+  assert.equal(saved[0].source,'user');
+  assert.equal(saved[0].created_by_user_id,owner);
+  await button('Сканировать штрих-код').click();
+  await button('Сканировать через камеру').click();
+  await page.getByText('Новый продукт QA',{exact:true}).last().waitFor();
+  assert.equal(await page.getByRole('textbox',{name:'Штрих-код'}).inputValue(),unknownBarcode);
+  assert.equal(await button('Добавить свой продукт').count(),0);
+  assert.equal(await page.evaluate(()=>window.diaryFixture.personalFoods.length),1);
   assert.deepEqual(pageErrors, []);
-  console.log('Mobile diary: denied single delete stays visible, lost clear reply retries safely, scan retry saves one correct portion.');
+  console.log('Mobile diary: denied single delete stays visible, lost clear reply retries safely, real bundled EAN-13 decoder, scan retry saves one correct portion, unknown scan opens form with exact barcode.');
 } finally {
   await browser?.close();
   await server.close();

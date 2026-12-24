@@ -1,3 +1,4 @@
+import { validProductBarcode } from './productBarcode';
 import type { ManualFoodDiarySubmission } from './manualFoodFlow';
 import { parseManualPortionGrams } from './manualFoodFlow';
 import type { SaveNativeManualDiaryV1 } from '../services/nativeManualFoodDiaryV1';
@@ -6,7 +7,7 @@ import { getInvalidFoodMacroReason } from './foodNormalizer';
 
 type PendingStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
-type Scope = { owner: string; variant: 'custom' | 'brand'; date: string; initialMeal: string };
+type Scope = { owner: string; variant: 'custom' | 'brand'; date: string; initialMeal: string; barcode?: string | null };
 export type PendingManualFood =
   | { kind: 'grams'; input: ManualFoodDiarySubmission; favorite: boolean }
   | { kind: 'native'; input: SaveNativeManualDiaryV1; owner: string };
@@ -16,7 +17,7 @@ const id = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
 const meals = new Set(['breakfast', 'lunch', 'dinner', 'snack']);
 const validText = (value: unknown, min: number, max: number): value is string =>
   typeof value === 'string' && Array.from(value.trim()).length >= min && Array.from(value.trim()).length <= max;
-const key = (scope: Scope) => `potok:manual-food:pending:v1:${scope.owner}:${scope.variant}:${scope.date}:${scope.initialMeal}`;
+const key = (scope: Scope) => `potok:manual-food:pending:v1:${scope.owner}:${scope.variant}:${scope.date}:${scope.initialMeal}${scope.barcode ? ":"+scope.barcode : ""}`;
 
 export function readManualFoodPending(storage: PendingStorage, scope: Scope, now = Date.now()): PendingManualFood | null {
   try {
@@ -27,21 +28,21 @@ export function readManualFoodPending(storage: PendingStorage, scope: Scope, now
       now - createdAt > maxAge || pending.input.date !== scope.date || !meals.has(pending.input.mealType)) return null;
     if (pending.kind === 'grams') {
       const { input, favorite } = pending;
-      const { name, brand, calories, protein, fat, carbs } = input.foodData;
+      const { name, brand, calories, protein, fat, carbs, barcode } = input.foodData;
       const macros = { calories, protein, fat, carbs };
-      if (input.userId !== scope.owner || typeof favorite !== 'boolean' || typeof input.requestId !== 'string' ||
+      if ((barcode ?? null) !== (scope.barcode ?? null) || (barcode != null && validProductBarcode(barcode) !== barcode) || input.userId !== scope.owner || typeof favorite !== 'boolean' || typeof input.requestId !== 'string' ||
           !id.test(input.requestId) || typeof input.grams !== 'number' || parseManualPortionGrams(String(input.grams)) !== input.grams ||
           !validText(name, 1, 200) || (brand !== null && !validText(brand, 0, 120)) ||
           Object.values(macros).some(n => typeof n !== 'number' || !Number.isFinite(n) ||
             n < 0 || n > 999999.99 || !/^\d+(?:\.\d{1,2})?$/.test(String(n))) ||
           getInvalidFoodMacroReason(macros, Object.fromEntries(Object.entries(macros).map(([k, v]) => [k, String(v)])))) return null;
       return { kind: 'grams', favorite, input: { ...input, foodData: {
-        name, brand, ...macros, unit: 'g', barcode: null, photo: null, fiber: null,
+        name, brand, ...macros, unit: 'g', barcode: barcode ?? null, photo: null, fiber: null,
       } } };
     }
     if (pending.kind === 'native') {
       const { input, owner } = pending;
-      if (owner !== scope.owner || typeof input.entryId !== 'string' || typeof input.foodId !== 'string' ||
+      if (scope.barcode || owner !== scope.owner || typeof input.entryId !== 'string' || typeof input.foodId !== 'string' ||
           !id.test(input.entryId) || !id.test(input.foodId) || !validText(input.name, 1, 200) ||
           (input.brand != null && !validText(input.brand, 0, 120)) ||
           !['PER_100_ML', 'PER_PORTION'].includes(input.basis) || input.perBasis.fiber !== null ||

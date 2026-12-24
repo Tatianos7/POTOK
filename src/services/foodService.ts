@@ -1259,7 +1259,7 @@ class FoodService {
         }
         if (existing.error || !row || row.id !== requestId || row.canonical_food_id !== requestId ||
           row.source !== 'user' || row.created_by_user_id !== sessionUserId ||
-          row.name !== pending.name || (row.brand ?? null) !== (pending.brand ?? null) ||
+          row.name !== pending.name || (row.barcode ?? null) !== (pending.barcode ?? null) || (row.brand ?? null) !== (pending.brand ?? null) ||
           row.unit !== pending.unit || (row.fiber === null ? null : Number(row.fiber)) !== pending.fiber ||
           !(['calories', 'protein', 'fat', 'carbs'] as const).every((field) => Number(row[field]) === pending[field])) {
           throw writeError;
@@ -1270,7 +1270,7 @@ class FoodService {
         throw new Error('[FoodService] Supabase did not return id for created food');
       }
       if (requestId && (data.id !== requestId || data.canonical_food_id !== requestId ||
-        data.source !== 'user' || data.created_by_user_id !== sessionUserId)) throw new Error('manual_food_invalid_receipt');
+        data.source !== 'user' || data.created_by_user_id !== sessionUserId || (data.barcode ?? null) !== (pending.barcode ?? null))) throw new Error('manual_food_invalid_receipt');
       if (!data.canonical_food_id) {
         const { error: canonicalError } = await supabase
           .from('foods')

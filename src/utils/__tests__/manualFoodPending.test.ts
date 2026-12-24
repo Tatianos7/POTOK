@@ -56,3 +56,16 @@ test('native label and unit survive reload; corrupt intent and expired replay do
   values.set(key, '{');
   assert.equal(readManualFoodPending(storage, scope, epoch + 500), null);
 });
+
+test('EAN-13 is preserved exactly across a retry, isolated by barcode and owner', () => {
+  const { storage } = backend();
+  const barcode='4006381333931';
+  const barcodeScope={...scope,barcode};
+  const item: PendingManualFood={...gram,input:{...(gram as Extract<PendingManualFood,{kind:'grams'}>).input,
+    foodData:{...(gram as Extract<PendingManualFood,{kind:'grams'}>).input.foodData,barcode}}};
+  writeManualFoodPending(storage,barcodeScope,item,epoch);
+  assert.deepEqual(readManualFoodPending(storage,barcodeScope,epoch+1),item);
+  assert.equal(readManualFoodPending(storage,scope,epoch+1),null);
+  assert.equal(readManualFoodPending(storage,{...barcodeScope,barcode:'0123456789012'},epoch+1),null);
+  assert.equal(readManualFoodPending(storage,{...barcodeScope,owner:requestId},epoch+1),null);
+});

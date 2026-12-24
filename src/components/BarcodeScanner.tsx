@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { validProductBarcode } from '../utils/productBarcode';
 import { Food } from '../types';
 import { foodService } from '../services/foodService';
 import ProductCard from './ProductCard';
@@ -10,17 +11,20 @@ interface BarcodeScannerProps {
   scannedBarcode?: string;
   onClose?: () => void;
   onOpenCamera?: () => void;
+  onUnknownBarcode?: (barcode: string) => void;
 }
 
-const BarcodeScanner = ({ onSelect, userId, scannedBarcode, onClose, onOpenCamera }: BarcodeScannerProps) => {
+const BarcodeScanner = ({ onSelect, userId, scannedBarcode, onClose, onOpenCamera, onUnknownBarcode }: BarcodeScannerProps) => {
   const [barcode, setBarcode] = useState(scannedBarcode ?? '');
   const [isLoading, setIsLoading] = useState(false);
   const [foundFood, setFoundFood] = useState<Food | null>(null);
+  const [missingBarcode, setMissingBarcode] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const lookupVersion = useRef(0);
   const handleScan = useCallback(async (value: string) => {
     const version = ++lookupVersion.current;
+    setMissingBarcode(null);
     if (!value.trim()) {
       setError('Введите штрих-код');
       return;
@@ -38,6 +42,7 @@ const BarcodeScanner = ({ onSelect, userId, scannedBarcode, onClose, onOpenCamer
         setFoundFood(food);
       } else {
         setError('Продукт не найден');
+        setMissingBarcode(validProductBarcode(value));
       }
     } catch (err) {
       if (version !== lookupVersion.current) return;
@@ -50,7 +55,7 @@ const BarcodeScanner = ({ onSelect, userId, scannedBarcode, onClose, onOpenCamer
   }, [userId]);
 
   useEffect(() => {
-    if (scannedBarcode) void handleScan(scannedBarcode);
+    if (scannedBarcode) { setBarcode(scannedBarcode); void handleScan(scannedBarcode); }
     return () => { lookupVersion.current += 1; };
   }, [handleScan, scannedBarcode]);
 
@@ -86,11 +91,14 @@ const BarcodeScanner = ({ onSelect, userId, scannedBarcode, onClose, onOpenCamer
             <ScanLine className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
             <input
               type="text"
+              inputMode="numeric"
+              aria-label="Штрих-код"
               value={barcode}
               onChange={(e) => {
                 lookupVersion.current += 1;
                 setIsLoading(false);
                 setBarcode(e.target.value);
+                setMissingBarcode(null);
                 setError(null);
                 setFoundFood(null);
               }}
@@ -140,6 +148,8 @@ const BarcodeScanner = ({ onSelect, userId, scannedBarcode, onClose, onOpenCamer
       {error && (
         <div className="mb-4 p-3 rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800">
           <p className="text-sm text-red-700 dark:text-red-300">{error}</p>
+          {error === 'Продукт не найден' && !missingBarcode && <p className="mt-2 text-xs">Проверьте все цифры штрих-кода перед добавлением продукта.</p>}
+          {missingBarcode && onUnknownBarcode && <button type="button" className="mt-3 min-h-11 w-full rounded-lg bg-green-700 text-white font-semibold" onClick={()=>onUnknownBarcode(missingBarcode)}>Добавить свой продукт</button>}
         </div>
       )}
 

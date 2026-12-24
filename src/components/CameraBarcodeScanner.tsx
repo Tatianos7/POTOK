@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, useCallback } from 'react';
-import { Html5Qrcode } from 'html5-qrcode';
+import { useEffect, useRef, useState, useId } from 'react';
+import { Html5Qrcode, Html5QrcodeSupportedFormats } from 'html5-qrcode';
 import { X, Loader2 } from 'lucide-react';
+import { validProductBarcode } from '../utils/productBarcode';
 
 interface CameraBarcodeScannerProps {
   onScan: (barcode: string) => void;
@@ -8,129 +9,58 @@ interface CameraBarcodeScannerProps {
 }
 
 const CameraBarcodeScanner = ({ onScan, onClose }: CameraBarcodeScannerProps) => {
-  const scannerRef = useRef<Html5Qrcode | null>(null);
-  const isMountedRef = useRef(true);
+  const readerId = 'barcode-reader-' + useId().replace(/[^a-zA-Z0-9_-]/g, '');
+  const callbacks = useRef({ onScan, onClose });
+  callbacks.current = { onScan, onClose };
+  const cancel = useRef<() => void>(()=>undefined);
   const [isScanning, setIsScanning] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const isProcessingRef = useRef(false);
-
-  // Мемоизируем обработчик сканирования
-  const handleScan = useCallback((decodedText: string) => {
-    // Предотвращаем множественные вызовы
-    if (isProcessingRef.current) return;
-    isProcessingRef.current = true;
-
-    if (!isMountedRef.current) return;
-
-    const stopCamera = async () => {
-      try {
-        if (scannerRef.current) {
-          await scannerRef.current.stop();
-        }
-      } catch (err) {
-        console.error('Error stopping camera:', err);
-      } finally {
-        if (isMountedRef.current) {
-          setIsScanning(false);
-          // Вызываем onScan только после полной остановки камеры
-          setTimeout(() => {
-            if (isMountedRef.current) {
-              onScan(decodedText);
-            }
-          }, 100);
-        }
-      }
-    };
-
-    stopCamera();
-  }, [onScan]);
 
   useEffect(() => {
-    isMountedRef.current = true;
-    isProcessingRef.current = false;
-
-    const startScanning = async () => {
-      if (!isMountedRef.current) return;
-
+    let active = true;
+    let accepted = false;
+    let scanner: Html5Qrcode | undefined;
+    let started: Promise<null> | undefined;
+    let closing: Promise<void> | undefined;
+    const stop = () => closing ??= (async () => {
+      try { await started; } catch { /* start failed */ }
+      if (!scanner) return;
+      try { if (scanner.isScanning) await scanner.stop(); } catch { /* closed */ }
+      try { scanner.clear(); } catch { /* already removed */ }
+    })();
+    cancel.current = () => { active=false; void stop(); };
+    // Delay startup until the mounted element is stable (StrictMode's first
+    // effect is immediately cleaned up); never restart on callback renders.
+    const timer = setTimeout(() => {
+      if (!active) return;
       try {
-        const html5QrCode = new Html5Qrcode('reader');
-        scannerRef.current = html5QrCode;
-
-        // Настройки для сканирования штрих-кодов
-        const config = {
-          fps: 10,
-          qrbox: { width: 250, height: 250 },
-          aspectRatio: 1.0,
-        };
-
-        await html5QrCode.start(
-          { facingMode: 'environment' }, // Используем заднюю камеру
-          config,
-          (decodedText) => {
-            if (isMountedRef.current && !isProcessingRef.current) {
-              handleScan(decodedText);
-            }
-          },
-          (_errorMessage) => {
-            // Игнорируем ошибки сканирования (они нормальны при поиске кода)
-          }
-        );
-
-        if (isMountedRef.current) {
-          setIsScanning(true);
-          setError(null);
-        }
-      } catch (err: any) {
-        console.error('Error starting camera:', err);
-        if (isMountedRef.current) {
-          setError('Не удалось открыть камеру. Проверьте разрешения.');
-          setIsScanning(false);
-        }
+        scanner = new Html5Qrcode(readerId, {
+          formatsToSupport: [Html5QrcodeSupportedFormats.EAN_13, Html5QrcodeSupportedFormats.EAN_8,
+            Html5QrcodeSupportedFormats.UPC_A, Html5QrcodeSupportedFormats.ITF],
+          // Android WebView BarcodeDetector support is inconsistent. Use the
+          // bundled decoder; scanning remains local/offline.
+          useBarCodeDetectorIfSupported: false, verbose:false,
+        });
+        started = scanner.start({ facingMode: 'environment' }, {
+          fps: 12, qrbox: (width,height)=>({width:Math.floor(width*.9),height:Math.floor(Math.min(height*.7,width*.6))}),
+        }, decoded => {
+          const code = validProductBarcode(decoded);
+          if (!active || accepted || !code) return;
+          accepted = true;
+          // Do not await start() synchronously from its decode callback.
+          void stop().then(() => { if (active) callbacks.current.onScan(code); });
+        }, () => {});
+        void started.then(() => {
+          if (active) { setIsScanning(true); setError(null); } else void stop();
+        }, () => { if (active) { setError('Не удалось открыть камеру. Проверьте разрешения или введите код вручную.'); setIsScanning(false); } });
+      } catch {
+        if (active) setError('Не удалось открыть камеру. Введите код вручную.');
       }
-    };
+    },0);
+    return () => { active=false; clearTimeout(timer); void stop(); };
+  }, [readerId]);
 
-    startScanning();
-
-    return () => {
-      isMountedRef.current = false;
-      isProcessingRef.current = false;
-      
-      const stopCamera = async () => {
-        if (scannerRef.current) {
-          try {
-            await scannerRef.current.stop();
-            scannerRef.current.clear();
-          } catch (err) {
-            // Игнорируем ошибки при остановке
-            console.error('Error in cleanup:', err);
-          } finally {
-            scannerRef.current = null;
-          }
-        }
-      };
-      
-      stopCamera();
-    };
-  }, [handleScan]);
-
-  const handleStop = async () => {
-    isProcessingRef.current = true;
-    isMountedRef.current = false;
-    
-    if (scannerRef.current) {
-      try {
-        await scannerRef.current.stop();
-        scannerRef.current.clear();
-      } catch (err) {
-        console.error('Error stopping camera:', err);
-      } finally {
-        scannerRef.current = null;
-      }
-    }
-    
-    setIsScanning(false);
-    onClose();
-  };
+  const handleStop = () => { cancel.current(); callbacks.current.onClose(); };
 
   return (
     <div className="fixed inset-0 z-50 bg-black">
@@ -140,6 +70,7 @@ const CameraBarcodeScanner = ({ onScan, onClose }: CameraBarcodeScannerProps) =>
           Сканирование штрих-кода
         </h3>
         <button
+          aria-label="Закрыть камеру"
           onClick={handleStop}
           className="p-2 hover:bg-white hover:bg-opacity-20 rounded-lg transition-colors"
         >
@@ -149,7 +80,7 @@ const CameraBarcodeScanner = ({ onScan, onClose }: CameraBarcodeScannerProps) =>
 
       {/* Scanner */}
       <div className="w-full h-full flex items-center justify-center">
-        <div id="reader" className="w-full h-full"></div>
+        <div id={readerId} className="w-full h-full"></div>
       </div>
 
       {/* Instructions */}
