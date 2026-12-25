@@ -51,7 +51,7 @@ test('unknown after cap, not infeasible; inconsistent identity metadata and spec
  const drift=[...pool];drift[1]=[day(meal('r0','other'))];assert.throws(()=>findExactWeekFeasibilityV1(drift,{ordinaryOnly:true,maxAttempts:100}),/METADATA_DRIFT/);
 });
 
-test('full ordinary source-bound reference alternatives lead to a computed week, not a preselected witness',async()=>{
+test('full ordinary source-bound reference computes a week and rejects the cucumber-unavailable control',async()=>{
  const {readFile}=await import('node:fs/promises');
  const base=new URL('../../../docs/premium/drafts/starter-catalog/',import.meta.url);
  const read=async(name:string)=>JSON.parse(await readFile(new URL(name,base),'utf8'));
@@ -66,12 +66,27 @@ test('full ordinary source-bound reference alternatives lead to a computed week,
  const fmt=(n:bigint)=>`${n/1000n}.${String(n%1000n).padStart(3,'0')}`;
  const pools=['breakfast','lunch','dinner','snack'].map(type=>recipeRows.filter((r:any)=>r.mealTypes.includes(type)).map((r:any)=>{
   let values:bigint[];
+  let ingredientKeys:readonly string[];
   if(r.sourceAlreadyPublishedStage){
    const old=previous.entries.find((e:any)=>e.recipeId===r.existingManifestEntryIdentity.recipeId).recipeSnapshot;
+   // The two retained entries predate the source packet. Verify their exact
+   // ingredient names from their pinned manifest rather than guessing that they
+   // contain none of the ingredients examined by the availability fixture.
+   const oldNames=old.ingredients.map((i:any)=>i.displayNameSnapshot);
+   const knownOldNames=r.id==='control_20261225_stage_chicken'
+    ? ['Грудка куриная без кожи','Булгур medium/coarse','Кабачок с кожицей','Масло оливковое','Вода']
+    : ['Говяжий фарш 15%','Морковь','Масло оливковое','Соль'];
+   assert.deepEqual(oldNames,knownOldNames);
+   ingredientKeys=r.id==='control_20261225_stage_chicken'
+    ? ['chicken','bulgur','zucchini','oil','water']
+    : ['beef','carrot','oil','salt'];
    const servings=exact(old.baseYield.servings)/1000n;
    values=axes.map(a=>old.ingredients.reduce((sum:bigint,i:any)=>sum+round(exact(i.nutrition[a]),servings),0n));
-  }else values=axes.map(a=>r.ingredientInputs.reduce((sum:bigint,i:any)=>sum+round(exact(sources.get(i.key).chosenPer100g[a])*BigInt(i.grams),100000n),0n));
-  return {nutrition:Object.fromEntries(axes.map((a,i)=>[a,fmt(values[i])])) as unknown as GraphNutritionV1,recipeRevisions:[r.id],facts:meal(r.id,r.repeatFamily,r.dominantFamily)};
+  }else{
+   ingredientKeys=r.ingredientInputs.map((i:any)=>String(i.key));
+   values=axes.map(a=>r.ingredientInputs.reduce((sum:bigint,i:any)=>sum+round(exact(sources.get(i.key).chosenPer100g[a])*BigInt(i.grams),100000n),0n));
+  }
+  return {nutrition:Object.fromEntries(axes.map((a,i)=>[a,fmt(values[i])])) as unknown as GraphNutritionV1,recipeRevisions:[r.id],ingredientKeys,facts:meal(r.id,r.repeatFamily,r.dominantFamily)};
  }));
  const b=(min:string,max:string)=>({min,max,target:min});
  const goal={calories:b('1653.000','1753.000'),protein:b('130.500','159.500'),fat:b('58.500','71.500'),carbs:b('113.900','154.100'),fiber:null};
@@ -83,4 +98,21 @@ test('full ordinary source-bound reference alternatives lead to a computed week,
  console.log('Exact ordinary weekly witness:',result.status,'attempts:',result.attempts,result.lookaheadChecks);
  assert.equal(result.status,'WITNESS_IN_PROVIDED_POOL');
  if(result.status==='WITNESS_IN_PROVIDED_POOL')assert.ok(valid(result.optionIndexes.map(i=>facts[i])));
+
+ // Nonmedical, offline availability stress case: the same fixed-portion pool,
+ // same ranges, no special recipes. It is not a clinical food exclusion claim.
+ const unavailable=pools.map(pool=>pool.filter(option=>!option.ingredientKeys.includes('cucumber')));
+ const filteredDays=enumerateExactDayFeasibilityV1(unavailable,goal,{maxNodes:100000,maxMatches:16384});
+ assert.equal(filteredDays.status,'COMPLETE');
+ if(filteredDays.status!=='COMPLETE')throw Error('unreachable');
+ assert.equal(filteredDays.matches.length,52);
+ const possibleSnacks=new Set(filteredDays.matches.flatMap(ix=>unavailable[3][ix[3]].recipeRevisions));
+ assert.equal(possibleSnacks.size,2);
+ // Independent optimistic upper bound: even if every surviving snack could
+ // occur twice, only four of seven required snack slots can be filled.
+ assert.ok(possibleSnacks.size*2<7);
+ const filteredFacts=filteredDays.matches.map(ix=>day(...ix.map((o,i)=>unavailable[i][o].facts)));
+ const rejected=findExactWeekFeasibilityV1(Array.from({length:7},()=>filteredFacts),{ordinaryOnly:true,maxAttempts:2000000});
+ assert.equal(rejected.status,'NO_WITNESS_IN_PROVIDED_POOL');
+ assert.ok(!('optionIndexes' in rejected));
 });
