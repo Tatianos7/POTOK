@@ -259,6 +259,13 @@ jobs:
             scripts/contracts/premium-catalog-expansion-reference-v1.test.mjs
           npx --no-install tsx --test src/server/__tests__/premiumSourceBoundControlWeekV1.test.ts
 
+      - name: Premium protected persistence in disposable PostgreSQL
+        run: |
+          export POTOK_PGLITE_MODULE="$RUNNER_TEMP/potok-native-pg/node_modules/@electric-sql/pglite/dist/index.js"
+          test -f "$POTOK_PGLITE_MODULE"
+          node --import tsx scripts/contracts/premium-generation-db-rehearsal-v1.acceptance.mts
+          node --import tsx --test src/server/__tests__/generation*.test.ts src/utils/__tests__/trusted*V1.test.ts
+
       - name: Main app generation release gate
         run: npx --no-install tsx --test src/services/__tests__/generationAvailabilityV2.test.ts
 
