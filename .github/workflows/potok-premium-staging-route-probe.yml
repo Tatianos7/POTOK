@@ -23,12 +23,17 @@ jobs:
               print('FREE_SESSION_POOLER_TCP_UNREACHABLE')
               raise SystemExit(1)
           PY
-      - name: Verify the shared pooler's TLS certificate and hostname
+      - name: Verify the provider-issued certificate and TLS identity
         shell: bash
         run: |
           python3 - <<'PY'
-          import socket, ssl, struct
+          import hashlib, socket, ssl, struct, urllib.request
           host = 'aws-0-eu-west-1.pooler.supabase.com'
+          with urllib.request.urlopen('https://supabase-downloads.s3-ap-southeast-1.amazonaws.com/prod/ssl/prod-ca-2021.crt', timeout=8) as response:
+              cert = response.read(65537)
+          if hashlib.sha256(cert).hexdigest() != '700723581420dd1ac98fd7e9ac529f0ef210eadcaf87fc868a3ad7d114c2f3b7':
+              print('PROVIDER_CA_PIN_MISMATCH')
+              raise SystemExit(1)
           try:
               with socket.create_connection((host, 5432), timeout=8) as sock:
                   sock.settimeout(8)
@@ -36,10 +41,11 @@ jobs:
                   if sock.recv(1) != b'S':
                       print('POSTGRES_TLS_NEGOTIATION_REFUSED')
                       raise SystemExit(1)
-                  ctx = ssl.create_default_context()
+                  ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
                   ctx.minimum_version = ssl.TLSVersion.TLSv1_2
+                  ctx.load_verify_locations(cadata=cert.decode('ascii'))
                   with ctx.wrap_socket(sock, server_hostname=host) as tls:
-                      print('STAGING_POOLER_TLS_HOSTNAME_VERIFIED', tls.version())
+                      print('STAGING_POOLER_PINNED_CA_AND_HOSTNAME_VERIFIED', tls.version())
           except ssl.SSLCertVerificationError as error:
               print('TLS_CERTIFICATE_VERIFICATION_FAILED:', error.verify_message)
               raise SystemExit(1)
