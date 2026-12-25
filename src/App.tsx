@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
+import { isStagingNutritionPilotEnabled } from './services/stagingNutritionPilotV1';
+const StagingNutritionPilot = lazy(() => import('./pages/StagingNutritionPilot'));
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from './context/AuthContext';
 import Login from './pages/Login';
@@ -371,6 +373,7 @@ function AppRoutes() {
         path="/progress/habits"
         element={<Navigate to="/progress" replace />}
       />
+      {isStagingNutritionPilotEnabled() && <Route path="/staging-nutrition-pilot" element={<ProtectedRoute><Suspense fallback={<p>Загрузка теста…</p>}>{user && <StagingNutritionPilot key={user.id} accountId={user.id} />}</Suspense></ProtectedRoute>} />}
       <Route
         path="/today"
         element={
