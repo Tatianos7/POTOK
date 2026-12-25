@@ -23,3 +23,15 @@ jobs:
               print('FREE_SESSION_POOLER_TCP_UNREACHABLE')
               raise SystemExit(1)
           PY
+      - name: Check certificate and TLS identity (no authentication)
+        shell: bash
+        run: |
+          set -o pipefail
+          timeout 12 openssl s_client -starttls postgres \
+            -connect aws-0-eu-west-1.pooler.supabase.com:5432 \
+            -servername aws-0-eu-west-1.pooler.supabase.com \
+            -verify_hostname aws-0-eu-west-1.pooler.supabase.com \
+            -verify_return_error -CAfile /etc/ssl/certs/ca-certificates.crt \
+            -brief </dev/null >/tmp/potok-tls-probe.log 2>&1
+          grep -q 'Verification: OK' /tmp/potok-tls-probe.log
+          echo STAGING_POOLER_TLS_HOSTNAME_VERIFIED
