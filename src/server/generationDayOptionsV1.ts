@@ -1,3 +1,5 @@
+import {enumerateExactDayFeasibilityV1} from './generationExactDayFeasibilityV1';
+import {findExactWeekFeasibilityV1,type WeekDayFactsV1} from './generationExactWeekFeasibilityV1';
 import { createGenerationMenuCandidatePreparerV1, type GenerationMenuCandidateSourcePortV1,
   type GenerationMenuCandidateSlotV1 } from './generationMenuCandidatesV1';
 import { generationWeekSearchContractV1, searchGenerationWeekRawV1,
@@ -12,7 +14,7 @@ import { decodeTrustedValidationPoliciesRawV2 } from '../utils/trustedValidation
 import { createPreparedMealWarningDecoderRawV2, type MealWarningEvidenceV1 } from '../utils/trustedMealWarningEvidenceV1';
 import { assertRawJsonWithoutDuplicateKeysV1,adaptiveNutritionSha256HexV1,canonicalJsonV1 } from '../utils/adaptiveNutritionWireV1';
 import { dayValidatorInputContractV1, mealValidatorInputContractV1, mealCandidateEvidenceContractV2,
-  weekValidatorInputContractV2, validateDaySnapshotRawV2 } from '../utils/adaptiveNutritionMealBalanceV1';
+  weekValidatorInputContractV2, validateDaySnapshotRawV2,validateWeekSnapshotRawV2 } from '../utils/adaptiveNutritionMealBalanceV1';
 
 /** Read-only independently admitted warning source. Null never means all signals are false. */
 export interface GenerationPreparationWarningPortV1 {
@@ -50,7 +52,7 @@ export type GenerationDayOptionsResultV1 =
   | { status: 'BLOCKED_FOOD_RESTRICTIONS' | 'BLOCKED_SOURCE_MISSING' | 'RESOURCE_LIMIT_REACHED' | 'INCOMPLETE_MEAL_POOL'
       | 'DAY_SEARCH_LIMIT_REACHED' | 'NO_FEASIBLE_DAY' | 'BLOCKED_WARNING_EVIDENCE'
       | 'BLOCKED_MISSING_EVIDENCE' | 'NO_FEASIBLE_WEEK_IN_POOL' | 'SEARCH_LIMIT_REACHED' | 'BLOCKED_OPTIMIZATION_METRICS'
-      | 'BLOCKED_OPTIMIZATION_UNCERTAINTY';
+      | 'BLOCKED_OPTIMIZATION_UNCERTAINTY' | 'STAGING_WITNESS_REJECTED_BY_VALIDATOR';
       requestOperationId: string; days: GenerationDayDiagnosticV1[] };
 type Option = GenerationMenuCandidateSlotV1['meals'][number];
 type WarnedOption = { option: Option; warning: MealWarningEvidenceV1; warningRaw: string };
@@ -99,7 +101,7 @@ function limits(raw: string) {
 
 /** Inactive catalog -> meal options -> validated day alternatives -> bounded weekly proposal. */
 function createGenerationDayOptionsInternalV1(sourcePort: GenerationMenuCandidateSourcePortV1,
-  warningPort: GenerationPreparationWarningPortV1,captureSelection:boolean,optimization?:GenerationWeekOptimizationConfigV1,boundConvenience=false) {
+  warningPort: GenerationPreparationWarningPortV1,captureSelection:boolean,optimization?:GenerationWeekOptimizationConfigV1,boundConvenience=false,stageExactManifestDigest?:string) {
   return Object.freeze({ async generate(requestOperationId: string,
     limitsRaw = '{"maxDayEvaluations":1024,"maxWeekEvaluations":1024}'): Promise<InternalResult> {
     const budget = limits(limitsRaw);
@@ -122,6 +124,8 @@ function createGenerationDayOptionsInternalV1(sourcePort: GenerationMenuCandidat
       preference: parse(context.preferenceSnapshotRaw), safety: parse(context.safetySnapshotRaw) };
     const input = decodeTrustedGenerationInputV1(owned.input);
     const manifest = await decodeAdaptiveNutritionCandidateManifestV2(owned.manifest);
+    if(stageExactManifestDigest!==undefined&&(manifest.digest!==stageExactManifestDigest
+       ||manifest.entries.some(e=>e.audience!=='STAGING_UNRESTRICTED_ONLY')))throw Error('STAGING_EXACT_MANIFEST_SCOPE_MISMATCH');
     const preference = await decodeNutritionPreferenceSnapshotV1(owned.preference);
     const safety = await decodeNutritionSafetySnapshotV1(owned.safety);
     const evidence = await decodeTrustedValidationEvidenceV1(parse(context.trustedValidationEvidenceRaw), owned);
@@ -129,7 +133,7 @@ function createGenerationDayOptionsInternalV1(sourcePort: GenerationMenuCandidat
     const slotPools = new Map(prepared.slots.map(s => [s.slotId, s.meals]));
     for (const day of evidence.distributionPolicy.days) {
       const count = day.requiredSlots.reduce((n, s) => n * slotPools.get(s.slotId)!.length, 1);
-      if (!Number.isSafeInteger(count) || count > budget.maxDayEvaluations) return stop('DAY_SEARCH_LIMIT_REACHED');
+      if (stageExactManifestDigest===undefined&&(!Number.isSafeInteger(count) || count > budget.maxDayEvaluations)) return stop('DAY_SEARCH_LIMIT_REACHED');
     }
     const warningDecoder = await createPreparedMealWarningDecoderRawV2(source.policiesRaw, source.contextRaw);
     const warnings = new Map<string, WarnedOption>();
@@ -188,7 +192,9 @@ function createGenerationDayOptionsInternalV1(sourcePort: GenerationMenuCandidat
           warningSignals: warning.signals } };
       }),
     });
+    if(stageExactManifestDigest!==undefined&&missingBySlot.size)return stop('BLOCKED_WARNING_EVIDENCE');
     const dayOptions: Array<ReturnType<typeof projectDay>[]> = [];
+    const stageDayChoices: WarnedOption[][][] = [];
     for (const day of evidence.distributionPolicy.days) {
       const pools = day.requiredSlots.map(s => warnedPools.get(s.slotId)!);
       const count = pools.reduce((n, pool) => n * pool.length, 1);
@@ -196,16 +202,25 @@ function createGenerationDayOptionsInternalV1(sourcePort: GenerationMenuCandidat
         missingWarningOptions: day.requiredSlots.reduce((n, s) => n + (missingBySlot.get(s.slotId) ?? 0), 0) };
       days.push(diagnostic);
       const options: ReturnType<typeof projectDay>[] = [];
+      const stageChoices: WarnedOption[][]=[];
+      const exact=stageExactManifestDigest===undefined?null:enumerateExactDayFeasibilityV1(
+        pools.map(pool=>pool.map(({option})=>({nutrition:option.meal.nutrition,
+          recipeRevisions:option.meal.components.map(c=>c.recipeRevision)}))),input.goalNutritionTarget,
+        {maxNodes:100000,maxMatches:budget.maxDayEvaluations});
+      if(exact?.status==='RESOURCE_LIMIT_REACHED')return stop('DAY_SEARCH_LIMIT_REACHED');
       const indexes = pools.map(() => 0);
-      for (let n = 0; n < count; n++) {
-        const draft = projectDay(day, pools.map((pool, i) => pool[indexes[i]]));
+      for (let n = 0; n < (exact?exact.matches.length:count); n++) {
+        const chosenIndexes=exact?exact.matches[n]:indexes;
+        const choice=pools.map((pool,i)=>pool[chosenIndexes[i]]);
+        const draft = projectDay(day, choice);
         const dayRaw = JSON.stringify(draft);
         if (dayRaw.length > 8_000_000) return stop('RESOURCE_LIMIT_REACHED');
         const validation = await validateDaySnapshotRawV2(dayRaw, context.candidateManifestRaw);
         diagnostic.evaluated++;
         if (validation.status === 'VALID' || validation.status === 'VALID_WITH_WARNINGS') {
-          options.push(draft); diagnostic.feasible++;
-          if (options.length > 16) return stop('RESOURCE_LIMIT_REACHED');
+          if(stageExactManifestDigest===undefined)options.push(draft);else stageChoices.push(choice);
+          diagnostic.feasible++;
+          if (diagnostic.feasible > (stageExactManifestDigest===undefined?16:budget.maxDayEvaluations)) return stop('RESOURCE_LIMIT_REACHED');
         } else if (validation.status === 'BLOCKED_MISSING_EVIDENCE') diagnostic.blocked++;
         else diagnostic.invalid++;
         for (let i = pools.length - 1; i >= 0; i--) {
@@ -214,18 +229,51 @@ function createGenerationDayOptionsInternalV1(sourcePort: GenerationMenuCandidat
           indexes[i] = 0;
         }
       }
-      if (!options.length) return stop(diagnostic.missingWarningOptions ? 'BLOCKED_WARNING_EVIDENCE'
+      if (!diagnostic.feasible) return stop(diagnostic.missingWarningOptions ? 'BLOCKED_WARNING_EVIDENCE'
         : diagnostic.blocked ? 'BLOCKED_MISSING_EVIDENCE' : 'NO_FEASIBLE_DAY');
-      dayOptions.push(options);
+      if(stageExactManifestDigest===undefined)dayOptions.push(options);else stageDayChoices.push(stageChoices);
     }
     const fallback = evidence.ordinaryFallback;
-    const searchRaw = JSON.stringify({ contract: generationWeekSearchContractV1,
-      weekHeader: { contract: weekValidatorInputContractV2, weekAnchor: input.weekStartLocal, timezone: input.timezone,
+    const weekHeader = { contract: weekValidatorInputContractV2, weekAnchor: input.weekStartLocal, timezone: input.timezone,
         goalRevision: input.goalNutritionTarget.goalRevision, targetPolicyRevision: input.goalNutritionTarget.targetPolicyRevision,
         planRevision: input.selection.proposedPlanRevision, compositionPolicyRevision: input.compositionPolicyRevision,
         balancePolicy: policies.balance.policy, ordinaryFallbackProof: { candidatePoolDigest: fallback.candidatePoolDigest,
-          status: fallback.status, ordinaryWeekDigest: fallback.ordinaryWeekDigest } }, dayOptions,
-      maxEvaluations: budget.maxWeekEvaluations });
+          status: fallback.status, ordinaryWeekDigest: fallback.ordinaryWeekDigest } };
+    if(stageExactManifestDigest!==undefined){
+      if(captureSelection||optimization)throw Error('STAGING_EXACT_CANNOT_ADMIT_OR_OPTIMIZE');
+      // These days have already crossed the V2 validator in this invocation.
+      // Keep only compact pinned manifest facts for cross-day pruning instead
+      // of serializing hundreds of full recipes repeatedly into a giant JSON.
+      const facts:WeekDayFactsV1[][]=stageDayChoices.map(pool=>pool.map(choice=>({meals:choice.map(m=>{
+        const entries=m.option.meal.components.map(c=>{
+          const e=manifest.entries.find(e=>e.recipeId===c.recipe.recipeId&&e.recipeRevisionId===c.recipeRevision
+            &&e.portionRevisionId===c.portionRevision&&e.eligibilityRevisionId===c.eligibility.eligibilityRevisionId);
+          if(!e)throw Error('STAGING_EXACT_MANIFEST_COMPONENT_MISMATCH');
+          return e;
+        });
+        return {recipes:entries.map(e=>({recipeRevision:e.recipeRevisionId,repeatFamily:e.repeatFamily,
+          dominantIngredientFamily:e.dominantIngredientFamily})),specialty:entries.some(e=>e.specialty),
+          expensive:entries.some(e=>e.expensive)};
+      })})));
+      const result=findExactWeekFeasibilityV1(facts,{ordinaryOnly:true,maxAttempts:2_000_000,maxLookaheadChecks:20_000_000});
+      if(result.status!=='WITNESS_IN_PROVIDED_POOL')return stop(result.status==='SEARCH_LIMIT_REACHED'
+        ?'SEARCH_LIMIT_REACHED':days.some(d=>d.blocked)?'BLOCKED_MISSING_EVIDENCE':'NO_FEASIBLE_WEEK_IN_POOL');
+      const selectedDays=stageDayChoices.map((pool,d)=>projectDay(evidence.distributionPolicy.days[d],pool[result.optionIndexes[d]]));
+      const weekRaw=JSON.stringify({...weekHeader,days:selectedDays});
+      if(weekRaw.length>8_000_000)return stop('RESOURCE_LIMIT_REACHED');
+      const validation=await validateWeekSnapshotRawV2(weekRaw,context.candidateManifestRaw);
+      if(validation.status!=='VALID'&&validation.status!=='VALID_WITH_WARNINGS')return stop(validation.status==='BLOCKED_MISSING_EVIDENCE'
+        ?'BLOCKED_MISSING_EVIDENCE':'STAGING_WITNESS_REJECTED_BY_VALIDATOR');
+      const totalCombinations=stageDayChoices.reduce((n,options)=>n*options.length,1);
+      if(!Number.isSafeInteger(totalCombinations))return stop('RESOURCE_LIMIT_REACHED');
+      const selectedWarningEntriesRaw=selectedDays.flatMap(day=>day.meals.map(meal=>({
+        slotId:meal.slotId,raw:warnings.get(`${meal.slotId}:${meal.validationInput.meal.digest}`)!.warningRaw
+      }))).sort((a,b)=>a.slotId<b.slotId?-1:a.slotId>b.slotId?1:0).map(w=>w.raw);
+      return freeze({status:'FEASIBLE_PROPOSAL',requestOperationId,days,selectedWarningEntriesRaw,
+        week:{status:'FEASIBLE_PROPOSAL',evaluated:1,totalCombinations,optionIndexes:result.optionIndexes,
+          weekRaw,validation}});
+    }
+    const searchRaw = JSON.stringify({contract:generationWeekSearchContractV1,weekHeader,dayOptions,maxEvaluations:budget.maxWeekEvaluations});
     if (searchRaw.length > 8_000_000) return stop('RESOURCE_LIMIT_REACHED');
     const week = optimization
       ?await (boundConvenience?optimizeGenerationWeekWithConvenienceBoundsRawV1:optimizeGenerationWeekRawV1)(searchRaw,
@@ -318,4 +366,25 @@ export function createOptimizedGenerationSelectionV1(source:GenerationMenuCandid
 export function createConvenienceBoundedGenerationSelectionV1(source:GenerationMenuCandidateSourcePortV1,
   warnings:GenerationPreparationWarningPortV1,optimization:GenerationWeekOptimizationConfigV1){
   return optimizedSelection(source,warnings,optimization,true);
+}
+
+
+/** Opt-in test-only path from the normal preparation port to the exact search.
+ * Complete admitted warning inputs are still required; no missing signal is
+ * fabricated. It cannot produce a selection/optimization receipt or persist.
+ * Changing the manifest requires an explicit new invocation with its digest.
+ * maxDayEvaluations caps full per-day validation; the exact combinatorial search
+ * has separate fixed node/attempt limits and validates only one selected week.
+ */
+export function createStagingExactGenerationDiagnosticV1(source:GenerationMenuCandidateSourcePortV1,
+  warnings:GenerationPreparationWarningPortV1,manifestDigest:string){
+  if(typeof manifestDigest!=='string'||!/^[0-9a-f]{64}$/.test(manifestDigest))throw Error('INVALID_STAGING_EXACT_MANIFEST_PIN');
+  const engine=createGenerationDayOptionsInternalV1(source,warnings,false,undefined,false,manifestDigest);
+  return Object.freeze({async generate(requestOperationId:string,limitsRaw?:string){
+    const value=await engine.generate(requestOperationId,limitsRaw);
+    if(value.status!=='FEASIBLE_PROPOSAL')return value;
+    return freeze({status:'STAGING_DIAGNOSTIC_WITNESS' as const,requestOperationId,
+      mayActivate:false as const,mayPersist:false as const,optimalityProven:false as const,
+      weekRaw:value.week.weekRaw,days:value.days});
+  }});
 }

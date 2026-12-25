@@ -7,7 +7,7 @@ import {createHash} from 'node:crypto';
 import {fullFixture,check,id,useRecipe,resignEntry,fixtureWeekValidationInput} from '../../utils/__tests__/trustedGeneratedWeekFixturesV1';
 import {scalePremiumRecipeCollectionV1,type GraphNutritionV1,type GraphRecipeSnapshotV1} from '../../utils/adaptiveNutritionGraphV1';
 import {validateWeekSnapshotRawV2} from '../../utils/adaptiveNutritionMealBalanceV1';
-import {createGenerationDayOptionsV1} from '../generationDayOptionsV1';
+import {createGenerationDayOptionsV1,createStagingExactGenerationDiagnosticV1} from '../generationDayOptionsV1';
 import {enumerateExactDayFeasibilityV1} from '../generationExactDayFeasibilityV1';
 import {findExactWeekFeasibilityV1} from '../generationExactWeekFeasibilityV1';
 import {generationStagingUntimedWeekCheckContractV1,inspectStagingUntimedWeekRawV1} from '../generationStagingUntimedWeekCheckV1';
@@ -229,7 +229,7 @@ function recipeKeys(r:any):string[]{
  assert.deepEqual(names,['Говяжий фарш 15%','Морковь','Масло оливковое','Соль']);
  return ['beef','carrot','oil','salt'];
 }
-async function controlFixture(milkExcluded=false,independent?:{recipes:any[];days:{slots:Record<string,string>}[];specialty:Set<string>}){
+async function controlFixture(milkExcluded=false,independent?:{recipes:any[];days:{slots:Record<string,string>}[];specialty:Set<string>;fullPool?:boolean}){
  const localRecipes=independent?.recipes??packet.recipes;
  const localDays=independent?.days??packet.days;
  const localSnaps:GraphRecipeSnapshotV1[]=independent?localRecipes.map(snapshot):snaps;
@@ -273,6 +273,28 @@ async function controlFixture(milkExcluded=false,independent?:{recipes:any[];day
     dist.requirements[slotIndex].produceRequired=!!independent; // synthetic distribution only
    }
   }
+  if(independent?.fullPool){
+    // Retain original selected candidates first for the fixture's seed plan;
+    // add each eligible ordinary recipe to each slot with a unique binding.
+    for(const [dayIndex,dist] of s.evidence.distributionPolicy.days.entries()){
+      for(const [slotIndex,slot] of dist.requiredSlots.entries()){
+        const seedIndex=dayIndex*4+slotIndex;
+        const seedComponent=s.evidence.components[seedIndex];
+        for(const [recipeIndex,recipe] of localRecipes.entries()){
+          const e=s.context.manifest.entries[recipeIndex];
+          if(seedComponent.recipeId===e.recipeId||!recipe.mealTypes.includes(slot.mealType)||independent.specialty.has(recipe.id))continue;
+          const keys=recipeKeys(recipe);
+          const copy=structuredClone(seedComponent);
+          copy.mealComponentId=id(100000+seedIndex*100+recipeIndex);
+          copy.proteinSource=keys.some(k=>testProteinKeys.has(k));
+          copy.produceSource=keys.some(k=>testProduceKeys.has(k));
+          s.evidence.components.push(copy);
+          useRecipe(s,s.evidence.components.length-1,recipeIndex);
+        }
+      }
+    }
+    s.evidence.components.sort((a,b)=>a.slotId<b.slotId?-1:a.slotId>b.slotId?1:a.mealComponentId<b.mealComponentId?-1:a.mealComponentId>b.mealComponentId?1:0);
+  }
  },4,'PINNED');
 }
 test('actual seven-day trusted validator and day/week generator on synthetic exact-source fixture',async()=>{
@@ -286,6 +308,10 @@ test('actual seven-day trusted validator and day/week generator on synthetic exa
  const result=await generator.generate(request);
  assert.equal(result.status,'FEASIBLE_PROPOSAL',JSON.stringify(result));
  assert.equal(result.days.length,7);assert.ok(result.days.every(d=>d.feasible>=1));
+ // The legacy/general audience is intentionally not admissible to the Stage-only mode.
+ await assert.rejects(createStagingExactGenerationDiagnosticV1({async loadPreparationRaw(){return sourceRaw;}},
+    {async loadMealWarningRaw(){throw Error('must not fetch warnings for nonstage scope');}},f.context.manifest.digest).generate(request),
+    /STAGING_EXACT_MANIFEST_SCOPE_MISMATCH/);
  assert.equal(packet.runtimePublishable,false);assert.equal(packet.policyScope.slotDistributionPolicyApproved,false);
 });
 
@@ -386,4 +412,36 @@ test('computed ordinary menu passes independently fixed distribution bounds and 
  const rejected=await validateWeekSnapshotRawV2(JSON.stringify(invalid),JSON.stringify(f.context.manifest));
  assert.ok(!['VALID','VALID_WITH_WARNINGS'].includes(rejected.status));
  console.log('Independent synthetic meal-distribution policy:',options.matches.length,'feasible days; full V2 week accepted');
+});
+
+
+test('Stage exact diagnostic uses normal candidate preparation, complete warnings and full V2 week validation',async()=>{
+ const recipes=[...packet.recipes,...ordinaryPacket.newRecipes];
+ const specialty=new Set<string>(ordinaryPacket.priorStageRecipeSpecialtyIds);
+ const f=await controlFixture(false,{recipes,days:ordinaryPacket.days,specialty,fullPool:true});
+ const request=f.context.input.operation.requestId;
+ const sourceRaw=JSON.stringify({contract:generationMenuCandidateSourceContractV1,requestOperationId:request,contextRaw:f.contextRaw,policiesRaw:f.policiesRaw,goalProfile:'MAINTENANCE',
+  slotRevisions:f.plan.graph.days.flatMap(d=>d.slots.map(s=>({slotId:s.slotId,mealSnapshotRevision:s.mealSnapshotRevision})))});
+ const source={async loadPreparationRaw(){return sourceRaw;}};
+ // Synthetic test warnings ONLY; never admitted to a server.
+ const warningPort={async loadMealWarningRaw(r:string,slot:string,digest:string){
+   assert.equal(r,request);return JSON.stringify(resignEntry({...f.set.entries[0],slotId:slot,mealSnapshotDigest:digest}));}};
+ const legacy=await createGenerationDayOptionsV1(source,warningPort).generate(request);
+ assert.equal(legacy.status,'DAY_SEARCH_LIMIT_REACHED');
+ const missing=await createStagingExactGenerationDiagnosticV1(source,{async loadMealWarningRaw(){return null;}},f.context.manifest.digest).generate(request);
+ assert.equal(missing.status,'BLOCKED_WARNING_EVIDENCE');
+ await assert.rejects(createStagingExactGenerationDiagnosticV1(source,warningPort,'e'.repeat(64)).generate(request),/STAGING_EXACT_MANIFEST_SCOPE_MISMATCH/);
+ const limited=await createStagingExactGenerationDiagnosticV1(source,warningPort,f.context.manifest.digest)
+   .generate(request,'{"maxDayEvaluations":1,"maxWeekEvaluations":1}');
+ assert.equal(limited.status,'DAY_SEARCH_LIMIT_REACHED');assert.equal('weekRaw' in limited,false);
+ const result=await createStagingExactGenerationDiagnosticV1(source,warningPort,f.context.manifest.digest).generate(request);
+ assert.equal(result.status,'STAGING_DIAGNOSTIC_WITNESS',JSON.stringify(result));
+ if(result.status!=='STAGING_DIAGNOSTIC_WITNESS')throw Error('missing exact witness');
+ assert.ok(result.days.every(d=>d.feasible>16));
+ assert.equal(result.mayActivate,false);assert.equal(result.mayPersist,false);assert.equal(result.optimalityProven,false);
+ assert.equal('selectionReceiptRaw' in result,false);
+ const week=JSON.parse(result.weekRaw);
+ assert.equal(week.days.length,7);assert.equal(week.days.flatMap((d:any)=>d.meals).length,28);
+ const checked=await validateWeekSnapshotRawV2(result.weekRaw,JSON.stringify(f.context.manifest));
+ assert.ok(['VALID','VALID_WITH_WARNINGS'].includes(checked.status));
 });
