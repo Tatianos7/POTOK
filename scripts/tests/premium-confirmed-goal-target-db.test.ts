@@ -16,9 +16,10 @@ const {PGlite}=await import(url.href);
 const {pgcrypto}=await import(new URL('./contrib/pgcrypto.js',url).href);
 const root=new URL('../../',import.meta.url);
 const read=(path:string)=>readFile(new URL(path,root),'utf8');
-const [draft,baseline,canonicalSource,requireSource]=await Promise.all([
+const [draft,baseline,publisherBaseline,canonicalSource,requireSource]=await Promise.all([
  read('docs/premium/drafts/20261224_staging_confirmed_goal_target_v1.sql'),
  read('scripts/tests/fixtures/staging-generation-request-baseline-20261224.sql'),
+ read('scripts/tests/fixtures/staging-catalog-publication-baseline-20261225.sql'),
  read('docs/premium/drafts/20261129_production_adaptive_runtime_activation_v1.sql'),
  read('docs/premium/drafts/20261129_production_graph_v2_compat_v1.sql'),
 ]);
@@ -31,7 +32,7 @@ const scalar=async(db:any,sql:string,params:unknown[]=[])=>Object.values((await 
 const count=(db:any,table:string)=>scalar(db,'select count(*)::int from '+table);
 const targetTable='potok_nutrition.adaptive_nutrition_goal_targets_v1';
 const requestTable='potok_nutrition.adaptive_nutrition_generation_requests_v2';
-async function prep(db:any){
+async function prep(db:any,installDraft=true){
   await db.exec(`
    CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN; CREATE ROLE service_role NOLOGIN;
    CREATE SCHEMA auth; CREATE SCHEMA potok_control; CREATE SCHEMA potok_nutrition; CREATE SCHEMA extensions;
@@ -79,7 +80,10 @@ async function prep(db:any){
   }
   await db.exec(fn((await read('docs/premium/drafts/20260921_adaptive_nutrition_persistence_v1.sql')),'advance_goal_revision_v1'));
   await db.exec('create trigger goal_revision_test before insert or update on public.user_goals for each row execute function potok_nutrition.advance_goal_revision_v1()');
-  await db.exec(draft);
+  await db.exec(publisherBaseline);
+  await db.exec('revoke all on function potok_nutrition.publish_candidate_manifest_v2(bytea,uuid,uuid,uuid) from PUBLIC,anon,authenticated,service_role;');
+  assert.equal(await scalar(db,"select md5(pg_get_functiondef('potok_nutrition.publish_candidate_manifest_v2(bytea,uuid,uuid,uuid)'::regprocedure))"),'181a35f43a9f0f718e921c93ea84eca3');
+  if(installDraft)await db.exec(draft);
 }
 async function publishFixture(db:any,rev=policy,meals=['breakfast','lunch','dinner','snack']){
   await db.query("insert into potok_nutrition.adaptive_nutrition_candidate_manifests_v2 values ($1,'PUBLISHED',convert_to('{}','UTF8'),extensions.digest(convert_to('{}','UTF8'),'sha256'))",[id(70)]);
@@ -175,4 +179,37 @@ test('existing contradictory immutable target is rejected, never overwritten or 
 test('partial real-shaped catalog coverage cannot be treated as an entire-week catalog',async t=>{
   const db=await isolated(t);await publishFixture(db,policy,['lunch','dinner']);
   await assert.rejects(request(db,A),/GENERATOR_NOT_READY/);await noNew(db);
+});
+
+test('exact Staging publisher pin rolls forward atomically without weakening catalog controls or ACL',async t=>{
+ const db=await isolated(t);
+ const f="potok_nutrition.publish_candidate_manifest_v2(bytea,uuid,uuid,uuid)";
+ const next=await scalar(db,"select pg_get_functiondef($1::regprocedure)",[f]);
+ assert.equal(next,publisherBaseline.replace('a75102ee9331dabcff785ea068f9381f','60c7029db85d3b19292935ff2c6b2466'));
+ assert.equal(await scalar(db,"select md5(pg_get_functiondef($1::regprocedure))",[f]),'dc12c748ca704e47ae060b2d959b50a0');
+ assert.equal(await scalar(db,"select md5(pg_get_functiondef('public.adaptive_nutrition_request_generation_v2(text,uuid)'::regprocedure))"),'60c7029db85d3b19292935ff2c6b2466');
+ assert.equal(await scalar(db,"select proacl::text from pg_proc where oid=$1::regprocedure",[f]),'{postgres=X/postgres}');
+ for(const role of ['anon','authenticated','service_role'])assert.equal(await scalar(db,"select has_function_privilege($1,$2,'EXECUTE')",[role,f]),false);
+ assert.equal(await count(db,'potok_nutrition.adaptive_nutrition_candidate_manifests_v2'),0);
+ assert.equal(await count(db,'potok_nutrition.adaptive_nutrition_candidate_manifest_head_v2'),0);
+ await noNew(db);
+});
+test('publisher definition drift blocks the entire goal package before changes',async t=>{
+ const db=new PGlite({extensions:{pgcrypto}});t.after(()=>db.close());await prep(db,false);
+ await db.exec(publisherBaseline.replace('owner-controlled manifest publication required','changed publisher'));
+ await assert.rejects(db.exec(draft),/Staging request definition changed/);
+ await db.exec('rollback');
+ assert.equal(await scalar(db,"select to_regprocedure('potok_nutrition.prepare_confirmed_goal_target_v1(uuid,uuid,uuid)') is null"),true);
+ assert.equal(await scalar(db,"select md5(pg_get_functiondef('public.adaptive_nutrition_request_generation_v2(text,uuid)'::regprocedure))"),'a75102ee9331dabcff785ea068f9381f');
+ await noNew(db);
+});
+test('publisher ACL drift rolls back the changed request and helper',async t=>{
+ const db=new PGlite({extensions:{pgcrypto}});t.after(()=>db.close());await prep(db,false);
+ await db.exec('grant execute on function potok_nutrition.publish_candidate_manifest_v2(bytea,uuid,uuid,uuid) to authenticated');
+ await assert.rejects(db.exec(draft),/Staging catalog publisher ACL\/owner drift/);
+ await db.exec('rollback');
+ assert.equal(await scalar(db,"select to_regprocedure('potok_nutrition.prepare_confirmed_goal_target_v1(uuid,uuid,uuid)') is null"),true);
+ assert.equal(await scalar(db,"select md5(pg_get_functiondef('public.adaptive_nutrition_request_generation_v2(text,uuid)'::regprocedure))"),'a75102ee9331dabcff785ea068f9381f');
+ assert.equal(await scalar(db,"select md5(pg_get_functiondef('potok_nutrition.publish_candidate_manifest_v2(bytea,uuid,uuid,uuid)'::regprocedure))"),'181a35f43a9f0f718e921c93ea84eca3');
+ await noNew(db);
 });

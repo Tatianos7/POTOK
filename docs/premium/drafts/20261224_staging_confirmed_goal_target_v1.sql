@@ -11,6 +11,9 @@ BEGIN
     OR pg_catalog.md5(pg_get_functiondef('public.adaptive_nutrition_request_generation_v2(text,uuid)'::regprocedure))
        <> 'a75102ee9331dabcff785ea068f9381f'
     OR to_regprocedure('potok_nutrition.prepare_confirmed_goal_target_v1(uuid,uuid,uuid)') IS NOT NULL
+    OR to_regprocedure('potok_nutrition.publish_candidate_manifest_v2(bytea,uuid,uuid,uuid)') IS NULL
+    OR pg_catalog.md5(pg_get_functiondef('potok_nutrition.publish_candidate_manifest_v2(bytea,uuid,uuid,uuid)'::regprocedure))
+       <> '181a35f43a9f0f718e921c93ea84eca3'
  THEN RAISE EXCEPTION 'Staging request definition changed; review before applying'; END IF;
 END
 $preflight$;
@@ -319,5 +322,35 @@ $function$
 -- Preserve the existing request boundary; the helper is not a new exposed API.
 REVOKE ALL ON FUNCTION public.adaptive_nutrition_request_generation_v2(text,uuid) FROM PUBLIC,anon,service_role;
 GRANT EXECUTE ON FUNCTION public.adaptive_nutrition_request_generation_v2(text,uuid) TO authenticated;
+-- Existing scoped Stage catalog publication pins the OLD request definition.
+-- Roll that single pin forward atomically, retaining cluster ID, graph-read
+-- fingerprint, restricted audience, owner-only execution, CAS and all review checks.
+-- Do not publish a manifest here. Any unexpected publisher or request rolls back.
+DO $stage_catalog_guard$
+DECLARE
+ v_old text := pg_get_functiondef('potok_nutrition.publish_candidate_manifest_v2(bytea,uuid,uuid,uuid)'::regprocedure);
+ v_next text;
+ v_before_acl aclitem[];
+ v_before_owner oid;
+BEGIN
+ IF pg_catalog.md5(v_old) <> '181a35f43a9f0f718e921c93ea84eca3'
+    OR pg_catalog.md5(pg_get_functiondef('public.adaptive_nutrition_request_generation_v2(text,uuid)'::regprocedure))
+       <> '60c7029db85d3b19292935ff2c6b2466'
+ THEN RAISE EXCEPTION 'Staging catalog/request compatibility drift'; END IF;
+ SELECT proacl,proowner INTO STRICT v_before_acl,v_before_owner
+ FROM pg_catalog.pg_proc WHERE oid='potok_nutrition.publish_candidate_manifest_v2(bytea,uuid,uuid,uuid)'::regprocedure;
+ IF v_before_owner <> 'postgres'::regrole::oid OR v_before_acl IS DISTINCT FROM ARRAY['postgres=X/postgres'::aclitem]
+ THEN RAISE EXCEPTION 'Staging catalog publisher ACL/owner drift'; END IF;
+ v_next:=replace(v_old,'a75102ee9331dabcff785ea068f9381f','60c7029db85d3b19292935ff2c6b2466');
+ IF pg_catalog.md5(v_next) <> 'dc12c748ca704e47ae060b2d959b50a0'
+ THEN RAISE EXCEPTION 'Staging catalog publisher candidate drift'; END IF;
+ EXECUTE v_next;
+ IF pg_catalog.md5(pg_get_functiondef('potok_nutrition.publish_candidate_manifest_v2(bytea,uuid,uuid,uuid)'::regprocedure))
+       <> 'dc12c748ca704e47ae060b2d959b50a0'
+    OR NOT EXISTS(SELECT 1 FROM pg_catalog.pg_proc WHERE oid='potok_nutrition.publish_candidate_manifest_v2(bytea,uuid,uuid,uuid)'::regprocedure
+        AND proacl IS NOT DISTINCT FROM v_before_acl AND proowner=v_before_owner AND prosecdef)
+ THEN RAISE EXCEPTION 'Staging catalog publisher postcondition failed'; END IF;
+END
+$stage_catalog_guard$;
 COMMIT;
 

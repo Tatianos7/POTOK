@@ -109,3 +109,27 @@ PostgreSQL, 165 дополнительных тестов независимой
 экспортный тест для двух уже существующих raw-only подготовительных функций;
 добавлена проверка, что чужой слот/объекты и подменённый input не допускаются.
 Это изменение теста, не расширение реальных привилегий.
+
+## Stage catalog compatibility (25 December, draft)
+
+An independent read-only lookup of actual Staging function definitions revealed
+that the owner-controlled `publish_candidate_manifest_v2` accepts its special
+`STAGING_UNRESTRICTED_ONLY` audience only while the request RPC has its exact
+old MD5 `a75102ee9331dabcff785ea068f9381f`. Installing the goal-target draft
+alone would therefore prevent new scoped catalog publication. The captured
+publisher MD5 is `181a35f43a9f0f718e921c93ea84eca3`, with owner postgres and
+ACL `{postgres=X/postgres}`. Other routines do not contain this old pin.
+The Stage graph-read fingerprint is unchanged.
+
+The same atomic goal-target draft now preflights the exact publisher and
+replaces that one request fingerprint with the exact successor definition
+`60c7029db85d3b19292935ff2c6b2466`. The resulting publisher fingerprint must
+equal `dc12c748ca704e47ae060b2d959b50a0` both before and after executing
+the definition. Owner, ACL, SECURITY DEFINER status, cluster ID, graph-read
+guard, CAS, reviewed-evidence and publication checks are preserved; no manifest
+is created or modified. If the definition or ACL drifts, the entire
+transaction rolls back. The exact Stage publisher baseline is retained for
+disposable PostgreSQL tests, not as a permission to install it.
+Three new tests verify the exact single-pin change, no publication or app
+execute access, and request/helper rollback for publisher-body or ACL drift.
+All 11 isolated PostgreSQL tests passed. No live database change.
