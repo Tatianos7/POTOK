@@ -23,15 +23,27 @@ jobs:
               print('FREE_SESSION_POOLER_TCP_UNREACHABLE')
               raise SystemExit(1)
           PY
-      - name: Check certificate and TLS identity (no authentication)
+      - name: Verify the shared pooler's TLS certificate and hostname
         shell: bash
         run: |
-          set -o pipefail
-          timeout 12 openssl s_client -starttls postgres \
-            -connect aws-0-eu-west-1.pooler.supabase.com:5432 \
-            -servername aws-0-eu-west-1.pooler.supabase.com \
-            -verify_hostname aws-0-eu-west-1.pooler.supabase.com \
-            -verify_return_error -CAfile /etc/ssl/certs/ca-certificates.crt \
-            -brief </dev/null >/tmp/potok-tls-probe.log 2>&1
-          grep -q 'Verification: OK' /tmp/potok-tls-probe.log
-          echo STAGING_POOLER_TLS_HOSTNAME_VERIFIED
+          python3 - <<'PY'
+          import socket, ssl, struct
+          host = 'aws-0-eu-west-1.pooler.supabase.com'
+          try:
+              with socket.create_connection((host, 5432), timeout=8) as sock:
+                  sock.settimeout(8)
+                  sock.sendall(struct.pack('!II', 8, 80877103))
+                  if sock.recv(1) != b'S':
+                      print('POSTGRES_TLS_NEGOTIATION_REFUSED')
+                      raise SystemExit(1)
+                  ctx = ssl.create_default_context()
+                  ctx.minimum_version = ssl.TLSVersion.TLSv1_2
+                  with ctx.wrap_socket(sock, server_hostname=host) as tls:
+                      print('STAGING_POOLER_TLS_HOSTNAME_VERIFIED', tls.version())
+          except ssl.SSLCertVerificationError as error:
+              print('TLS_CERTIFICATE_VERIFICATION_FAILED:', error.verify_message)
+              raise SystemExit(1)
+          except (OSError, ssl.SSLError) as error:
+              print('TLS_HANDSHAKE_FAILED:', type(error).__name__)
+              raise SystemExit(1)
+          PY
