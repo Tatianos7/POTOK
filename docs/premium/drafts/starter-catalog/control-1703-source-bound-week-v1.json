@@ -1,0 +1,2743 @@
+{
+  "contract": "potok-premium-control-source-week-v1",
+  "status": "OFFLINE_SOURCE_BOUND_NOT_RUNTIME_PUBLICATION",
+  "sourceArchive": {
+    "url": "https://fdc.nal.usda.gov/fdc-datasets/SR-Legacy-Archive/sr28abbr.zip",
+    "sha256": "39df5c0516a7d343ffb043bb5542ab8c29f2c9998c93608e7fd3feca82ce1cef",
+    "abbrevSha256": "289acf4a3f1e019f318e46c5558944a77add116e985b9f31fe17637542c40777",
+    "edition": "SR28 May 2016, official USDA historical data",
+    "basis": "per 100 g edible",
+    "carbsDefinition": "total carbohydrate by difference minus same record fiber"
+  },
+  "existingStageManifest": {
+    "revision": "558b963b-6bc2-48c2-8b8a-188026eec60d",
+    "digest": "72858ea9238a037df61600e9e5064f14d52c80f693ea110cdac17702399cd2f4",
+    "observedEntryCount": 2,
+    "observedOn": "2026-12-25"
+  },
+  "policyScope": {
+    "targetCalories": 1703,
+    "targetProtein": 145,
+    "targetFat": 65,
+    "targetCarbs": 134,
+    "dailyBounds": {
+      "calories": [
+        1653,
+        1753
+      ],
+      "protein": [
+        130.5,
+        159.5
+      ],
+      "fat": [
+        58.5,
+        71.5
+      ],
+      "carbs": [
+        113.9,
+        154.1
+      ]
+    },
+    "fixedServingOnly": true,
+    "exactRecipePerWeek": 2,
+    "repeatFamilyPerWeek": 3,
+    "dominantFamilyPerWeek": 4,
+    "adjacentRepeatOnlyForReference": true,
+    "clinicalRestrictionSupportProven": false,
+    "slotDistributionPolicyApproved": false
+  },
+  "sources": [
+    {
+      "key": "almond",
+      "name": "Миндаль сырой несолёный",
+      "state": "raw",
+      "sourceStatus": "PRIMARY_RECORD_IDENTITY_REVIEW_REQUIRED",
+      "ndb": "12061",
+      "sourceArchiveRecord": {
+        "rawLine": "~12061~^~ALMONDS~^4.41^579^21.15^49.93^2.97^21.55^12.5^4.35^269^3.71^270^481^733^1^3.12^1.031^2.179^4.1^0.0^0.205^1.138^3.618^0.471^0.137^44^0^44^44^52.1^0.00^2^0^0^0^1^0^0^1^25.63^0.0^0^0.0^3.802^31.551^12.329^0^143^~1 cup, whole~^92^~1 cup, sliced~^60",
+        "rawLineSha256": "d6ee1c7b4f839e4ddfda4d4bcc9b1a1f6d8c99f32bcab1c385306a546171ed3b",
+        "nutritionPer100g": {
+          "calories": "579.000000",
+          "protein": "21.150000",
+          "fat": "49.930000",
+          "totalCarbs": "21.550000",
+          "fiber": "12.500000",
+          "carbs": "9.050000"
+        }
+      },
+      "chosenPer100g": {
+        "calories": "579.000000",
+        "protein": "21.150000",
+        "fat": "49.930000",
+        "carbs": "9.050000",
+        "fiber": "12.500000"
+      },
+      "stageExactHead": null,
+      "legacyCoreIdentityCandidate": {
+        "stable_food_id": "almonds",
+        "id": "8222dbc7-13b3-4d1e-8cec-4ffde113c603",
+        "name": "Миндаль",
+        "cooking_state": "raw",
+        "is_searchable": null,
+        "needs_review": null,
+        "source": "core",
+        "product_scope": "core"
+      },
+      "identityReviewRequired": true,
+      "sourceApprovalIssuedByThisPacket": false,
+      "allergenLeads": [
+        "tree_nuts"
+      ],
+      "allergenClearance": false,
+      "nonfoodDefinition": null
+    },
+    {
+      "key": "apple",
+      "name": "Яблоко с кожицей, без сердцевины",
+      "state": "raw",
+      "sourceStatus": "PRIMARY_RECORD_IDENTITY_REVIEW_REQUIRED",
+      "ndb": "09003",
+      "sourceArchiveRecord": {
+        "rawLine": "~09003~^~APPLES,RAW,WITH SKIN~^85.56^52^0.26^0.17^0.19^13.81^2.4^10.39^6^0.12^5^11^107^1^0.04^0.027^0.035^0.0^4.6^0.017^0.026^0.091^0.061^0.041^3^0^3^3^3.4^0.00^54^3^0^0^27^11^0^29^0.18^0.0^0^2.2^0.028^0.007^0.051^0^125^~1 cup, quartered or chopped~^109^~1 cup, slices~^10",
+        "rawLineSha256": "2a847188585d8b168da105563bca811f144ae2ee37e5e48a4493819c9ecaa8cc",
+        "nutritionPer100g": {
+          "calories": "52.000000",
+          "protein": "0.260000",
+          "fat": "0.170000",
+          "totalCarbs": "13.810000",
+          "fiber": "2.400000",
+          "carbs": "11.410000"
+        }
+      },
+      "chosenPer100g": {
+        "calories": "52.000000",
+        "protein": "0.260000",
+        "fat": "0.170000",
+        "carbs": "11.410000",
+        "fiber": "2.400000"
+      },
+      "stageExactHead": null,
+      "legacyCoreIdentityCandidate": {
+        "stable_food_id": "apple",
+        "id": "5d8001d7-9fcc-4490-8e4c-366e42abff12",
+        "name": "Яблоко",
+        "cooking_state": "fresh",
+        "is_searchable": null,
+        "needs_review": null,
+        "source": "core",
+        "product_scope": "core"
+      },
+      "identityReviewRequired": true,
+      "sourceApprovalIssuedByThisPacket": false,
+      "allergenLeads": [],
+      "allergenClearance": false,
+      "nonfoodDefinition": null
+    },
+    {
+      "key": "avocado",
+      "name": "Авокадо, мякоть без кожицы и косточки",
+      "state": "raw",
+      "sourceStatus": "PRIMARY_RECORD_IDENTITY_REVIEW_REQUIRED",
+      "ndb": "09037",
+      "sourceArchiveRecord": {
+        "rawLine": "~09037~^~AVOCADOS,RAW,ALL COMM VAR~^73.23^160^2.00^14.66^1.58^8.53^6.7^0.66^12^0.55^29^52^485^7^0.64^0.190^0.142^0.4^10.0^0.067^0.130^1.738^1.389^0.257^81^0^81^81^14.2^0.00^146^7^0^24^62^28^0^271^2.07^0.0^0^21.0^2.126^9.799^1.816^0^150^~1 cup, cubes~^230^~1 cup, pureed~^26",
+        "rawLineSha256": "bd79fb073a29c7e7d3a934d6ea8fff79dd1b1fbdc1f8e9fd27374cc5551eeb1d",
+        "nutritionPer100g": {
+          "calories": "160.000000",
+          "protein": "2.000000",
+          "fat": "14.660000",
+          "totalCarbs": "8.530000",
+          "fiber": "6.700000",
+          "carbs": "1.830000"
+        }
+      },
+      "chosenPer100g": {
+        "calories": "160.000000",
+        "protein": "2.000000",
+        "fat": "14.660000",
+        "carbs": "1.830000",
+        "fiber": "6.700000"
+      },
+      "stageExactHead": null,
+      "legacyCoreIdentityCandidate": {
+        "stable_food_id": "avocado",
+        "id": "995c8c73-8585-46f5-b93d-c041faf42681",
+        "name": "Авокадо",
+        "cooking_state": "fresh",
+        "is_searchable": null,
+        "needs_review": null,
+        "source": "core",
+        "product_scope": "core"
+      },
+      "identityReviewRequired": true,
+      "sourceApprovalIssuedByThisPacket": false,
+      "allergenLeads": [],
+      "allergenClearance": false,
+      "nonfoodDefinition": null
+    },
+    {
+      "key": "barley",
+      "name": "Крупа перловая сухая",
+      "state": "dry",
+      "sourceStatus": "PRIMARY_RECORD_IDENTITY_REVIEW_REQUIRED",
+      "ndb": "20005",
+      "sourceArchiveRecord": {
+        "rawLine": "~20005~^~BARLEY,PEARLED,RAW~^10.09^352^9.91^1.16^1.11^77.72^15.6^0.80^29^2.50^79^221^280^9^2.13^0.420^1.322^37.7^0.0^0.191^0.114^4.604^0.282^0.260^23^0^23^23^37.8^0.00^22^1^0^0^13^0^0^160^0.02^0.0^0^2.2^0.244^0.149^0.560^0^200^~1 cup~^^~~^0",
+        "rawLineSha256": "c98cbd39e4da6e0792a8558aa5dd87f2a49587e7aae0ff4baab0b48a776658b5",
+        "nutritionPer100g": {
+          "calories": "352.000000",
+          "protein": "9.910000",
+          "fat": "1.160000",
+          "totalCarbs": "77.720000",
+          "fiber": "15.600000",
+          "carbs": "62.120000"
+        }
+      },
+      "chosenPer100g": {
+        "calories": "352.000000",
+        "protein": "9.910000",
+        "fat": "1.160000",
+        "carbs": "62.120000",
+        "fiber": "15.600000"
+      },
+      "stageExactHead": null,
+      "legacyCoreIdentityCandidate": {
+        "stable_food_id": "pearl_barley_groats",
+        "id": "b7bfb22d-8c05-4f2b-ba4e-879c0a83bbfc",
+        "name": "Перловая крупа",
+        "cooking_state": "dried",
+        "is_searchable": null,
+        "needs_review": null,
+        "source": "core",
+        "product_scope": "core"
+      },
+      "identityReviewRequired": true,
+      "sourceApprovalIssuedByThisPacket": false,
+      "allergenLeads": [
+        "barley",
+        "gluten"
+      ],
+      "allergenClearance": false,
+      "nonfoodDefinition": null
+    },
+    {
+      "key": "beef",
+      "name": "Говядина, верхняя часть бедра top round roast, постная, без видимого жира",
+      "state": "raw",
+      "sourceStatus": "PRIMARY_RECORD_EXACT_CUT_IDENTITY_MISSING",
+      "ndb": "23359",
+      "sourceArchiveRecord": {
+        "rawLine": "~23359~^~BEEF,RND,TOP RND RST,BNLESS,LN,0\" FAT,SEL,RAW~^73.40^116^23.59^2.45^1.12^0.00^0.0^0.00^13^2.34^12^220^316^55^3.54^0.047^0.003^22.7^0.0^0.064^0.250^6.155^0.370^0.626^4^0^4^4^64.1^1.63^7^2^2^0^0^0^0^0^0.21^0.0^1^1.5^0.920^1.003^0.210^63^85^~3 oz~^740^~1 roast~^2",
+        "rawLineSha256": "6dcfa84d2b8ce4305bae2da4c27715b104a5e920efae2eee5bc57fb28c73b8b1",
+        "nutritionPer100g": {
+          "calories": "116.000000",
+          "protein": "23.590000",
+          "fat": "2.450000",
+          "totalCarbs": "0.000000",
+          "fiber": "0.000000",
+          "carbs": "0.000000"
+        }
+      },
+      "chosenPer100g": {
+        "calories": "116.000000",
+        "protein": "23.590000",
+        "fat": "2.450000",
+        "carbs": "0.000000",
+        "fiber": "0.000000"
+      },
+      "stageExactHead": null,
+      "legacyCoreIdentityCandidate": null,
+      "identityReviewRequired": true,
+      "sourceApprovalIssuedByThisPacket": false,
+      "allergenLeads": [],
+      "allergenClearance": false,
+      "nonfoodDefinition": null
+    },
+    {
+      "key": "broccoli",
+      "name": "Брокколи свежая сырая",
+      "state": "raw",
+      "sourceStatus": "PRIMARY_RECORD_IDENTITY_REVIEW_REQUIRED",
+      "ndb": "11090",
+      "sourceArchiveRecord": {
+        "rawLine": "~11090~^~BROCCOLI,RAW~^89.30^34^2.82^0.37^0.87^6.64^2.6^1.70^47^0.73^21^66^316^33^0.41^0.049^0.210^2.5^89.2^0.071^0.117^0.639^0.573^0.175^63^0^63^63^18.7^0.00^623^31^0^25^361^1^0^1403^0.78^0.0^0^101.6^0.039^0.011^0.038^0^91^~1 cup, chopped~^608^~1 bunch~^39",
+        "rawLineSha256": "856ca5ed9c6d4630268484f62be429396764d66ae2c1c6660a455f38ff23f433",
+        "nutritionPer100g": {
+          "calories": "34.000000",
+          "protein": "2.820000",
+          "fat": "0.370000",
+          "totalCarbs": "6.640000",
+          "fiber": "2.600000",
+          "carbs": "4.040000"
+        }
+      },
+      "chosenPer100g": {
+        "calories": "34.000000",
+        "protein": "2.820000",
+        "fat": "0.370000",
+        "carbs": "4.040000",
+        "fiber": "2.600000"
+      },
+      "stageExactHead": null,
+      "legacyCoreIdentityCandidate": {
+        "stable_food_id": "broccoli",
+        "id": "88630cc2-7318-4742-abc7-fa81b1be7d33",
+        "name": "Брокколи",
+        "cooking_state": "fresh",
+        "is_searchable": null,
+        "needs_review": null,
+        "source": "core",
+        "product_scope": "core"
+      },
+      "identityReviewRequired": true,
+      "sourceApprovalIssuedByThisPacket": false,
+      "allergenLeads": [],
+      "allergenClearance": false,
+      "nonfoodDefinition": null
+    },
+    {
+      "key": "buckwheat",
+      "name": "Гречневая крупа, сухая ядрица",
+      "state": "dry",
+      "sourceStatus": "PRIMARY_RECORD_IDENTITY_REVIEW_REQUIRED",
+      "ndb": "20008",
+      "sourceArchiveRecord": {
+        "rawLine": "~20008~^~BUCKWHEAT~^9.75^343^13.25^3.40^2.10^71.50^10.0^^18^2.20^231^347^460^1^2.40^1.100^1.300^8.3^0.0^0.101^0.425^7.020^1.233^0.210^30^0^30^30^^0.00^0^0^0^^^^^^^0.0^0^^0.741^1.040^1.039^0^170^~1 cup~^^~~^0",
+        "rawLineSha256": "efc3814f54d62d213d8a5dfd686a1300cc11df1ff8157af730d5fececec53fdd",
+        "nutritionPer100g": {
+          "calories": "343.000000",
+          "protein": "13.250000",
+          "fat": "3.400000",
+          "totalCarbs": "71.500000",
+          "fiber": "10.000000",
+          "carbs": "61.500000"
+        }
+      },
+      "chosenPer100g": {
+        "calories": "343.000000",
+        "protein": "13.250000",
+        "fat": "3.400000",
+        "carbs": "61.500000",
+        "fiber": "10.000000"
+      },
+      "stageExactHead": null,
+      "legacyCoreIdentityCandidate": {
+        "stable_food_id": "whole_buckwheat_groats",
+        "id": "6275ab96-45d3-4623-9eca-7e98cc678ecb",
+        "name": "Гречневая крупа (ядрица)",
+        "cooking_state": "dried",
+        "is_searchable": null,
+        "needs_review": null,
+        "source": "core",
+        "product_scope": "core"
+      },
+      "identityReviewRequired": true,
+      "sourceApprovalIssuedByThisPacket": false,
+      "allergenLeads": [],
+      "allergenClearance": false,
+      "nonfoodDefinition": null
+    },
+    {
+      "key": "cabbage",
+      "name": "Капуста белокочанная сырая",
+      "state": "raw",
+      "sourceStatus": "PRIMARY_RECORD_IDENTITY_REVIEW_REQUIRED",
+      "ndb": "11109",
+      "sourceArchiveRecord": {
+        "rawLine": "~11109~^~CABBAGE,RAW~^92.18^25^1.28^0.10^0.64^5.80^2.5^3.20^40^0.47^12^26^170^18^0.18^0.019^0.160^0.3^36.6^0.061^0.040^0.234^0.212^0.124^43^0^43^43^10.7^0.00^98^5^0^33^42^0^0^30^0.15^0.0^0^76.0^0.034^0.017^0.017^0^89^~1 cup, chopped~^70^~1 cup, shredded~^20",
+        "rawLineSha256": "42bf2103bde87d8c8fbd220e783328da706dc0ef004cbb3c15e7b1c5bed775f7",
+        "nutritionPer100g": {
+          "calories": "25.000000",
+          "protein": "1.280000",
+          "fat": "0.100000",
+          "totalCarbs": "5.800000",
+          "fiber": "2.500000",
+          "carbs": "3.300000"
+        }
+      },
+      "chosenPer100g": {
+        "calories": "25.000000",
+        "protein": "1.280000",
+        "fat": "0.100000",
+        "carbs": "3.300000",
+        "fiber": "2.500000"
+      },
+      "stageExactHead": null,
+      "legacyCoreIdentityCandidate": {
+        "stable_food_id": "white_cabbage",
+        "id": "7c050586-1a74-42a4-92a9-e8594ab23d24",
+        "name": "Капуста белокочанная",
+        "cooking_state": "fresh",
+        "is_searchable": null,
+        "needs_review": null,
+        "source": "core",
+        "product_scope": "core"
+      },
+      "identityReviewRequired": true,
+      "sourceApprovalIssuedByThisPacket": false,
+      "allergenLeads": [],
+      "allergenClearance": false,
+      "nonfoodDefinition": null
+    },
+    {
+      "key": "carrot",
+      "name": "Морковь сырая, очищенная съедобная часть",
+      "state": "raw",
+      "sourceStatus": "CURRENT_STAGE_EXACT_HEAD",
+      "ndb": "11124",
+      "sourceArchiveRecord": {
+        "rawLine": "~11124~^~CARROTS,RAW~^88.29^41^0.93^0.24^0.97^9.58^2.8^4.74^33^0.30^12^35^320^69^0.24^0.045^0.143^0.1^5.9^0.066^0.058^0.983^0.273^0.138^19^0^19^19^8.8^0.00^16706^835^0^3477^8285^0^1^256^0.66^0.0^0^13.2^0.037^0.014^0.117^0^128^~1 cup, chopped~^110^~1 cup, grated~^11",
+        "rawLineSha256": "5df27a5b19f2681fd25e066799243286d8aeae3d4fc91eab9f57198ae67fc5f9",
+        "nutritionPer100g": {
+          "calories": "41.000000",
+          "protein": "0.930000",
+          "fat": "0.240000",
+          "totalCarbs": "9.580000",
+          "fiber": "2.800000",
+          "carbs": "6.780000"
+        }
+      },
+      "chosenPer100g": {
+        "calories": "41.000000",
+        "protein": "0.930000",
+        "fat": "0.240000",
+        "carbs": "6.780000",
+        "fiber": "2.800000"
+      },
+      "stageExactHead": {
+        "canonical_food_id": "02f0b241-ab4a-4f8f-86f5-fbbcf24a729d",
+        "food_state": "raw",
+        "revision_id": "20a8a4e1-4f6c-4bbe-9e02-2e2074803336",
+        "digest": "193bfd1ae2a560359f7e6b06f7f6a801de8f0c935895edead8f805ac93eb5a79",
+        "source_digest": "0b7a0cad67eda6f2509d3f56cf25f8240af4ac69eb7b3823caac6ab9ed314d98",
+        "stable_food_id": "carrot",
+        "canonical_revision": "8153f31f-be0c-4ba6-aca6-0181a9319b0e",
+        "canonical_digest": "90713a47b7a90474281da7f948b2dabde12f2852f820a2454d504de11fe4af94",
+        "shared": "true",
+        "nutrients": {
+          "fat": "0.24",
+          "carbs": "6.78",
+          "fiber": "2.8",
+          "protein": "0.93",
+          "calories": "41"
+        },
+        "record": "USDA ARS, Standard Reference Release 28 (2015). NDB 11124: Carrots, raw."
+      },
+      "legacyCoreIdentityCandidate": {
+        "stable_food_id": "carrot",
+        "id": "02f0b241-ab4a-4f8f-86f5-fbbcf24a729d",
+        "name": "Морковь",
+        "cooking_state": "fresh",
+        "is_searchable": true,
+        "needs_review": false,
+        "source": "core",
+        "product_scope": "core"
+      },
+      "identityReviewRequired": false,
+      "sourceApprovalIssuedByThisPacket": false,
+      "allergenLeads": [],
+      "allergenClearance": false,
+      "nonfoodDefinition": null
+    },
+    {
+      "key": "chicken",
+      "name": "Куриная грудка, сырое филе без кожи и костей",
+      "state": "raw",
+      "sourceStatus": "CURRENT_STAGE_EXACT_HEAD",
+      "ndb": "05062",
+      "sourceArchiveRecord": {
+        "rawLine": "~05062~^~CHICKEN,BROILER OR FRYERS,BRST,SKINLESS,BNLESS,MEAT ONLY,RAW~^73.90^120^22.50^2.62^1.13^0.00^0.0^0.00^5^0.37^28^213^334^45^0.68^0.037^0.011^22.8^0.0^0.094^0.177^9.600^1.495^0.811^9^0^9^9^82.1^0.21^30^9^9^0^0^0^0^0^0.56^0.0^1^0.0^0.563^0.689^0.424^73^85^~3 oz~^272^~1 piece~^0",
+        "rawLineSha256": "304b7a98a4e69da4548babc33f9deca8f5aead7291700c13e61e470d387e1e4b",
+        "nutritionPer100g": {
+          "calories": "120.000000",
+          "protein": "22.500000",
+          "fat": "2.620000",
+          "totalCarbs": "0.000000",
+          "fiber": "0.000000",
+          "carbs": "0.000000"
+        }
+      },
+      "chosenPer100g": {
+        "calories": "120.000000",
+        "protein": "22.500000",
+        "fat": "2.620000",
+        "carbs": "0.000000",
+        "fiber": "0.000000"
+      },
+      "stageExactHead": {
+        "canonical_food_id": "b2a26e9d-8c1c-476b-971f-36d9bdd92187",
+        "food_state": "raw",
+        "revision_id": "91e10d7e-6fa7-47f6-9861-e4ec0912c513",
+        "digest": "e731f7a4689459af5a88a910d43c5ed2a98ae36a0c1ba9c9cd6e532b54f49377",
+        "source_digest": "8236dee1ce6ed791ea9de54f66cf0a9cb94ed2b163e691cafccc0f3361aa4cf1",
+        "stable_food_id": "chicken_breast",
+        "canonical_revision": "a43d6244-20c9-4023-8bc5-883b03c149ed",
+        "canonical_digest": "810c07526e1e61900ea1465a032ea148f5c3dccfd896e19774f12639d0d6bf65",
+        "shared": "true",
+        "nutrients": {
+          "fat": "2.62",
+          "carbs": "0",
+          "fiber": "0",
+          "protein": "22.5",
+          "calories": "120"
+        },
+        "record": "FoodData Central 171077 Chicken, broiler or fryers, breast, skinless, boneless, meat only, raw"
+      },
+      "legacyCoreIdentityCandidate": {
+        "stable_food_id": "chicken_breast",
+        "id": "b2a26e9d-8c1c-476b-971f-36d9bdd92187",
+        "name": "Куриная грудка",
+        "cooking_state": "raw",
+        "is_searchable": true,
+        "needs_review": false,
+        "source": "core",
+        "product_scope": "core"
+      },
+      "identityReviewRequired": false,
+      "sourceApprovalIssuedByThisPacket": false,
+      "allergenLeads": [],
+      "allergenClearance": false,
+      "nonfoodDefinition": null
+    },
+    {
+      "key": "chickpea",
+      "name": "Нут зрелый, варёный без соли, съедобный готовый вес",
+      "state": "cooked",
+      "sourceStatus": "PRIMARY_RECORD_IDENTITY_REVIEW_REQUIRED",
+      "ndb": "16057",
+      "sourceArchiveRecord": {
+        "rawLine": "~16057~^~CHICKPEAS ,MATURE SEEDS,CKD,BLD,WO/SALT~^60.21^164^8.86^2.59^0.92^27.42^7.6^4.80^49^2.89^48^168^291^7^1.53^0.352^1.030^3.7^1.3^0.116^0.063^0.526^0.286^0.139^172^0^172^172^42.8^0.00^27^1^0^0^16^0^0^0^0.35^0.0^0^4.0^0.269^0.583^1.156^0^164^~1 cup~^^~~^0",
+        "rawLineSha256": "3ca7c3140b2245b920aa065d8203d3e17769e97bd094c26f75e183e657fc5dac",
+        "nutritionPer100g": {
+          "calories": "164.000000",
+          "protein": "8.860000",
+          "fat": "2.590000",
+          "totalCarbs": "27.420000",
+          "fiber": "7.600000",
+          "carbs": "19.820000"
+        }
+      },
+      "chosenPer100g": {
+        "calories": "164.000000",
+        "protein": "8.860000",
+        "fat": "2.590000",
+        "carbs": "19.820000",
+        "fiber": "7.600000"
+      },
+      "stageExactHead": null,
+      "legacyCoreIdentityCandidate": {
+        "stable_food_id": "boiled_chickpeas",
+        "id": "3ee5bfe4-b36f-4832-bdca-e806d8a22a08",
+        "name": "Нут вареный",
+        "cooking_state": "boiled",
+        "is_searchable": null,
+        "needs_review": null,
+        "source": "core",
+        "product_scope": "core"
+      },
+      "identityReviewRequired": true,
+      "sourceApprovalIssuedByThisPacket": false,
+      "allergenLeads": [],
+      "allergenClearance": false,
+      "nonfoodDefinition": null
+    },
+    {
+      "key": "cod",
+      "name": "Треска атлантическая, сырое филе, без глазури и костей",
+      "state": "raw",
+      "sourceStatus": "PRIMARY_RECORD_IDENTITY_REVIEW_REQUIRED",
+      "ndb": "15015",
+      "sourceArchiveRecord": {
+        "rawLine": "~15015~^~COD,ATLANTIC,RAW~^81.22^82^17.81^0.67^1.16^0.00^0.0^0.00^16^0.38^32^203^413^54^0.45^0.028^0.015^33.1^1.0^0.076^0.065^2.063^0.153^0.245^7^0^7^7^65.2^0.91^40^12^12^0^0^0^0^0^0.64^0.9^36^0.1^0.131^0.094^0.231^43^85^~3 oz~^231^~1 fillet~^0",
+        "rawLineSha256": "baca7bbecae9ec3946355992fd5de1c45a5f82d1302bf1bffc9a4d0782588953",
+        "nutritionPer100g": {
+          "calories": "82.000000",
+          "protein": "17.810000",
+          "fat": "0.670000",
+          "totalCarbs": "0.000000",
+          "fiber": "0.000000",
+          "carbs": "0.000000"
+        }
+      },
+      "chosenPer100g": {
+        "calories": "82.000000",
+        "protein": "17.810000",
+        "fat": "0.670000",
+        "carbs": "0.000000",
+        "fiber": "0.000000"
+      },
+      "stageExactHead": null,
+      "legacyCoreIdentityCandidate": {
+        "stable_food_id": "fresh_cod",
+        "id": "e6273f88-7f82-4f7c-9f95-74901f885733",
+        "name": "Треска свежая",
+        "cooking_state": "raw",
+        "is_searchable": null,
+        "needs_review": null,
+        "source": "core",
+        "product_scope": "core"
+      },
+      "identityReviewRequired": true,
+      "sourceApprovalIssuedByThisPacket": false,
+      "allergenLeads": [
+        "fish"
+      ],
+      "allergenClearance": false,
+      "nonfoodDefinition": null
+    },
+    {
+      "key": "cucumber",
+      "name": "Огурец сырой с кожурой",
+      "state": "raw",
+      "sourceStatus": "PRIMARY_RECORD_IDENTITY_REVIEW_REQUIRED",
+      "ndb": "11205",
+      "sourceArchiveRecord": {
+        "rawLine": "~11205~^~CUCUMBER,WITH PEEL,RAW~^95.23^15^0.65^0.11^0.38^3.63^0.5^1.67^16^0.28^13^24^147^2^0.20^0.041^0.079^0.3^2.8^0.027^0.033^0.098^0.259^0.040^7^0^7^7^6.0^0.00^105^5^0^11^45^26^0^23^0.03^0.0^0^16.4^0.037^0.005^0.032^0^52^~.5 cup, slices~^301^~1 cucumber,  (8-1/4\")~^3",
+        "rawLineSha256": "e1f965198a390d7a64eee98d319e5c687445b22fdb9e77c602c60071bf3ca8bf",
+        "nutritionPer100g": {
+          "calories": "15.000000",
+          "protein": "0.650000",
+          "fat": "0.110000",
+          "totalCarbs": "3.630000",
+          "fiber": "0.500000",
+          "carbs": "3.130000"
+        }
+      },
+      "chosenPer100g": {
+        "calories": "15.000000",
+        "protein": "0.650000",
+        "fat": "0.110000",
+        "carbs": "3.130000",
+        "fiber": "0.500000"
+      },
+      "stageExactHead": null,
+      "legacyCoreIdentityCandidate": {
+        "stable_food_id": "cucumber",
+        "id": "816857b4-d831-4be6-8ff3-7f8468355d04",
+        "name": "Огурец",
+        "cooking_state": "fresh",
+        "is_searchable": true,
+        "needs_review": false,
+        "source": "core",
+        "product_scope": "core"
+      },
+      "identityReviewRequired": true,
+      "sourceApprovalIssuedByThisPacket": false,
+      "allergenLeads": [],
+      "allergenClearance": false,
+      "nonfoodDefinition": null
+    },
+    {
+      "key": "egg",
+      "name": "Яйцо куриное, целое, без скорлупы",
+      "state": "raw",
+      "sourceStatus": "PRIMARY_RECORD_IDENTITY_REVIEW_REQUIRED",
+      "ndb": "01123",
+      "sourceArchiveRecord": {
+        "rawLine": "~01123~^~EGG,WHL,RAW,FRSH~^76.15^143^12.56^9.51^1.06^0.72^0.0^0.37^56^1.75^12^198^138^142^1.29^0.072^0.028^30.7^0.0^0.040^0.457^0.075^1.533^0.170^47^0^47^47^293.8^0.89^540^160^160^0^0^9^0^503^1.05^2.0^82^0.3^3.126^3.658^1.911^372^50^~1 large~^56^~1 extra large~^12",
+        "rawLineSha256": "a6ca48346d4208f6c47eed02093b6f42cc452e5ab1afa9dc1ae4b872a3fe2998",
+        "nutritionPer100g": {
+          "calories": "143.000000",
+          "protein": "12.560000",
+          "fat": "9.510000",
+          "totalCarbs": "0.720000",
+          "fiber": "0.000000",
+          "carbs": "0.720000"
+        }
+      },
+      "chosenPer100g": {
+        "calories": "143.000000",
+        "protein": "12.560000",
+        "fat": "9.510000",
+        "carbs": "0.720000",
+        "fiber": "0.000000"
+      },
+      "stageExactHead": null,
+      "legacyCoreIdentityCandidate": {
+        "stable_food_id": "egg_chicken",
+        "id": "d3c77999-1e7b-4791-b98b-b421c82e7184",
+        "name": "Яйцо куриное",
+        "cooking_state": "raw",
+        "is_searchable": null,
+        "needs_review": null,
+        "source": "core",
+        "product_scope": "core"
+      },
+      "identityReviewRequired": true,
+      "sourceApprovalIssuedByThisPacket": false,
+      "allergenLeads": [
+        "egg"
+      ],
+      "allergenClearance": false,
+      "nonfoodDefinition": null
+    },
+    {
+      "key": "lentil",
+      "name": "Чечевица зрелая, варёная без соли, съедобный готовый вес",
+      "state": "cooked",
+      "sourceStatus": "PRIMARY_RECORD_IDENTITY_REVIEW_REQUIRED",
+      "ndb": "16070",
+      "sourceArchiveRecord": {
+        "rawLine": "~16070~^~LENTILS,MATURE SEEDS,CKD,BLD,WO/SALT~^69.64^116^9.02^0.38^0.83^20.13^7.9^1.80^19^3.33^36^180^369^2^1.27^0.251^0.494^2.8^1.5^0.169^0.073^1.060^0.638^0.178^181^0^181^181^32.7^0.00^8^0^0^0^5^0^0^0^0.11^0.0^0^1.7^0.053^0.064^0.175^0^198^~1 cup~^12.3^~1 tbsp~^0",
+        "rawLineSha256": "ba14be0e4724187a305622287031bcb607c90770e55d27cbc7808d27498ba6ff",
+        "nutritionPer100g": {
+          "calories": "116.000000",
+          "protein": "9.020000",
+          "fat": "0.380000",
+          "totalCarbs": "20.130000",
+          "fiber": "7.900000",
+          "carbs": "12.230000"
+        }
+      },
+      "chosenPer100g": {
+        "calories": "116.000000",
+        "protein": "9.020000",
+        "fat": "0.380000",
+        "carbs": "12.230000",
+        "fiber": "7.900000"
+      },
+      "stageExactHead": null,
+      "legacyCoreIdentityCandidate": {
+        "stable_food_id": "boiled_lentils",
+        "id": "2ebaa7d6-b2ef-4616-bc81-085b8feeb90c",
+        "name": "Чечевица варёная",
+        "cooking_state": "boiled",
+        "is_searchable": null,
+        "needs_review": null,
+        "source": "core",
+        "product_scope": "core"
+      },
+      "identityReviewRequired": true,
+      "sourceApprovalIssuedByThisPacket": false,
+      "allergenLeads": [],
+      "allergenClearance": false,
+      "nonfoodDefinition": null
+    },
+    {
+      "key": "mushroom",
+      "name": "Обычные белые шампиньоны, свежие сырые",
+      "state": "raw",
+      "sourceStatus": "PRIMARY_RECORD_IDENTITY_REVIEW_REQUIRED",
+      "ndb": "11260",
+      "sourceArchiveRecord": {
+        "rawLine": "~11260~^~MUSHROOMS,WHITE,RAW~^92.45^22^3.09^0.34^0.85^3.26^1.0^1.98^3^0.50^9^86^318^5^0.52^0.318^0.047^9.3^2.1^0.081^0.402^3.607^1.497^0.104^17^0^17^17^17.3^0.04^0^0^0^0^0^0^0^0^0.01^0.2^7^0.0^0.050^0.000^0.160^0^70^~1 cup, pieces or slices~^96^~1 cup, whole~^3",
+        "rawLineSha256": "61464a1c4c2e81228cf482224e5fafb280f0e9b115cadc78830525330a6f5fe7",
+        "nutritionPer100g": {
+          "calories": "22.000000",
+          "protein": "3.090000",
+          "fat": "0.340000",
+          "totalCarbs": "3.260000",
+          "fiber": "1.000000",
+          "carbs": "2.260000"
+        }
+      },
+      "chosenPer100g": {
+        "calories": "22.000000",
+        "protein": "3.090000",
+        "fat": "0.340000",
+        "carbs": "2.260000",
+        "fiber": "1.000000"
+      },
+      "stageExactHead": null,
+      "legacyCoreIdentityCandidate": {
+        "stable_food_id": "fresh_champignon_mushrooms",
+        "id": "5a3a8c3a-ece0-483c-9f9a-2ebc73293236",
+        "name": "Шампиньоны свежие",
+        "cooking_state": "unknown",
+        "is_searchable": null,
+        "needs_review": null,
+        "source": "core",
+        "product_scope": "core"
+      },
+      "identityReviewRequired": true,
+      "sourceApprovalIssuedByThisPacket": false,
+      "allergenLeads": [],
+      "allergenClearance": false,
+      "nonfoodDefinition": null
+    },
+    {
+      "key": "oat",
+      "name": "Овсяные хлопья обычные, сухие, без добавок",
+      "state": "dry",
+      "sourceStatus": "PRIMARY_RECORD_IDENTITY_REVIEW_REQUIRED",
+      "ndb": "08120",
+      "sourceArchiveRecord": {
+        "rawLine": "~08120~^~CEREALS,OATS,REG & QUICK,NOT FORT,DRY~^10.84^379^13.15^6.52^1.77^67.70^10.1^0.99^52^4.25^138^410^362^6^3.64^0.391^3.630^28.9^0.0^0.460^0.155^1.125^1.120^0.100^32^0^32^32^40.4^0.00^0^0^0^0^0^0^0^180^0.42^0.0^0^2.0^1.110^1.980^2.300^0^81^~1 cup~^27^~.333 cup~^0",
+        "rawLineSha256": "bfbf758f76f2c908c4f07441d5bcac8fa5a815b0c8ee4a942c645a1ae5cd1953",
+        "nutritionPer100g": {
+          "calories": "379.000000",
+          "protein": "13.150000",
+          "fat": "6.520000",
+          "totalCarbs": "67.700000",
+          "fiber": "10.100000",
+          "carbs": "57.600000"
+        }
+      },
+      "chosenPer100g": {
+        "calories": "379.000000",
+        "protein": "13.150000",
+        "fat": "6.520000",
+        "carbs": "57.600000",
+        "fiber": "10.100000"
+      },
+      "stageExactHead": null,
+      "legacyCoreIdentityCandidate": {
+        "stable_food_id": "oat_flakes",
+        "id": "1f390941-0faf-4c9c-a54d-9e208a19bf39",
+        "name": "Овсяные хлопья",
+        "cooking_state": "dried",
+        "is_searchable": null,
+        "needs_review": null,
+        "source": "core",
+        "product_scope": "core"
+      },
+      "identityReviewRequired": true,
+      "sourceApprovalIssuedByThisPacket": false,
+      "allergenLeads": [
+        "oats_gluten_cross_contact_unknown"
+      ],
+      "allergenClearance": false,
+      "nonfoodDefinition": null
+    },
+    {
+      "key": "oil",
+      "name": "Масло оливковое без добавок",
+      "state": "as-sold",
+      "sourceStatus": "CURRENT_STAGE_EXACT_HEAD",
+      "ndb": "04053",
+      "sourceArchiveRecord": {
+        "rawLine": "~04053~^~OIL,OLIVE,SALAD OR COOKING~^0.00^884^0.00^100.00^0.00^0.00^0.0^0.00^1^0.56^0^0^1^2^0.00^0.000^0.000^0.0^0.0^0.000^0.000^0.000^0.000^0.000^0^0^0^0^0.3^0.00^0^0^0^0^0^0^0^0^14.35^0.0^0^60.2^13.808^72.961^10.523^0^13.5^~1 tablespoon~^216^~1 cup~^0",
+        "rawLineSha256": "742959f46c152cc24ec7609de47f5f25e072174ec6ce2b63b95f84bb41fd8511",
+        "nutritionPer100g": {
+          "calories": "884.000000",
+          "protein": "0.000000",
+          "fat": "100.000000",
+          "totalCarbs": "0.000000",
+          "fiber": "0.000000",
+          "carbs": "0.000000"
+        }
+      },
+      "chosenPer100g": {
+        "calories": "884.000000",
+        "protein": "0.000000",
+        "fat": "100.000000",
+        "carbs": "0.000000",
+        "fiber": "0.000000"
+      },
+      "stageExactHead": {
+        "canonical_food_id": "0c76c008-21ea-468f-bc90-ca24af50609f",
+        "food_state": "as-sold",
+        "revision_id": "e2ea4db1-d580-4091-957e-8f031f3cfd4a",
+        "digest": "8d60234d20f4a7f1d683a715985bed76918791974ca4dd0fc7f325d318481ce6",
+        "source_digest": "043d4d12e5d6c723737b5f09fa040d20b3fb7d4a26c1a2552d95233addd60180",
+        "stable_food_id": "olive_oil",
+        "canonical_revision": "585e13c9-f3f5-4b97-8c06-0e844d373ab3",
+        "canonical_digest": "d4e7a0cd9f43e5ecbe8365969699c108c6215ddc5f623afe56bf76fdfb005c63",
+        "shared": "true",
+        "nutrients": {
+          "fat": "100.00",
+          "carbs": "0",
+          "fiber": "0.0",
+          "protein": "0.00",
+          "calories": "884"
+        },
+        "record": "USDA SR28 NDB 04053"
+      },
+      "legacyCoreIdentityCandidate": {
+        "stable_food_id": "olive_oil",
+        "id": "0c76c008-21ea-468f-bc90-ca24af50609f",
+        "name": "Масло оливковое",
+        "cooking_state": "unknown",
+        "is_searchable": true,
+        "needs_review": false,
+        "source": "core",
+        "product_scope": "core"
+      },
+      "identityReviewRequired": false,
+      "sourceApprovalIssuedByThisPacket": false,
+      "allergenLeads": [],
+      "allergenClearance": false,
+      "nonfoodDefinition": null
+    },
+    {
+      "key": "onion",
+      "name": "Лук репчатый сырой, очищенный",
+      "state": "raw",
+      "sourceStatus": "PRIMARY_RECORD_IDENTITY_REVIEW_REQUIRED",
+      "ndb": "11282",
+      "sourceArchiveRecord": {
+        "rawLine": "~11282~^~ONIONS,RAW~^89.11^40^1.10^0.10^0.35^9.34^1.7^4.24^23^0.21^10^29^146^4^0.17^0.039^0.129^0.5^7.4^0.046^0.027^0.116^0.123^0.120^19^0^19^19^6.1^0.00^2^0^0^0^1^0^0^4^0.02^0.0^0^0.4^0.042^0.013^0.017^0^160^~1 cup, chopped~^115^~1 cup, sliced~^10",
+        "rawLineSha256": "73b165586856e80de5417f92dec45f1e8f21e9030bc2d9611eeb45ad81586e8a",
+        "nutritionPer100g": {
+          "calories": "40.000000",
+          "protein": "1.100000",
+          "fat": "0.100000",
+          "totalCarbs": "9.340000",
+          "fiber": "1.700000",
+          "carbs": "7.640000"
+        }
+      },
+      "chosenPer100g": {
+        "calories": "40.000000",
+        "protein": "1.100000",
+        "fat": "0.100000",
+        "carbs": "7.640000",
+        "fiber": "1.700000"
+      },
+      "stageExactHead": null,
+      "legacyCoreIdentityCandidate": {
+        "stable_food_id": "bulb_onion",
+        "id": "4223d12e-9c94-4132-a566-8ae8851da4cd",
+        "name": "Лук репчатый",
+        "cooking_state": "fresh",
+        "is_searchable": null,
+        "needs_review": null,
+        "source": "core",
+        "product_scope": "core"
+      },
+      "identityReviewRequired": true,
+      "sourceApprovalIssuedByThisPacket": false,
+      "allergenLeads": [],
+      "allergenClearance": false,
+      "nonfoodDefinition": null
+    },
+    {
+      "key": "pear",
+      "name": "Груша, съедобная часть без сердцевины",
+      "state": "raw",
+      "sourceStatus": "PRIMARY_RECORD_IDENTITY_REVIEW_REQUIRED",
+      "ndb": "09252",
+      "sourceArchiveRecord": {
+        "rawLine": "~09252~^~PEARS,RAW~^83.96^57^0.36^0.14^0.32^15.23^3.1^9.75^9^0.18^7^12^116^1^0.10^0.082^0.048^0.1^4.3^0.012^0.026^0.161^0.049^0.029^7^0^7^7^5.1^0.00^25^1^0^1^14^2^0^44^0.12^0.0^0^4.4^0.022^0.084^0.094^0^140^~1 cup, slices~^161^~1 cup, cubes~^10",
+        "rawLineSha256": "1ef23e38bf310e2eb107dfb9de4d4a5b69e6bc3c609635082494d5e25976fbd7",
+        "nutritionPer100g": {
+          "calories": "57.000000",
+          "protein": "0.360000",
+          "fat": "0.140000",
+          "totalCarbs": "15.230000",
+          "fiber": "3.100000",
+          "carbs": "12.130000"
+        }
+      },
+      "chosenPer100g": {
+        "calories": "57.000000",
+        "protein": "0.360000",
+        "fat": "0.140000",
+        "carbs": "12.130000",
+        "fiber": "3.100000"
+      },
+      "stageExactHead": null,
+      "legacyCoreIdentityCandidate": {
+        "stable_food_id": "pear",
+        "id": "32d207d4-435f-40cb-969d-06687059ee6c",
+        "name": "Груша",
+        "cooking_state": "fresh",
+        "is_searchable": null,
+        "needs_review": null,
+        "source": "core",
+        "product_scope": "core"
+      },
+      "identityReviewRequired": true,
+      "sourceApprovalIssuedByThisPacket": false,
+      "allergenLeads": [],
+      "allergenClearance": false,
+      "nonfoodDefinition": null
+    },
+    {
+      "key": "pepper",
+      "name": "Сладкий красный перец, сырой",
+      "state": "raw",
+      "sourceStatus": "CURRENT_STAGE_EXACT_HEAD",
+      "ndb": "11821",
+      "sourceArchiveRecord": {
+        "rawLine": "~11821~^~PEPPERS,SWT,RED,RAW~^92.21^31^0.99^0.30^0.47^6.03^2.1^4.20^7^0.43^12^26^211^4^0.25^0.017^0.112^0.1^127.7^0.054^0.085^0.979^0.317^0.291^46^0^46^46^5.6^0.00^3131^157^0^20^1624^490^0^51^1.58^0.0^0^4.9^0.027^0.003^0.070^0^149^~1 cup, chopped~^92^~1 cup, sliced~^18",
+        "rawLineSha256": "b6b04eb68eb0c8cbb474766653f638928c119d6a55c15c9fe75f5db3808b84c7",
+        "nutritionPer100g": {
+          "calories": "31.000000",
+          "protein": "0.990000",
+          "fat": "0.300000",
+          "totalCarbs": "6.030000",
+          "fiber": "2.100000",
+          "carbs": "3.930000"
+        }
+      },
+      "chosenPer100g": {
+        "calories": "26.000000",
+        "protein": "0.990000",
+        "fat": "0.300000",
+        "carbs": "3.930000",
+        "fiber": "2.100000"
+      },
+      "stageExactHead": {
+        "canonical_food_id": "e5872a57-bf56-44b2-9c8f-3f6481b1055f",
+        "food_state": "raw",
+        "revision_id": "0df25418-a19e-4477-afdb-3ae399514dbf",
+        "digest": "090e2a22bf0872cbf673e3f125694f885023cebfb27a147cbd32c6aba870786d",
+        "source_digest": "8ba97a6d9d337782eaf56a56f6066e6be05bf4a880e8a80017211142c5473d24",
+        "stable_food_id": "red_sweet_pepper",
+        "canonical_revision": "5f270f47-d5b2-4425-9828-038466291602",
+        "canonical_digest": "bcd57ab8d670bb177ad22c395df50315e30103e8a4efc1dd4dbf3141abc8f4b2",
+        "shared": "true",
+        "nutrients": {
+          "fat": "0.3",
+          "carbs": "3.93",
+          "fiber": "2.1",
+          "protein": "0.99",
+          "calories": "26"
+        },
+        "record": "FoodData Central 170108 Peppers, sweet, red, raw"
+      },
+      "legacyCoreIdentityCandidate": {
+        "stable_food_id": "red_sweet_pepper",
+        "id": "e5872a57-bf56-44b2-9c8f-3f6481b1055f",
+        "name": "Перец сладкий красный",
+        "cooking_state": "fresh",
+        "is_searchable": true,
+        "needs_review": false,
+        "source": "core",
+        "product_scope": "core"
+      },
+      "identityReviewRequired": false,
+      "sourceApprovalIssuedByThisPacket": false,
+      "allergenLeads": [],
+      "allergenClearance": false,
+      "nonfoodDefinition": null
+    },
+    {
+      "key": "potato",
+      "name": "Картофель сырой, мякоть и кожица",
+      "state": "raw",
+      "sourceStatus": "PRIMARY_RECORD_IDENTITY_REVIEW_REQUIRED",
+      "ndb": "11352",
+      "sourceArchiveRecord": {
+        "rawLine": "~11352~^~POTATOES,FLESH & SKN,RAW~^79.25^77^2.05^0.09^1.11^17.49^2.1^0.82^12^0.81^23^57^425^6^0.30^0.110^0.153^0.4^19.7^0.081^0.032^1.061^0.295^0.298^15^0^15^15^12.1^0.00^2^0^0^0^1^0^0^9^0.01^0.0^0^2.0^0.025^0.002^0.042^0^75^~.5 cup, diced~^369^~1 Potato, large (3\" to 4-1/4\" dia)~^25",
+        "rawLineSha256": "9fd0edc88e06287d469f45d16ec2073addada118ba549c8816c620ddbd424f20",
+        "nutritionPer100g": {
+          "calories": "77.000000",
+          "protein": "2.050000",
+          "fat": "0.090000",
+          "totalCarbs": "17.490000",
+          "fiber": "2.100000",
+          "carbs": "15.390000"
+        }
+      },
+      "chosenPer100g": {
+        "calories": "77.000000",
+        "protein": "2.050000",
+        "fat": "0.090000",
+        "carbs": "15.390000",
+        "fiber": "2.100000"
+      },
+      "stageExactHead": null,
+      "legacyCoreIdentityCandidate": {
+        "stable_food_id": "potato",
+        "id": "c4204dbf-87de-41d4-9688-8e1a108f3490",
+        "name": "Картофель",
+        "cooking_state": "fresh",
+        "is_searchable": null,
+        "needs_review": null,
+        "source": "core",
+        "product_scope": "core"
+      },
+      "identityReviewRequired": true,
+      "sourceApprovalIssuedByThisPacket": false,
+      "allergenLeads": [],
+      "allergenClearance": false,
+      "nonfoodDefinition": null
+    },
+    {
+      "key": "rice",
+      "name": "Рис бурый длиннозёрный, сухой",
+      "state": "dry",
+      "sourceStatus": "PRIMARY_RECORD_IDENTITY_REVIEW_REQUIRED",
+      "ndb": "20036",
+      "sourceArchiveRecord": {
+        "rawLine": "~20036~^~RICE,BROWN,LONG-GRAIN,RAW~^11.80^367^7.54^3.20^1.21^76.25^3.6^0.66^9^1.29^116^311^250^5^2.13^0.302^2.853^17.1^0.0^0.541^0.095^6.494^1.065^0.477^23^0^23^23^21.5^0.00^0^0^0^0^0^0^0^0^0.60^0.0^0^0.6^0.591^1.054^1.000^0^185^~1 cup~^^~~^0",
+        "rawLineSha256": "9985417396a786d014c039c09ef9ebd26b5d3b1e5e8c2634713621e9dd470887",
+        "nutritionPer100g": {
+          "calories": "367.000000",
+          "protein": "7.540000",
+          "fat": "3.200000",
+          "totalCarbs": "76.250000",
+          "fiber": "3.600000",
+          "carbs": "72.650000"
+        }
+      },
+      "chosenPer100g": {
+        "calories": "367.000000",
+        "protein": "7.540000",
+        "fat": "3.200000",
+        "carbs": "72.650000",
+        "fiber": "3.600000"
+      },
+      "stageExactHead": null,
+      "legacyCoreIdentityCandidate": {
+        "stable_food_id": "brown_rice",
+        "id": "a923eba6-ab42-493b-a11d-f55abc5468e3",
+        "name": "Рис бурый",
+        "cooking_state": "dried",
+        "is_searchable": null,
+        "needs_review": null,
+        "source": "core",
+        "product_scope": "core"
+      },
+      "identityReviewRequired": true,
+      "sourceApprovalIssuedByThisPacket": false,
+      "allergenLeads": [],
+      "allergenClearance": false,
+      "nonfoodDefinition": null
+    },
+    {
+      "key": "salt",
+      "name": "Соль поваренная",
+      "state": "as-sold",
+      "sourceStatus": "CURRENT_STAGE_EXACT_HEAD",
+      "ndb": "02047",
+      "sourceArchiveRecord": {
+        "rawLine": "~02047~^~SALT,TABLE~^0.20^0^0.00^0.00^99.80^0.00^0.0^0.00^24^0.33^1^0^8^38758^0.10^0.030^0.100^0.1^0.0^0.000^0.000^0.000^0.000^0.000^0^0^0^0^0.0^0.00^0^0^0^0^0^0^0^0^0.00^0.0^0^0.0^0.000^0.000^0.000^0^6.0^~1 tsp~^18^~1 tbsp~^0",
+        "rawLineSha256": "81ef9b7a93ad6a9f7cf14aaf3285ac8065e2e688a012f18a410204d34e3cdf74",
+        "nutritionPer100g": {
+          "calories": "0.000000",
+          "protein": "0.000000",
+          "fat": "0.000000",
+          "totalCarbs": "0.000000",
+          "fiber": "0.000000",
+          "carbs": "0.000000"
+        }
+      },
+      "chosenPer100g": {
+        "calories": "0.000000",
+        "protein": "0.000000",
+        "fat": "0.000000",
+        "carbs": "0.000000",
+        "fiber": "0.000000"
+      },
+      "stageExactHead": {
+        "canonical_food_id": "6f03327c-2356-4384-b510-9b520b78252d",
+        "food_state": "as-sold",
+        "revision_id": "bad490ad-05da-4b3a-921d-330c3116bc91",
+        "digest": "55280b9327d545c5fa4985fde4bc4b851e309fb2a4a6ddb60ffc873ca33e1a8c",
+        "source_digest": "6e7aa43ccde98657eb35c349e78ae47691d0c8f5b1f0ec8370ad3bb5c8724753",
+        "stable_food_id": "salt",
+        "canonical_revision": "cb743b80-eae8-4f09-adf4-7d116cff4242",
+        "canonical_digest": "8b876447cf50778f10c045e30d8d415d8d963f9b89c0dc3864ffc434db31e611",
+        "shared": "true",
+        "nutrients": {
+          "fat": "0.00",
+          "carbs": "0",
+          "fiber": "0.0",
+          "protein": "0.00",
+          "calories": "0"
+        },
+        "record": "SR28 NDB 02047 Salt, table"
+      },
+      "legacyCoreIdentityCandidate": {
+        "stable_food_id": "salt",
+        "id": "6f03327c-2356-4384-b510-9b520b78252d",
+        "name": "Соль поваренная",
+        "cooking_state": "unknown",
+        "is_searchable": true,
+        "needs_review": false,
+        "source": "core",
+        "product_scope": "generic"
+      },
+      "identityReviewRequired": false,
+      "sourceApprovalIssuedByThisPacket": false,
+      "allergenLeads": [],
+      "allergenClearance": false,
+      "nonfoodDefinition": null
+    },
+    {
+      "key": "tomato",
+      "name": "Красный спелый помидор, сырой",
+      "state": "raw",
+      "sourceStatus": "PRIMARY_RECORD_IDENTITY_REVIEW_REQUIRED",
+      "ndb": "11529",
+      "sourceArchiveRecord": {
+        "rawLine": "~11529~^~TOMATOES,RED,RIPE,RAW,YEAR RND AVERAGE~^94.52^18^0.88^0.20^0.50^3.89^1.2^2.63^10^0.27^11^24^237^5^0.17^0.059^0.114^0.0^13.7^0.037^0.019^0.594^0.089^0.080^15^0^15^15^6.7^0.00^833^42^0^101^449^0^2573^123^0.54^0.0^0^7.9^0.028^0.031^0.083^0^149^~1 cup,  cherry tomatoes~^180^~1 cup, chopped or sliced~^9",
+        "rawLineSha256": "7a6c907aeb0fb787f061ddd9b21fbe101ae854e1045408bf7d57df94edf35c74",
+        "nutritionPer100g": {
+          "calories": "18.000000",
+          "protein": "0.880000",
+          "fat": "0.200000",
+          "totalCarbs": "3.890000",
+          "fiber": "1.200000",
+          "carbs": "2.690000"
+        }
+      },
+      "chosenPer100g": {
+        "calories": "18.000000",
+        "protein": "0.880000",
+        "fat": "0.200000",
+        "carbs": "2.690000",
+        "fiber": "1.200000"
+      },
+      "stageExactHead": null,
+      "legacyCoreIdentityCandidate": {
+        "stable_food_id": "tomato",
+        "id": "a62a93e7-128e-4934-b8d4-392a2a04542a",
+        "name": "Помидор",
+        "cooking_state": "raw",
+        "is_searchable": null,
+        "needs_review": null,
+        "source": "core",
+        "product_scope": "core"
+      },
+      "identityReviewRequired": true,
+      "sourceApprovalIssuedByThisPacket": false,
+      "allergenLeads": [],
+      "allergenClearance": false,
+      "nonfoodDefinition": null
+    },
+    {
+      "key": "turkey",
+      "name": "Грудка индейки, сырое филе без кожи и костей",
+      "state": "raw",
+      "sourceStatus": "PRIMARY_RECORD_IDENTITY_REVIEW_REQUIRED",
+      "ndb": "05219",
+      "sourceArchiveRecord": {
+        "rawLine": "~05219~^~TURKEY,BREAST,FROM WHL BIRD,MEAT ONLY,RAW~^74.89^114^23.66^1.48^1.04^0.14^0.0^0.05^11^0.73^28^201^242^113^1.28^0.070^0.011^22.7^0.0^0.042^0.145^9.924^0.775^0.813^7^0^7^7^61.3^0.63^20^6^6^0^0^0^0^0^0.06^0.1^5^0.0^0.289^0.264^0.258^57^114^~4 oz~^1769^~1 breast~^22",
+        "rawLineSha256": "8be1f44fe82eaa4b54094c7573f817396c410ebee46725c988e6de1dc75f89d9",
+        "nutritionPer100g": {
+          "calories": "114.000000",
+          "protein": "23.660000",
+          "fat": "1.480000",
+          "totalCarbs": "0.140000",
+          "fiber": "0.000000",
+          "carbs": "0.140000"
+        }
+      },
+      "chosenPer100g": {
+        "calories": "114.000000",
+        "protein": "23.660000",
+        "fat": "1.480000",
+        "carbs": "0.140000",
+        "fiber": "0.000000"
+      },
+      "stageExactHead": null,
+      "legacyCoreIdentityCandidate": {
+        "stable_food_id": "turkey_breast",
+        "id": "80bb2e48-1730-4113-9d89-8488522163bd",
+        "name": "Индейка грудка",
+        "cooking_state": "raw",
+        "is_searchable": null,
+        "needs_review": null,
+        "source": "core",
+        "product_scope": "core"
+      },
+      "identityReviewRequired": true,
+      "sourceApprovalIssuedByThisPacket": false,
+      "allergenLeads": [],
+      "allergenClearance": false,
+      "nonfoodDefinition": null
+    },
+    {
+      "key": "water",
+      "name": "Вода питьевая, технологический вход",
+      "state": "as-sold",
+      "sourceStatus": "CURRENT_STAGE_NONFOOD_HEAD",
+      "ndb": "14411",
+      "sourceArchiveRecord": {
+        "rawLine": "~14411~^~BEVERAGES,H2O,TAP,DRINKING~^99.90^0^0.00^0.00^0.10^0.00^0.0^0.00^3^0.00^1^0^0^4^0.01^0.010^0.000^0.0^0.0^0.000^0.000^0.000^0.000^0.000^0^0^0^0^0.0^0.00^0^0^0^0^0^0^0^0^0.00^0.0^0^0.0^0.000^0.000^0.000^0^29.6^~1 fl oz~^237^~1 serving,  8 fl oz~^0",
+        "rawLineSha256": "80d3dbfe2e2aa5daba24459a51dc70d2cfc3bde5d93787bb4f8f67edc5e04af9",
+        "nutritionPer100g": {
+          "calories": "0.000000",
+          "protein": "0.000000",
+          "fat": "0.000000",
+          "totalCarbs": "0.000000",
+          "fiber": "0.000000",
+          "carbs": "0.000000"
+        }
+      },
+      "chosenPer100g": {
+        "calories": "0.000000",
+        "protein": "0.000000",
+        "fat": "0.000000",
+        "carbs": "0.000000",
+        "fiber": "0.000000"
+      },
+      "stageExactHead": null,
+      "legacyCoreIdentityCandidate": null,
+      "identityReviewRequired": false,
+      "sourceApprovalIssuedByThisPacket": false,
+      "allergenLeads": [],
+      "allergenClearance": false,
+      "nonfoodDefinition": {
+        "definitionId": "35ff5028-1446-4066-a3e1-80363b627a70",
+        "definitionRevision": "f910ceba-23f0-4775-9be5-4f0be3703387",
+        "definitionDigest": "5c9f988adf31c1ba23c512c0f9865ac021cfe75fcaf402d4d2491ba66408cdde",
+        "nutritionRevision": "89edf89b-3751-4997-85f7-a0fcd7aa07a5",
+        "nutritionDigest": "fabd6bdc41144f74d13fb364366eabaf2af8db6ae549c3a70959fbf0cc06de82"
+      }
+    },
+    {
+      "key": "zucchini",
+      "name": "Кабачок сырой с кожицей",
+      "state": "raw",
+      "sourceStatus": "CURRENT_STAGE_EXACT_HEAD",
+      "ndb": "11477",
+      "sourceArchiveRecord": {
+        "rawLine": "~11477~^~SQUASH,SMMR,ZUCCHINI,INCL SKN,RAW~^94.79^17^1.21^0.32^0.58^3.11^1.0^2.50^16^0.37^18^38^261^8^0.32^0.053^0.177^0.2^17.9^0.045^0.094^0.451^0.204^0.163^24^0^24^24^9.5^0.00^200^10^0^0^120^0^0^2125^0.12^0.0^0^4.3^0.084^0.011^0.091^0^124^~1 cup, chopped~^113^~1 cup, sliced~^5",
+        "rawLineSha256": "fe8e49a220773540e64ce02b68cba6f1460cf0a108fde5f8e93bc68cb4d435a9",
+        "nutritionPer100g": {
+          "calories": "17.000000",
+          "protein": "1.210000",
+          "fat": "0.320000",
+          "totalCarbs": "3.110000",
+          "fiber": "1.000000",
+          "carbs": "2.110000"
+        }
+      },
+      "chosenPer100g": {
+        "calories": "17.000000",
+        "protein": "1.210000",
+        "fat": "0.320000",
+        "carbs": "2.110000",
+        "fiber": "1.000000"
+      },
+      "stageExactHead": {
+        "canonical_food_id": "4a5abfb0-8c91-4457-a598-b3a7863fd63f",
+        "food_state": "raw",
+        "revision_id": "dbfcf184-7455-4ccb-a5d2-f133f6133119",
+        "digest": "2cbdd251eabc17d867e6398cd95af1bd36c4ac73a7e7c522304d6deaea0acaad",
+        "source_digest": "465d4ba146dd45462cc0350c204a553aab9fa20ce1470958ea7bc84c026eea9e",
+        "stable_food_id": "zucchini",
+        "canonical_revision": "9bc71cec-e966-4361-b53f-640ba0762aa0",
+        "canonical_digest": "38c0c58890c24a0ca09a279e7357656474807814d3bc1f73f973b575427c4985",
+        "shared": "true",
+        "nutrients": {
+          "fat": "0.32",
+          "carbs": "2.11",
+          "fiber": "1",
+          "protein": "1.21",
+          "calories": "17"
+        },
+        "record": "USDA ARS, Standard Reference Release 28 (2015). NDB 11477: Squash, summer, zucchini, includes skin, raw."
+      },
+      "legacyCoreIdentityCandidate": {
+        "stable_food_id": "zucchini",
+        "id": "4a5abfb0-8c91-4457-a598-b3a7863fd63f",
+        "name": "Кабачок",
+        "cooking_state": "fresh",
+        "is_searchable": true,
+        "needs_review": false,
+        "source": "core",
+        "product_scope": "core"
+      },
+      "identityReviewRequired": false,
+      "sourceApprovalIssuedByThisPacket": false,
+      "allergenLeads": [],
+      "allergenClearance": false,
+      "nonfoodDefinition": null
+    }
+  ],
+  "recipes": [
+    {
+      "id": "control_20261225_b_oat_apple",
+      "sourceAlreadyPublishedStage": false,
+      "existingManifestEntryIdentity": null,
+      "name": "Овсяные оладьи с яблоком и миндалём",
+      "mealTypes": [
+        "breakfast"
+      ],
+      "dominantFamily": "grain",
+      "repeatFamily": "control_20261225_b_oat_apple",
+      "ingredientInputs": [
+        {
+          "key": "oat",
+          "grams": 60,
+          "unit": "g",
+          "quantityBasis": "EDIBLE_INPUT",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        },
+        {
+          "key": "egg",
+          "grams": 100,
+          "unit": "g",
+          "quantityBasis": "EDIBLE_INPUT",
+          "wholeEggCount": 2,
+          "finishedGrams": null
+        },
+        {
+          "key": "apple",
+          "grams": 150,
+          "unit": "g",
+          "quantityBasis": "EDIBLE_INPUT",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        },
+        {
+          "key": "almond",
+          "grams": 15,
+          "unit": "g",
+          "quantityBasis": "EDIBLE_INPUT",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        },
+        {
+          "key": "oil",
+          "grams": 5,
+          "unit": "g",
+          "quantityBasis": "EDIBLE_INPUT",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        }
+      ],
+      "declaredBatchServings": "1.000",
+      "assignedServings": "1.000",
+      "measuredCookedYieldG": null,
+      "sourceRecipeSteps": [
+        "Измельчить отмеренные хлопья, смешать с двумя яйцами и натёртым яблоком без сердцевины.",
+        "Готовить небольшие оладьи на отмеренном масле до полной готовности; подать с миндалём."
+      ],
+      "rawReferenceNutrition": {
+        "calories": "579.450000",
+        "protein": "24.012500",
+        "fat": "26.166500",
+        "carbs": "53.752500",
+        "fiber": "11.535000"
+      },
+      "reviewedHere": false,
+      "runtimePublishableByThisPacket": false
+    },
+    {
+      "id": "control_20261225_m_beef_zucchini",
+      "sourceAlreadyPublishedStage": false,
+      "existingManifestEntryIdentity": null,
+      "name": "Постная говядина из верхней части бедра с кабачками",
+      "mealTypes": [
+        "lunch",
+        "dinner"
+      ],
+      "dominantFamily": "beef",
+      "repeatFamily": "control_20261225_m_beef_zucchini",
+      "ingredientInputs": [
+        {
+          "key": "zucchini",
+          "grams": 250,
+          "unit": "g",
+          "quantityBasis": "EDIBLE_INPUT",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        },
+        {
+          "key": "carrot",
+          "grams": 75,
+          "unit": "g",
+          "quantityBasis": "EDIBLE_INPUT",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        },
+        {
+          "key": "onion",
+          "grams": 50,
+          "unit": "g",
+          "quantityBasis": "EDIBLE_INPUT",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        },
+        {
+          "key": "water",
+          "grams": 25,
+          "unit": "g",
+          "quantityBasis": "PROCESS_INPUT",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        },
+        {
+          "key": "salt",
+          "grams": 1,
+          "unit": "g",
+          "quantityBasis": "EDIBLE_INPUT",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        },
+        {
+          "key": "beef",
+          "grams": 200,
+          "unit": "g",
+          "quantityBasis": "EDIBLE_INPUT",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        },
+        {
+          "key": "oil",
+          "grams": 5,
+          "unit": "g",
+          "quantityBasis": "EDIBLE_INPUT",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        }
+      ],
+      "declaredBatchServings": "1.000",
+      "assignedServings": "1.000",
+      "measuredCookedYieldG": null,
+      "sourceRecipeSteps": [
+        "Нарезать точный постный отруб поперёк волокон, овощи нарезать.",
+        "Приготовить мясо и овощи с отмеренным маслом, водой и солью до готовности; зафиксировать остатки."
+      ],
+      "rawReferenceNutrition": {
+        "calories": "369.450000",
+        "protein": "51.452500",
+        "fat": "10.930000",
+        "carbs": "14.180000",
+        "fiber": "5.450000"
+      },
+      "reviewedHere": false,
+      "runtimePublishableByThisPacket": false
+    },
+    {
+      "id": "control_20261225_m_cod_rice",
+      "sourceAlreadyPublishedStage": false,
+      "existingManifestEntryIdentity": null,
+      "name": "Треска с бурым рисом и брокколи",
+      "mealTypes": [
+        "lunch",
+        "dinner"
+      ],
+      "dominantFamily": "fish",
+      "repeatFamily": "control_20261225_m_cod_rice",
+      "ingredientInputs": [
+        {
+          "key": "rice",
+          "grams": 60,
+          "unit": "g",
+          "quantityBasis": "EDIBLE_INPUT",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        },
+        {
+          "key": "broccoli",
+          "grams": 150,
+          "unit": "g",
+          "quantityBasis": "EDIBLE_INPUT",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        },
+        {
+          "key": "water",
+          "grams": 160,
+          "unit": "g",
+          "quantityBasis": "PROCESS_INPUT",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        },
+        {
+          "key": "salt",
+          "grams": 1,
+          "unit": "g",
+          "quantityBasis": "EDIBLE_INPUT",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        },
+        {
+          "key": "cod",
+          "grams": 250,
+          "unit": "g",
+          "quantityBasis": "EDIBLE_INPUT",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        },
+        {
+          "key": "oil",
+          "grams": 5,
+          "unit": "g",
+          "quantityBasis": "EDIBLE_INPUT",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        }
+      ],
+      "declaredBatchServings": "1.000",
+      "assignedServings": "1.000",
+      "measuredCookedYieldG": null,
+      "sourceRecipeSteps": [
+        "Приготовить сухой бурый рис в отмеренной воде.",
+        "Приготовить филе трески и брокколи до готовности с отмеренным маслом и солью; взвесить отдельные компоненты при физической проверке."
+      ],
+      "rawReferenceNutrition": {
+        "calories": "520.400000",
+        "protein": "53.279000",
+        "fat": "9.150000",
+        "carbs": "49.650000",
+        "fiber": "6.060000"
+      },
+      "reviewedHere": false,
+      "runtimePublishableByThisPacket": false
+    },
+    {
+      "id": "control_20261225_s_apple_almond",
+      "sourceAlreadyPublishedStage": false,
+      "existingManifestEntryIdentity": null,
+      "name": "Яблоко с миндалём",
+      "mealTypes": [
+        "snack"
+      ],
+      "dominantFamily": "fruit",
+      "repeatFamily": "control_20261225_s_apple_almond",
+      "ingredientInputs": [
+        {
+          "key": "apple",
+          "grams": 180,
+          "unit": "g",
+          "quantityBasis": "EDIBLE_INPUT",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        },
+        {
+          "key": "almond",
+          "grams": 30,
+          "unit": "g",
+          "quantityBasis": "EDIBLE_INPUT",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        }
+      ],
+      "declaredBatchServings": "1.000",
+      "assignedServings": "1.000",
+      "measuredCookedYieldG": null,
+      "sourceRecipeSteps": [
+        "Взвесить яблоко с кожицей без сердцевины.",
+        "Подать с отмеренным сырым несолёным миндалём."
+      ],
+      "rawReferenceNutrition": {
+        "calories": "267.300000",
+        "protein": "6.813000",
+        "fat": "15.285000",
+        "carbs": "23.253000",
+        "fiber": "8.070000"
+      },
+      "reviewedHere": false,
+      "runtimePublishableByThisPacket": false
+    },
+    {
+      "id": "control_20261225_b_chickpea",
+      "sourceAlreadyPublishedStage": false,
+      "existingManifestEntryIdentity": null,
+      "name": "Нут с яйцами, зелёным огурцом и помидором",
+      "mealTypes": [
+        "breakfast"
+      ],
+      "dominantFamily": "legume",
+      "repeatFamily": "control_20261225_b_chickpea",
+      "ingredientInputs": [
+        {
+          "key": "chickpea",
+          "grams": 150,
+          "unit": "g",
+          "quantityBasis": "COOKED_EDIBLE",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        },
+        {
+          "key": "egg",
+          "grams": 100,
+          "unit": "g",
+          "quantityBasis": "EDIBLE_INPUT",
+          "wholeEggCount": 2,
+          "finishedGrams": null
+        },
+        {
+          "key": "cucumber",
+          "grams": 100,
+          "unit": "g",
+          "quantityBasis": "EDIBLE_INPUT",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        },
+        {
+          "key": "tomato",
+          "grams": 120,
+          "unit": "g",
+          "quantityBasis": "EDIBLE_INPUT",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        },
+        {
+          "key": "oil",
+          "grams": 5,
+          "unit": "g",
+          "quantityBasis": "EDIBLE_INPUT",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        }
+      ],
+      "declaredBatchServings": "1.000",
+      "assignedServings": "1.000",
+      "measuredCookedYieldG": null,
+      "sourceRecipeSteps": [
+        "Взвесить заранее отваренный без соли и отцеженный нут; не заменять сухим весом.",
+        "Сварить два яйца, отдельно нарезать помидор и огурец, добавить отмеренное масло."
+      ],
+      "rawReferenceNutrition": {
+        "calories": "469.800000",
+        "protein": "27.556000",
+        "fat": "18.745000",
+        "carbs": "36.808000",
+        "fiber": "13.340000"
+      },
+      "reviewedHere": false,
+      "runtimePublishableByThisPacket": false
+    },
+    {
+      "id": "control_20261225_m_egg_potato",
+      "sourceAlreadyPublishedStage": false,
+      "existingManifestEntryIdentity": null,
+      "name": "Запеканка из яиц с картофелем, грибами и помидорами",
+      "mealTypes": [
+        "lunch",
+        "dinner"
+      ],
+      "dominantFamily": "egg",
+      "repeatFamily": "control_20261225_m_egg_potato",
+      "ingredientInputs": [
+        {
+          "key": "egg",
+          "grams": 150,
+          "unit": "g",
+          "quantityBasis": "EDIBLE_INPUT",
+          "wholeEggCount": 3,
+          "finishedGrams": null
+        },
+        {
+          "key": "potato",
+          "grams": 200,
+          "unit": "g",
+          "quantityBasis": "EDIBLE_INPUT",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        },
+        {
+          "key": "mushroom",
+          "grams": 150,
+          "unit": "g",
+          "quantityBasis": "EDIBLE_INPUT",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        },
+        {
+          "key": "tomato",
+          "grams": 120,
+          "unit": "g",
+          "quantityBasis": "EDIBLE_INPUT",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        },
+        {
+          "key": "oil",
+          "grams": 5,
+          "unit": "g",
+          "quantityBasis": "EDIBLE_INPUT",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        },
+        {
+          "key": "broccoli",
+          "grams": 100,
+          "unit": "g",
+          "quantityBasis": "EDIBLE_INPUT",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        }
+      ],
+      "declaredBatchServings": "1.000",
+      "assignedServings": "1.000",
+      "measuredCookedYieldG": null,
+      "sourceRecipeSteps": [
+        "Вымыть картофель, сохранить съедобную кожицу; нарезать овощи и грибы.",
+        "Приготовить картофель, грибы и брокколи, добавить три взвешенных яйца и помидор; запечь до полной готовности с отмеренным маслом."
+      ],
+      "rawReferenceNutrition": {
+        "calories": "501.300000",
+        "protein": "31.451000",
+        "fat": "20.565000",
+        "carbs": "42.518000",
+        "fiber": "9.740000"
+      },
+      "reviewedHere": false,
+      "runtimePublishableByThisPacket": false
+    },
+    {
+      "id": "control_20261225_stage_chicken",
+      "sourceAlreadyPublishedStage": true,
+      "existingManifestEntryIdentity": {
+        "recipeId": "33c07197-3cc7-40dd-90eb-68c048c6b5f8",
+        "recipeRevisionId": "827dbbbf-980e-435d-803a-fec2378fac35",
+        "portionRevisionId": "635e134b-4bfc-4c24-9063-215eae4d42de",
+        "eligibilityRevisionId": "2498f0bb-c5b8-470f-94ac-4c9edfbd4b50",
+        "publicationRevision": "72bddc1a-5594-4bbd-8801-2d099de6604c",
+        "recipeSnapshotDigest": "49132143986c043ed94ea89473530eed4b4752b5c1bcfedc4d8c120f8e53afac",
+        "canonicalEvidenceRevision": "7ff82553-da6b-4d72-b9cf-57cd933f0c5f",
+        "nutritionEvidenceRevision": "0ab6fbbd-3f92-421a-900f-a832f30f5442"
+      },
+      "name": "Курица с булгуром и кабачком",
+      "mealTypes": [
+        "lunch",
+        "dinner"
+      ],
+      "dominantFamily": "poultry",
+      "repeatFamily": "chicken_bulgur_zucchini",
+      "ingredientInputs": null,
+      "declaredBatchServings": "2.000",
+      "assignedServings": "1.000",
+      "measuredCookedYieldG": null,
+      "sourceRecipeSteps": null,
+      "rawReferenceNutrition": {
+        "calories": "489.100000",
+        "protein": "44.168000",
+        "fat": "10.341000",
+        "carbs": "47.524000",
+        "fiber": "10.250000"
+      },
+      "reviewedHere": false,
+      "runtimePublishableByThisPacket": false
+    },
+    {
+      "id": "control_20261225_s_cod_cucumber",
+      "sourceAlreadyPublishedStage": false,
+      "existingManifestEntryIdentity": null,
+      "name": "Треска с огурцом и авокадо",
+      "mealTypes": [
+        "snack"
+      ],
+      "dominantFamily": "fish",
+      "repeatFamily": "control_20261225_s_cod_cucumber",
+      "ingredientInputs": [
+        {
+          "key": "cucumber",
+          "grams": 120,
+          "unit": "g",
+          "quantityBasis": "EDIBLE_INPUT",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        },
+        {
+          "key": "avocado",
+          "grams": 70,
+          "unit": "g",
+          "quantityBasis": "EDIBLE_INPUT",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        },
+        {
+          "key": "cod",
+          "grams": 180,
+          "unit": "g",
+          "quantityBasis": "EDIBLE_INPUT",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        }
+      ],
+      "declaredBatchServings": "1.000",
+      "assignedServings": "1.000",
+      "measuredCookedYieldG": null,
+      "sourceRecipeSteps": [
+        "Приготовить точное отмеренное сырое филе трески до полной готовности.",
+        "Охладить безопасно, подать с нарезанным огурцом с кожурой и мякотью авокадо."
+      ],
+      "rawReferenceNutrition": {
+        "calories": "277.600000",
+        "protein": "34.238000",
+        "fat": "11.600000",
+        "carbs": "5.037000",
+        "fiber": "5.290000"
+      },
+      "reviewedHere": false,
+      "runtimePublishableByThisPacket": false
+    },
+    {
+      "id": "control_20261225_b_egg_buck",
+      "sourceAlreadyPublishedStage": false,
+      "existingManifestEntryIdentity": null,
+      "name": "Яичница с гречкой и помидором",
+      "mealTypes": [
+        "breakfast"
+      ],
+      "dominantFamily": "egg",
+      "repeatFamily": "control_20261225_b_egg_buck",
+      "ingredientInputs": [
+        {
+          "key": "egg",
+          "grams": 100,
+          "unit": "g",
+          "quantityBasis": "EDIBLE_INPUT",
+          "wholeEggCount": 2,
+          "finishedGrams": null
+        },
+        {
+          "key": "tomato",
+          "grams": 150,
+          "unit": "g",
+          "quantityBasis": "EDIBLE_INPUT",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        },
+        {
+          "key": "buckwheat",
+          "grams": 60,
+          "unit": "g",
+          "quantityBasis": "EDIBLE_INPUT",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        },
+        {
+          "key": "water",
+          "grams": 150,
+          "unit": "g",
+          "quantityBasis": "PROCESS_INPUT",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        },
+        {
+          "key": "oil",
+          "grams": 10,
+          "unit": "g",
+          "quantityBasis": "EDIBLE_INPUT",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        }
+      ],
+      "declaredBatchServings": "1.000",
+      "assignedServings": "1.000",
+      "measuredCookedYieldG": null,
+      "sourceRecipeSteps": [
+        "Сварить сухую гречку в отмеренной воде.",
+        "Приготовить два яйца до полной готовности с отмеренным маслом; подать с сырой нарезкой помидора."
+      ],
+      "rawReferenceNutrition": {
+        "calories": "464.200000",
+        "protein": "21.830000",
+        "fat": "21.850000",
+        "carbs": "41.655000",
+        "fiber": "7.800000"
+      },
+      "reviewedHere": false,
+      "runtimePublishableByThisPacket": false
+    },
+    {
+      "id": "control_20261225_m_beef_barley",
+      "sourceAlreadyPublishedStage": false,
+      "existingManifestEntryIdentity": null,
+      "name": "Постная говядина из верхней части бедра с перловкой и грибами",
+      "mealTypes": [
+        "lunch",
+        "dinner"
+      ],
+      "dominantFamily": "beef",
+      "repeatFamily": "control_20261225_m_beef_barley",
+      "ingredientInputs": [
+        {
+          "key": "barley",
+          "grams": 60,
+          "unit": "g",
+          "quantityBasis": "EDIBLE_INPUT",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        },
+        {
+          "key": "mushroom",
+          "grams": 125,
+          "unit": "g",
+          "quantityBasis": "EDIBLE_INPUT",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        },
+        {
+          "key": "onion",
+          "grams": 50,
+          "unit": "g",
+          "quantityBasis": "EDIBLE_INPUT",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        },
+        {
+          "key": "water",
+          "grams": 180,
+          "unit": "g",
+          "quantityBasis": "PROCESS_INPUT",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        },
+        {
+          "key": "beef",
+          "grams": 200,
+          "unit": "g",
+          "quantityBasis": "EDIBLE_INPUT",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        },
+        {
+          "key": "oil",
+          "grams": 5,
+          "unit": "g",
+          "quantityBasis": "EDIBLE_INPUT",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        }
+      ],
+      "declaredBatchServings": "1.000",
+      "assignedServings": "1.000",
+      "measuredCookedYieldG": null,
+      "sourceRecipeSteps": [
+        "Промыть сухую перловку и приготовить в отмеренной воде.",
+        "Приготовить точно выбранную постную говядину, грибы и лук на отмеренном масле; подать с крупой."
+      ],
+      "rawReferenceNutrition": {
+        "calories": "534.900000",
+        "protein": "57.538500",
+        "fat": "11.071000",
+        "carbs": "43.917000",
+        "fiber": "11.460000"
+      },
+      "reviewedHere": false,
+      "runtimePublishableByThisPacket": false
+    },
+    {
+      "id": "control_20261225_m_cod_potato",
+      "sourceAlreadyPublishedStage": false,
+      "existingManifestEntryIdentity": null,
+      "name": "Атлантическая треска с картофелем и морковью",
+      "mealTypes": [
+        "lunch",
+        "dinner"
+      ],
+      "dominantFamily": "fish",
+      "repeatFamily": "control_20261225_m_cod_potato",
+      "ingredientInputs": [
+        {
+          "key": "potato",
+          "grams": 200,
+          "unit": "g",
+          "quantityBasis": "EDIBLE_INPUT",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        },
+        {
+          "key": "carrot",
+          "grams": 100,
+          "unit": "g",
+          "quantityBasis": "EDIBLE_INPUT",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        },
+        {
+          "key": "cod",
+          "grams": 250,
+          "unit": "g",
+          "quantityBasis": "EDIBLE_INPUT",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        },
+        {
+          "key": "oil",
+          "grams": 5,
+          "unit": "g",
+          "quantityBasis": "EDIBLE_INPUT",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        }
+      ],
+      "declaredBatchServings": "1.000",
+      "assignedServings": "1.000",
+      "measuredCookedYieldG": null,
+      "sourceRecipeSteps": [
+        "Вымыть картофель с кожицей и морковь.",
+        "Запечь овощи и филе атлантической трески до полной готовности, используя только отмеренное масло."
+      ],
+      "rawReferenceNutrition": {
+        "calories": "444.200000",
+        "protein": "49.555000",
+        "fat": "7.095000",
+        "carbs": "37.560000",
+        "fiber": "7.000000"
+      },
+      "reviewedHere": false,
+      "runtimePublishableByThisPacket": false
+    },
+    {
+      "id": "control_20261225_s_almond_pear",
+      "sourceAlreadyPublishedStage": false,
+      "existingManifestEntryIdentity": null,
+      "name": "Миндаль с грушей",
+      "mealTypes": [
+        "snack"
+      ],
+      "dominantFamily": "nut",
+      "repeatFamily": "control_20261225_s_almond_pear",
+      "ingredientInputs": [
+        {
+          "key": "pear",
+          "grams": 100,
+          "unit": "g",
+          "quantityBasis": "EDIBLE_INPUT",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        },
+        {
+          "key": "almond",
+          "grams": 40,
+          "unit": "g",
+          "quantityBasis": "EDIBLE_INPUT",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        }
+      ],
+      "declaredBatchServings": "1.000",
+      "assignedServings": "1.000",
+      "measuredCookedYieldG": null,
+      "sourceRecipeSteps": [
+        "Взвесить грушу без сердцевины.",
+        "Подать с отмеренным миндалём."
+      ],
+      "rawReferenceNutrition": {
+        "calories": "288.600000",
+        "protein": "8.820000",
+        "fat": "20.112000",
+        "carbs": "15.750000",
+        "fiber": "8.100000"
+      },
+      "reviewedHere": false,
+      "runtimePublishableByThisPacket": false
+    },
+    {
+      "id": "control_20261225_b_buck_apple",
+      "sourceAlreadyPublishedStage": false,
+      "existingManifestEntryIdentity": null,
+      "name": "Гречневая каша с яблоком и миндалём, яйца отдельно",
+      "mealTypes": [
+        "breakfast"
+      ],
+      "dominantFamily": "grain",
+      "repeatFamily": "control_20261225_b_buck_apple",
+      "ingredientInputs": [
+        {
+          "key": "buckwheat",
+          "grams": 60,
+          "unit": "g",
+          "quantityBasis": "EDIBLE_INPUT",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        },
+        {
+          "key": "apple",
+          "grams": 150,
+          "unit": "g",
+          "quantityBasis": "EDIBLE_INPUT",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        },
+        {
+          "key": "egg",
+          "grams": 100,
+          "unit": "g",
+          "quantityBasis": "EDIBLE_INPUT",
+          "wholeEggCount": 2,
+          "finishedGrams": null
+        },
+        {
+          "key": "water",
+          "grams": 150,
+          "unit": "g",
+          "quantityBasis": "PROCESS_INPUT",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        },
+        {
+          "key": "almond",
+          "grams": 20,
+          "unit": "g",
+          "quantityBasis": "EDIBLE_INPUT",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        }
+      ],
+      "declaredBatchServings": "1.000",
+      "assignedServings": "1.000",
+      "measuredCookedYieldG": null,
+      "sourceRecipeSteps": [
+        "Сварить сухую гречку в отмеренной воде.",
+        "Подать с яблоком без сердцевины, миндалём и отдельно приготовленными двумя яйцами."
+      ],
+      "rawReferenceNutrition": {
+        "calories": "542.600000",
+        "protein": "25.130000",
+        "fat": "21.791000",
+        "carbs": "56.545000",
+        "fiber": "12.100000"
+      },
+      "reviewedHere": false,
+      "runtimePublishableByThisPacket": false
+    },
+    {
+      "id": "control_20261225_m_chickpea_turkey",
+      "sourceAlreadyPublishedStage": false,
+      "existingManifestEntryIdentity": null,
+      "name": "Нут с индейкой, помидорами и сладким перцем",
+      "mealTypes": [
+        "lunch",
+        "dinner"
+      ],
+      "dominantFamily": "legume",
+      "repeatFamily": "control_20261225_m_chickpea_turkey",
+      "ingredientInputs": [
+        {
+          "key": "tomato",
+          "grams": 150,
+          "unit": "g",
+          "quantityBasis": "EDIBLE_INPUT",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        },
+        {
+          "key": "pepper",
+          "grams": 100,
+          "unit": "g",
+          "quantityBasis": "EDIBLE_INPUT",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        },
+        {
+          "key": "turkey",
+          "grams": 100,
+          "unit": "g",
+          "quantityBasis": "EDIBLE_INPUT",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        },
+        {
+          "key": "chickpea",
+          "grams": 180,
+          "unit": "g",
+          "quantityBasis": "COOKED_EDIBLE",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        },
+        {
+          "key": "oil",
+          "grams": 5,
+          "unit": "g",
+          "quantityBasis": "EDIBLE_INPUT",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        }
+      ],
+      "declaredBatchServings": "1.000",
+      "assignedServings": "1.000",
+      "measuredCookedYieldG": null,
+      "sourceRecipeSteps": [
+        "Взвесить заранее отваренный без соли нут после стекания воды.",
+        "Приготовить индейку до полной готовности с перцем и помидором, добавить нут и отмеренное масло."
+      ],
+      "rawReferenceNutrition": {
+        "calories": "506.400000",
+        "protein": "41.918000",
+        "fat": "11.742000",
+        "carbs": "43.781000",
+        "fiber": "17.580000"
+      },
+      "reviewedHere": false,
+      "runtimePublishableByThisPacket": false
+    },
+    {
+      "id": "control_20261225_m_turkey_cabbage",
+      "sourceAlreadyPublishedStage": false,
+      "existingManifestEntryIdentity": null,
+      "name": "Индейка, тушенная с капустой и морковью",
+      "mealTypes": [
+        "lunch",
+        "dinner"
+      ],
+      "dominantFamily": "poultry",
+      "repeatFamily": "control_20261225_m_turkey_cabbage",
+      "ingredientInputs": [
+        {
+          "key": "cabbage",
+          "grams": 250,
+          "unit": "g",
+          "quantityBasis": "EDIBLE_INPUT",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        },
+        {
+          "key": "carrot",
+          "grams": 75,
+          "unit": "g",
+          "quantityBasis": "EDIBLE_INPUT",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        },
+        {
+          "key": "onion",
+          "grams": 50,
+          "unit": "g",
+          "quantityBasis": "EDIBLE_INPUT",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        },
+        {
+          "key": "water",
+          "grams": 75,
+          "unit": "g",
+          "quantityBasis": "PROCESS_INPUT",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        },
+        {
+          "key": "salt",
+          "grams": 1,
+          "unit": "g",
+          "quantityBasis": "EDIBLE_INPUT",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        },
+        {
+          "key": "turkey",
+          "grams": 200,
+          "unit": "g",
+          "quantityBasis": "EDIBLE_INPUT",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        },
+        {
+          "key": "oil",
+          "grams": 5,
+          "unit": "g",
+          "quantityBasis": "EDIBLE_INPUT",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        }
+      ],
+      "declaredBatchServings": "1.000",
+      "assignedServings": "1.000",
+      "measuredCookedYieldG": null,
+      "sourceRecipeSteps": [
+        "Приготовить грудку индейки, капусту, морковь и лук с отмеренным маслом и водой до полной готовности.",
+        "Учесть оставшуюся жидкость и соль при физической проверке."
+      ],
+      "rawReferenceNutrition": {
+        "calories": "385.450000",
+        "protein": "51.767500",
+        "fat": "8.440000",
+        "carbs": "17.435000",
+        "fiber": "9.200000"
+      },
+      "reviewedHere": false,
+      "runtimePublishableByThisPacket": false
+    },
+    {
+      "id": "control_20261225_s_egg_avocado",
+      "sourceAlreadyPublishedStage": false,
+      "existingManifestEntryIdentity": null,
+      "name": "Яйца с авокадо и огурцом",
+      "mealTypes": [
+        "snack"
+      ],
+      "dominantFamily": "egg",
+      "repeatFamily": "control_20261225_s_egg_avocado",
+      "ingredientInputs": [
+        {
+          "key": "egg",
+          "grams": 100,
+          "unit": "g",
+          "quantityBasis": "EDIBLE_INPUT",
+          "wholeEggCount": 2,
+          "finishedGrams": null
+        },
+        {
+          "key": "cucumber",
+          "grams": 120,
+          "unit": "g",
+          "quantityBasis": "EDIBLE_INPUT",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        },
+        {
+          "key": "avocado",
+          "grams": 80,
+          "unit": "g",
+          "quantityBasis": "EDIBLE_INPUT",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        }
+      ],
+      "declaredBatchServings": "1.000",
+      "assignedServings": "1.000",
+      "measuredCookedYieldG": null,
+      "sourceRecipeSteps": [
+        "Сварить два яйца до готовности.",
+        "Подать с мякотью авокадо и нарезанным огурцом."
+      ],
+      "rawReferenceNutrition": {
+        "calories": "289.000000",
+        "protein": "14.940000",
+        "fat": "21.370000",
+        "carbs": "5.940000",
+        "fiber": "5.960000"
+      },
+      "reviewedHere": false,
+      "runtimePublishableByThisPacket": false
+    },
+    {
+      "id": "control_20261225_b_chicken_buck",
+      "sourceAlreadyPublishedStage": false,
+      "existingManifestEntryIdentity": null,
+      "name": "Гречка с куриной грудкой, грибами и помидором",
+      "mealTypes": [
+        "breakfast"
+      ],
+      "dominantFamily": "poultry",
+      "repeatFamily": "control_20261225_b_chicken_buck",
+      "ingredientInputs": [
+        {
+          "key": "buckwheat",
+          "grams": 60,
+          "unit": "g",
+          "quantityBasis": "EDIBLE_INPUT",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        },
+        {
+          "key": "mushroom",
+          "grams": 100,
+          "unit": "g",
+          "quantityBasis": "EDIBLE_INPUT",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        },
+        {
+          "key": "tomato",
+          "grams": 120,
+          "unit": "g",
+          "quantityBasis": "EDIBLE_INPUT",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        },
+        {
+          "key": "water",
+          "grams": 150,
+          "unit": "g",
+          "quantityBasis": "PROCESS_INPUT",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        },
+        {
+          "key": "chicken",
+          "grams": 180,
+          "unit": "g",
+          "quantityBasis": "EDIBLE_INPUT",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        },
+        {
+          "key": "oil",
+          "grams": 8,
+          "unit": "g",
+          "quantityBasis": "EDIBLE_INPUT",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        }
+      ],
+      "declaredBatchServings": "1.000",
+      "assignedServings": "1.000",
+      "measuredCookedYieldG": null,
+      "sourceRecipeSteps": [
+        "Сварить сухую гречку в отмеренной воде.",
+        "Приготовить нарезанные курицу и грибы на отмеренном масле до полной готовности. Подать с помидором."
+      ],
+      "rawReferenceNutrition": {
+        "calories": "536.120000",
+        "protein": "52.596000",
+        "fat": "15.336000",
+        "carbs": "42.388000",
+        "fiber": "8.440000"
+      },
+      "reviewedHere": false,
+      "runtimePublishableByThisPacket": false
+    },
+    {
+      "id": "control_20261225_m_lentil_beef",
+      "sourceAlreadyPublishedStage": false,
+      "existingManifestEntryIdentity": null,
+      "name": "Чечевица с постной говядиной из верхней части бедра и морковью",
+      "mealTypes": [
+        "lunch",
+        "dinner"
+      ],
+      "dominantFamily": "legume",
+      "repeatFamily": "control_20261225_m_lentil_beef",
+      "ingredientInputs": [
+        {
+          "key": "carrot",
+          "grams": 100,
+          "unit": "g",
+          "quantityBasis": "EDIBLE_INPUT",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        },
+        {
+          "key": "onion",
+          "grams": 50,
+          "unit": "g",
+          "quantityBasis": "EDIBLE_INPUT",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        },
+        {
+          "key": "beef",
+          "grams": 100,
+          "unit": "g",
+          "quantityBasis": "EDIBLE_INPUT",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        },
+        {
+          "key": "lentil",
+          "grams": 200,
+          "unit": "g",
+          "quantityBasis": "COOKED_EDIBLE",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        },
+        {
+          "key": "oil",
+          "grams": 5,
+          "unit": "g",
+          "quantityBasis": "EDIBLE_INPUT",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        }
+      ],
+      "declaredBatchServings": "1.000",
+      "assignedServings": "1.000",
+      "measuredCookedYieldG": null,
+      "sourceRecipeSteps": [
+        "Взвесить заранее отваренную без соли чечевицу после стекания воды.",
+        "Приготовить постный точный отруб с нарезанными морковью и луком на отмеренном масле; подать с чечевицей."
+      ],
+      "rawReferenceNutrition": {
+        "calories": "453.200000",
+        "protein": "43.110000",
+        "fat": "8.500000",
+        "carbs": "35.060000",
+        "fiber": "19.450000"
+      },
+      "reviewedHere": false,
+      "runtimePublishableByThisPacket": false
+    },
+    {
+      "id": "control_20261225_stage_beef",
+      "sourceAlreadyPublishedStage": true,
+      "existingManifestEntryIdentity": {
+        "recipeId": "8491c837-264e-484b-9079-0355847f4596",
+        "recipeRevisionId": "0b2c9ce7-c5e5-4b5e-b89f-67acfbfc2f32",
+        "portionRevisionId": "86fef016-540f-478a-b465-14d924eeadf1",
+        "eligibilityRevisionId": "62f6732c-dc82-4264-a610-243c26767442",
+        "publicationRevision": "3bf9ce76-b66f-4782-9896-319a6b5b975f",
+        "recipeSnapshotDigest": "522d187d7d49730940a134360971faf4db8e50e496c1823755b62f00c3984ef1",
+        "canonicalEvidenceRevision": "87e402b4-f29e-4675-aabb-c7044262def3",
+        "nutritionEvidenceRevision": "87859966-0d57-49c3-85f0-d4a6425d4d18"
+      },
+      "name": "Говяжьи котлеты с запечённой морковью",
+      "mealTypes": [
+        "lunch",
+        "dinner"
+      ],
+      "dominantFamily": "beef",
+      "repeatFamily": "beef_patties_roasted_carrot",
+      "ingredientInputs": null,
+      "declaredBatchServings": "2.000",
+      "assignedServings": "1.000",
+      "measuredCookedYieldG": null,
+      "sourceRecipeSteps": null,
+      "rawReferenceNutrition": {
+        "calories": "469.200000",
+        "protein": "30.210000",
+        "fat": "28.100000",
+        "carbs": "16.950000",
+        "fiber": "7.000000"
+      },
+      "reviewedHere": false,
+      "runtimePublishableByThisPacket": false
+    },
+    {
+      "id": "control_20261225_s_pear_almond",
+      "sourceAlreadyPublishedStage": false,
+      "existingManifestEntryIdentity": null,
+      "name": "Груша с миндалём",
+      "mealTypes": [
+        "snack"
+      ],
+      "dominantFamily": "fruit",
+      "repeatFamily": "control_20261225_s_pear_almond",
+      "ingredientInputs": [
+        {
+          "key": "pear",
+          "grams": 170,
+          "unit": "g",
+          "quantityBasis": "EDIBLE_INPUT",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        },
+        {
+          "key": "almond",
+          "grams": 30,
+          "unit": "g",
+          "quantityBasis": "EDIBLE_INPUT",
+          "wholeEggCount": null,
+          "finishedGrams": null
+        }
+      ],
+      "declaredBatchServings": "1.000",
+      "assignedServings": "1.000",
+      "measuredCookedYieldG": null,
+      "sourceRecipeSteps": [
+        "Взвесить съедобную часть груши.",
+        "Подать с отмеренным сырым несолёным миндалём."
+      ],
+      "rawReferenceNutrition": {
+        "calories": "270.600000",
+        "protein": "6.957000",
+        "fat": "15.217000",
+        "carbs": "23.336000",
+        "fiber": "9.020000"
+      },
+      "reviewedHere": false,
+      "runtimePublishableByThisPacket": false
+    }
+  ],
+  "days": [
+    {
+      "day": 1,
+      "slots": {
+        "breakfast": "control_20261225_b_oat_apple",
+        "lunch": "control_20261225_m_beef_zucchini",
+        "dinner": "control_20261225_m_cod_rice",
+        "snack": "control_20261225_s_apple_almond"
+      },
+      "nutrition": {
+        "calories": "1736.600000",
+        "protein": "135.557000",
+        "fat": "61.531500",
+        "carbs": "140.835500",
+        "fiber": "31.115000"
+      }
+    },
+    {
+      "day": 2,
+      "slots": {
+        "breakfast": "control_20261225_b_oat_apple",
+        "lunch": "control_20261225_m_beef_zucchini",
+        "dinner": "control_20261225_m_cod_rice",
+        "snack": "control_20261225_s_apple_almond"
+      },
+      "nutrition": {
+        "calories": "1736.600000",
+        "protein": "135.557000",
+        "fat": "61.531500",
+        "carbs": "140.835500",
+        "fiber": "31.115000"
+      }
+    },
+    {
+      "day": 3,
+      "slots": {
+        "breakfast": "control_20261225_b_chickpea",
+        "lunch": "control_20261225_m_egg_potato",
+        "dinner": "control_20261225_stage_chicken",
+        "snack": "control_20261225_s_cod_cucumber"
+      },
+      "nutrition": {
+        "calories": "1737.800000",
+        "protein": "137.413000",
+        "fat": "61.251000",
+        "carbs": "131.887000",
+        "fiber": "38.620000"
+      }
+    },
+    {
+      "day": 4,
+      "slots": {
+        "breakfast": "control_20261225_b_egg_buck",
+        "lunch": "control_20261225_m_beef_barley",
+        "dinner": "control_20261225_m_cod_potato",
+        "snack": "control_20261225_s_almond_pear"
+      },
+      "nutrition": {
+        "calories": "1731.900000",
+        "protein": "137.743500",
+        "fat": "60.128000",
+        "carbs": "138.882000",
+        "fiber": "34.360000"
+      }
+    },
+    {
+      "day": 5,
+      "slots": {
+        "breakfast": "control_20261225_b_buck_apple",
+        "lunch": "control_20261225_m_chickpea_turkey",
+        "dinner": "control_20261225_m_turkey_cabbage",
+        "snack": "control_20261225_s_egg_avocado"
+      },
+      "nutrition": {
+        "calories": "1723.450000",
+        "protein": "133.755500",
+        "fat": "63.343000",
+        "carbs": "123.701000",
+        "fiber": "44.840000"
+      }
+    },
+    {
+      "day": 6,
+      "slots": {
+        "breakfast": "control_20261225_b_buck_apple",
+        "lunch": "control_20261225_m_chickpea_turkey",
+        "dinner": "control_20261225_m_turkey_cabbage",
+        "snack": "control_20261225_s_egg_avocado"
+      },
+      "nutrition": {
+        "calories": "1723.450000",
+        "protein": "133.755500",
+        "fat": "63.343000",
+        "carbs": "123.701000",
+        "fiber": "44.840000"
+      }
+    },
+    {
+      "day": 7,
+      "slots": {
+        "breakfast": "control_20261225_b_chicken_buck",
+        "lunch": "control_20261225_m_lentil_beef",
+        "dinner": "control_20261225_stage_beef",
+        "snack": "control_20261225_s_pear_almond"
+      },
+      "nutrition": {
+        "calories": "1729.120000",
+        "protein": "132.873000",
+        "fat": "67.153000",
+        "carbs": "117.734000",
+        "fiber": "43.910000"
+      }
+    }
+  ],
+  "dominantFamilyCounts": {
+    "beef": 4,
+    "egg": 4,
+    "fish": 4,
+    "fruit": 3,
+    "grain": 4,
+    "legume": 4,
+    "nut": 1,
+    "poultry": 4
+  },
+  "runtimePublishable": false,
+  "mayActivate": false,
+  "createsDiaryFact": false,
+  "existingUserDataChanged": false,
+  "notes": [
+    "No generic curd, yogurt or bread in this separate synthetic control menu; old recipes unchanged. No claim of milk allergy safety.",
+    "Current Stage exact pepper head 26 kcal wins over SR28 archive 31; exact source kept separately, never average.",
+    "Cooked chickpeas and lentils use actual cooked edible input weights. No dry shopping conversion or inferred yield.",
+    "Source-specific top round beef cut requires a distinct reviewed identity, not generic rump. Stage searchable/core rows are not newly approved.",
+    "All draft portions and instructions require owner/product review and physical checks before release."
+  ]
+}

@@ -183,3 +183,72 @@ only policy and catalog, and then execute the real test worker. For the
 eventual release, perform the small cold assemblies and cooked yield checks
 in the portion worksheet and record real observations. No data or tariff
 change, actual publication, hosted policy or worker activation in this packet.
+
+## Independent 1703 control week without disputed product classes (25 Dec)
+
+To unblock **technical** verification without silently changing the earlier
+recipes, a separate control-1703-source-bound-week-v1.json is prepared. The
+official FDC mirror provided the same exact SR28 May 2016 archive bytes
+(SHA-256 already pinned); 28 targeted raw source records match byte-for-byte.
+There is no bulk import. No generic curd, yogurt or bread is used in this
+control week. This is not a restriction-support declaration, or a recommendation
+for a person to adopt this diet. The original recipes remain unchanged.
+
+The prior two Stage recipes keep their exact already published fixed portions.
+The new separate menu has 18 candidate recipes (20 total), 28 meal slots across
+seven days, five day patterns (two adjacent repeated pairs; three single days),
+and checks exact recipe <=2, repeat family <=3 and meaningful dominant family
+<=4, which are already existing Balance validator limits. All four daily
+nutrition bands hold on exact micro-unit arithmetic and the actual runtime's
+three-decimal ingredient rounding.
+
+| Day | kcal | Protein g | Fat g | Available carb g |
+|---|---:|---:|---:|---:|
+| 1–2 | 1736.600 | 135.557 | 61.5315 | 140.8355 |
+| 3 | 1737.800 | 137.413 | 61.251 | 131.887 |
+| 4 | 1731.900 | 137.7435 | 60.128 | 138.882 |
+| 5–6 | 1723.450 | 133.7555 | 63.343 | 123.701 |
+| 7 | 1729.120 | 132.873 | 67.153 | 117.734 |
+
+The packet retains exact raw/cooked/dry/as-sold state and fixed edible input
+grams, not estimated finished weight. Two or three whole eggs are the reference
+weight (actual weighed edible weight must be checked); cooked lentil and
+chickpea records are explicitly boiled without salt, **not dry shopping
+weights**. No dry conversion or invented finished yield. The existing Stage
+pepper source has 26 kcal per 100 g, while historical SR28 has 31; keep both
+records separate, use the admitted Stage value for the control. Do not equate
+USDA top round roast with an arbitrary Russian rump cut.
+
+Read-only Stage comparison verified the current two-entry manifest revision
+and digest and the existing exact evidence heads. Of the 28 source keys for
+the 18 new formulations, 6 point to current food heads and 1 to current
+approved nonfood water. **21 primary source records have not yet been issued
+as reviewed server evidence**: 20 have existing legacy identity leads (only
+one explicitly searchable), and the exact lean top-round cut lacks a confirmed
+identity. A generic name or a complete USDA vector does not create review
+authority and is not a permission to expose hidden catalog rows. The packet
+does not overwrite Free values, bind to a different product, change
+searchability, create UUIDs for reviewed evidence, or publish a catalog.
+
+### Actual code path, disposable fixture
+
+premiumSourceBoundControlWeekV1.test.ts exercises actual portion scaling,
+the seven-day trusted validator and day/week generation with real source
+numbers. Its seven-day, 28-slot case passes, including exact portion totals,
+and the declared-milk restriction case remains blocked before warning reads.
+The fixture uses isolated synthetic test identities, scoped synthetic evidence,
+one selected recipe per slot and synthetic slot bounds from the control day;
+this verifies code and arithmetic, **not independently authorized eligibility,
+the real production policy, broad candidate search or a hosted worker**.
+No service keys, network access, actual account, database writes or fake
+PUBLISHED claims in the source packet. Negative tests reject changed totals,
+incorrect roles, duplicate recipes and falsely promoted draft flags.
+
+Next, with separate Stage-only authorization, complete precise canonical
+review/issuance for the 21 records (preserve original search/data from the
+working Free app; no Production), independently admit a real Stage test
+policy and catalog, then run the server with an isolated account. If the
+policy/candidate pool cannot satisfy the real constraints, return truthful
+insufficiency rather than relaxing nutrition or safety. No cooking required
+for the isolated technical test; physical review and actual cooked weights
+remain separate pre-release work.
