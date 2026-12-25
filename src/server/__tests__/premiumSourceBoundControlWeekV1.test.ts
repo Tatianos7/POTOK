@@ -1,0 +1,301 @@
+/** Exact-source pilot, disposable only. Real nutrient data, synthetic test identities,
+ * synthetic slot targets and evidence; never a source of runtime approvals. */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
+import {fullFixture,check,id,useRecipe,resignEntry} from '../../utils/__tests__/trustedGeneratedWeekFixturesV1';
+import {scalePremiumRecipeCollectionV1,type GraphNutritionV1,type GraphRecipeSnapshotV1} from '../../utils/adaptiveNutritionGraphV1';
+import {createGenerationDayOptionsV1} from '../generationDayOptionsV1';
+import {generationMenuCandidateSourceContractV1} from '../generationMenuCandidatesV1';
+const read=async(name:string)=>JSON.parse(await readFile(new URL('../../../docs/premium/drafts/starter-catalog/'+name,import.meta.url),'utf8'));
+const originalPacket=await read('control-1703-source-bound-week-v1.json');
+const packet=await read('control-1703-source-bound-week-v2.json');
+const manifest=await read('staging-publication/dinner-successor-manifest.json');
+const axes=['calories','protein','fat','carbs','fiber'] as const;
+const mealTypes=['breakfast','lunch','dinner','snack'] as const;
+const sourceByKey=new Map<string,any>(packet.sources.map((x:any)=>[x.key,x]));
+const recipeById=new Map<string,any>(packet.recipes.map((x:any)=>[x.id,x]));
+const sha=(x:Uint8Array)=>createHash('sha256').update(x).digest('hex');
+const micro=(x:unknown):bigint=>{
+ assert.equal(typeof x,'string');
+ assert.match(x as string,/^\d+(?:\.\d{1,6})?$/);
+ const [a,b='']=(x as string).split('.');
+ return BigInt(a)*1000000n+BigInt(b.padEnd(6,'0'));
+};
+const fmt6=(n:bigint)=>`${n/1000000n}.${String(n%1000000n).padStart(6,'0')}`;
+const milli=(n:bigint)=> (n+500n)/1000n;
+const fmt3=(n:bigint)=>`${n/1000n}.${String(n%1000n).padStart(3,'0')}`;
+const existing=(r:any)=>manifest.entries.find((e:any)=>e.recipeId===r.existingManifestEntryIdentity.recipeId);
+function compute(recipe:any){
+ if(recipe.sourceAlreadyPublishedStage){
+  const e=existing(recipe);
+  assert.ok(e);
+  for(const [k,v] of Object.entries(recipe.existingManifestEntryIdentity))assert.equal(e[k],v);
+  assert.equal(e.recipeSnapshot.baseYield.totalYieldGrams,null);
+  assert.equal(e.portionRules.assignedServingsMinimum,'1.000');
+  assert.equal(e.portionRules.assignedServingsMaximum,'1.000');
+  const servings=BigInt(+e.recipeSnapshot.baseYield.servings);
+  return Object.fromEntries(axes.map(k=>[k,micro(e.recipeSnapshot.fullRecipeNutrition[k])/servings]));
+ }
+ assert.ok(recipe.ingredientInputs?.length);
+ return Object.fromEntries(axes.map(k=>[k,recipe.ingredientInputs.reduce((sum:bigint,i:any)=>{
+  assert.ok(Number.isInteger(i.grams)&&i.grams>0);
+  const x=sourceByKey.get(i.key);assert.ok(x);
+  const v=micro(x.chosenPer100g[k])*BigInt(i.grams);
+  assert.equal(v%100n,0n);
+  return sum+v/100n;
+ },0n)]));
+}
+function assertNotPublished(p:any){
+ assert.equal(p.runtimePublishable,false);assert.equal(p.mayActivate,false);assert.equal(p.createsDiaryFact,false);
+ assert.equal(p.policyScope.slotDistributionPolicyApproved,false);
+ assert.equal(p.policyScope.clinicalRestrictionSupportProven,false);
+ for(const x of p.sources){assert.equal(x.sourceApprovalIssuedByThisPacket,false);assert.equal(x.allergenClearance,false);}
+ for(const r of p.recipes){assert.equal(r.runtimePublishableByThisPacket,false);assert.equal(r.reviewedHere,false);}
+}
+function checkTotals(p:any){
+ assertNotPublished(p);
+ const freq=new Map(), families=new Map(), repeats=new Map(), occur=new Map<string,number[]>();
+ assert.equal(p.status,'OFFLINE_SOURCE_BOUND_NOT_RUNTIME_PUBLICATION');
+ assert.equal(p.days.length,7);
+ for(const [idx,d] of p.days.entries()){
+  assert.equal(d.day,idx+1);
+  assert.deepEqual(Object.keys(d.slots),mealTypes);
+  assert.equal(new Set(Object.values(d.slots)).size,4);
+  const day=Object.fromEntries(axes.map(k=>[k,0n])) as Record<typeof axes[number],bigint>;
+  for(const type of mealTypes){
+   const rec=recipeById.get(d.slots[type]);assert.ok(rec);
+   assert.ok(rec.mealTypes.includes(type));
+   assert.equal(rec.runtimePublishableByThisPacket,false);
+   const v=compute(rec);
+   for(const k of axes){
+    assert.equal(fmt6(v[k]),rec.rawReferenceNutrition[k]);
+    day[k]+=v[k];
+   }
+   for(const [map,key] of [[freq,rec.id],[families,rec.dominantFamily],[repeats,rec.repeatFamily]] as const)map.set(key,(map.get(key)??0)+1);
+   const days=occur.get(rec.id)??[];days.push(idx);occur.set(rec.id,days);
+  }
+  for(const k of axes)assert.equal(fmt6(day[k]),d.nutrition[k]);
+  for(const k of axes.slice(0,4)){
+   const [lo,hi]=p.policyScope.dailyBounds[k];
+   assert.ok(day[k]>=micro(String(lo))&&day[k]<=micro(String(hi)),`day ${idx+1} ${k}`);
+  }
+ }
+ assert.equal(freq.size,17);
+ for(const n of freq.values())assert.ok(n<=2);
+ for(const n of repeats.values())assert.ok(n<=3);
+ for(const n of families.values())assert.ok(n<=4);
+ for(const days of occur.values())if(days.length===2)assert.equal(days[1],days[0]+1);
+ assert.deepEqual(Object.fromEntries([...families].sort()),p.dominantFamilyCounts);
+}
+test('exact source records, current heads and all 7 days, 28 slots and family limits',()=>{
+ assert.equal(packet.sourceArchive.sha256,'39df5c0516a7d343ffb043bb5542ab8c29f2c9998c93608e7fd3feca82ce1cef');
+ assert.equal(packet.sourceArchive.abbrevSha256,'289acf4a3f1e019f318e46c5558944a77add116e985b9f31fe17637542c40777');
+ assert.equal(packet.existingStageManifest.revision,manifest.manifestRevision);
+ assert.equal(packet.existingStageManifest.digest,manifest.digest);
+ assert.equal(packet.existingStageManifest.observedEntryCount,2);
+ assert.equal(packet.sources.length,28);assert.equal(sourceByKey.size,28);
+ assert.equal(packet.recipes.length,20);
+ assert.ok(!packet.recipes.some((r:any)=>r.id.endsWith('s_almond_pear')));
+ assert.ok(packet.recipes.some((r:any)=>r.id==='control_20261225_s_veg_egg'));
+ const familyCounts=new Map<string,number>();
+ for(const day of packet.days)for(const id of Object.values(day.slots)){const family=recipeById.get(id as string).repeatFamily;familyCounts.set(family,(familyCounts.get(family)??0)+1);}
+ assert.equal(familyCounts.get('fruit_nut_snack'),3);
+ const oldSimilarSnackCount=originalPacket.days.filter((d:any)=>/s_apple_almond|s_almond_pear|s_pear_almond/.test(d.slots.snack)).length;
+ assert.equal(oldSimilarSnackCount,4,'previous pilot grouped similar snacks too narrowly');
+ let headCount=0,unissued=0;
+ for(const s of packet.sources){
+  const l=s.sourceArchiveRecord.rawLine;
+  assert.equal(sha(Buffer.from(l,'latin1')),s.sourceArchiveRecord.rawLineSha256);
+  const c=l.split('^');assert.equal(c[0],'~'+s.ndb+'~');
+  const v=s.sourceArchiveRecord.nutritionPer100g;
+  for(const [k,i] of Object.entries({calories:3,protein:4,fat:5,totalCarbs:7,fiber:8})){assert.notEqual(c[i],'');assert.equal(micro(v[k]),micro(c[i]));}
+  assert.equal(micro(v.carbs),micro(v.totalCarbs)-micro(v.fiber));
+  assert.equal(s.sourceApprovalIssuedByThisPacket,false);
+  assert.equal(s.allergenClearance,false);
+  if(s.sourceStatus==='CURRENT_STAGE_EXACT_HEAD'){
+   headCount++;const h=s.stageExactHead;
+   assert.equal(h.shared,'true');assert.equal(h.food_state,s.state);
+   for(const k of axes)assert.equal(micro(s.chosenPer100g[k]),micro(h.nutrients[k]));
+   assert.equal(h.digest.length,64);assert.equal(h.canonical_digest.length,64);assert.equal(h.source_digest.length,64);
+   assert.equal(s.legacyCoreIdentityCandidate.id,h.canonical_food_id);
+  } else if(s.sourceStatus==='CURRENT_STAGE_NONFOOD_HEAD'){
+   assert.equal(s.key,'water');assert.ok(s.nonfoodDefinition.nutritionRevision);
+   for(const k of axes)assert.equal(micro(s.chosenPer100g[k]),0n);
+  } else {
+   unissued++;assert.equal(s.identityReviewRequired,true);
+   assert.equal(s.stageExactHead,null);
+   for(const k of axes)assert.equal(s.chosenPer100g[k],v[k]);
+  }
+ }
+ assert.equal(headCount,6);assert.equal(unissued,21);
+ assert.equal(sourceByKey.get('pepper').sourceArchiveRecord.nutritionPer100g.calories,'31.000000');
+ assert.equal(sourceByKey.get('pepper').chosenPer100g.calories,'26.000000');
+ assert.equal(sourceByKey.get('beef').legacyCoreIdentityCandidate,null);
+ assert.equal(sourceByKey.get('beef').sourceStatus,'PRIMARY_RECORD_EXACT_CUT_IDENTITY_MISSING');
+ for(const k of ['lentil','chickpea'])assert.equal(sourceByKey.get(k).state,'cooked');
+ assert.equal(packet.runtimePublishable,false);assert.equal(packet.mayActivate,false);assert.equal(packet.createsDiaryFact,false);
+ assert.equal(packet.policyScope.clinicalRestrictionSupportProven,false);
+ assert.equal(packet.policyScope.slotDistributionPolicyApproved,false);
+ assert.ok(packet.sources.every((s:any)=>!/йогурт|творог|хлеб/i.test(s.name)));
+ for(const r of packet.recipes){
+  assert.equal(r.measuredCookedYieldG,null);assert.equal(r.assignedServings,'1.000');
+  if(!r.sourceAlreadyPublishedStage)for(const i of r.ingredientInputs){
+   assert.equal(i.finishedGrams,null);
+   if(i.key==='egg')assert.equal(i.grams,i.wholeEggCount*50);
+   if(['lentil','chickpea'].includes(i.key)) assert.equal(i.quantityBasis,'COOKED_EDIBLE');
+  }
+ }
+ checkTotals(packet);
+});
+test('tampered totals, wrong role, same-day duplicate and source approvals fail closed',()=>{
+ const p=structuredClone(packet);p.days[0].nutrition.protein='0.000000';assert.throws(()=>checkTotals(p));
+ const q=structuredClone(packet);q.days[0].slots.snack=q.days[0].slots.breakfast;assert.throws(()=>checkTotals(q));
+ const approved=structuredClone(packet);approved.sources[0].sourceApprovalIssuedByThisPacket=true;assert.throws(()=>checkTotals(approved));
+ const live=structuredClone(packet);live.runtimePublishable=true;assert.throws(()=>checkTotals(live));
+ const w=structuredClone(packet);[w.days[0].slots.breakfast,w.days[0].slots.lunch]=[w.days[0].slots.lunch,w.days[0].slots.breakfast];assert.throws(()=>checkTotals(w));
+});
+function snapshot(recipe:any,index:number):GraphRecipeSnapshotV1{
+ const base=60000+index*100;
+ if(recipe.sourceAlreadyPublishedStage){
+  const snap=structuredClone(existing(recipe).recipeSnapshot);
+  snap.recipeId=id(base);snap.recipeRevisionId=id(base+1);
+  snap.ingredients.forEach((c:any,j:number)=>{
+   c.componentId=id(base+20+j);c.recipeRevisionId=snap.recipeRevisionId;
+   // Do not reuse real catalog identities in a synthetic manifest.
+   if(c.identity.kind==='canonical_food')c.identity.canonicalFoodId=id(80000+index*100+j);
+   else c.identity.componentDefinitionId=id(90000);
+  });
+  return snap;
+ }
+ const ingredients=recipe.ingredientInputs.map((i:any,j:number)=>{
+  const s=sourceByKey.get(i.key),g=BigInt(i.grams);
+  const nutrition=Object.fromEntries(axes.map(k=>[k,fmt3(milli(micro(s.chosenPer100g[k])*g/100n))])) as unknown as GraphNutritionV1;
+  return {componentId:id(base+20+j),recipeRevisionId:id(base+1),
+   identity:i.key==='water'?{kind:'approved_non_food',componentDefinitionId:id(90000)}:{kind:'canonical_food',canonicalFoodId:id(81000+packet.sources.findIndex((x:any)=>x.key===i.key))},
+   displayNameSnapshot:s.name,state:s.state,quantity:{amount:fmt3(g*1000n),unit:'g'},normalizedGrams:fmt3(g*1000n),
+   normalizationEvidenceRef:null,scaling:i.key==='egg'?{mode:'discrete',increment:'50.000'}:{mode:'continuous'},
+   nutrition,sortOrder:j};
+ });
+ const fullRecipeNutrition=Object.fromEntries(axes.map(k=>[k,fmt3(ingredients.reduce((sum:bigint,c:any)=>sum+micro(c.nutrition[k])/1000n,0n))])) as unknown as GraphNutritionV1;
+ return {recipeId:id(base),recipeRevisionId:id(base+1),displayNameSnapshot:recipe.name,
+   baseYield:{servings:'1.000',servingLabel:'порция',totalYieldGrams:null},fullRecipeNutrition,ingredients};
+}
+const snaps:GraphRecipeSnapshotV1[]=packet.recipes.map(snapshot);
+test('real Graph portion scaler: rounded component sums keep all daily bounds, no cooked weight',()=>{
+ for(const r of packet.recipes){const ix=packet.recipes.indexOf(r);const s=scalePremiumRecipeCollectionV1(snaps[ix],'1.000');
+  assert.equal(snaps[ix].baseYield.totalYieldGrams,null);assert.equal(s.selectedServings,'1.000');
+  for(const k of axes)assert.ok((micro(s.nutrition[k])-micro(r.rawReferenceNutrition[k]))<=5000n&&(micro(s.nutrition[k])-micro(r.rawReferenceNutrition[k]))>=-5000n);
+ }
+ for(const d of packet.days)for(const k of axes.slice(0,4)){
+  const total=Object.values(d.slots).reduce((a:bigint,recipeId:any)=>a+micro(scalePremiumRecipeCollectionV1(snaps[packet.recipes.findIndex((x:any)=>x.id===recipeId)],'1.000').nutrition[k]),0n);
+  const [lo,hi]=packet.policyScope.dailyBounds[k];assert.ok(total>=micro(String(lo))&&total<=micro(String(hi)));
+ }
+});
+async function controlFixture(milkExcluded=false){
+ return fullFixture(s=>{
+  const seed=structuredClone(s.context.manifest.entries[0]);
+  if(milkExcluded)s.context.safety.declaredAllergenCodes=['milk'];
+  s.context.manifest.entries=packet.recipes.map((r:any,j:number)=>{
+   const snap=snaps[j],base=60000+j*100;
+   const canonicalIds=snap.ingredients.flatMap(i=>i.identity.kind==='canonical_food'?[i.identity.canonicalFoodId]:[]).sort();
+   return {...seed,recipeId:snap.recipeId,recipeRevisionId:snap.recipeRevisionId,portionRevisionId:id(base+2),eligibilityRevisionId:id(base+3),
+    publicationRevision:id(base+4),canonicalEvidenceRevision:id(base+5),nutritionEvidenceRevision:id(base+6),allergenEvidenceRevision:id(base+7),dietaryEvidenceRevision:id(base+8),
+    ingredientIds:[...new Set(canonicalIds)],allowedMealTypes:r.mealTypes,
+    repeatFamily:r.repeatFamily,dominantIngredientFamily:r.dominantFamily,
+    portionRules:{mode:'HYBRID',assignedServingsMinimum:'1.000',assignedServingsMaximum:'1.000',assignedServingsIncrement:'1.000',
+     componentIncrements:snap.ingredients.flatMap(i=>i.scaling.mode==='discrete'?[{componentId:i.componentId,increment:i.scaling.increment}]:[])},
+    recipeSnapshot:snap};
+  });
+  const targets={calories:[1653,1703,1753],protein:[130.5,145,159.5],fat:[58.5,65,71.5],carbs:[113.9,134,154.1]} as const;
+  for(const k of ['calories','protein','fat','carbs'] as const){
+   const [lo,t,hi]=targets[k];s.context.input.goalNutritionTarget[k]={min:lo.toFixed(3),target:t.toFixed(3),max:hi.toFixed(3)};
+  }
+  s.context.input.goalNutritionTarget.fiber=null;
+  s.composition.policy.patterns=[{patternId:'synthetic_control_complete',allowedMealTypes:[...mealTypes],roles:['MAIN_COMPONENT']}];
+  for(const [dayIndex,dist] of s.evidence.distributionPolicy.days.entries()){
+   for(const [slotIndex,slot] of dist.requiredSlots.entries()){
+    const ordinal=dayIndex*4+slotIndex,mealType=mealTypes[slotIndex];
+    const ix=packet.recipes.findIndex((r:any)=>r.id===packet.days[dayIndex].slots[mealType]);
+    assert.ok(ix>=0);
+    useRecipe(s,ordinal,ix);
+    slot.mealType=mealType;
+    const c=s.evidence.components[ordinal];
+    c.proteinSource=mealType!=='snack';c.produceSource=true;
+    const n=scalePremiumRecipeCollectionV1(snaps[ix],'1.000').nutrition;
+    const bound={minimum:{...n},target:{...n},maximum:{...n}};
+    dist.nutritionBounds[slotIndex].bounds=bound;
+    dist.distributionBounds[slotIndex].bounds=structuredClone(bound);
+    dist.requirements[slotIndex].proteinSourceRequired=mealType!=='snack';
+    dist.requirements[slotIndex].produceRequired=false; // synthetic distribution only
+   }
+  }
+ },4,'PINNED');
+}
+test('actual seven-day trusted validator and day/week generator on synthetic exact-source fixture',async()=>{
+ const f=await controlFixture();
+ const validated=await check(f);
+ assert.equal(validated.status,'ACCEPTED',JSON.stringify(validated));
+ const request=f.context.input.operation.requestId;
+ const sourceRaw=JSON.stringify({contract:generationMenuCandidateSourceContractV1,requestOperationId:request,contextRaw:f.contextRaw,policiesRaw:f.policiesRaw,goalProfile:'MAINTENANCE',
+  slotRevisions:f.plan.graph.days.flatMap(d=>d.slots.map(s=>({slotId:s.slotId,mealSnapshotRevision:s.mealSnapshotRevision})))});
+ const generator=createGenerationDayOptionsV1({async loadPreparationRaw(){return sourceRaw;}},{async loadMealWarningRaw(r,slot,digest){assert.equal(r,request);return JSON.stringify(resignEntry({...f.set.entries[0],slotId:slot,mealSnapshotDigest:digest}));}});
+ const result=await generator.generate(request);
+ assert.equal(result.status,'FEASIBLE_PROPOSAL',JSON.stringify(result));
+ assert.equal(result.days.length,7);assert.ok(result.days.every(d=>d.feasible>=1));
+ assert.equal(packet.runtimePublishable,false);assert.equal(packet.policyScope.slotDistributionPolicyApproved,false);
+});
+
+test('declared milk allergy remains blocked; absence of ingredient milk is not allergy clearance',async()=>{
+ const f=await controlFixture(true),request=f.context.input.operation.requestId;
+ const sourceRaw=JSON.stringify({contract:generationMenuCandidateSourceContractV1,requestOperationId:request,contextRaw:f.contextRaw,policiesRaw:f.policiesRaw,goalProfile:'MAINTENANCE',
+  slotRevisions:f.plan.graph.days.flatMap(d=>d.slots.map(s=>({slotId:s.slotId,mealSnapshotRevision:s.mealSnapshotRevision})))});
+ let calls=0;
+ const generator=createGenerationDayOptionsV1({async loadPreparationRaw(){return sourceRaw;}},{async loadMealWarningRaw(){calls++;throw Error('must_not_read_warning_for_blocked_request');}});
+ const result=await generator.generate(request);
+ assert.equal(result.status,'BLOCKED_FOOD_RESTRICTIONS');assert.equal(calls,0);
+});
+
+const ordinaryPacket=await read('control-1703-ordinary-week-v3.json');
+test('ordinary fallback reference rejects the specialty-dependent V2 witness and proves a seven-day source-bound alternative',()=>{
+ const p=ordinaryPacket;
+ assert.equal(p.state,'OFFLINE_SOURCE_BOUND_NOT_RUNTIME_PUBLICATION');
+ assert.equal(p.scope,'STAGING_UNRESTRICTED_ONLY');
+ for(const k of ['runtimePublishable','mayActivate','createsDiaryFact','retailAvailabilityProven','ordinaryProofPublished'])assert.equal(p[k],false);
+ const specialty=new Set<string>(p.priorStageRecipeSpecialtyIds);
+ const oldSpecialty=packet.days.flatMap((d:any)=>Object.values(d.slots)).filter((id:any)=>specialty.has(id)).length;
+ assert.equal(oldSpecialty,4);assert.equal(p.priorV2WitnessSpecialtyMeals,oldSpecialty);
+ assert.equal(p.newRecipes.length,4); assert.equal(p.days.length,7);
+ const all=[...packet.recipes,...p.newRecipes];
+ const by=new Map<string,any>(all.map((r:any)=>[r.id,r]));
+ const counts=new Map<string,number>(), repeat=new Map<string,number>(), dominant=new Map<string,number>(), daysByRecipe=new Map<string,number[]>();
+ let added=0;
+ for(const r of p.newRecipes){
+   assert.equal(r.runtimePublishableByThisPacket,false);assert.equal(r.reviewedHere,false);
+   assert.equal(r.testFixtureClassification,'ORDINARY_CANDIDATE_UNCONFIRMED_RETAIL');
+   assert.equal(r.measuredCookedYieldG,null);assert.equal(r.assignedServings,'1.000');
+   assert.ok(r.steps.length>=3);
+   for(const i of r.ingredientInputs){assert.ok(sourceByKey.has(i.key));assert.ok(Number.isInteger(i.grams)&&i.grams>0);assert.equal(i.finishedGrams,null);}
+ }
+ for(const [index,d] of p.days.entries()){
+  assert.equal(d.day,index+1);assert.deepEqual(Object.keys(d.slots),mealTypes);
+  assert.equal(new Set(Object.values(d.slots)).size,4);
+  const day=Object.fromEntries(axes.map(k=>[k,0n])) as Record<typeof axes[number],bigint>;
+  for(const [type,rawId] of Object.entries(d.slots)){
+   const id=String(rawId),r=by.get(id);assert.ok(r);assert.ok(r.mealTypes.includes(type));assert.ok(!specialty.has(id));
+   if(p.newRecipes.some((x:any)=>x.id===id))added++;
+   const scaled=scalePremiumRecipeCollectionV1(snapshot(r,all.indexOf(r)),'1.000');
+   for(const key of axes)day[key]+=micro(scaled.nutrition[key]);
+   for(const [map,key] of [[counts,id],[repeat,r.repeatFamily],[dominant,r.dominantFamily]] as const)map.set(key,(map.get(key)??0)+1);
+   const used=daysByRecipe.get(id)??[];used.push(index);daysByRecipe.set(id,used);
+  }
+  for(const k of axes.slice(0,4)){
+   assert.equal(micro(d.nutritionRounded[k]),day[k],`rounded day ${index+1} ${k}`);
+   const [lo,hi]=packet.policyScope.dailyBounds[k];assert.ok(day[k]>=micro(String(lo))&&day[k]<=micro(String(hi)));
+  }
+ }
+ assert.equal(added,4);assert.equal(p.newRecipeOccurrences,added);assert.equal(p.specialtyMeals,0);assert.equal(p.expensiveMeals,0);
+ for(const n of counts.values())assert.ok(n<=2);for(const n of repeat.values())assert.ok(n<=3);for(const n of dominant.values())assert.ok(n<=4);
+ for(const days of daysByRecipe.values())if(days.length===2)assert.equal(days[1],days[0]+1);
+});
