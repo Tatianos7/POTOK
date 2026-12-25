@@ -132,3 +132,54 @@ generic identity still needs review. A non-published sensitivity recalculation
 with those four changed reference occurrences still fits all four bands on
 7/7 days. The three curd occurrences remain provisional. Nothing was changed
 in any actual user recipe, Free catalog, confirmed goal or hosted database.
+
+## Portion and exact source preparation (25 December)
+
+The companion fixed-portion packet is a review worksheet generated from the
+exact original authoring bytes, source queue and two already published Stage
+recipe snapshots. It groups all 68 occurrences into **30 evidence leads** (not
+30 verified interchangeable foods). It retains original component amounts,
+state, units, whole egg constraints and the prior authored steps. Stage
+snapshot amounts are checked against the actual retained manifest, not the
+obsolete beef 90/10 recipe instructions.
+
+For the 14 new recipe cards, **4 require only a cold assembly check and 10
+require thermal preparation checks** before final content release. The other
+two recipes already have a fixed one-portion Stage publication with unknown
+cooked yield. Physical checks for those two are still deferred. This is not a
+request that the owner cook all 16 now. The server already supports
+`totalYieldGrams=null` and only one assigned serving in the Stage pilot.
+A technical rehearsal can use fixed, exact recipe portions without pretending
+to know finished grams, once the distinct source/authority/policy gates pass.
+The real product must not allow weight-based scaling, or present per-100-g
+cooked nutrition, from input weights alone. No diary/consumed record is written.
+
+Each card now carries a recipe-specific measurement checklist: raw edible
+input weights (for grains dry; meat/fish edible raw; no peel/shell/bones),
+separate dry-weight water input(s), actual finished yield, retained/discarded
+liquid and oil, and how to split the components evenly. Two eggs in the new
+recipes means 100 g of edible raw egg in the *reference*; actual egg size is
+not presumed to be exactly 50 g. Any measured deviation requires recomputation.
+No measured values or physical review approvals were fabricated.
+
+The seven reference days were independently recomputed without rounding
+intermediate totals (integer micro-units). All four bands still pass. The
+Day 5/6 fat total is 60.915500 g, rather than assuming input grams are an exact
+finished weight. Manufacturer label comparisons are retained separately:
+[TEOS Greek 2% lab/label report](https://rskrf.ru/goods/yogurt-grecheskiy-teos-massovoy-doley-zhira-2-0-savushkin-/),
+[Prostokvashino Greek 2%](https://prostokvashino.ru/product/yogurt-prostokvashino-grecheskiy-2---235g/),
+[Prostokvashino curd 5%](https://prostokvashino.ru/product/tvorog-5-200-g/).
+Day 7 protein would fall to **130.449 g** (below 130.500) with TEOS. The
+Prostokvashino yogurt gives 131.849 g; neither is an allowed automatic
+substitution because full fiber/available-carb semantics and product identity
+remain unresolved. All seven original days contain dairy; the fixture proves
+no restriction coverage. A test excluding declared milk must remain blocked
+until safe, verified restriction support exists.
+
+The remaining review work is not to cook 14 recipes before coding: approve
+exact food source/identities and state, keep the seven discrepant occurrences
+blocked, allocate reviewed servings/meal types, explicitly publish the Stage
+only policy and catalog, and then execute the real test worker. For the
+eventual release, perform the small cold assemblies and cooked yield checks
+in the portion worksheet and record real observations. No data or tariff
+change, actual publication, hosted policy or worker activation in this packet.

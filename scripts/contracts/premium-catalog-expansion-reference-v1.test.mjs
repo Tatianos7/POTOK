@@ -178,3 +178,85 @@ test('source-conflict what-if still fits all four bands without changing confirm
  }
  assert.equal(a.whatIfOnly.daysFittingFourBands,7);
 });
+
+const portionBytes=await readFile(new URL('expanded-1703-portion-review-v1.json',root));
+const portion=JSON.parse(portionBytes);
+const queueBytes=await readFile(new URL('expanded-1703-source-review-queue-v1.json',root));
+const {makePortionReview}=await import('./premium-portion-source-review-v1.mjs');
+
+test('fixed portion packet covers all 16 recipes and never invents cooked weight',()=>{
+ assert.deepEqual(portion.physicalReviewCounts,{unpublishedColdAssembly:4,unpublishedThermal:10,alreadyStageFixedOnly:2});
+ assert.equal(portion.recipes.length,16);
+ assert.deepEqual(new Set(portion.recipes.map(r=>r.recipeId)),new Set(report.selectedRecipeIds));
+ assert.equal(portion.status,'DRAFT_NOT_RUNTIME_INPUT');
+ assert.equal(portion.sourceDigests.referenceReport,sha(bytes));
+ assert.equal(portion.sourceDigests.sourceQueue,sha(queueBytes));
+ assert.ok(Object.values(portion.conditions).every(v=>v===false));
+ for(const r of portion.recipes){
+  assert.equal(r.proposedTestAssignedServings,'1.000');assert.equal(r.fixedServingOnly,true);
+  assert.equal(r.measuredCookedYieldG,null);assert.equal(r.confirmedServings,null);assert.equal(r.cookedGramsPerServing,null);
+  assert.equal(r.weightBasedScalingAllowed,false);assert.equal(r.releasePhysicalReviewRequired,true);
+  assert.equal(r.runtimePublishable,false);assert.equal(r.portionReviewApproved,false);
+  assert.equal(r.sourceApproved,false);assert.ok(r.portionNotes.length);
+  if(!r.stageAlreadyPublished)assert.ok(r.sourceRecipeSteps.length>=2);
+  else {assert.ok(r.currentStageRecipeRevision);assert.equal(r.sourceRecipeSteps,null);}
+  const exact=byId.get(r.recipeId),originalInputs=exact.ingredients??exact.ingredientReferenceRows;
+  assert.equal(r.inputAmounts.length,originalInputs.length);
+  for(const [idx,i] of r.inputAmounts.entries()){
+   assert.equal(i.inputAmount,originalInputs[idx].proposedEdibleInputGrams??originalInputs[idx].weightG);
+   assert.equal(+i.inputAmountPerPortion,i.inputAmount/r.declaredBatchServings);
+   assert.equal(i.finalConsumedWeight,null);assert.equal(i.retainedInputQuantity,null);
+   assert.equal(i.processWater,i.name==='Вода');assert.equal(i.sourceApproved,false);
+   if(i.wholeEggCount!==null){assert.equal(i.wholeEggCount,2);assert.equal(i.inputAmount,100);assert.equal(r.declaredBatchServings,1);}
+  }
+ }
+});
+test('all 68 source occurrences grouped by source reference; state differences remain explicit',()=>{
+ assert.equal(portion.sourceGroups.length,30);
+ const expected=new Map(queue.rows.map(r=>[r.recipe+'|'+r.row,r]));
+ const seen={};
+ for(const g of portion.sourceGroups){
+  assert.ok(g.identityReview);assert.ok(g.occurrences.length);
+  seen[g.sourceStatus]=(seen[g.sourceStatus]??0)+g.occurrences.length;
+  for(const o of g.occurrences){
+   const key=o.recipeId+'|'+o.row,e=expected.get(key);assert.ok(e);
+   assert.equal(o.name,e.name);assert.equal(o.state,e.stateEvidence);expected.delete(key);
+  }
+ }
+ assert.equal(expected.size,0);
+ assert.deepEqual(seen,{EXISTING_HEAD_NUMERIC_MATCH:25,FIVE_FIELD_NUMERIC_MATCH_IDENTITY_STATE_REVIEW_REQUIRED:36,REFERENCE_CONFLICT_RECALCULATION_REQUIRED:4,GENERIC_CURD_PRIMARY_SOURCE_UNRESOLVED:3});
+ assert.match(portion.sourceGroups.find(g=>g.sourceKey==='09302').identityReview,/замороженная/);
+ assert.match(portion.sourceGroups.find(g=>g.sourceKey==='23359').identityReview,/отруб/);
+ assert.match(portion.sourceGroups.find(g=>g.sourceKey==='water').identityReview,/выпаривание/);
+});
+test('unrounded exact input math keeps all seven original reference days within bands, not restriction coverage',()=>{
+ assert.equal(portion.exactReferenceDays.length,7);
+ for(const d of portion.exactReferenceDays){
+  assert.equal(d.fitsFourAxes,true);assert.equal(d.hasDairy,true);
+  for(const [k,v] of Object.entries(d.exactReference))assert.equal(round(+v),report.week.days[d.day-1].nutrition[k]);
+ }
+ // Actual reference input values have a half-milligram boundary on days 5/6.
+ assert.equal(portion.exactReferenceDays[4].exactReference.fat,'60.915500');
+ assert.equal(portion.conditions.restrictedDietCoverageProven,false);
+});
+test('manufacturer label what-if fails on Day 7 with TEOS, never fills missing fiber',()=>{
+ const t=portion.labelSensitivity.find(x=>x.id==='teos_greek_2_label').comparisons[6];
+ assert.equal(t.affectedEdibleGrams,200);assert.equal(t.calories,'1709.950000');
+ assert.equal(t.protein,'130.449000');assert.equal(t.fitsThreeDisclosedAxes,false);
+ const y=portion.labelSensitivity.find(x=>x.id==='prostokvashino_greek_2_label').comparisons[6];
+ assert.equal(y.protein,'131.849000');assert.equal(y.fitsThreeDisclosedAxes,true);
+ const c=portion.labelSensitivity.find(x=>x.id==='prostokvashino_curd_5_label').comparisons[4];
+ assert.equal(c.affectedEdibleGrams,300);assert.equal(c.protein,'147.100000');
+ for(const p of portion.labelSensitivity){
+  assert.equal(p.fiber,null);assert.equal(p.notAuthorizedSubstitution,true);assert.equal(p.sourceApproved,false);
+  assert.ok(p.url.startsWith('https://'));
+  assert.ok(p.comparisons.every(c=>c.fourAxisDecision==='BLOCKED_INCOMPLETE_SOURCE'));
+ }
+});
+test('portion source byte drift never accepted',async()=>assert.rejects(makePortionReview(Buffer.from('{}')),/SOURCE_DIGEST_MISMATCH/));
+if(process.env.POTOK_PINNED_AUTHORING_FILE){
+ test('full source portion and evidence review reproduces every byte',async()=>{
+  const actual=await makePortionReview(await readFile(process.env.POTOK_PINNED_AUTHORING_FILE));
+  assert.equal(JSON.stringify(actual,null,2)+'\n',portionBytes.toString());
+ });
+}

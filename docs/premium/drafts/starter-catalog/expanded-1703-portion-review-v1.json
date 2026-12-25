@@ -1,0 +1,2676 @@
+{
+  "contract": "potok-premium-fixed-portion-source-review-v1",
+  "status": "DRAFT_NOT_RUNTIME_INPUT",
+  "sourceDigests": {
+    "authoring": "485da00522a3014c7722a7443b63b45fd3ddfcf05ec8f0186fe7d1ca704d50af",
+    "referenceReport": "06851d2e1a9dcf3984c144db0db7736591489bbdee8d3762b5e3747c43c3abd7",
+    "sourceQueue": "53093701993980b2088345569a5aadfec7301fed7b164ca35a97ff6ea69c0c6d",
+    "existingStageManifest": "0750623e99fde0e0008050bfc5382596763ee5aaabec03335af541c4116b9ee7"
+  },
+  "testServingRule": "ONE_FIXED_RECIPE_PORTION_NO_COOKED_GRAM_CLAIM",
+  "physicalReviewCounts": {
+    "unpublishedColdAssembly": 4,
+    "unpublishedThermal": 10,
+    "alreadyStageFixedOnly": 2
+  },
+  "sourceGroups": [
+    {
+      "sourceKey": "01123",
+      "sourceStatus": "FIVE_FIELD_NUMERIC_MATCH_IDENTITY_STATE_REVIEW_REQUIRED",
+      "occurrences": [
+        {
+          "recipeId": "draft_egg_chicken_toast_tomato",
+          "row": "egg",
+          "name": "Яйцо куриное",
+          "state": "raw-edible-before-cooking",
+          "amount": 100,
+          "unit": "g"
+        },
+        {
+          "recipeId": "draft_buckwheat_egg_mushroom_curd",
+          "row": "egg",
+          "name": "Яйцо куриное",
+          "state": "raw-edible-before-cooking",
+          "amount": 100,
+          "unit": "g"
+        },
+        {
+          "recipeId": "draft_egg_avocado_cucumber",
+          "row": "egg",
+          "name": "Яйцо куриное",
+          "state": "raw-edible-before-cooking",
+          "amount": 100,
+          "unit": "g"
+        }
+      ],
+      "identityReview": "Съедобное сырое яйцо без скорлупы; целые яйца не масштабировать дробно."
+    },
+    {
+      "sourceKey": "01287",
+      "sourceStatus": "REFERENCE_CONFLICT_RECALCULATION_REQUIRED",
+      "occurrences": [
+        {
+          "recipeId": "greek_yogurt_banana",
+          "row": "greek_yogurt_banana_ing_01",
+          "name": "Йогурт греческий 2%",
+          "state": "generic plain unsweetened Greek-style 2%; chilled",
+          "amount": 200,
+          "unit": "g"
+        },
+        {
+          "recipeId": "draft_greek_yogurt_banana_oats_almonds",
+          "row": "yogurt",
+          "name": "Йогурт греческий 2%",
+          "state": "as-sold-plain-2-percent",
+          "amount": 200,
+          "unit": "g"
+        },
+        {
+          "recipeId": "draft_greek_yogurt_apple_almonds",
+          "row": "yogurt",
+          "name": "Йогурт греческий 2%",
+          "state": "as-sold-plain-2-percent",
+          "amount": 250,
+          "unit": "g"
+        }
+      ],
+      "identityReview": "Точная категория или товар без добавок; разные этикетки 2% не эквивалентны; нужна полная пятикомпонентная основа."
+    },
+    {
+      "sourceKey": "05219",
+      "sourceStatus": "FIVE_FIELD_NUMERIC_MATCH_IDENTITY_STATE_REVIEW_REQUIRED",
+      "occurrences": [
+        {
+          "recipeId": "turkey_stewed_cabbage",
+          "row": "turkey_stewed_cabbage_ing_01",
+          "name": "Грудка индейки без кожи",
+          "state": "сырой съедобный вес без кожи и кости; полоски 2 см",
+          "amount": 300,
+          "unit": "g"
+        }
+      ],
+      "identityReview": "Сырая грудка индейки без кожи, мякоть, не готовый полуфабрикат."
+    },
+    {
+      "sourceKey": "08120",
+      "sourceStatus": "FIVE_FIELD_NUMERIC_MATCH_IDENTITY_STATE_REVIEW_REQUIRED",
+      "occurrences": [
+        {
+          "recipeId": "draft_oats_curd_raspberry_almonds",
+          "row": "oats",
+          "name": "Овсяные хлопья",
+          "state": "dry-plain-unfortified",
+          "amount": 60,
+          "unit": "g"
+        },
+        {
+          "recipeId": "draft_greek_yogurt_banana_oats_almonds",
+          "row": "oats",
+          "name": "Овсяные хлопья",
+          "state": "dry-plain-unfortified",
+          "amount": 60,
+          "unit": "g"
+        }
+      ],
+      "identityReview": "Сухие обычные/быстрые нефортифицированные овсяные хлопья; 60 г в предложенных рецептах."
+    },
+    {
+      "sourceKey": "09003",
+      "sourceStatus": "FIVE_FIELD_NUMERIC_MATCH_IDENTITY_STATE_REVIEW_REQUIRED",
+      "occurrences": [
+        {
+          "recipeId": "draft_greek_yogurt_apple_almonds",
+          "row": "apple",
+          "name": "Яблоко",
+          "state": "raw-with-skin-core-excluded",
+          "amount": 100,
+          "unit": "g"
+        }
+      ],
+      "identityReview": "Подтвердить точную идентичность, состояние, полную исходную пищевую ценность и право использования."
+    },
+    {
+      "sourceKey": "09037",
+      "sourceStatus": "FIVE_FIELD_NUMERIC_MATCH_IDENTITY_STATE_REVIEW_REQUIRED",
+      "occurrences": [
+        {
+          "recipeId": "draft_egg_avocado_cucumber",
+          "row": "avocado",
+          "name": "Авокадо",
+          "state": "raw-edible-skin-seed-excluded",
+          "amount": 100,
+          "unit": "g"
+        }
+      ],
+      "identityReview": "Подтвердить точную идентичность, состояние, полную исходную пищевую ценность и право использования."
+    },
+    {
+      "sourceKey": "09040",
+      "sourceStatus": "FIVE_FIELD_NUMERIC_MATCH_IDENTITY_STATE_REVIEW_REQUIRED",
+      "occurrences": [
+        {
+          "recipeId": "greek_yogurt_banana",
+          "row": "greek_yogurt_banana_ing_02",
+          "name": "Банан свежий",
+          "state": "свежий съедобный вес после удаления кожуры",
+          "amount": 120,
+          "unit": "g"
+        },
+        {
+          "recipeId": "draft_greek_yogurt_banana_oats_almonds",
+          "row": "banana",
+          "name": "Банан свежий",
+          "state": "raw-peeled",
+          "amount": 120,
+          "unit": "g"
+        }
+      ],
+      "identityReview": "Подтвердить точную идентичность, состояние, полную исходную пищевую ценность и право использования."
+    },
+    {
+      "sourceKey": "09252",
+      "sourceStatus": "FIVE_FIELD_NUMERIC_MATCH_IDENTITY_STATE_REVIEW_REQUIRED",
+      "occurrences": [
+        {
+          "recipeId": "draft_curd_pear_almonds",
+          "row": "pear",
+          "name": "Груша свежая",
+          "state": "raw-edible-core-excluded",
+          "amount": 100,
+          "unit": "g"
+        }
+      ],
+      "identityReview": "Подтвердить точную идентичность, состояние, полную исходную пищевую ценность и право использования."
+    },
+    {
+      "sourceKey": "09302",
+      "sourceStatus": "FIVE_FIELD_NUMERIC_MATCH_IDENTITY_STATE_REVIEW_REQUIRED",
+      "occurrences": [
+        {
+          "recipeId": "draft_oats_curd_raspberry_almonds",
+          "row": "raspberry",
+          "name": "Малина замороженная без сахара",
+          "state": "unsweetened-fresh-or-frozen",
+          "amount": 100,
+          "unit": "g"
+        }
+      ],
+      "identityReview": "Источник описывает свежую малину; замороженная без сахара требует подтверждения пищевой эквивалентности, не только названия."
+    },
+    {
+      "sourceKey": "11109",
+      "sourceStatus": "FIVE_FIELD_NUMERIC_MATCH_IDENTITY_STATE_REVIEW_REQUIRED",
+      "occurrences": [
+        {
+          "recipeId": "turkey_stewed_cabbage",
+          "row": "turkey_stewed_cabbage_ing_02",
+          "name": "Капуста белокочанная",
+          "state": "сырой съедобный вес; тонко нашинковать",
+          "amount": 500,
+          "unit": "g"
+        }
+      ],
+      "identityReview": "Подтвердить точную идентичность, состояние, полную исходную пищевую ценность и право использования."
+    },
+    {
+      "sourceKey": "11205",
+      "sourceStatus": "FIVE_FIELD_NUMERIC_MATCH_IDENTITY_STATE_REVIEW_REQUIRED",
+      "occurrences": [
+        {
+          "recipeId": "draft_egg_avocado_cucumber",
+          "row": "cucumber",
+          "name": "Огурец свежий с кожурой",
+          "state": "raw-with-peel",
+          "amount": 120,
+          "unit": "g"
+        }
+      ],
+      "identityReview": "Подтвердить точную идентичность, состояние, полную исходную пищевую ценность и право использования."
+    },
+    {
+      "sourceKey": "11260",
+      "sourceStatus": "FIVE_FIELD_NUMERIC_MATCH_IDENTITY_STATE_REVIEW_REQUIRED",
+      "occurrences": [
+        {
+          "recipeId": "chicken_pumpkin_mushrooms",
+          "row": "chicken_pumpkin_mushrooms_ing_03",
+          "name": "Шампиньоны",
+          "state": "сырой съедобный вес обычных шампиньонов; нарезать",
+          "amount": 300,
+          "unit": "g"
+        },
+        {
+          "recipeId": "beef_pearl_barley_mushrooms",
+          "row": "beef_pearl_barley_mushrooms_ing_03",
+          "name": "Шампиньоны",
+          "state": "сырой съедобный вес; нарезать",
+          "amount": 250,
+          "unit": "g"
+        },
+        {
+          "recipeId": "draft_buckwheat_egg_mushroom_curd",
+          "row": "mushroom",
+          "name": "Шампиньоны",
+          "state": "raw",
+          "amount": 120,
+          "unit": "g"
+        }
+      ],
+      "identityReview": "Подтвердить точную идентичность, состояние, полную исходную пищевую ценность и право использования."
+    },
+    {
+      "sourceKey": "11282",
+      "sourceStatus": "FIVE_FIELD_NUMERIC_MATCH_IDENTITY_STATE_REVIEW_REQUIRED",
+      "occurrences": [
+        {
+          "recipeId": "chicken_pumpkin_mushrooms",
+          "row": "chicken_pumpkin_mushrooms_ing_04",
+          "name": "Лук репчатый",
+          "state": "сырой съедобный вес; нарезать",
+          "amount": 100,
+          "unit": "g"
+        },
+        {
+          "recipeId": "chicken_meatballs_buckwheat",
+          "row": "chicken_meatballs_buckwheat_ing_02",
+          "name": "Лук репчатый",
+          "state": "сырой съедобный вес; мелко нарезать в тефтели",
+          "amount": 80,
+          "unit": "g"
+        },
+        {
+          "recipeId": "lean_beef_zucchini",
+          "row": "lean_beef_zucchini_ing_04",
+          "name": "Лук репчатый",
+          "state": "сырой съедобный вес; полукольца",
+          "amount": 100,
+          "unit": "g"
+        },
+        {
+          "recipeId": "beef_pearl_barley_mushrooms",
+          "row": "beef_pearl_barley_mushrooms_ing_04",
+          "name": "Лук репчатый",
+          "state": "сырой съедобный вес; нарезать",
+          "amount": 100,
+          "unit": "g"
+        },
+        {
+          "recipeId": "turkey_stewed_cabbage",
+          "row": "turkey_stewed_cabbage_ing_04",
+          "name": "Лук репчатый",
+          "state": "сырой съедобный вес; полукольца",
+          "amount": 100,
+          "unit": "g"
+        }
+      ],
+      "identityReview": "Подтвердить точную идентичность, состояние, полную исходную пищевую ценность и право использования."
+    },
+    {
+      "sourceKey": "11352",
+      "sourceStatus": "FIVE_FIELD_NUMERIC_MATCH_IDENTITY_STATE_REVIEW_REQUIRED",
+      "occurrences": [
+        {
+          "recipeId": "cod_potatoes_carrots",
+          "row": "cod_potatoes_carrots_ing_02",
+          "name": "Картофель",
+          "state": "сырой съедобный вес; вымыть и нарезать кубиками 1.5 см",
+          "amount": 400,
+          "unit": "g"
+        }
+      ],
+      "identityReview": "Источник включает мякоть и кожицу; сохранить кожу либо выбрать отдельный источник очищенного картофеля."
+    },
+    {
+      "sourceKey": "11422",
+      "sourceStatus": "FIVE_FIELD_NUMERIC_MATCH_IDENTITY_STATE_REVIEW_REQUIRED",
+      "occurrences": [
+        {
+          "recipeId": "chicken_pumpkin_mushrooms",
+          "row": "chicken_pumpkin_mushrooms_ing_02",
+          "name": "Тыква",
+          "state": "сырой съедобный вес мякоти после кожуры и семян; кубики 2 см",
+          "amount": 500,
+          "unit": "g"
+        }
+      ],
+      "identityReview": "Подтвердить точную идентичность, состояние, полную исходную пищевую ценность и право использования."
+    },
+    {
+      "sourceKey": "11529",
+      "sourceStatus": "FIVE_FIELD_NUMERIC_MATCH_IDENTITY_STATE_REVIEW_REQUIRED",
+      "occurrences": [
+        {
+          "recipeId": "draft_egg_chicken_toast_tomato",
+          "row": "tomato",
+          "name": "Помидор",
+          "state": "raw",
+          "amount": 120,
+          "unit": "g"
+        }
+      ],
+      "identityReview": "Подтвердить точную идентичность, состояние, полную исходную пищевую ценность и право использования."
+    },
+    {
+      "sourceKey": "12061",
+      "sourceStatus": "FIVE_FIELD_NUMERIC_MATCH_IDENTITY_STATE_REVIEW_REQUIRED",
+      "occurrences": [
+        {
+          "recipeId": "draft_oats_curd_raspberry_almonds",
+          "row": "almond",
+          "name": "Миндаль сырой несолёный",
+          "state": "raw-unsalted-kernels",
+          "amount": 20,
+          "unit": "g"
+        },
+        {
+          "recipeId": "draft_greek_yogurt_banana_oats_almonds",
+          "row": "almond",
+          "name": "Миндаль сырой несолёный",
+          "state": "raw-unsalted-kernels",
+          "amount": 20,
+          "unit": "g"
+        },
+        {
+          "recipeId": "draft_curd_pear_almonds",
+          "row": "almond",
+          "name": "Миндаль сырой несолёный",
+          "state": "raw-unsalted-kernels",
+          "amount": 25,
+          "unit": "g"
+        },
+        {
+          "recipeId": "draft_greek_yogurt_apple_almonds",
+          "row": "almond",
+          "name": "Миндаль сырой несолёный",
+          "state": "raw-unsalted-kernels",
+          "amount": 30,
+          "unit": "g"
+        }
+      ],
+      "identityReview": "Сырой несолёный миндаль, без оболочки/добавок; нужна точная локальная идентичность."
+    },
+    {
+      "sourceKey": "15015",
+      "sourceStatus": "FIVE_FIELD_NUMERIC_MATCH_IDENTITY_STATE_REVIEW_REQUIRED",
+      "occurrences": [
+        {
+          "recipeId": "cod_potatoes_carrots",
+          "row": "cod_potatoes_carrots_ing_01",
+          "name": "Треска атлантическая, филе",
+          "state": "сырой съедобный вес; boneless skinless Atlantic cod review basis only",
+          "amount": 300,
+          "unit": "g"
+        }
+      ],
+      "identityReview": "Точный вид атлантической трески, сырое съедобное филе, без ледяной глазури."
+    },
+    {
+      "sourceKey": "18075",
+      "sourceStatus": "REFERENCE_CONFLICT_RECALCULATION_REQUIRED",
+      "occurrences": [
+        {
+          "recipeId": "draft_egg_chicken_toast_tomato",
+          "row": "bread",
+          "name": "Хлеб цельнозерновой",
+          "state": "as-sold",
+          "amount": 60,
+          "unit": "g"
+        }
+      ],
+      "identityReview": "Точный цельнозерновой хлеб: источник США не идентичен всем российским маркам."
+    },
+    {
+      "sourceKey": "18079",
+      "sourceStatus": "FIVE_FIELD_NUMERIC_MATCH_IDENTITY_STATE_REVIEW_REQUIRED",
+      "occurrences": [
+        {
+          "recipeId": "chicken_meatballs_buckwheat",
+          "row": "chicken_meatballs_buckwheat_ing_03",
+          "name": "Сухари панировочные без добавок",
+          "state": "точный сухой вес; внутри тефтелей",
+          "amount": 20,
+          "unit": "g"
+        }
+      ],
+      "identityReview": "Точный состав сухарей без добавок, включая аллергены; не подменять хлебом."
+    },
+    {
+      "sourceKey": "20005",
+      "sourceStatus": "FIVE_FIELD_NUMERIC_MATCH_IDENTITY_STATE_REVIEW_REQUIRED",
+      "occurrences": [
+        {
+          "recipeId": "beef_pearl_barley_mushrooms",
+          "row": "beef_pearl_barley_mushrooms_ing_02",
+          "name": "Крупа перловая",
+          "state": "сухая перловая крупа; промыть; НЕ замачивать",
+          "amount": 120,
+          "unit": "g"
+        }
+      ],
+      "identityReview": "Сухая перловка; не использовать данные приготовленной крупы."
+    },
+    {
+      "sourceKey": "20008",
+      "sourceStatus": "FIVE_FIELD_NUMERIC_MATCH_IDENTITY_STATE_REVIEW_REQUIRED",
+      "occurrences": [
+        {
+          "recipeId": "chicken_meatballs_buckwheat",
+          "row": "chicken_meatballs_buckwheat_ing_06",
+          "name": "Крупа гречневая",
+          "state": "сухой вес; отдельный гарнир",
+          "amount": 120,
+          "unit": "g"
+        },
+        {
+          "recipeId": "draft_buckwheat_egg_mushroom_curd",
+          "row": "buckwheat",
+          "name": "Крупа гречневая",
+          "state": "dry",
+          "amount": 60,
+          "unit": "g"
+        }
+      ],
+      "identityReview": "Точная сухая гречка и состояние крупы, не готовая каша."
+    },
+    {
+      "sourceKey": "23359",
+      "sourceStatus": "FIVE_FIELD_NUMERIC_MATCH_IDENTITY_STATE_REVIEW_REQUIRED",
+      "occurrences": [
+        {
+          "recipeId": "lean_beef_zucchini",
+          "row": "lean_beef_zucchini_ing_01",
+          "name": "Говядина постная",
+          "state": "сырой съедобный вес; видимый жир удалить; тонко поперёк волокон",
+          "amount": 300,
+          "unit": "g"
+        },
+        {
+          "recipeId": "beef_pearl_barley_mushrooms",
+          "row": "beef_pearl_barley_mushrooms_ing_01",
+          "name": "Говядина top round постная",
+          "state": "сырой съедобный вес; boneless lean only; visible fat removed; тонкие полоски",
+          "amount": 300,
+          "unit": "g"
+        }
+      ],
+      "identityReview": "Конкретный top round roast, постное мясо без видимого жира; не переносить на любой отруб."
+    },
+    {
+      "sourceKey": "carrot",
+      "sourceStatus": "EXISTING_HEAD_NUMERIC_MATCH",
+      "occurrences": [
+        {
+          "recipeId": "cod_potatoes_carrots",
+          "row": "cod_potatoes_carrots_ing_03",
+          "name": "Морковь",
+          "state": "сырой съедобный вес; нарезать кусочками 1 см",
+          "amount": 200,
+          "unit": "g"
+        },
+        {
+          "recipeId": "lean_beef_zucchini",
+          "row": "lean_beef_zucchini_ing_03",
+          "name": "Морковь",
+          "state": "сырой съедобный вес; тонкие полоски",
+          "amount": 150,
+          "unit": "g"
+        },
+        {
+          "recipeId": "turkey_stewed_cabbage",
+          "row": "turkey_stewed_cabbage_ing_03",
+          "name": "Морковь",
+          "state": "сырой съедобный вес; тонкие полоски",
+          "amount": 150,
+          "unit": "g"
+        }
+      ],
+      "identityReview": "Подтвердить точную идентичность, состояние, полную исходную пищевую ценность и право использования."
+    },
+    {
+      "sourceKey": "chicken_breast",
+      "sourceStatus": "EXISTING_HEAD_NUMERIC_MATCH",
+      "occurrences": [
+        {
+          "recipeId": "chicken_pumpkin_mushrooms",
+          "row": "chicken_pumpkin_mushrooms_ing_01",
+          "name": "Филе куриной грудки",
+          "state": "сырой съедобный вес без кожи и костей; кусочки 2 см",
+          "amount": 300,
+          "unit": "g"
+        },
+        {
+          "recipeId": "chicken_meatballs_buckwheat",
+          "row": "chicken_meatballs_buckwheat_ing_01",
+          "name": "Филе куриной грудки",
+          "state": "сырой съедобный вес без кожи и костей; измельчить дома",
+          "amount": 300,
+          "unit": "g"
+        },
+        {
+          "recipeId": "draft_egg_chicken_toast_tomato",
+          "row": "chicken",
+          "name": "Грудка куриная без кожи",
+          "state": "raw-edible-skinless-boneless",
+          "amount": 100,
+          "unit": "g"
+        }
+      ],
+      "identityReview": "Подтвердить точную идентичность, состояние, полную исходную пищевую ценность и право использования."
+    },
+    {
+      "sourceKey": "curd",
+      "sourceStatus": "GENERIC_CURD_PRIMARY_SOURCE_UNRESOLVED",
+      "occurrences": [
+        {
+          "recipeId": "draft_oats_curd_raspberry_almonds",
+          "row": "curd",
+          "name": "Творог 5%",
+          "state": "as-sold",
+          "amount": 150,
+          "unit": "g"
+        },
+        {
+          "recipeId": "draft_buckwheat_egg_mushroom_curd",
+          "row": "curd",
+          "name": "Творог 5%",
+          "state": "as-sold",
+          "amount": 120,
+          "unit": "g"
+        },
+        {
+          "recipeId": "draft_curd_pear_almonds",
+          "row": "curd",
+          "name": "Творог 5%",
+          "state": "as-sold",
+          "amount": 150,
+          "unit": "g"
+        }
+      ],
+      "identityReview": "Нет принятого полного источника для общего класса 5%; этикетки разных производителей не заменяют его."
+    },
+    {
+      "sourceKey": "olive_oil",
+      "sourceStatus": "EXISTING_HEAD_NUMERIC_MATCH",
+      "occurrences": [
+        {
+          "recipeId": "chicken_pumpkin_mushrooms",
+          "row": "chicken_pumpkin_mushrooms_ing_05",
+          "name": "Масло оливковое",
+          "state": "точный total: 5 г курица + 5 г овощи",
+          "amount": 10,
+          "unit": "g"
+        },
+        {
+          "recipeId": "cod_potatoes_carrots",
+          "row": "cod_potatoes_carrots_ing_04",
+          "name": "Масло оливковое",
+          "state": "точный total; 7 г для овощей + 3 г для рыбы",
+          "amount": 10,
+          "unit": "g"
+        },
+        {
+          "recipeId": "chicken_meatballs_buckwheat",
+          "row": "chicken_meatballs_buckwheat_ing_04",
+          "name": "Масло оливковое",
+          "state": "точный total для формы и гречки",
+          "amount": 5,
+          "unit": "g"
+        },
+        {
+          "recipeId": "lean_beef_zucchini",
+          "row": "lean_beef_zucchini_ing_05",
+          "name": "Масло оливковое",
+          "state": "точный total; 5 г говядина + 5 г овощи",
+          "amount": 10,
+          "unit": "g"
+        },
+        {
+          "recipeId": "beef_pearl_barley_mushrooms",
+          "row": "beef_pearl_barley_mushrooms_ing_05",
+          "name": "Масло оливковое",
+          "state": "точный total; разделить 5 г + 5 г",
+          "amount": 10,
+          "unit": "g"
+        },
+        {
+          "recipeId": "turkey_stewed_cabbage",
+          "row": "turkey_stewed_cabbage_ing_05",
+          "name": "Масло оливковое",
+          "state": "точный total; 5 г индейка + 5 г овощи",
+          "amount": 10,
+          "unit": "g"
+        },
+        {
+          "recipeId": "draft_egg_chicken_toast_tomato",
+          "row": "oil",
+          "name": "Масло оливковое",
+          "state": "as-sold",
+          "amount": 10,
+          "unit": "g"
+        },
+        {
+          "recipeId": "draft_buckwheat_egg_mushroom_curd",
+          "row": "oil",
+          "name": "Масло оливковое",
+          "state": "as-sold",
+          "amount": 8,
+          "unit": "g"
+        }
+      ],
+      "identityReview": "Подтвердить точную идентичность, состояние, полную исходную пищевую ценность и право использования."
+    },
+    {
+      "sourceKey": "salt",
+      "sourceStatus": "EXISTING_HEAD_NUMERIC_MATCH",
+      "occurrences": [
+        {
+          "recipeId": "chicken_pumpkin_mushrooms",
+          "row": "chicken_pumpkin_mushrooms_ing_06",
+          "name": "Соль",
+          "state": "точный total",
+          "amount": 2,
+          "unit": "g"
+        },
+        {
+          "recipeId": "chicken_meatballs_buckwheat",
+          "row": "chicken_meatballs_buckwheat_ing_05",
+          "name": "Соль",
+          "state": "точный total",
+          "amount": 2,
+          "unit": "g"
+        },
+        {
+          "recipeId": "lean_beef_zucchini",
+          "row": "lean_beef_zucchini_ing_07",
+          "name": "Соль",
+          "state": "точный total",
+          "amount": 2,
+          "unit": "g"
+        },
+        {
+          "recipeId": "turkey_stewed_cabbage",
+          "row": "turkey_stewed_cabbage_ing_07",
+          "name": "Соль",
+          "state": "точный total",
+          "amount": 2,
+          "unit": "g"
+        }
+      ],
+      "identityReview": "Подтвердить точную идентичность, состояние, полную исходную пищевую ценность и право использования."
+    },
+    {
+      "sourceKey": "water",
+      "sourceStatus": "EXISTING_HEAD_NUMERIC_MATCH",
+      "occurrences": [
+        {
+          "recipeId": "chicken_meatballs_buckwheat",
+          "row": "chicken_meatballs_buckwheat_ing_07",
+          "name": "Вода",
+          "state": "точный absorption input для гречки; не сливать",
+          "amount": 240,
+          "unit": "ml"
+        },
+        {
+          "recipeId": "lean_beef_zucchini",
+          "row": "lean_beef_zucchini_ing_06",
+          "name": "Вода",
+          "state": "точный input; ожидается полное выпаривание",
+          "amount": 50,
+          "unit": "ml"
+        },
+        {
+          "recipeId": "beef_pearl_barley_mushrooms",
+          "row": "beef_pearl_barley_mushrooms_ing_06",
+          "name": "Вода",
+          "state": "точная 1:3 absorption/evaporation liquid; не сливать",
+          "amount": 360,
+          "unit": "ml"
+        },
+        {
+          "recipeId": "turkey_stewed_cabbage",
+          "row": "turkey_stewed_cabbage_ing_06",
+          "name": "Вода",
+          "state": "точный input; retained/reduced",
+          "amount": 150,
+          "unit": "ml"
+        },
+        {
+          "recipeId": "draft_oats_curd_raspberry_almonds",
+          "row": "water",
+          "name": "Вода",
+          "state": "process-input",
+          "amount": 150,
+          "unit": "g"
+        },
+        {
+          "recipeId": "draft_buckwheat_egg_mushroom_curd",
+          "row": "water",
+          "name": "Вода",
+          "state": "process-input",
+          "amount": 150,
+          "unit": "g"
+        }
+      ],
+      "identityReview": "Технологическая вода: нулевые КБЖУ не определяют сохранённый вес; проверить выпаривание, впитывание и слив."
+    },
+    {
+      "sourceKey": "zucchini",
+      "sourceStatus": "EXISTING_HEAD_NUMERIC_MATCH",
+      "occurrences": [
+        {
+          "recipeId": "lean_beef_zucchini",
+          "row": "lean_beef_zucchini_ing_02",
+          "name": "Кабачок",
+          "state": "сырой съедобный вес; полукружья",
+          "amount": 500,
+          "unit": "g"
+        }
+      ],
+      "identityReview": "Подтвердить точную идентичность, состояние, полную исходную пищевую ценность и право использования."
+    }
+  ],
+  "recipes": [
+    {
+      "recipeId": "beef_patties_roasted_carrot",
+      "name": "Говяжьи котлеты с запечённой морковью",
+      "stageAlreadyPublished": true,
+      "declaredBatchServings": 2,
+      "proposedTestAssignedServings": "1.000",
+      "fixedServingOnly": true,
+      "physicalReview": "THERMAL_PREPARATION_PENDING",
+      "measuredCookedYieldG": null,
+      "confirmedServings": null,
+      "cookedGramsPerServing": null,
+      "weightBasedScalingAllowed": false,
+      "measuredYieldRequiredBeforeGramBasedUse": true,
+      "releasePhysicalReviewRequired": true,
+      "sourceApproved": false,
+      "recipeReviewApproved": false,
+      "runtimePublishable": false,
+      "portionReviewApproved": false,
+      "currentStageRecipeRevision": "0b2c9ce7-c5e5-4b5e-b89f-67acfbfc2f32",
+      "sourceRecipeSteps": null,
+      "inputAmounts": [
+        {
+          "row": "beef_patties_roasted_carrot_ing_01",
+          "name": "Говяжий фарш 15%",
+          "inputAmount": 300,
+          "inputUnit": "g",
+          "sourceState": "raw",
+          "processWater": false,
+          "inputAmountPerPortion": "150.000000",
+          "wholeEggCount": null,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        },
+        {
+          "row": "beef_patties_roasted_carrot_ing_02",
+          "name": "Морковь",
+          "inputAmount": 500,
+          "inputUnit": "g",
+          "sourceState": "raw",
+          "processWater": false,
+          "inputAmountPerPortion": "250.000000",
+          "wholeEggCount": null,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        },
+        {
+          "row": "beef_patties_roasted_carrot_ing_03",
+          "name": "Масло оливковое",
+          "inputAmount": 10,
+          "inputUnit": "g",
+          "sourceState": "as-sold",
+          "processWater": false,
+          "inputAmountPerPortion": "5.000000",
+          "wholeEggCount": null,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        },
+        {
+          "row": "beef_patties_roasted_carrot_ing_04",
+          "name": "Соль",
+          "inputAmount": 2,
+          "inputUnit": "g",
+          "sourceState": "as-sold",
+          "processWater": false,
+          "inputAmountPerPortion": "1.000000",
+          "wholeEggCount": null,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        }
+      ],
+      "portionNotes": [
+        "Отдельно взвесить котлеты и морковь; учесть оставшийся жир и сок."
+      ],
+      "referenceExactNutritionPerPortion": {
+        "calories": "469.200000",
+        "protein": "30.210000",
+        "fat": "28.100000",
+        "availableCarbs": "16.950000"
+      }
+    },
+    {
+      "recipeId": "chicken_bulgur_zucchini",
+      "name": "Курица с булгуром и кабачком",
+      "stageAlreadyPublished": true,
+      "declaredBatchServings": 2,
+      "proposedTestAssignedServings": "1.000",
+      "fixedServingOnly": true,
+      "physicalReview": "THERMAL_PREPARATION_PENDING",
+      "measuredCookedYieldG": null,
+      "confirmedServings": null,
+      "cookedGramsPerServing": null,
+      "weightBasedScalingAllowed": false,
+      "measuredYieldRequiredBeforeGramBasedUse": true,
+      "releasePhysicalReviewRequired": true,
+      "sourceApproved": false,
+      "recipeReviewApproved": false,
+      "runtimePublishable": false,
+      "portionReviewApproved": false,
+      "currentStageRecipeRevision": "827dbbbf-980e-435d-803a-fec2378fac35",
+      "sourceRecipeSteps": null,
+      "inputAmounts": [
+        {
+          "row": "chicken_bulgur_zucchini_ing_01",
+          "name": "Грудка куриная без кожи",
+          "inputAmount": 300,
+          "inputUnit": "g",
+          "sourceState": "raw",
+          "processWater": false,
+          "inputAmountPerPortion": "150.000000",
+          "wholeEggCount": null,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        },
+        {
+          "row": "chicken_bulgur_zucchini_ing_02",
+          "name": "Булгур medium/coarse",
+          "inputAmount": 140,
+          "inputUnit": "g",
+          "sourceState": "dry",
+          "processWater": false,
+          "inputAmountPerPortion": "70.000000",
+          "wholeEggCount": null,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        },
+        {
+          "row": "chicken_bulgur_zucchini_ing_03",
+          "name": "Кабачок с кожицей",
+          "inputAmount": 300,
+          "inputUnit": "g",
+          "sourceState": "raw",
+          "processWater": false,
+          "inputAmountPerPortion": "150.000000",
+          "wholeEggCount": null,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        },
+        {
+          "row": "chicken_bulgur_zucchini_ing_04",
+          "name": "Масло оливковое",
+          "inputAmount": 10,
+          "inputUnit": "g",
+          "sourceState": "as-sold",
+          "processWater": false,
+          "inputAmountPerPortion": "5.000000",
+          "wholeEggCount": null,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        },
+        {
+          "row": "chicken_bulgur_zucchini_ing_05",
+          "name": "Вода",
+          "inputAmount": 280,
+          "inputUnit": "ml",
+          "sourceState": "as-sold",
+          "processWater": true,
+          "inputAmountPerPortion": "140.000000",
+          "wholeEggCount": null,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        }
+      ],
+      "portionNotes": [
+        "Отдельно взвесить курицу, булгур и кабачок; учесть впитанную/испарившуюся воду."
+      ],
+      "referenceExactNutritionPerPortion": {
+        "calories": "489.100000",
+        "protein": "44.168000",
+        "fat": "10.341000",
+        "availableCarbs": "47.524000"
+      }
+    },
+    {
+      "recipeId": "greek_yogurt_banana",
+      "name": "Греческий йогурт с бананом",
+      "stageAlreadyPublished": false,
+      "declaredBatchServings": 1,
+      "proposedTestAssignedServings": "1.000",
+      "fixedServingOnly": true,
+      "physicalReview": "COLD_ASSEMBLY_PENDING",
+      "measuredCookedYieldG": null,
+      "confirmedServings": null,
+      "cookedGramsPerServing": null,
+      "weightBasedScalingAllowed": false,
+      "measuredYieldRequiredBeforeGramBasedUse": true,
+      "releasePhysicalReviewRequired": true,
+      "sourceApproved": false,
+      "recipeReviewApproved": false,
+      "runtimePublishable": false,
+      "portionReviewApproved": false,
+      "currentStageRecipeRevision": null,
+      "sourceRecipeSteps": [
+        "Очистить банан и взвесить ровно 120 г съедобной части; нарезать кружками.",
+        "Взвесить 200 г охлаждённого натурального греческого йогурта 2% в миску.",
+        "Добавить банан и осторожно перемешать; не добавлять мёд, сироп, гранолу или орехи.",
+        "Взвесить собранную порцию и подать сразу."
+      ],
+      "inputAmounts": [
+        {
+          "row": "greek_yogurt_banana_ing_01",
+          "name": "Йогурт греческий 2%",
+          "inputAmount": 200,
+          "inputUnit": "g",
+          "sourceState": "generic plain unsweetened Greek-style 2%; chilled",
+          "processWater": false,
+          "inputAmountPerPortion": "200.000000",
+          "wholeEggCount": null,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        },
+        {
+          "row": "greek_yogurt_banana_ing_02",
+          "name": "Банан свежий",
+          "inputAmount": 120,
+          "inputUnit": "g",
+          "sourceState": "свежий съедобный вес после удаления кожуры",
+          "processWater": false,
+          "inputAmountPerPortion": "120.000000",
+          "wholeEggCount": null,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        }
+      ],
+      "portionNotes": [
+        "Взвесить очищенный банан, йогурт и итоговую сборку; уточнить продукт."
+      ],
+      "referenceExactNutritionPerPortion": {
+        "calories": "252.800000",
+        "protein": "20.308000",
+        "fat": "4.396000",
+        "availableCarbs": "31.488000"
+      }
+    },
+    {
+      "recipeId": "chicken_pumpkin_mushrooms",
+      "name": "Курица с тыквой и грибами",
+      "stageAlreadyPublished": false,
+      "declaredBatchServings": 2,
+      "proposedTestAssignedServings": "1.000",
+      "fixedServingOnly": true,
+      "physicalReview": "THERMAL_PREPARATION_PENDING",
+      "measuredCookedYieldG": null,
+      "confirmedServings": null,
+      "cookedGramsPerServing": null,
+      "weightBasedScalingAllowed": false,
+      "measuredYieldRequiredBeforeGramBasedUse": true,
+      "releasePhysicalReviewRequired": true,
+      "sourceApproved": false,
+      "recipeReviewApproved": false,
+      "runtimePublishable": false,
+      "portionReviewApproved": false,
+      "currentStageRecipeRevision": null,
+      "sourceRecipeSteps": [
+        "Взвесить и нарезать 300 г куриной грудки, 500 г мякоти тыквы, 300 г шампиньонов и 100 г лука.",
+        "Разогреть 5 г масла в широкой сковороде, подрумянить курицу одним слоем и переложить на чистую тарелку.",
+        "Добавить остальные 5 г масла и готовить лук 3 минуты. Добавить грибы и готовить примерно 6–8 минут до почти полного выпаривания выделившейся жидкости.",
+        "Добавить тыкву и 2 г соли, накрыть и готовить на слабом или среднем огне около 10–12 минут. Не добавлять воду или сливки.",
+        "Вернуть курицу с выделившимся соком и довести до мягкости тыквы и температуры курицы минимум 74°C; взвесить блюдо и разделить на две равные порции."
+      ],
+      "inputAmounts": [
+        {
+          "row": "chicken_pumpkin_mushrooms_ing_01",
+          "name": "Филе куриной грудки",
+          "inputAmount": 300,
+          "inputUnit": "g",
+          "sourceState": "сырой съедобный вес без кожи и костей; кусочки 2 см",
+          "processWater": false,
+          "inputAmountPerPortion": "150.000000",
+          "wholeEggCount": null,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        },
+        {
+          "row": "chicken_pumpkin_mushrooms_ing_02",
+          "name": "Тыква",
+          "inputAmount": 500,
+          "inputUnit": "g",
+          "sourceState": "сырой съедобный вес мякоти после кожуры и семян; кубики 2 см",
+          "processWater": false,
+          "inputAmountPerPortion": "250.000000",
+          "wholeEggCount": null,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        },
+        {
+          "row": "chicken_pumpkin_mushrooms_ing_03",
+          "name": "Шампиньоны",
+          "inputAmount": 300,
+          "inputUnit": "g",
+          "sourceState": "сырой съедобный вес обычных шампиньонов; нарезать",
+          "processWater": false,
+          "inputAmountPerPortion": "150.000000",
+          "wholeEggCount": null,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        },
+        {
+          "row": "chicken_pumpkin_mushrooms_ing_04",
+          "name": "Лук репчатый",
+          "inputAmount": 100,
+          "inputUnit": "g",
+          "sourceState": "сырой съедобный вес; нарезать",
+          "processWater": false,
+          "inputAmountPerPortion": "50.000000",
+          "wholeEggCount": null,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        },
+        {
+          "row": "chicken_pumpkin_mushrooms_ing_05",
+          "name": "Масло оливковое",
+          "inputAmount": 10,
+          "inputUnit": "g",
+          "sourceState": "точный total: 5 г курица + 5 г овощи",
+          "processWater": false,
+          "inputAmountPerPortion": "5.000000",
+          "wholeEggCount": null,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        },
+        {
+          "row": "chicken_pumpkin_mushrooms_ing_06",
+          "name": "Соль",
+          "inputAmount": 2,
+          "inputUnit": "g",
+          "sourceState": "точный total",
+          "processWater": false,
+          "inputAmountPerPortion": "1.000000",
+          "wholeEggCount": null,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        }
+      ],
+      "portionNotes": [
+        "Проверить сорт тыквы, влагу и остаток масла в посуде; разделить блюдо равномерно."
+      ],
+      "referenceExactNutritionPerPortion": {
+        "calories": "342.200000",
+        "protein": "41.435000",
+        "fat": "9.740000",
+        "availableCarbs": "22.210000"
+      }
+    },
+    {
+      "recipeId": "cod_potatoes_carrots",
+      "name": "Треска с картофелем и морковью",
+      "stageAlreadyPublished": false,
+      "declaredBatchServings": 2,
+      "proposedTestAssignedServings": "1.000",
+      "fixedServingOnly": true,
+      "physicalReview": "THERMAL_PREPARATION_PENDING",
+      "measuredCookedYieldG": null,
+      "confirmedServings": null,
+      "cookedGramsPerServing": null,
+      "weightBasedScalingAllowed": false,
+      "measuredYieldRequiredBeforeGramBasedUse": true,
+      "releasePhysicalReviewRequired": true,
+      "sourceApproved": false,
+      "recipeReviewApproved": false,
+      "runtimePublishable": false,
+      "portionReviewApproved": false,
+      "currentStageRecipeRevision": null,
+      "sourceRecipeSteps": [
+        "Разогреть духовку до 200°C. Взвесить 400 г сырого съедобного картофеля и нарезать кубиками 1.5 см; взвесить 200 г сырой съедобной моркови и нарезать кусочками 1 см.",
+        "Перемешать овощи с 7 г масла, разложить одним слоем и запекать 15–18 минут.",
+        "Обсушить и взвесить 300 г сырого бескостного филе атлантической трески без кожи; разделить на две части и смазать оставшимися 3 г масла.",
+        "Перевернуть овощи, добавить треску и запекать ещё 10–12 минут до мягкости овощей и безопасной готовности рыбы.",
+        "Разделить поровну. Это сухой sheet-pan method: вода не добавляется, жидкость не сливается, соус не создаётся."
+      ],
+      "inputAmounts": [
+        {
+          "row": "cod_potatoes_carrots_ing_01",
+          "name": "Треска атлантическая, филе",
+          "inputAmount": 300,
+          "inputUnit": "g",
+          "sourceState": "сырой съедобный вес; boneless skinless Atlantic cod review basis only",
+          "processWater": false,
+          "inputAmountPerPortion": "150.000000",
+          "wholeEggCount": null,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        },
+        {
+          "row": "cod_potatoes_carrots_ing_02",
+          "name": "Картофель",
+          "inputAmount": 400,
+          "inputUnit": "g",
+          "sourceState": "сырой съедобный вес; вымыть и нарезать кубиками 1.5 см",
+          "processWater": false,
+          "inputAmountPerPortion": "200.000000",
+          "wholeEggCount": null,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        },
+        {
+          "row": "cod_potatoes_carrots_ing_03",
+          "name": "Морковь",
+          "inputAmount": 200,
+          "inputUnit": "g",
+          "sourceState": "сырой съедобный вес; нарезать кусочками 1 см",
+          "processWater": false,
+          "inputAmountPerPortion": "100.000000",
+          "wholeEggCount": null,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        },
+        {
+          "row": "cod_potatoes_carrots_ing_04",
+          "name": "Масло оливковое",
+          "inputAmount": 10,
+          "inputUnit": "g",
+          "sourceState": "точный total; 7 г для овощей + 3 г для рыбы",
+          "processWater": false,
+          "inputAmountPerPortion": "5.000000",
+          "wholeEggCount": null,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        }
+      ],
+      "portionNotes": [
+        "Подтвердить атлантическую треску, съедобный вес после разморозки, наличие кожицы картофеля; взвесить рыбу и овощи отдельно."
+      ],
+      "referenceExactNutritionPerPortion": {
+        "calories": "362.200000",
+        "protein": "31.745000",
+        "fat": "6.425000",
+        "availableCarbs": "37.560000"
+      }
+    },
+    {
+      "recipeId": "chicken_meatballs_buckwheat",
+      "name": "Куриные тефтели с гречкой",
+      "stageAlreadyPublished": false,
+      "declaredBatchServings": 2,
+      "proposedTestAssignedServings": "1.000",
+      "fixedServingOnly": true,
+      "physicalReview": "THERMAL_PREPARATION_PENDING",
+      "measuredCookedYieldG": null,
+      "confirmedServings": null,
+      "cookedGramsPerServing": null,
+      "weightBasedScalingAllowed": false,
+      "measuredYieldRequiredBeforeGramBasedUse": true,
+      "releasePhysicalReviewRequired": true,
+      "sourceApproved": false,
+      "recipeReviewApproved": false,
+      "runtimePublishable": false,
+      "portionReviewApproved": false,
+      "currentStageRecipeRevision": null,
+      "sourceRecipeSteps": [
+        "Разогреть духовку до 200°C. Промыть 120 г сухой гречки и положить в форму с ровно 240 мл воды, частью 2 г соли и отмеренными 5 г масла.",
+        "Измельчить дома 300 г куриной грудки; смешать с 80 г лука, 20 г сухарей и оставшейся солью. Не добавлять яйцо, молоко или скрытую жидкость.",
+        "Сырая смесь тефтелей — 402 г с учётом соли. Сформовать ровно 6 тефтелей, ориентир 67,0 г каждая; записать фактические веса.",
+        "Выложить тефтели над гречкой, накрыть и запекать 20 минут; затем открыть и готовить ещё примерно 15–20 минут до впитывания воды и температуры тефтелей не ниже 74°C.",
+        "Взвесить отдельно готовые шесть тефтелей и гречку; разделить каждый компонент на две равные порции."
+      ],
+      "inputAmounts": [
+        {
+          "row": "chicken_meatballs_buckwheat_ing_01",
+          "name": "Филе куриной грудки",
+          "inputAmount": 300,
+          "inputUnit": "g",
+          "sourceState": "сырой съедобный вес без кожи и костей; измельчить дома",
+          "processWater": false,
+          "inputAmountPerPortion": "150.000000",
+          "wholeEggCount": null,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        },
+        {
+          "row": "chicken_meatballs_buckwheat_ing_02",
+          "name": "Лук репчатый",
+          "inputAmount": 80,
+          "inputUnit": "g",
+          "sourceState": "сырой съедобный вес; мелко нарезать в тефтели",
+          "processWater": false,
+          "inputAmountPerPortion": "40.000000",
+          "wholeEggCount": null,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        },
+        {
+          "row": "chicken_meatballs_buckwheat_ing_03",
+          "name": "Сухари панировочные без добавок",
+          "inputAmount": 20,
+          "inputUnit": "g",
+          "sourceState": "точный сухой вес; внутри тефтелей",
+          "processWater": false,
+          "inputAmountPerPortion": "10.000000",
+          "wholeEggCount": null,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        },
+        {
+          "row": "chicken_meatballs_buckwheat_ing_04",
+          "name": "Масло оливковое",
+          "inputAmount": 5,
+          "inputUnit": "g",
+          "sourceState": "точный total для формы и гречки",
+          "processWater": false,
+          "inputAmountPerPortion": "2.500000",
+          "wholeEggCount": null,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        },
+        {
+          "row": "chicken_meatballs_buckwheat_ing_05",
+          "name": "Соль",
+          "inputAmount": 2,
+          "inputUnit": "g",
+          "sourceState": "точный total",
+          "processWater": false,
+          "inputAmountPerPortion": "1.000000",
+          "wholeEggCount": null,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        },
+        {
+          "row": "chicken_meatballs_buckwheat_ing_06",
+          "name": "Крупа гречневая",
+          "inputAmount": 120,
+          "inputUnit": "g",
+          "sourceState": "сухой вес; отдельный гарнир",
+          "processWater": false,
+          "inputAmountPerPortion": "60.000000",
+          "wholeEggCount": null,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        },
+        {
+          "row": "chicken_meatballs_buckwheat_ing_07",
+          "name": "Вода",
+          "inputAmount": 240,
+          "inputUnit": "ml",
+          "sourceState": "точный absorption input для гречки; не сливать",
+          "processWater": true,
+          "inputAmountPerPortion": "120.000000",
+          "wholeEggCount": null,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        }
+      ],
+      "portionNotes": [
+        "Шесть тефтелей и гарнир взвесить отдельно; проверить связку без яйца, фактическое количество масла и воду, затем разделить на 2 порции."
+      ],
+      "referenceExactNutritionPerPortion": {
+        "calories": "463.400000",
+        "protein": "43.475000",
+        "fat": "9.040000",
+        "availableCarbs": "46.704000"
+      }
+    },
+    {
+      "recipeId": "lean_beef_zucchini",
+      "name": "Говядина с кабачками",
+      "stageAlreadyPublished": false,
+      "declaredBatchServings": 2,
+      "proposedTestAssignedServings": "1.000",
+      "fixedServingOnly": true,
+      "physicalReview": "THERMAL_PREPARATION_PENDING",
+      "measuredCookedYieldG": null,
+      "confirmedServings": null,
+      "cookedGramsPerServing": null,
+      "weightBasedScalingAllowed": false,
+      "measuredYieldRequiredBeforeGramBasedUse": true,
+      "releasePhysicalReviewRequired": true,
+      "sourceApproved": false,
+      "recipeReviewApproved": false,
+      "runtimePublishable": false,
+      "portionReviewApproved": false,
+      "currentStageRecipeRevision": null,
+      "sourceRecipeSteps": [
+        "Удалить видимый жир, взвесить 300 г говядины и тонко нарезать поперёк волокон. Нарезать овощи.",
+        "Разогреть 5 г масла и быстро обжарить говядину небольшими партиями; переложить.",
+        "Добавить 5 г масла, лук и морковь, готовить 4 минуты. Добавить кабачок и готовить 6–8 минут.",
+        "Вернуть говядину, добавить ровно 50 мл воды и 2 г соли; готовить до выпаривания воды и безопасного endpoint для exact cut, затем дать отдохнуть 3 минуты.",
+        "Взвесить готовое блюдо и разделить на две равные по массе порции."
+      ],
+      "inputAmounts": [
+        {
+          "row": "lean_beef_zucchini_ing_01",
+          "name": "Говядина постная",
+          "inputAmount": 300,
+          "inputUnit": "g",
+          "sourceState": "сырой съедобный вес; видимый жир удалить; тонко поперёк волокон",
+          "processWater": false,
+          "inputAmountPerPortion": "150.000000",
+          "wholeEggCount": null,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        },
+        {
+          "row": "lean_beef_zucchini_ing_02",
+          "name": "Кабачок",
+          "inputAmount": 500,
+          "inputUnit": "g",
+          "sourceState": "сырой съедобный вес; полукружья",
+          "processWater": false,
+          "inputAmountPerPortion": "250.000000",
+          "wholeEggCount": null,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        },
+        {
+          "row": "lean_beef_zucchini_ing_03",
+          "name": "Морковь",
+          "inputAmount": 150,
+          "inputUnit": "g",
+          "sourceState": "сырой съедобный вес; тонкие полоски",
+          "processWater": false,
+          "inputAmountPerPortion": "75.000000",
+          "wholeEggCount": null,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        },
+        {
+          "row": "lean_beef_zucchini_ing_04",
+          "name": "Лук репчатый",
+          "inputAmount": 100,
+          "inputUnit": "g",
+          "sourceState": "сырой съедобный вес; полукольца",
+          "processWater": false,
+          "inputAmountPerPortion": "50.000000",
+          "wholeEggCount": null,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        },
+        {
+          "row": "lean_beef_zucchini_ing_05",
+          "name": "Масло оливковое",
+          "inputAmount": 10,
+          "inputUnit": "g",
+          "sourceState": "точный total; 5 г говядина + 5 г овощи",
+          "processWater": false,
+          "inputAmountPerPortion": "5.000000",
+          "wholeEggCount": null,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        },
+        {
+          "row": "lean_beef_zucchini_ing_06",
+          "name": "Вода",
+          "inputAmount": 50,
+          "inputUnit": "ml",
+          "sourceState": "точный input; ожидается полное выпаривание",
+          "processWater": true,
+          "inputAmountPerPortion": "25.000000",
+          "wholeEggCount": null,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        },
+        {
+          "row": "lean_beef_zucchini_ing_07",
+          "name": "Соль",
+          "inputAmount": 2,
+          "inputUnit": "g",
+          "sourceState": "точный total",
+          "processWater": false,
+          "inputAmountPerPortion": "1.000000",
+          "wholeEggCount": null,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        }
+      ],
+      "portionNotes": [
+        "Подтвердить отруб, удалить только предусмотренный жир; записать воду, потери сока и масло, взвесить мясо и овощи."
+      ],
+      "referenceExactNutritionPerPortion": {
+        "calories": "311.450000",
+        "protein": "39.657500",
+        "fat": "9.705000",
+        "availableCarbs": "14.180000"
+      }
+    },
+    {
+      "recipeId": "beef_pearl_barley_mushrooms",
+      "name": "Говядина с перловкой и грибами",
+      "stageAlreadyPublished": false,
+      "declaredBatchServings": 2,
+      "proposedTestAssignedServings": "1.000",
+      "fixedServingOnly": true,
+      "physicalReview": "THERMAL_PREPARATION_PENDING",
+      "measuredCookedYieldG": null,
+      "confirmedServings": null,
+      "cookedGramsPerServing": null,
+      "weightBasedScalingAllowed": false,
+      "measuredYieldRequiredBeforeGramBasedUse": true,
+      "releasePhysicalReviewRequired": true,
+      "sourceApproved": false,
+      "recipeReviewApproved": false,
+      "runtimePublishable": false,
+      "portionReviewApproved": false,
+      "currentStageRecipeRevision": null,
+      "sourceRecipeSteps": [
+        "Промыть 120 г сухой перловой крупы; не замачивать. Добавить ровно 360 мл воды, довести до кипения и готовить под крышкой 30–40 минут до мягкости и впитывания/испарения воды.",
+        "Удалить видимый жир, взвесить 300 г сырой съедобной говядины top round и тонко нарезать поперёк волокон. Нарезать 250 г грибов и 100 г лука.",
+        "Разогреть 5 г масла, готовить грибы с луком 7–9 минут до испарения выделившейся воды; переложить в миску.",
+        "Добавить оставшиеся 5 г масла и быстро приготовить говядину партиями 4–6 минут, не пересушивая.",
+        "Вернуть грибы с луком, смешать с перловкой и прогреть 1–2 минуты. Не добавлять сливки, муку, масло, бульон или соус."
+      ],
+      "inputAmounts": [
+        {
+          "row": "beef_pearl_barley_mushrooms_ing_01",
+          "name": "Говядина top round постная",
+          "inputAmount": 300,
+          "inputUnit": "g",
+          "sourceState": "сырой съедобный вес; boneless lean only; visible fat removed; тонкие полоски",
+          "processWater": false,
+          "inputAmountPerPortion": "150.000000",
+          "wholeEggCount": null,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        },
+        {
+          "row": "beef_pearl_barley_mushrooms_ing_02",
+          "name": "Крупа перловая",
+          "inputAmount": 120,
+          "inputUnit": "g",
+          "sourceState": "сухая перловая крупа; промыть; НЕ замачивать",
+          "processWater": false,
+          "inputAmountPerPortion": "60.000000",
+          "wholeEggCount": null,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        },
+        {
+          "row": "beef_pearl_barley_mushrooms_ing_03",
+          "name": "Шампиньоны",
+          "inputAmount": 250,
+          "inputUnit": "g",
+          "sourceState": "сырой съедобный вес; нарезать",
+          "processWater": false,
+          "inputAmountPerPortion": "125.000000",
+          "wholeEggCount": null,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        },
+        {
+          "row": "beef_pearl_barley_mushrooms_ing_04",
+          "name": "Лук репчатый",
+          "inputAmount": 100,
+          "inputUnit": "g",
+          "sourceState": "сырой съедобный вес; нарезать",
+          "processWater": false,
+          "inputAmountPerPortion": "50.000000",
+          "wholeEggCount": null,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        },
+        {
+          "row": "beef_pearl_barley_mushrooms_ing_05",
+          "name": "Масло оливковое",
+          "inputAmount": 10,
+          "inputUnit": "g",
+          "sourceState": "точный total; разделить 5 г + 5 г",
+          "processWater": false,
+          "inputAmountPerPortion": "5.000000",
+          "wholeEggCount": null,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        },
+        {
+          "row": "beef_pearl_barley_mushrooms_ing_06",
+          "name": "Вода",
+          "inputAmount": 360,
+          "inputUnit": "ml",
+          "sourceState": "точная 1:3 absorption/evaporation liquid; не сливать",
+          "processWater": true,
+          "inputAmountPerPortion": "180.000000",
+          "wholeEggCount": null,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        }
+      ],
+      "portionNotes": [
+        "Подтвердить точный отруб и сухую перловку; отдельно проверить цвет/готовность и выход крупы, мяса и грибов."
+      ],
+      "referenceExactNutritionPerPortion": {
+        "calories": "476.900000",
+        "protein": "45.743500",
+        "fat": "9.846000",
+        "availableCarbs": "43.917000"
+      }
+    },
+    {
+      "recipeId": "turkey_stewed_cabbage",
+      "name": "Индейка, тушенная с капустой",
+      "stageAlreadyPublished": false,
+      "declaredBatchServings": 2,
+      "proposedTestAssignedServings": "1.000",
+      "fixedServingOnly": true,
+      "physicalReview": "THERMAL_PREPARATION_PENDING",
+      "measuredCookedYieldG": null,
+      "confirmedServings": null,
+      "cookedGramsPerServing": null,
+      "weightBasedScalingAllowed": false,
+      "measuredYieldRequiredBeforeGramBasedUse": true,
+      "releasePhysicalReviewRequired": true,
+      "sourceApproved": false,
+      "recipeReviewApproved": false,
+      "runtimePublishable": false,
+      "portionReviewApproved": false,
+      "currentStageRecipeRevision": null,
+      "sourceRecipeSteps": [
+        "Взвесить и нарезать индейку полосками 2 см. Тонко нашинковать капусту, нарезать морковь и лук.",
+        "Разогреть 5 г масла и кратко подрумянить индейку; переложить на чистую тарелку.",
+        "Добавить 5 г масла, лук и морковь, готовить 5 минут. Добавить капусту, ровно 150 мл воды и 2 г соли; накрыть и готовить 15 минут.",
+        "Вернуть индейку, готовить под крышкой 8–10 минут, затем открыть при необходимости; индейка должна достичь 74°C.",
+        "Взвесить готовое блюдо и разделить на две равные по массе порции."
+      ],
+      "inputAmounts": [
+        {
+          "row": "turkey_stewed_cabbage_ing_01",
+          "name": "Грудка индейки без кожи",
+          "inputAmount": 300,
+          "inputUnit": "g",
+          "sourceState": "сырой съедобный вес без кожи и кости; полоски 2 см",
+          "processWater": false,
+          "inputAmountPerPortion": "150.000000",
+          "wholeEggCount": null,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        },
+        {
+          "row": "turkey_stewed_cabbage_ing_02",
+          "name": "Капуста белокочанная",
+          "inputAmount": 500,
+          "inputUnit": "g",
+          "sourceState": "сырой съедобный вес; тонко нашинковать",
+          "processWater": false,
+          "inputAmountPerPortion": "250.000000",
+          "wholeEggCount": null,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        },
+        {
+          "row": "turkey_stewed_cabbage_ing_03",
+          "name": "Морковь",
+          "inputAmount": 150,
+          "inputUnit": "g",
+          "sourceState": "сырой съедобный вес; тонкие полоски",
+          "processWater": false,
+          "inputAmountPerPortion": "75.000000",
+          "wholeEggCount": null,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        },
+        {
+          "row": "turkey_stewed_cabbage_ing_04",
+          "name": "Лук репчатый",
+          "inputAmount": 100,
+          "inputUnit": "g",
+          "sourceState": "сырой съедобный вес; полукольца",
+          "processWater": false,
+          "inputAmountPerPortion": "50.000000",
+          "wholeEggCount": null,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        },
+        {
+          "row": "turkey_stewed_cabbage_ing_05",
+          "name": "Масло оливковое",
+          "inputAmount": 10,
+          "inputUnit": "g",
+          "sourceState": "точный total; 5 г индейка + 5 г овощи",
+          "processWater": false,
+          "inputAmountPerPortion": "5.000000",
+          "wholeEggCount": null,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        },
+        {
+          "row": "turkey_stewed_cabbage_ing_06",
+          "name": "Вода",
+          "inputAmount": 150,
+          "inputUnit": "ml",
+          "sourceState": "точный input; retained/reduced",
+          "processWater": true,
+          "inputAmountPerPortion": "75.000000",
+          "wholeEggCount": null,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        },
+        {
+          "row": "turkey_stewed_cabbage_ing_07",
+          "name": "Соль",
+          "inputAmount": 2,
+          "inputUnit": "g",
+          "sourceState": "точный total",
+          "processWater": false,
+          "inputAmountPerPortion": "1.000000",
+          "wholeEggCount": null,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        }
+      ],
+      "portionNotes": [
+        "Записать оставшуюся жидкость, масло и итоговый вес; разделить компоненты равномерно."
+      ],
+      "referenceExactNutritionPerPortion": {
+        "calories": "328.450000",
+        "protein": "39.937500",
+        "fat": "7.700000",
+        "availableCarbs": "17.365000"
+      }
+    },
+    {
+      "recipeId": "draft_oats_curd_raspberry_almonds",
+      "name": "Овсяная каша с творогом, малиной и миндалём",
+      "stageAlreadyPublished": false,
+      "declaredBatchServings": 1,
+      "proposedTestAssignedServings": "1.000",
+      "fixedServingOnly": true,
+      "physicalReview": "THERMAL_PREPARATION_PENDING",
+      "measuredCookedYieldG": null,
+      "confirmedServings": null,
+      "cookedGramsPerServing": null,
+      "weightBasedScalingAllowed": false,
+      "measuredYieldRequiredBeforeGramBasedUse": true,
+      "releasePhysicalReviewRequired": true,
+      "sourceApproved": false,
+      "recipeReviewApproved": false,
+      "runtimePublishable": false,
+      "portionReviewApproved": false,
+      "currentStageRecipeRevision": null,
+      "sourceRecipeSteps": [
+        "Сварить хлопья на воде.",
+        "Добавить творог, малину и миндаль к готовой каше."
+      ],
+      "inputAmounts": [
+        {
+          "row": "oats",
+          "name": "Овсяные хлопья",
+          "inputAmount": 60,
+          "inputUnit": "g",
+          "sourceState": "dry-plain-unfortified",
+          "processWater": false,
+          "inputAmountPerPortion": "60.000000",
+          "wholeEggCount": null,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        },
+        {
+          "row": "water",
+          "name": "Вода",
+          "inputAmount": 150,
+          "inputUnit": "g",
+          "sourceState": "process-input",
+          "processWater": true,
+          "inputAmountPerPortion": "150.000000",
+          "wholeEggCount": null,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        },
+        {
+          "row": "curd",
+          "name": "Творог 5%",
+          "inputAmount": 150,
+          "inputUnit": "g",
+          "sourceState": "as-sold",
+          "processWater": false,
+          "inputAmountPerPortion": "150.000000",
+          "wholeEggCount": null,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        },
+        {
+          "row": "raspberry",
+          "name": "Малина замороженная без сахара",
+          "inputAmount": 100,
+          "inputUnit": "g",
+          "sourceState": "unsweetened-fresh-or-frozen",
+          "processWater": false,
+          "inputAmountPerPortion": "100.000000",
+          "wholeEggCount": null,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        },
+        {
+          "row": "almond",
+          "name": "Миндаль сырой несолёный",
+          "inputAmount": 20,
+          "inputUnit": "g",
+          "sourceState": "raw-unsalted-kernels",
+          "processWater": false,
+          "inputAmountPerPortion": "20.000000",
+          "wholeEggCount": null,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        }
+      ],
+      "portionNotes": [
+        "Проверить выход каши и остаток воды, массу творога и малины без добавок."
+      ],
+      "referenceExactNutritionPerPortion": {
+        "calories": "576.700000",
+        "protein": "38.820000",
+        "fat": "22.048000",
+        "availableCarbs": "44.510000"
+      }
+    },
+    {
+      "recipeId": "draft_egg_chicken_toast_tomato",
+      "name": "Яичница с куриной грудкой, тостом и помидором",
+      "stageAlreadyPublished": false,
+      "declaredBatchServings": 1,
+      "proposedTestAssignedServings": "1.000",
+      "fixedServingOnly": true,
+      "physicalReview": "THERMAL_PREPARATION_PENDING",
+      "measuredCookedYieldG": null,
+      "confirmedServings": null,
+      "cookedGramsPerServing": null,
+      "weightBasedScalingAllowed": false,
+      "measuredYieldRequiredBeforeGramBasedUse": true,
+      "releasePhysicalReviewRequired": true,
+      "sourceApproved": false,
+      "recipeReviewApproved": false,
+      "runtimePublishable": false,
+      "portionReviewApproved": false,
+      "currentStageRecipeRevision": null,
+      "sourceRecipeSteps": [
+        "Приготовить куриную грудку до полной готовности на части отмеренного масла.",
+        "Отдельно приготовить оба яйца на оставшемся масле.",
+        "Подать с тостом и нарезанным помидором."
+      ],
+      "inputAmounts": [
+        {
+          "row": "egg",
+          "name": "Яйцо куриное",
+          "inputAmount": 100,
+          "inputUnit": "g",
+          "sourceState": "raw-edible-before-cooking",
+          "processWater": false,
+          "inputAmountPerPortion": "100.000000",
+          "wholeEggCount": 2,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        },
+        {
+          "row": "chicken",
+          "name": "Грудка куриная без кожи",
+          "inputAmount": 100,
+          "inputUnit": "g",
+          "sourceState": "raw-edible-skinless-boneless",
+          "processWater": false,
+          "inputAmountPerPortion": "100.000000",
+          "wholeEggCount": null,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        },
+        {
+          "row": "bread",
+          "name": "Хлеб цельнозерновой",
+          "inputAmount": 60,
+          "inputUnit": "g",
+          "sourceState": "as-sold",
+          "processWater": false,
+          "inputAmountPerPortion": "60.000000",
+          "wholeEggCount": null,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        },
+        {
+          "row": "tomato",
+          "name": "Помидор",
+          "inputAmount": 120,
+          "inputUnit": "g",
+          "sourceState": "raw",
+          "processWater": false,
+          "inputAmountPerPortion": "120.000000",
+          "wholeEggCount": null,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        },
+        {
+          "row": "oil",
+          "name": "Масло оливковое",
+          "inputAmount": 10,
+          "inputUnit": "g",
+          "sourceState": "as-sold",
+          "processWater": false,
+          "inputAmountPerPortion": "10.000000",
+          "wholeEggCount": null,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        }
+      ],
+      "portionNotes": [
+        "Взвесить содержимое двух яиц без скорлупы; проверить потери масла и выход курицы, тоста и яиц."
+      ],
+      "referenceExactNutritionPerPortion": {
+        "calories": "524.200000",
+        "protein": "43.586000",
+        "fat": "24.470000",
+        "availableCarbs": "26.208000"
+      }
+    },
+    {
+      "recipeId": "draft_buckwheat_egg_mushroom_curd",
+      "name": "Гречневая каша с яйцами, грибами и творогом",
+      "stageAlreadyPublished": false,
+      "declaredBatchServings": 1,
+      "proposedTestAssignedServings": "1.000",
+      "fixedServingOnly": true,
+      "physicalReview": "THERMAL_PREPARATION_PENDING",
+      "measuredCookedYieldG": null,
+      "confirmedServings": null,
+      "cookedGramsPerServing": null,
+      "weightBasedScalingAllowed": false,
+      "measuredYieldRequiredBeforeGramBasedUse": true,
+      "releasePhysicalReviewRequired": true,
+      "sourceApproved": false,
+      "recipeReviewApproved": false,
+      "runtimePublishable": false,
+      "portionReviewApproved": false,
+      "currentStageRecipeRevision": null,
+      "sourceRecipeSteps": [
+        "Сварить гречку в отмеренной воде.",
+        "Приготовить грибы на отмеренном масле и оба яйца до готовности.",
+        "Подать вместе с творогом."
+      ],
+      "inputAmounts": [
+        {
+          "row": "buckwheat",
+          "name": "Крупа гречневая",
+          "inputAmount": 60,
+          "inputUnit": "g",
+          "sourceState": "dry",
+          "processWater": false,
+          "inputAmountPerPortion": "60.000000",
+          "wholeEggCount": null,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        },
+        {
+          "row": "water",
+          "name": "Вода",
+          "inputAmount": 150,
+          "inputUnit": "g",
+          "sourceState": "process-input",
+          "processWater": true,
+          "inputAmountPerPortion": "150.000000",
+          "wholeEggCount": null,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        },
+        {
+          "row": "egg",
+          "name": "Яйцо куриное",
+          "inputAmount": 100,
+          "inputUnit": "g",
+          "sourceState": "raw-edible-before-cooking",
+          "processWater": false,
+          "inputAmountPerPortion": "100.000000",
+          "wholeEggCount": 2,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        },
+        {
+          "row": "mushroom",
+          "name": "Шампиньоны",
+          "inputAmount": 120,
+          "inputUnit": "g",
+          "sourceState": "raw",
+          "processWater": false,
+          "inputAmountPerPortion": "120.000000",
+          "wholeEggCount": null,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        },
+        {
+          "row": "curd",
+          "name": "Творог 5%",
+          "inputAmount": 120,
+          "inputUnit": "g",
+          "sourceState": "as-sold",
+          "processWater": false,
+          "inputAmountPerPortion": "120.000000",
+          "wholeEggCount": null,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        },
+        {
+          "row": "oil",
+          "name": "Масло оливковое",
+          "inputAmount": 8,
+          "inputUnit": "g",
+          "sourceState": "as-sold",
+          "processWater": false,
+          "inputAmountPerPortion": "8.000000",
+          "wholeEggCount": null,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        }
+      ],
+      "portionNotes": [
+        "Взвесить готовую гречку, два яйца без скорлупы, грибы; учесть воду/масло и точный творог."
+      ],
+      "referenceExactNutritionPerPortion": {
+        "calories": "591.120000",
+        "protein": "44.618000",
+        "fat": "25.958000",
+        "availableCarbs": "42.492000"
+      }
+    },
+    {
+      "recipeId": "draft_greek_yogurt_banana_oats_almonds",
+      "name": "Греческий йогурт с овсянкой, бананом и миндалём",
+      "stageAlreadyPublished": false,
+      "declaredBatchServings": 1,
+      "proposedTestAssignedServings": "1.000",
+      "fixedServingOnly": true,
+      "physicalReview": "COLD_ASSEMBLY_PENDING",
+      "measuredCookedYieldG": null,
+      "confirmedServings": null,
+      "cookedGramsPerServing": null,
+      "weightBasedScalingAllowed": false,
+      "measuredYieldRequiredBeforeGramBasedUse": true,
+      "releasePhysicalReviewRequired": true,
+      "sourceApproved": false,
+      "recipeReviewApproved": false,
+      "runtimePublishable": false,
+      "portionReviewApproved": false,
+      "currentStageRecipeRevision": null,
+      "sourceRecipeSteps": [
+        "Перемешать хлопья с йогуртом и выдержать в холодильнике до размягчения.",
+        "Добавить нарезанный очищенный банан и миндаль."
+      ],
+      "inputAmounts": [
+        {
+          "row": "yogurt",
+          "name": "Йогурт греческий 2%",
+          "inputAmount": 200,
+          "inputUnit": "g",
+          "sourceState": "as-sold-plain-2-percent",
+          "processWater": false,
+          "inputAmountPerPortion": "200.000000",
+          "wholeEggCount": null,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        },
+        {
+          "row": "oats",
+          "name": "Овсяные хлопья",
+          "inputAmount": 60,
+          "inputUnit": "g",
+          "sourceState": "dry-plain-unfortified",
+          "processWater": false,
+          "inputAmountPerPortion": "60.000000",
+          "wholeEggCount": null,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        },
+        {
+          "row": "banana",
+          "name": "Банан свежий",
+          "inputAmount": 120,
+          "inputUnit": "g",
+          "sourceState": "raw-peeled",
+          "processWater": false,
+          "inputAmountPerPortion": "120.000000",
+          "wholeEggCount": null,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        },
+        {
+          "row": "almond",
+          "name": "Миндаль сырой несолёный",
+          "inputAmount": 20,
+          "inputUnit": "g",
+          "sourceState": "raw-unsalted-kernels",
+          "processWater": false,
+          "inputAmountPerPortion": "20.000000",
+          "wholeEggCount": null,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        }
+      ],
+      "portionNotes": [
+        "Взвесить съедобные ингредиенты и итоговую холодную сборку; подтвердить йогурт и безопасное хранение."
+      ],
+      "referenceExactNutritionPerPortion": {
+        "calories": "596.000000",
+        "protein": "32.428000",
+        "fat": "18.294000",
+        "availableCarbs": "67.858000"
+      }
+    },
+    {
+      "recipeId": "draft_curd_pear_almonds",
+      "name": "Творог с грушей и миндалём",
+      "stageAlreadyPublished": false,
+      "declaredBatchServings": 1,
+      "proposedTestAssignedServings": "1.000",
+      "fixedServingOnly": true,
+      "physicalReview": "COLD_ASSEMBLY_PENDING",
+      "measuredCookedYieldG": null,
+      "confirmedServings": null,
+      "cookedGramsPerServing": null,
+      "weightBasedScalingAllowed": false,
+      "measuredYieldRequiredBeforeGramBasedUse": true,
+      "releasePhysicalReviewRequired": true,
+      "sourceApproved": false,
+      "recipeReviewApproved": false,
+      "runtimePublishable": false,
+      "portionReviewApproved": false,
+      "currentStageRecipeRevision": null,
+      "sourceRecipeSteps": [
+        "Удалить сердцевину груши и нарезать съедобную часть.",
+        "Подать с творогом и миндалём."
+      ],
+      "inputAmounts": [
+        {
+          "row": "curd",
+          "name": "Творог 5%",
+          "inputAmount": 150,
+          "inputUnit": "g",
+          "sourceState": "as-sold",
+          "processWater": false,
+          "inputAmountPerPortion": "150.000000",
+          "wholeEggCount": null,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        },
+        {
+          "row": "pear",
+          "name": "Груша свежая",
+          "inputAmount": 100,
+          "inputUnit": "g",
+          "sourceState": "raw-edible-core-excluded",
+          "processWater": false,
+          "inputAmountPerPortion": "100.000000",
+          "wholeEggCount": null,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        },
+        {
+          "row": "almond",
+          "name": "Миндаль сырой несолёный",
+          "inputAmount": 25,
+          "inputUnit": "g",
+          "sourceState": "raw-unsalted-kernels",
+          "processWater": false,
+          "inputAmountPerPortion": "25.000000",
+          "wholeEggCount": null,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        }
+      ],
+      "portionNotes": [
+        "Взвесить грушу без сердцевины, творог, миндаль и итоговую сборку; подтвердить творог."
+      ],
+      "referenceExactNutritionPerPortion": {
+        "calories": "383.250000",
+        "protein": "31.147500",
+        "fat": "20.122500",
+        "availableCarbs": "17.092500"
+      }
+    },
+    {
+      "recipeId": "draft_egg_avocado_cucumber",
+      "name": "Яйца с авокадо и огурцом",
+      "stageAlreadyPublished": false,
+      "declaredBatchServings": 1,
+      "proposedTestAssignedServings": "1.000",
+      "fixedServingOnly": true,
+      "physicalReview": "THERMAL_PREPARATION_PENDING",
+      "measuredCookedYieldG": null,
+      "confirmedServings": null,
+      "cookedGramsPerServing": null,
+      "weightBasedScalingAllowed": false,
+      "measuredYieldRequiredBeforeGramBasedUse": true,
+      "releasePhysicalReviewRequired": true,
+      "sourceApproved": false,
+      "recipeReviewApproved": false,
+      "runtimePublishable": false,
+      "portionReviewApproved": false,
+      "currentStageRecipeRevision": null,
+      "sourceRecipeSteps": [
+        "Сварить два яйца вкрутую и очистить.",
+        "Нарезать мякоть авокадо и огурец, подать с яйцами."
+      ],
+      "inputAmounts": [
+        {
+          "row": "egg",
+          "name": "Яйцо куриное",
+          "inputAmount": 100,
+          "inputUnit": "g",
+          "sourceState": "raw-edible-before-cooking",
+          "processWater": false,
+          "inputAmountPerPortion": "100.000000",
+          "wholeEggCount": 2,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        },
+        {
+          "row": "avocado",
+          "name": "Авокадо",
+          "inputAmount": 100,
+          "inputUnit": "g",
+          "sourceState": "raw-edible-skin-seed-excluded",
+          "processWater": false,
+          "inputAmountPerPortion": "100.000000",
+          "wholeEggCount": null,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        },
+        {
+          "row": "cucumber",
+          "name": "Огурец свежий с кожурой",
+          "inputAmount": 120,
+          "inputUnit": "g",
+          "sourceState": "raw-with-peel",
+          "processWater": false,
+          "inputAmountPerPortion": "120.000000",
+          "wholeEggCount": null,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        }
+      ],
+      "portionNotes": [
+        "Взвесить два яйца без скорлупы, мякоть авокадо без косточки/кожуры, огурец; измерить готовую порцию."
+      ],
+      "referenceExactNutritionPerPortion": {
+        "calories": "321.000000",
+        "protein": "15.340000",
+        "fat": "24.302000",
+        "availableCarbs": "6.306000"
+      }
+    },
+    {
+      "recipeId": "draft_greek_yogurt_apple_almonds",
+      "name": "Греческий йогурт с яблоком и миндалём",
+      "stageAlreadyPublished": false,
+      "declaredBatchServings": 1,
+      "proposedTestAssignedServings": "1.000",
+      "fixedServingOnly": true,
+      "physicalReview": "COLD_ASSEMBLY_PENDING",
+      "measuredCookedYieldG": null,
+      "confirmedServings": null,
+      "cookedGramsPerServing": null,
+      "weightBasedScalingAllowed": false,
+      "measuredYieldRequiredBeforeGramBasedUse": true,
+      "releasePhysicalReviewRequired": true,
+      "sourceApproved": false,
+      "recipeReviewApproved": false,
+      "runtimePublishable": false,
+      "portionReviewApproved": false,
+      "currentStageRecipeRevision": null,
+      "sourceRecipeSteps": [
+        "Нарезать яблоко без сердцевины.",
+        "Добавить к йогурту вместе с миндалём."
+      ],
+      "inputAmounts": [
+        {
+          "row": "yogurt",
+          "name": "Йогурт греческий 2%",
+          "inputAmount": 250,
+          "inputUnit": "g",
+          "sourceState": "as-sold-plain-2-percent",
+          "processWater": false,
+          "inputAmountPerPortion": "250.000000",
+          "wholeEggCount": null,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        },
+        {
+          "row": "apple",
+          "name": "Яблоко",
+          "inputAmount": 100,
+          "inputUnit": "g",
+          "sourceState": "raw-with-skin-core-excluded",
+          "processWater": false,
+          "inputAmountPerPortion": "100.000000",
+          "wholeEggCount": null,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        },
+        {
+          "row": "almond",
+          "name": "Миндаль сырой несолёный",
+          "inputAmount": 30,
+          "inputUnit": "g",
+          "sourceState": "raw-unsalted-kernels",
+          "processWater": false,
+          "inputAmountPerPortion": "30.000000",
+          "wholeEggCount": null,
+          "finalConsumedWeight": null,
+          "retainedInputQuantity": null,
+          "sourceApproved": false
+        }
+      ],
+      "portionNotes": [
+        "Взвесить яблоко без сердцевины, йогурт, орехи и итоговую сборку; подтвердить продукт."
+      ],
+      "referenceExactNutritionPerPortion": {
+        "calories": "408.200000",
+        "protein": "30.355000",
+        "fat": "20.149000",
+        "availableCarbs": "23.125000"
+      }
+    }
+  ],
+  "exactReferenceDays": [
+    {
+      "day": 1,
+      "exactReference": {
+        "calories": "1735.300000",
+        "protein": "138.272000",
+        "fat": "67.307000",
+        "availableCarbs": "122.170000"
+      },
+      "fitsFourAxes": true,
+      "hasDairy": true
+    },
+    {
+      "day": 2,
+      "exactReference": {
+        "calories": "1735.300000",
+        "protein": "138.272000",
+        "fat": "67.307000",
+        "availableCarbs": "122.170000"
+      },
+      "fitsFourAxes": true,
+      "hasDairy": true
+    },
+    {
+      "day": 3,
+      "exactReference": {
+        "calories": "1703.720000",
+        "protein": "148.153000",
+        "fat": "62.272000",
+        "availableCarbs": "125.387000"
+      },
+      "fitsFourAxes": true,
+      "hasDairy": true
+    },
+    {
+      "day": 4,
+      "exactReference": {
+        "calories": "1703.720000",
+        "protein": "148.153000",
+        "fat": "62.272000",
+        "availableCarbs": "125.387000"
+      },
+      "fitsFourAxes": true,
+      "hasDairy": true
+    },
+    {
+      "day": 5,
+      "exactReference": {
+        "calories": "1734.800000",
+        "protein": "153.100000",
+        "fat": "60.915500",
+        "availableCarbs": "122.486500"
+      },
+      "fitsFourAxes": true,
+      "hasDairy": true
+    },
+    {
+      "day": 6,
+      "exactReference": {
+        "calories": "1734.800000",
+        "protein": "153.100000",
+        "fat": "60.915500",
+        "availableCarbs": "122.486500"
+      },
+      "fitsFourAxes": true,
+      "hasDairy": true
+    },
+    {
+      "day": 7,
+      "exactReference": {
+        "calories": "1722.350000",
+        "protein": "133.449000",
+        "fat": "60.142000",
+        "availableCarbs": "135.446000"
+      },
+      "fitsFourAxes": true,
+      "hasDairy": true
+    }
+  ],
+  "labelSensitivity": [
+    {
+      "id": "teos_greek_2_label",
+      "name": "TEOS греческий 2%",
+      "ingredientName": "Йогурт греческий 2%",
+      "url": "https://rskrf.ru/goods/yogurt-grecheskiy-teos-massovoy-doley-zhira-2-0-savushkin-/",
+      "calories": 66.8,
+      "protein": 8,
+      "fat": 2,
+      "labelCarbs": 4.2,
+      "fiber": null,
+      "notAuthorizedSubstitution": true,
+      "sourceApproved": false,
+      "comparisons": [
+        {
+          "day": 1,
+          "affectedEdibleGrams": 200,
+          "calories": "1722.900000",
+          "protein": "135.272000",
+          "fat": "67.307000",
+          "fitsThreeDisclosedAxes": true,
+          "fourAxisDecision": "BLOCKED_INCOMPLETE_SOURCE"
+        },
+        {
+          "day": 2,
+          "affectedEdibleGrams": 200,
+          "calories": "1722.900000",
+          "protein": "135.272000",
+          "fat": "67.307000",
+          "fitsThreeDisclosedAxes": true,
+          "fourAxisDecision": "BLOCKED_INCOMPLETE_SOURCE"
+        },
+        {
+          "day": 3,
+          "affectedEdibleGrams": 250,
+          "calories": "1688.220000",
+          "protein": "144.403000",
+          "fat": "62.272000",
+          "fitsThreeDisclosedAxes": true,
+          "fourAxisDecision": "BLOCKED_INCOMPLETE_SOURCE"
+        },
+        {
+          "day": 4,
+          "affectedEdibleGrams": 250,
+          "calories": "1688.220000",
+          "protein": "144.403000",
+          "fat": "62.272000",
+          "fitsThreeDisclosedAxes": true,
+          "fourAxisDecision": "BLOCKED_INCOMPLETE_SOURCE"
+        },
+        {
+          "day": 5,
+          "affectedEdibleGrams": 0,
+          "calories": "1734.800000",
+          "protein": "153.100000",
+          "fat": "60.915500",
+          "fitsThreeDisclosedAxes": true,
+          "fourAxisDecision": "BLOCKED_INCOMPLETE_SOURCE"
+        },
+        {
+          "day": 6,
+          "affectedEdibleGrams": 0,
+          "calories": "1734.800000",
+          "protein": "153.100000",
+          "fat": "60.915500",
+          "fitsThreeDisclosedAxes": true,
+          "fourAxisDecision": "BLOCKED_INCOMPLETE_SOURCE"
+        },
+        {
+          "day": 7,
+          "affectedEdibleGrams": 200,
+          "calories": "1709.950000",
+          "protein": "130.449000",
+          "fat": "60.142000",
+          "fitsThreeDisclosedAxes": false,
+          "fourAxisDecision": "BLOCKED_INCOMPLETE_SOURCE"
+        }
+      ]
+    },
+    {
+      "id": "prostokvashino_greek_2_label",
+      "name": "Простоквашино Греческий 2%, 235 г",
+      "ingredientName": "Йогурт греческий 2%",
+      "url": "https://prostokvashino.ru/product/yogurt-prostokvashino-grecheskiy-2---235g/",
+      "calories": 63,
+      "protein": 8.7,
+      "fat": 2,
+      "labelCarbs": 2.5,
+      "fiber": null,
+      "notAuthorizedSubstitution": true,
+      "sourceApproved": false,
+      "comparisons": [
+        {
+          "day": 1,
+          "affectedEdibleGrams": 200,
+          "calories": "1715.300000",
+          "protein": "136.672000",
+          "fat": "67.307000",
+          "fitsThreeDisclosedAxes": true,
+          "fourAxisDecision": "BLOCKED_INCOMPLETE_SOURCE"
+        },
+        {
+          "day": 2,
+          "affectedEdibleGrams": 200,
+          "calories": "1715.300000",
+          "protein": "136.672000",
+          "fat": "67.307000",
+          "fitsThreeDisclosedAxes": true,
+          "fourAxisDecision": "BLOCKED_INCOMPLETE_SOURCE"
+        },
+        {
+          "day": 3,
+          "affectedEdibleGrams": 250,
+          "calories": "1678.720000",
+          "protein": "146.153000",
+          "fat": "62.272000",
+          "fitsThreeDisclosedAxes": true,
+          "fourAxisDecision": "BLOCKED_INCOMPLETE_SOURCE"
+        },
+        {
+          "day": 4,
+          "affectedEdibleGrams": 250,
+          "calories": "1678.720000",
+          "protein": "146.153000",
+          "fat": "62.272000",
+          "fitsThreeDisclosedAxes": true,
+          "fourAxisDecision": "BLOCKED_INCOMPLETE_SOURCE"
+        },
+        {
+          "day": 5,
+          "affectedEdibleGrams": 0,
+          "calories": "1734.800000",
+          "protein": "153.100000",
+          "fat": "60.915500",
+          "fitsThreeDisclosedAxes": true,
+          "fourAxisDecision": "BLOCKED_INCOMPLETE_SOURCE"
+        },
+        {
+          "day": 6,
+          "affectedEdibleGrams": 0,
+          "calories": "1734.800000",
+          "protein": "153.100000",
+          "fat": "60.915500",
+          "fitsThreeDisclosedAxes": true,
+          "fourAxisDecision": "BLOCKED_INCOMPLETE_SOURCE"
+        },
+        {
+          "day": 7,
+          "affectedEdibleGrams": 200,
+          "calories": "1702.350000",
+          "protein": "131.849000",
+          "fat": "60.142000",
+          "fitsThreeDisclosedAxes": true,
+          "fourAxisDecision": "BLOCKED_INCOMPLETE_SOURCE"
+        }
+      ]
+    },
+    {
+      "id": "prostokvashino_curd_5_label",
+      "name": "Простоквашино Творог 5%, 200 г",
+      "ingredientName": "Творог 5%",
+      "url": "https://prostokvashino.ru/product/tvorog-5-200-g/",
+      "calories": 117,
+      "protein": 15,
+      "fat": 5,
+      "labelCarbs": 3,
+      "fiber": null,
+      "notAuthorizedSubstitution": true,
+      "sourceApproved": false,
+      "comparisons": [
+        {
+          "day": 1,
+          "affectedEdibleGrams": 0,
+          "calories": "1735.300000",
+          "protein": "138.272000",
+          "fat": "67.307000",
+          "fitsThreeDisclosedAxes": true,
+          "fourAxisDecision": "BLOCKED_INCOMPLETE_SOURCE"
+        },
+        {
+          "day": 2,
+          "affectedEdibleGrams": 0,
+          "calories": "1735.300000",
+          "protein": "138.272000",
+          "fat": "67.307000",
+          "fitsThreeDisclosedAxes": true,
+          "fourAxisDecision": "BLOCKED_INCOMPLETE_SOURCE"
+        },
+        {
+          "day": 3,
+          "affectedEdibleGrams": 120,
+          "calories": "1698.920000",
+          "protein": "145.753000",
+          "fat": "62.272000",
+          "fitsThreeDisclosedAxes": true,
+          "fourAxisDecision": "BLOCKED_INCOMPLETE_SOURCE"
+        },
+        {
+          "day": 4,
+          "affectedEdibleGrams": 120,
+          "calories": "1698.920000",
+          "protein": "145.753000",
+          "fat": "62.272000",
+          "fitsThreeDisclosedAxes": true,
+          "fourAxisDecision": "BLOCKED_INCOMPLETE_SOURCE"
+        },
+        {
+          "day": 5,
+          "affectedEdibleGrams": 300,
+          "calories": "1722.800000",
+          "protein": "147.100000",
+          "fat": "60.915500",
+          "fitsThreeDisclosedAxes": true,
+          "fourAxisDecision": "BLOCKED_INCOMPLETE_SOURCE"
+        },
+        {
+          "day": 6,
+          "affectedEdibleGrams": 300,
+          "calories": "1722.800000",
+          "protein": "147.100000",
+          "fat": "60.915500",
+          "fitsThreeDisclosedAxes": true,
+          "fourAxisDecision": "BLOCKED_INCOMPLETE_SOURCE"
+        },
+        {
+          "day": 7,
+          "affectedEdibleGrams": 0,
+          "calories": "1722.350000",
+          "protein": "133.449000",
+          "fat": "60.142000",
+          "fitsThreeDisclosedAxes": true,
+          "fourAxisDecision": "BLOCKED_INCOMPLETE_SOURCE"
+        }
+      ]
+    }
+  ],
+  "conditions": {
+    "sourceApproved": false,
+    "portionReviewApproved": false,
+    "allergenSafetyReviewed": false,
+    "runtimePublishable": false,
+    "mayActivate": false,
+    "createsDiaryFact": false,
+    "restrictedDietCoverageProven": false
+  },
+  "note": "Сначала технический контроль фиксированной порции; физическое взвешивание и точное подтверждение состава до публикации. Не выдавать сырой вес за готовый; не считать неизвестную клетчатку нулевой; никакой автоматической подмены."
+}
