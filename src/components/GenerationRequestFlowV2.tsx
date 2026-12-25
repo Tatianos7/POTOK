@@ -14,12 +14,13 @@ export function GenerationFlowViewV2({state,onStart,onRefresh}:{
     :state.phase==='opening'?'Загружаем подтверждённое меню…'
     :state.phase==='unknown'?'Ответ сервера не получен. Проверим тот же запрос, чтобы не создавать повторный план.'
     :state.phase==='restricted'?'По вашему профилю подбор недоступен. Пока мы можем составлять меню только без пищевых ограничений.'
+    :state.phase==='goal_review'?'Проверьте сохранённую цель в разделе «Цель». По текущим данным меню пока нельзя подготовить. Ваша цель не изменена.'
     :state.phase==='not_ready'?'Меню на неделю пока готовится к запуску. Попробуйте позже.'
     :state.phase==='rejected'?'Сервер не смог подготовить меню по текущим данным.'
     :state.phase==='conflict'?'Исходные данные изменились. Это меню не было включено.'
     :state.phase==='denied'?'Доступ к меню сейчас не подтверждён.'
     :'Подтверждённое меню сейчас недоступно.';
-  const canRefresh=state.phase==='pending'||state.phase==='unknown'||(state.phase==='unavailable'&&state.requestOperationId!==null);
+  const canRefresh=state.phase==='pending'||state.phase==='unknown'||state.phase==='not_ready'||state.phase==='goal_review'||(state.phase==='unavailable'&&state.requestOperationId!==null);
   return <section className="mx-auto max-w-xl space-y-4 p-5 text-stone-950 dark:text-stone-100" aria-label="Подготовка меню">
     <h1 className="text-2xl font-semibold">Моё меню</h1>
     <p>Проверка блюд на аллергены пока недоступна. Меню можно составить только для профиля без пищевых ограничений.</p>

@@ -245,3 +245,16 @@ test('unknown errors and malformed upstream DTO map safely', async () => {
     assert.deepEqual(await response.json(), { error: 'INVALID_SERVER_RESPONSE', retryable: true });
   }
 });
+
+test('explicit goal review, stale goal and unpublished generator errors are actionable without scheduling',async()=>{
+  for(const [code,status] of [['GOAL_NUTRITION_TARGET_REVIEW_REQUIRED',422],['GOAL_NUTRITION_TARGET_STALE',409],['GENERATOR_NOT_READY',503]] as const){
+    let scheduled=0;
+    const handler=createRequestStatusHandlerV2({
+      createUserClient(){return {async rpc<T>(){return {data:null as T|null,error:{message:code,status}};}};},
+      scheduleAcceptedRequest(){scheduled++;},
+    });
+    const res=await handler(request(JSON.stringify(dto)));
+    assert.equal(res.status,status);assert.deepEqual(await res.json(),{error:code,retryable:false});
+    assert.equal(scheduled,0);
+  }
+});

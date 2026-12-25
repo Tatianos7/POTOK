@@ -117,3 +117,21 @@ test('page reload recovers the pending request from session storage without issu
   other.attach(id(44), today, zone);
   assert.equal(other.recovery(), null);
 });
+
+test('definitive goal review or stale revision creates no confirmed menu and preserves the same key',async()=>{
+  for(const [code,message,phase] of [
+    ['PT422','GOAL_NUTRITION_TARGET_REVIEW_REQUIRED','goal_review'],
+    ['PT409','GOAL_NUTRITION_TARGET_STALE','conflict'],
+  ] as const){
+    const h=harness();h.setFailure({code,message});await h.flow.start();
+    assert.equal(h.flow.snapshot().phase,phase);assert.equal(h.flow.snapshot().requestOperationId,null);
+    assert.equal(h.flow.snapshot().entry.model,null);assert.equal(h.flow.recovery()?.idempotencyKey,key);
+    h.setFailure(false);await h.flow.refresh();assert.equal(h.flow.snapshot().phase,'pending');
+    assert.equal(h.keys(),1);assert.equal(h.calls[0].args.p_idempotency_key,h.calls[1].args.p_idempotency_key);
+  }
+});
+test('a later status error cannot turn an already accepted request into a new goal review',async()=>{
+  const h=harness();await h.flow.start();h.setFailure({code:'PT422',message:'GOAL_NUTRITION_TARGET_REVIEW_REQUIRED'});
+  await h.flow.refresh();assert.equal(h.flow.snapshot().phase,'unknown');assert.equal(h.flow.recovery()?.requestOperationId,request);
+  assert.equal(h.calls[1].name,'adaptive_nutrition_generation_status_v2');
+});
