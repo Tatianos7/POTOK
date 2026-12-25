@@ -1,0 +1,371 @@
+{
+  "contract": "potok-ordinary-control-week-reference-v1",
+  "state": "OFFLINE_SOURCE_BOUND_NOT_RUNTIME_PUBLICATION",
+  "baseReference": "control-1703-source-bound-week-v2.json",
+  "scope": "STAGING_UNRESTRICTED_ONLY",
+  "runtimePublishable": false,
+  "mayActivate": false,
+  "createsDiaryFact": false,
+  "retailAvailabilityProven": false,
+  "ordinaryProofPublished": false,
+  "priorStageRecipeSpecialtyIds": [
+    "control_20261225_m_beef_barley",
+    "control_20261225_m_beef_zucchini",
+    "control_20261225_m_lentil_beef"
+  ],
+  "priorV2WitnessSpecialtyMeals": 4,
+  "newRecipes": [
+    {
+      "id": "control_20261225_b_turkey_oat",
+      "name": "Несладкая овсянка с индейкой и помидорами",
+      "mealTypes": [
+        "breakfast"
+      ],
+      "dominantFamily": "grain",
+      "repeatFamily": "control_20261225_b_chicken_buck",
+      "ingredientInputs": [
+        {
+          "key": "oat",
+          "grams": 55,
+          "quantityBasis": "INPUT_EDIBLE",
+          "finishedGrams": null
+        },
+        {
+          "key": "turkey",
+          "grams": 140,
+          "quantityBasis": "INPUT_EDIBLE",
+          "finishedGrams": null
+        },
+        {
+          "key": "tomato",
+          "grams": 110,
+          "quantityBasis": "INPUT_EDIBLE",
+          "finishedGrams": null
+        },
+        {
+          "key": "oil",
+          "grams": 8,
+          "quantityBasis": "INPUT_EDIBLE",
+          "finishedGrams": null
+        },
+        {
+          "key": "water",
+          "grams": 150,
+          "quantityBasis": "INPUT_EDIBLE",
+          "finishedGrams": null
+        },
+        {
+          "key": "salt",
+          "grams": 1,
+          "quantityBasis": "INPUT_EDIBLE",
+          "finishedGrams": null
+        }
+      ],
+      "steps": [
+        "Отдельно приготовить овсяные хлопья на указанном количестве воды.",
+        "Нарезать индейку, приготовить до полной готовности на указанном масле; добавить помидоры.",
+        "Соединить овсянку с индейкой и овощами, добавить соль."
+      ],
+      "assignedServings": "1.000",
+      "measuredCookedYieldG": null,
+      "runtimePublishableByThisPacket": false,
+      "reviewedHere": false,
+      "testFixtureClassification": "ORDINARY_CANDIDATE_UNCONFIRMED_RETAIL"
+    },
+    {
+      "id": "control_20261225_b_barley_turkey",
+      "name": "Перловка с индейкой и грибами",
+      "mealTypes": [
+        "breakfast"
+      ],
+      "dominantFamily": "grain",
+      "repeatFamily": "savory_barley_breakfast",
+      "ingredientInputs": [
+        {
+          "key": "barley",
+          "grams": 55,
+          "quantityBasis": "INPUT_EDIBLE",
+          "finishedGrams": null
+        },
+        {
+          "key": "turkey",
+          "grams": 150,
+          "quantityBasis": "INPUT_EDIBLE",
+          "finishedGrams": null
+        },
+        {
+          "key": "mushroom",
+          "grams": 90,
+          "quantityBasis": "INPUT_EDIBLE",
+          "finishedGrams": null
+        },
+        {
+          "key": "oil",
+          "grams": 7,
+          "quantityBasis": "INPUT_EDIBLE",
+          "finishedGrams": null
+        },
+        {
+          "key": "water",
+          "grams": 150,
+          "quantityBasis": "INPUT_EDIBLE",
+          "finishedGrams": null
+        },
+        {
+          "key": "salt",
+          "grams": 1,
+          "quantityBasis": "INPUT_EDIBLE",
+          "finishedGrams": null
+        }
+      ],
+      "steps": [
+        "Промыть перловку и приготовить в указанной воде; не задавать неподтверждённый выход.",
+        "Нарезать индейку и грибы, приготовить на указанном масле до полной готовности индейки.",
+        "Соединить с перловкой и добавить соль."
+      ],
+      "assignedServings": "1.000",
+      "measuredCookedYieldG": null,
+      "runtimePublishableByThisPacket": false,
+      "reviewedHere": false,
+      "testFixtureClassification": "ORDINARY_CANDIDATE_UNCONFIRMED_RETAIL"
+    },
+    {
+      "id": "control_20261225_m_potato_cod",
+      "name": "Картофельная запеканка с треской",
+      "mealTypes": [
+        "lunch",
+        "dinner"
+      ],
+      "dominantFamily": "vegetable",
+      "repeatFamily": "potato_bake_main",
+      "ingredientInputs": [
+        {
+          "key": "potato",
+          "grams": 300,
+          "quantityBasis": "INPUT_EDIBLE",
+          "finishedGrams": null
+        },
+        {
+          "key": "cod",
+          "grams": 180,
+          "quantityBasis": "INPUT_EDIBLE",
+          "finishedGrams": null
+        },
+        {
+          "key": "egg",
+          "grams": 50,
+          "quantityBasis": "INPUT_EDIBLE",
+          "finishedGrams": null
+        },
+        {
+          "key": "oil",
+          "grams": 12,
+          "quantityBasis": "INPUT_EDIBLE",
+          "finishedGrams": null
+        },
+        {
+          "key": "salt",
+          "grams": 1,
+          "quantityBasis": "INPUT_EDIBLE",
+          "finishedGrams": null
+        }
+      ],
+      "steps": [
+        "Очистить и нарезать картофель, приготовить до мягкости, не фиксируя вес готового картофеля.",
+        "Взвесить яйцо без скорлупы; выложить картофель, треску, яйцо, масло и соль в форму.",
+        "Запечь до полной готовности трески и яйца."
+      ],
+      "assignedServings": "1.000",
+      "measuredCookedYieldG": null,
+      "runtimePublishableByThisPacket": false,
+      "reviewedHere": false,
+      "testFixtureClassification": "ORDINARY_CANDIDATE_UNCONFIRMED_RETAIL"
+    },
+    {
+      "id": "control_20261225_m_cabbage_chicken",
+      "name": "Капуста с курицей и грибами",
+      "mealTypes": [
+        "lunch",
+        "dinner"
+      ],
+      "dominantFamily": "vegetable",
+      "repeatFamily": "cabbage_stew_main",
+      "ingredientInputs": [
+        {
+          "key": "cabbage",
+          "grams": 300,
+          "quantityBasis": "INPUT_EDIBLE",
+          "finishedGrams": null
+        },
+        {
+          "key": "chicken",
+          "grams": 190,
+          "quantityBasis": "INPUT_EDIBLE",
+          "finishedGrams": null
+        },
+        {
+          "key": "mushroom",
+          "grams": 100,
+          "quantityBasis": "INPUT_EDIBLE",
+          "finishedGrams": null
+        },
+        {
+          "key": "oil",
+          "grams": 12,
+          "quantityBasis": "INPUT_EDIBLE",
+          "finishedGrams": null
+        },
+        {
+          "key": "salt",
+          "grams": 1,
+          "quantityBasis": "INPUT_EDIBLE",
+          "finishedGrams": null
+        }
+      ],
+      "steps": [
+        "Нарезать капусту, курицу и грибы.",
+        "Приготовить курицу на части указанного масла до полной готовности, добавить грибы и капусту.",
+        "Тушить до мягкости овощей, использовать оставшееся масло и соль."
+      ],
+      "assignedServings": "1.000",
+      "measuredCookedYieldG": null,
+      "runtimePublishableByThisPacket": false,
+      "reviewedHere": false,
+      "testFixtureClassification": "ORDINARY_CANDIDATE_UNCONFIRMED_RETAIL"
+    }
+  ],
+  "days": [
+    {
+      "day": 1,
+      "slots": {
+        "breakfast": "control_20261225_b_egg_buck",
+        "lunch": "control_20261225_stage_chicken",
+        "dinner": "control_20261225_m_egg_potato",
+        "snack": "control_20261225_s_cod_cucumber"
+      },
+      "nutritionRounded": {
+        "calories": "1732.200",
+        "protein": "131.687",
+        "fat": "64.356",
+        "carbs": "136.734"
+      }
+    },
+    {
+      "day": 2,
+      "slots": {
+        "breakfast": "control_20261225_b_chicken_buck",
+        "lunch": "control_20261225_m_egg_potato",
+        "dinner": "control_20261225_m_cabbage_chicken",
+        "snack": "control_20261225_s_pear_almond"
+      },
+      "nutritionRounded": {
+        "calories": "1739.100",
+        "protein": "140.684",
+        "fat": "68.736",
+        "carbs": "120.402"
+      }
+    },
+    {
+      "day": 3,
+      "slots": {
+        "breakfast": "control_20261225_b_turkey_oat",
+        "lunch": "control_20261225_stage_beef",
+        "dinner": "control_20261225_m_cod_rice",
+        "snack": "control_20261225_s_apple_almond"
+      },
+      "nutritionRounded": {
+        "calories": "1715.470",
+        "protein": "131.627",
+        "fat": "66.413",
+        "carbs": "124.688"
+      }
+    },
+    {
+      "day": 4,
+      "slots": {
+        "breakfast": "control_20261225_b_barley_turkey",
+        "lunch": "control_20261225_stage_beef",
+        "dinner": "control_20261225_m_cod_rice",
+        "snack": "control_20261225_s_apple_almond"
+      },
+      "nutritionRounded": {
+        "calories": "1703.180",
+        "protein": "134.024",
+        "fat": "62.699",
+        "carbs": "126.263"
+      }
+    },
+    {
+      "day": 5,
+      "slots": {
+        "breakfast": "control_20261225_b_buck_apple",
+        "lunch": "control_20261225_m_turkey_cabbage",
+        "dinner": "control_20261225_m_potato_cod",
+        "snack": "control_20261225_s_veg_egg"
+      },
+      "nutritionRounded": {
+        "calories": "1735.610",
+        "protein": "136.111",
+        "fat": "65.415",
+        "carbs": "129.334"
+      }
+    },
+    {
+      "day": 6,
+      "slots": {
+        "breakfast": "control_20261225_b_buck_apple",
+        "lunch": "control_20261225_m_chickpea_turkey",
+        "dinner": "control_20261225_m_turkey_cabbage",
+        "snack": "control_20261225_s_veg_egg"
+      },
+      "nutritionRounded": {
+        "calories": "1685.830",
+        "protein": "133.541",
+        "fat": "58.926",
+        "carbs": "126.585"
+      }
+    },
+    {
+      "day": 7,
+      "slots": {
+        "breakfast": "control_20261225_b_chickpea",
+        "lunch": "control_20261225_m_chickpea_turkey",
+        "dinner": "control_20261225_m_cod_potato",
+        "snack": "control_20261225_s_egg_avocado"
+      },
+      "nutritionRounded": {
+        "calories": "1709.400",
+        "protein": "133.969",
+        "fat": "58.952",
+        "carbs": "124.089"
+      }
+    }
+  ],
+  "confirmedDailyBounds": {
+    "calories": [
+      1653,
+      1753
+    ],
+    "protein": [
+      130.5,
+      159.5
+    ],
+    "fat": [
+      58.5,
+      71.5
+    ],
+    "carbs": [
+      113.9,
+      154.1
+    ]
+  },
+  "specialtyMeals": 0,
+  "expensiveMeals": 0,
+  "newRecipeOccurrences": 4,
+  "notes": [
+    "V2 witness demonstrated four-macro and repetition feasibility, but actual Stage specialty classification made that witness invalid: strict ordinary fallback required.",
+    "The published 20 test-only catalog entries have no complete ordinary week for this objective under the exact day and repetition limits. Four proposed recipes use existing exact nutrition source records and a separate test-only ordinary fixture classification.",
+    "No live publication of these four recipes, clinical restriction clearance, retail claim, real user or actual server generation.",
+    "The calculation also checks the fixed one-serving component-rounded values. Preparing real runtime source evidence and the independent warning policy remains necessary."
+  ]
+}

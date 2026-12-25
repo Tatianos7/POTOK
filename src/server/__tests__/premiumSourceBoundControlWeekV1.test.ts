@@ -256,3 +256,46 @@ test('declared milk allergy remains blocked; absence of ingredient milk is not a
  const result=await generator.generate(request);
  assert.equal(result.status,'BLOCKED_FOOD_RESTRICTIONS');assert.equal(calls,0);
 });
+
+const ordinaryPacket=await read('control-1703-ordinary-week-v3.json');
+test('ordinary fallback reference rejects the specialty-dependent V2 witness and proves a seven-day source-bound alternative',()=>{
+ const p=ordinaryPacket;
+ assert.equal(p.state,'OFFLINE_SOURCE_BOUND_NOT_RUNTIME_PUBLICATION');
+ assert.equal(p.scope,'STAGING_UNRESTRICTED_ONLY');
+ for(const k of ['runtimePublishable','mayActivate','createsDiaryFact','retailAvailabilityProven','ordinaryProofPublished'])assert.equal(p[k],false);
+ const specialty=new Set<string>(p.priorStageRecipeSpecialtyIds);
+ const oldSpecialty=packet.days.flatMap((d:any)=>Object.values(d.slots)).filter((id:any)=>specialty.has(id)).length;
+ assert.equal(oldSpecialty,4);assert.equal(p.priorV2WitnessSpecialtyMeals,oldSpecialty);
+ assert.equal(p.newRecipes.length,4); assert.equal(p.days.length,7);
+ const all=[...packet.recipes,...p.newRecipes];
+ const by=new Map<string,any>(all.map((r:any)=>[r.id,r]));
+ const counts=new Map<string,number>(), repeat=new Map<string,number>(), dominant=new Map<string,number>(), daysByRecipe=new Map<string,number[]>();
+ let added=0;
+ for(const r of p.newRecipes){
+   assert.equal(r.runtimePublishableByThisPacket,false);assert.equal(r.reviewedHere,false);
+   assert.equal(r.testFixtureClassification,'ORDINARY_CANDIDATE_UNCONFIRMED_RETAIL');
+   assert.equal(r.measuredCookedYieldG,null);assert.equal(r.assignedServings,'1.000');
+   assert.ok(r.steps.length>=3);
+   for(const i of r.ingredientInputs){assert.ok(sourceByKey.has(i.key));assert.ok(Number.isInteger(i.grams)&&i.grams>0);assert.equal(i.finishedGrams,null);}
+ }
+ for(const [index,d] of p.days.entries()){
+  assert.equal(d.day,index+1);assert.deepEqual(Object.keys(d.slots),mealTypes);
+  assert.equal(new Set(Object.values(d.slots)).size,4);
+  const day=Object.fromEntries(axes.map(k=>[k,0n])) as Record<typeof axes[number],bigint>;
+  for(const [type,rawId] of Object.entries(d.slots)){
+   const id=String(rawId),r=by.get(id);assert.ok(r);assert.ok(r.mealTypes.includes(type));assert.ok(!specialty.has(id));
+   if(p.newRecipes.some((x:any)=>x.id===id))added++;
+   const scaled=scalePremiumRecipeCollectionV1(snapshot(r,all.indexOf(r)),'1.000');
+   for(const key of axes)day[key]+=micro(scaled.nutrition[key]);
+   for(const [map,key] of [[counts,id],[repeat,r.repeatFamily],[dominant,r.dominantFamily]] as const)map.set(key,(map.get(key)??0)+1);
+   const used=daysByRecipe.get(id)??[];used.push(index);daysByRecipe.set(id,used);
+  }
+  for(const k of axes.slice(0,4)){
+   assert.equal(micro(d.nutritionRounded[k]),day[k],`rounded day ${index+1} ${k}`);
+   const [lo,hi]=packet.policyScope.dailyBounds[k];assert.ok(day[k]>=micro(String(lo))&&day[k]<=micro(String(hi)));
+  }
+ }
+ assert.equal(added,4);assert.equal(p.newRecipeOccurrences,added);assert.equal(p.specialtyMeals,0);assert.equal(p.expensiveMeals,0);
+ for(const n of counts.values())assert.ok(n<=2);for(const n of repeat.values())assert.ok(n<=3);for(const n of dominant.values())assert.ok(n<=4);
+ for(const days of daysByRecipe.values())if(days.length===2)assert.equal(days[1],days[0]+1);
+});
