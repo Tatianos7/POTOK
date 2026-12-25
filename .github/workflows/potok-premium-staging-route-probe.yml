@@ -1,0 +1,25 @@
+name: POTOK Premium Staging route probe
+on:
+  push:
+    branches:
+      - codex/premium-staging-route-probe-20261225
+permissions: {}
+jobs:
+  connectivity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Check shared pooler TCP availability (no authentication)
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import socket
+          host = 'aws-0-eu-west-1.pooler.supabase.com'
+          port = 5432
+          try:
+              with socket.create_connection((host, port), timeout=8):
+                  print('FREE_SESSION_POOLER_TCP_REACHABLE')
+          except OSError:
+              print('FREE_SESSION_POOLER_TCP_UNREACHABLE')
+              raise SystemExit(1)
+          PY
