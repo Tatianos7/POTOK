@@ -9,7 +9,7 @@
       "codex/free-workout-muscle-audit-20261224": false
     }
   },
-  "buildCommand": "node scripts/security/staging-preview-guard.mjs && npm run build -- --mode staging-preview",
+  "buildCommand": "node scripts/security/staging-preview-guard.mjs && VITE_POTOK_STAGING_NUTRITION_PILOT=true npm run build -- --mode staging-preview",
   "outputDirectory": "dist",
   "rewrites": [
     {
