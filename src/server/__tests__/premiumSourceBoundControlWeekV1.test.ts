@@ -9,7 +9,8 @@ import {scalePremiumRecipeCollectionV1,type GraphNutritionV1,type GraphRecipeSna
 import {createGenerationDayOptionsV1} from '../generationDayOptionsV1';
 import {generationMenuCandidateSourceContractV1} from '../generationMenuCandidatesV1';
 const read=async(name:string)=>JSON.parse(await readFile(new URL('../../../docs/premium/drafts/starter-catalog/'+name,import.meta.url),'utf8'));
-const packet=await read('control-1703-source-bound-week-v1.json');
+const originalPacket=await read('control-1703-source-bound-week-v1.json');
+const packet=await read('control-1703-source-bound-week-v2.json');
 const manifest=await read('staging-publication/dinner-successor-manifest.json');
 const axes=['calories','protein','fat','carbs','fiber'] as const;
 const mealTypes=['breakfast','lunch','dinner','snack'] as const;
@@ -81,7 +82,7 @@ function checkTotals(p:any){
    assert.ok(day[k]>=micro(String(lo))&&day[k]<=micro(String(hi)),`day ${idx+1} ${k}`);
   }
  }
- assert.equal(freq.size,20);
+ assert.equal(freq.size,17);
  for(const n of freq.values())assert.ok(n<=2);
  for(const n of repeats.values())assert.ok(n<=3);
  for(const n of families.values())assert.ok(n<=4);
@@ -95,6 +96,14 @@ test('exact source records, current heads and all 7 days, 28 slots and family li
  assert.equal(packet.existingStageManifest.digest,manifest.digest);
  assert.equal(packet.existingStageManifest.observedEntryCount,2);
  assert.equal(packet.sources.length,28);assert.equal(sourceByKey.size,28);
+ assert.equal(packet.recipes.length,20);
+ assert.ok(!packet.recipes.some((r:any)=>r.id.endsWith('s_almond_pear')));
+ assert.ok(packet.recipes.some((r:any)=>r.id==='control_20261225_s_veg_egg'));
+ const familyCounts=new Map<string,number>();
+ for(const day of packet.days)for(const id of Object.values(day.slots)){const family=recipeById.get(id as string).repeatFamily;familyCounts.set(family,(familyCounts.get(family)??0)+1);}
+ assert.equal(familyCounts.get('fruit_nut_snack'),3);
+ const oldSimilarSnackCount=originalPacket.days.filter((d:any)=>/s_apple_almond|s_almond_pear|s_pear_almond/.test(d.slots.snack)).length;
+ assert.equal(oldSimilarSnackCount,4,'previous pilot grouped similar snacks too narrowly');
  let headCount=0,unissued=0;
  for(const s of packet.sources){
   const l=s.sourceArchiveRecord.rawLine;

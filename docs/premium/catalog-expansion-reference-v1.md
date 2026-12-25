@@ -252,3 +252,25 @@ policy/candidate pool cannot satisfy the real constraints, return truthful
 insufficiency rather than relaxing nutrition or safety. No cooking required
 for the isolated technical test; physical review and actual cooked weights
 remain separate pre-release work.
+
+### 2026-12-25 — similarity-aware isolated control week v2
+
+The initial source-bound witness grouped the fruit/almond snack variants as independent
+repeat families. At a declared ingredient/preparation level, apple and pear with almonds
+are similar; two differently weighted pear/almond cards are not distinct recipes. The
+new reference removes the redundant pear/almond variant, retains one, and adds **tomato,
+cucumber and egg salad** (weighed edible input, no inferred cooked yield) using only
+sources already in the control packet. It also groups lean-beef-with-side and cod-with-side
+variants. The exact fixed-point feasibility search enumerates allowed breakfast/lunch/
+dinner/snack choices and enforces daily four-macro bands, max two occurrences of any
+exact recipe on adjacent days, maximum three similar-family occurrences and four
+dominant-family occurrences. With the old set, an exact integer feasibility check
+cannot meet the tightened family coverage; with one new recipe there is a feasible
+7/7-day witness. No product threshold is relaxed.
+
+The v2 packet has 20 candidates and 17 distinct recipes in the 28 selected slots.
+Existing two Stage dinner snapshots and source identities are unchanged. This is
+a reference-only test catalog; the selected witness is not a trusted runtime policy,
+publication receipt, clinical/allergen clearance or production menu. Full search
+through the runtime must independently admit candidate and warning evidence; a
+preselected fixture does not establish a general live worker route.
