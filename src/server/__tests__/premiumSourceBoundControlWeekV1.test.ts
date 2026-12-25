@@ -4,9 +4,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
-import {fullFixture,check,id,useRecipe,resignEntry} from '../../utils/__tests__/trustedGeneratedWeekFixturesV1';
+import {fullFixture,check,id,useRecipe,resignEntry,fixtureWeekValidationInput} from '../../utils/__tests__/trustedGeneratedWeekFixturesV1';
 import {scalePremiumRecipeCollectionV1,type GraphNutritionV1,type GraphRecipeSnapshotV1} from '../../utils/adaptiveNutritionGraphV1';
+import {validateWeekSnapshotRawV2} from '../../utils/adaptiveNutritionMealBalanceV1';
 import {createGenerationDayOptionsV1} from '../generationDayOptionsV1';
+import {enumerateExactDayFeasibilityV1} from '../generationExactDayFeasibilityV1';
+import {findExactWeekFeasibilityV1} from '../generationExactWeekFeasibilityV1';
 import {generationMenuCandidateSourceContractV1} from '../generationMenuCandidatesV1';
 const read=async(name:string)=>JSON.parse(await readFile(new URL('../../../docs/premium/drafts/starter-catalog/'+name,import.meta.url),'utf8'));
 const originalPacket=await read('control-1703-source-bound-week-v1.json');
@@ -193,17 +196,53 @@ test('real Graph portion scaler: rounded component sums keep all daily bounds, n
   const [lo,hi]=packet.policyScope.dailyBounds[k];assert.ok(total>=micro(String(lo))&&total<=micro(String(hi)));
  }
 });
-async function controlFixture(milkExcluded=false){
+// These independent, deliberately broad test-only energy bands exercise the
+// existing meal-distribution validator. They are NOT a published meal split,
+// medical recommendation, or generator-approved policy. No ranges are derived
+// from the selected meals. Daily macro bands remain exactly user-approved.
+const independentSlotEnergy = [
+ [25,30,35],[20,27,35],[20,28,35],[10,15,20],
+] as const;
+function independentBounds(slotIndex:number){
+ const [lo,target,hi]=independentSlotEnergy[slotIndex];
+ const fmt=(pct:number)=>fmt3(1703000n*BigInt(pct)/100n);
+ return {
+  minimum:{calories:fmt(lo),protein:'0.000',fat:'0.000',carbs:'0.000',fiber:'0.000'},
+  target:{calories:fmt(target),protein:'0.000',fat:'0.000',carbs:'0.000',fiber:'0.000'},
+  maximum:{calories:fmt(hi),protein:'159.500',fat:'71.500',carbs:'154.100',fiber:'100.000'},
+ };
+}
+// Explicit culinary classification over reviewed source keys, not computed from
+// names, macro quantities, or selected meal type. Test taxonomy only.
+const testProteinKeys=new Set(['egg','chicken','turkey','beef','cod','chickpea','lentil']);
+const testProduceKeys=new Set(['apple','pear','avocado','broccoli','cabbage','carrot','cucumber','mushroom','onion','pepper','potato','tomato','zucchini']);
+function recipeKeys(r:any):string[]{
+ if(!r.sourceAlreadyPublishedStage)return r.ingredientInputs.map((i:any)=>i.key);
+ const e=existing(r);
+ const names=e.recipeSnapshot.ingredients.map((i:any)=>i.displayNameSnapshot);
+ if(r.id==='control_20261225_stage_chicken'){
+  assert.deepEqual(names,['Грудка куриная без кожи','Булгур medium/coarse','Кабачок с кожицей','Масло оливковое','Вода']);
+  return ['chicken','bulgur','zucchini','oil','water'];
+ }
+ assert.equal(r.id,'control_20261225_stage_beef');
+ assert.deepEqual(names,['Говяжий фарш 15%','Морковь','Масло оливковое','Соль']);
+ return ['beef','carrot','oil','salt'];
+}
+async function controlFixture(milkExcluded=false,independent?:{recipes:any[];days:{slots:Record<string,string>}[];specialty:Set<string>}){
+ const localRecipes=independent?.recipes??packet.recipes;
+ const localDays=independent?.days??packet.days;
+ const localSnaps:GraphRecipeSnapshotV1[]=independent?localRecipes.map(snapshot):snaps;
  return fullFixture(s=>{
   const seed=structuredClone(s.context.manifest.entries[0]);
   if(milkExcluded)s.context.safety.declaredAllergenCodes=['milk'];
-  s.context.manifest.entries=packet.recipes.map((r:any,j:number)=>{
-   const snap=snaps[j],base=60000+j*100;
+  s.context.manifest.entries=localRecipes.map((r:any,j:number)=>{
+   const snap=localSnaps[j],base=60000+j*100;
    const canonicalIds=snap.ingredients.flatMap(i=>i.identity.kind==='canonical_food'?[i.identity.canonicalFoodId]:[]).sort();
    return {...seed,recipeId:snap.recipeId,recipeRevisionId:snap.recipeRevisionId,portionRevisionId:id(base+2),eligibilityRevisionId:id(base+3),
     publicationRevision:id(base+4),canonicalEvidenceRevision:id(base+5),nutritionEvidenceRevision:id(base+6),allergenEvidenceRevision:id(base+7),dietaryEvidenceRevision:id(base+8),
     ingredientIds:[...new Set(canonicalIds)],allowedMealTypes:r.mealTypes,
     repeatFamily:r.repeatFamily,dominantIngredientFamily:r.dominantFamily,
+    ...(independent?{specialty:independent.specialty.has(r.id),expensive:false,accessibility:independent.specialty.has(r.id)?'SPECIALTY_PRODUCT_REQUIRED':'COMMON_RU_RETAIL'}:{}),
     portionRules:{mode:'HYBRID',assignedServingsMinimum:'1.000',assignedServingsMaximum:'1.000',assignedServingsIncrement:'1.000',
      componentIncrements:snap.ingredients.flatMap(i=>i.scaling.mode==='discrete'?[{componentId:i.componentId,increment:i.scaling.increment}]:[])},
     recipeSnapshot:snap};
@@ -217,18 +256,20 @@ async function controlFixture(milkExcluded=false){
   for(const [dayIndex,dist] of s.evidence.distributionPolicy.days.entries()){
    for(const [slotIndex,slot] of dist.requiredSlots.entries()){
     const ordinal=dayIndex*4+slotIndex,mealType=mealTypes[slotIndex];
-    const ix=packet.recipes.findIndex((r:any)=>r.id===packet.days[dayIndex].slots[mealType]);
+    const ix=localRecipes.findIndex((r:any)=>r.id===localDays[dayIndex].slots[mealType]);
     assert.ok(ix>=0);
     useRecipe(s,ordinal,ix);
     slot.mealType=mealType;
     const c=s.evidence.components[ordinal];
-    c.proteinSource=mealType!=='snack';c.produceSource=true;
-    const n=scalePremiumRecipeCollectionV1(snaps[ix],'1.000').nutrition;
-    const bound={minimum:{...n},target:{...n},maximum:{...n}};
+    const keys=independent?recipeKeys(localRecipes[ix]):null;
+    c.proteinSource=keys?keys.some(k=>testProteinKeys.has(k)):mealType!=='snack';
+    c.produceSource=keys?keys.some(k=>testProduceKeys.has(k)):true;
+    const n=scalePremiumRecipeCollectionV1(localSnaps[ix],'1.000').nutrition;
+    const bound=independent?independentBounds(slotIndex):{minimum:{...n},target:{...n},maximum:{...n}};
     dist.nutritionBounds[slotIndex].bounds=bound;
     dist.distributionBounds[slotIndex].bounds=structuredClone(bound);
     dist.requirements[slotIndex].proteinSourceRequired=mealType!=='snack';
-    dist.requirements[slotIndex].produceRequired=false; // synthetic distribution only
+    dist.requirements[slotIndex].produceRequired=!!independent; // synthetic distribution only
    }
   }
  },4,'PINNED');
@@ -298,4 +339,41 @@ test('ordinary fallback reference rejects the specialty-dependent V2 witness and
  assert.equal(added,4);assert.equal(p.newRecipeOccurrences,added);assert.equal(p.specialtyMeals,0);assert.equal(p.expensiveMeals,0);
  for(const n of counts.values())assert.ok(n<=2);for(const n of repeat.values())assert.ok(n<=3);for(const n of dominant.values())assert.ok(n<=4);
  for(const days of daysByRecipe.values())if(days.length===2)assert.equal(days[1],days[0]+1);
+});
+
+test('computed ordinary menu passes independently fixed distribution bounds and real full V2 validation',async()=>{
+ const recipes=[...packet.recipes,...ordinaryPacket.newRecipes];
+ const specialty=new Set<string>(ordinaryPacket.priorStageRecipeSpecialtyIds);
+ const pools=mealTypes.map((type,index)=>recipes.filter(r=>r.mealTypes.includes(type)&&!specialty.has(r.id))
+  .map(r=>({r,nutrition:scalePremiumRecipeCollectionV1(snapshot(r,recipes.indexOf(r)),'1.000').nutrition,recipeRevisions:[r.id]}))
+  .filter(option=>{
+   const range=independentBounds(index),keys=recipeKeys(option.r);
+   return micro(option.nutrition.calories)>=micro(range.minimum.calories)&&micro(option.nutrition.calories)<=micro(range.maximum.calories)
+    &&keys.some(k=>testProduceKeys.has(k))&&(index===3||keys.some(k=>testProteinKeys.has(k)));
+  }));
+ assert.ok(pools.every(pool=>pool.length>1),'independent policy must not select a single preset recipe');
+ const b=(min:string,target:string,max:string)=>({min,target,max});
+ const goal={calories:b('1653.000','1703.000','1753.000'),protein:b('130.500','145.000','159.500'),fat:b('58.500','65.000','71.500'),carbs:b('113.900','134.000','154.100'),fiber:null};
+ const options=enumerateExactDayFeasibilityV1(pools,goal,{maxNodes:100000,maxMatches:16384});
+ assert.equal(options.status,'COMPLETE');if(options.status!=='COMPLETE')throw Error('incomplete test');
+ assert.ok(options.matches.length>16);
+ const dayFacts=options.matches.map(ix=>({meals:ix.map((option,i)=>{
+  const r=pools[i][option].r;return {recipes:[{recipeRevision:r.id,repeatFamily:r.repeatFamily,dominantIngredientFamily:r.dominantFamily}],specialty:false,expensive:false};
+ })}));
+ const result=findExactWeekFeasibilityV1(Array.from({length:7},()=>dayFacts),{ordinaryOnly:true,maxAttempts:2000000,maxLookaheadChecks:20000000});
+ assert.equal(result.status,'WITNESS_IN_PROVIDED_POOL');if(result.status!=='WITNESS_IN_PROVIDED_POOL')throw Error('no test witness');
+ const days=result.optionIndexes.map(i=>({slots:Object.fromEntries(options.matches[i].map((o,j)=>[mealTypes[j],pools[j][o].r.id]))}));
+ const f=await controlFixture(false,{recipes,days,specialty});
+ const validated=await check(f);assert.equal(validated.status,'ACCEPTED',JSON.stringify(validated));
+ for(const day of f.evidence.distributionPolicy.days)for(const [i,slot] of day.nutritionBounds.entries())assert.deepEqual(slot.bounds,independentBounds(i));
+ assert.equal(f.plan.graph.days.flatMap(d=>d.slots).length,28);
+ // A stricter meal cap is respected, never silently expanded to fit the dish.
+ const invalid=structuredClone(fixtureWeekValidationInput(f));
+ const slot=invalid.days[0].meals[0],bound=slot.validationInput.nutritionBounds;
+ const tampered={minimum:{...bound.minimum,calories:'100.000'},target:{...bound.target,calories:'150.000'},maximum:{...bound.maximum,calories:'200.000'}};
+ Object.assign(slot.validationInput,{nutritionBounds:tampered});
+ Object.assign(invalid.days[0].distributionBounds[0],{bounds:tampered});
+ const rejected=await validateWeekSnapshotRawV2(JSON.stringify(invalid),JSON.stringify(f.context.manifest));
+ assert.ok(!['VALID','VALID_WITH_WARNINGS'].includes(rejected.status));
+ console.log('Independent synthetic meal-distribution policy:',options.matches.length,'feasible days; full V2 week accepted');
 });
