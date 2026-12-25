@@ -10,6 +10,7 @@ import {validateWeekSnapshotRawV2} from '../../utils/adaptiveNutritionMealBalanc
 import {createGenerationDayOptionsV1} from '../generationDayOptionsV1';
 import {enumerateExactDayFeasibilityV1} from '../generationExactDayFeasibilityV1';
 import {findExactWeekFeasibilityV1} from '../generationExactWeekFeasibilityV1';
+import {generationStagingUntimedWeekCheckContractV1,inspectStagingUntimedWeekRawV1} from '../generationStagingUntimedWeekCheckV1';
 import {generationMenuCandidateSourceContractV1} from '../generationMenuCandidatesV1';
 const read=async(name:string)=>JSON.parse(await readFile(new URL('../../../docs/premium/drafts/starter-catalog/'+name,import.meta.url),'utf8'));
 const originalPacket=await read('control-1703-source-bound-week-v1.json');
@@ -242,7 +243,7 @@ async function controlFixture(milkExcluded=false,independent?:{recipes:any[];day
     publicationRevision:id(base+4),canonicalEvidenceRevision:id(base+5),nutritionEvidenceRevision:id(base+6),allergenEvidenceRevision:id(base+7),dietaryEvidenceRevision:id(base+8),
     ingredientIds:[...new Set(canonicalIds)],allowedMealTypes:r.mealTypes,
     repeatFamily:r.repeatFamily,dominantIngredientFamily:r.dominantFamily,
-    ...(independent?{specialty:independent.specialty.has(r.id),expensive:false,accessibility:independent.specialty.has(r.id)?'SPECIALTY_PRODUCT_REQUIRED':'COMMON_RU_RETAIL'}:{}),
+    ...(independent?{audience:'STAGING_UNRESTRICTED_ONLY' as const,specialty:independent.specialty.has(r.id),expensive:false,accessibility:independent.specialty.has(r.id)?'SPECIALTY_PRODUCT_REQUIRED':'COMMON_RU_RETAIL'}:{}),
     portionRules:{mode:'HYBRID',assignedServingsMinimum:'1.000',assignedServingsMaximum:'1.000',assignedServingsIncrement:'1.000',
      componentIncrements:snap.ingredients.flatMap(i=>i.scaling.mode==='discrete'?[{componentId:i.componentId,increment:i.scaling.increment}]:[])},
     recipeSnapshot:snap};
@@ -367,6 +368,15 @@ test('computed ordinary menu passes independently fixed distribution bounds and 
  const validated=await check(f);assert.equal(validated.status,'ACCEPTED',JSON.stringify(validated));
  for(const day of f.evidence.distributionPolicy.days)for(const [i,slot] of day.nutritionBounds.entries())assert.deepEqual(slot.bounds,independentBounds(i));
  assert.equal(f.plan.graph.days.flatMap(d=>d.slots).length,28);
+ // The owner's approved first technical check does not evaluate preparation time.
+ // All other warning flags remain explicit synthetic fixture inputs, and the original
+ // structural/nutrition policy is unchanged. No durable acceptance receipt is issued.
+ const untimed=JSON.parse(JSON.stringify(fixtureWeekValidationInput(f)));
+ for(const day of untimed.days)for(const slot of day.meals)slot.validationInput.warningSignals.longPreparationBurden=null;
+ const checkRaw=JSON.stringify({contract:generationStagingUntimedWeekCheckContractV1,scope:'STAGING_DIAGNOSTIC_ONLY',preparationTimeAssessment:'NOT_EVALUATED',weekRaw:JSON.stringify(untimed)});
+ const timingCheck=await inspectStagingUntimedWeekRawV1(checkRaw,JSON.stringify(f.context.manifest),f.context.manifest.digest);
+ assert.equal(timingCheck.status,'STAGING_CHECK_PASSED');assert.equal(timingCheck.unassessedSlots,28);
+ assert.equal(timingCheck.preparationTimeAssessment,'NOT_EVALUATED');assert.equal(timingCheck.mayActivate,false);assert.equal(timingCheck.admittedWarningEvidence,false);
  // A stricter meal cap is respected, never silently expanded to fit the dish.
  const invalid=structuredClone(fixtureWeekValidationInput(f));
  const slot=invalid.days[0].meals[0],bound=slot.validationInput.nutritionBounds;
