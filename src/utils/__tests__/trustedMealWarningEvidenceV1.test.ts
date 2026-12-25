@@ -417,6 +417,10 @@ test('every public argument rejects object/Proxy/wrapper/coercion without touchi
   [mealWarningEvidenceCanonicalBytesRawV1,[f.entryRaw,f.aggregateRaw,f.contextRaw,f.planRaw]],
   [trustedMealWarningEvidenceSetCanonicalBytesRawV1,[f.setRaw,f.aggregateRaw,f.contextRaw,f.planRaw]],
   [assertTrustedMealWarningEvidenceSetPinnedRawV1,[f.setRaw,f.setRaw,f.aggregateRaw,f.contextRaw,f.planRaw]],
+  [warningModule.decodePreparedMealWarningEvidenceRawV2,[f.entryRaw,f.aggregateRaw,f.contextRaw,JSON.stringify(f.plan.graph.days[0].slots[0].mealSnapshot)]],
+  [warningModule.createPreparedMealWarningDecoderRawV2,[f.aggregateRaw,f.contextRaw]],
+  [(await warningModule.createPreparedMealWarningDecoderRawV2(f.aggregateRaw,f.contextRaw)).decode,
+    [f.entryRaw,JSON.stringify(f.plan.graph.days[0].slots[0].mealSnapshot)]],
  ];
  for(const [api,args] of apis) for(let index=0;index<args.length;index++) {
   for(const hostile of [{},[],proxy,arrayProxy,callableProxy,revoked.proxy,coercion,new String(f.entryRaw),0,true,null,undefined,()=>undefined]) {
@@ -439,11 +443,12 @@ test('empty required-slot package admits an explicit empty set, no synthesized s
  const set=sealSet({contract:trustedMealWarningEvidenceSetContractV1,validationEvidenceDigest:empty.digest,validationPoliciesDigest:policies.digest,entries:[]});
  assert.deepEqual(await decodeTrustedMealWarningEvidenceSetRawV1(JSON.stringify(set),JSON.stringify(policies),rawContext,emptyPlanRaw),set);
 });
-test('runtime/AST export audit: five raw-only functions, four constants; policy integration uses RawV2 only',()=>{
+test('runtime/AST export audit: seven raw-only functions, four constants; policy integration uses RawV2 only',()=>{
  const functions=Object.entries(warningModule).filter(([,v])=>typeof v==='function').map(([k])=>k).sort();
  assert.deepEqual(functions,['decodeMealWarningEvidenceRawV1','decodeTrustedMealWarningEvidenceSetRawV1',
-  'mealWarningEvidenceCanonicalBytesRawV1','trustedMealWarningEvidenceSetCanonicalBytesRawV1','assertTrustedMealWarningEvidenceSetPinnedRawV1'].sort());
- assert.equal(Object.keys(warningModule).length,9);
+  'mealWarningEvidenceCanonicalBytesRawV1','trustedMealWarningEvidenceSetCanonicalBytesRawV1','assertTrustedMealWarningEvidenceSetPinnedRawV1',
+  'decodePreparedMealWarningEvidenceRawV2','createPreparedMealWarningDecoderRawV2'].sort());
+ assert.equal(Object.keys(warningModule).length,11);
  const source=readFileSync(new URL('../trustedMealWarningEvidenceV1.ts',import.meta.url),'utf8');
  const ast=ts.createSourceFile('warning.ts',source,ts.ScriptTarget.Latest,true);
  for(const node of ast.statements) if(ts.isFunctionDeclaration(node)&&node.modifiers?.some(m=>m.kind===ts.SyntaxKind.ExportKeyword)) {
@@ -454,6 +459,17 @@ test('runtime/AST export audit: five raw-only functions, four constants; policy 
  assert.doesNotMatch(source,/decode(?:Composition|Balance|Aggregate)Owned|sealTrustedValidationPolicies|node:/);
 });
 
+test('prepared RawV2 decoder binds independent warnings to the exact candidate and rejects replay',async()=>{
+ const f=await warningFixture();
+ const mealRaw=JSON.stringify(f.plan.graph.days[0].slots[0].mealSnapshot);
+ const decoder=await warningModule.createPreparedMealWarningDecoderRawV2(f.aggregateRaw,f.contextRaw);
+ assert.ok(Object.isFrozen(decoder));
+ assert.deepEqual(await decoder.decode(f.entryRaw,mealRaw),f.entry);
+ assert.deepEqual(await warningModule.decodePreparedMealWarningEvidenceRawV2(f.entryRaw,f.aggregateRaw,f.contextRaw,mealRaw),f.entry);
+ const wrong=resignEntry({...f.entry,mealSnapshotDigest:h('0')});
+ await assert.rejects(decoder.decode(JSON.stringify(wrong),mealRaw),/WARNING_MEAL_STATE_MISMATCH/);
+ await assert.rejects(decoder.decode(f.entryRaw,mealRaw.replace('{','{"mealSlotId":null,')),/Duplicate JSON key/);
+});
 test('same evaluated slot/meal and independently pinned authorities admit the same warning package',async()=>{
   const f=await warningFixture();
   const again=await evaluatedPlanFixture(JSON.parse(f.inputRaw),JSON.parse(f.rawContext.trustedValidationEvidenceRaw),
