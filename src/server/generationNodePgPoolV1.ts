@@ -7,6 +7,11 @@ import {resolveGenerationStagingIpv6V1,generationStagingIpv6ConfigV1} from './ge
 
 export {generationStagingPgHostV1} from './generationStagingTargetV1';
 const host = generationStagingPgHostV1;
+// Endpoint confirmed in the POTOK Staging dashboard; no caller-supplied host.
+export const generationStagingSessionPoolerHostV1='aws-0-eu-west-1.pooler.supabase.com';
+const stagingProjectRef='ozidryfvhkcbtpnulakq';
+// Public Supabase Root 2021 CA from the verified Staging dashboard.
+const stagingPoolerCaFingerprint='80:70:25:AD:50:D4:ED:21:9D:2C:9C:7D:29:9C:00:4F:82:4E:B0:0C:F7:F6:5A:FE:F6:07:D0:7B:72:E6:CA:FA';
 export const generationProductionPgHostV1 = 'db.dtsdnhbcwpbfrhcazqkb.supabase.co';
 const roles = ['potok_generation_reader_v1', 'potok_generation_gateway_v1'] as const;
 const defaults = Object.freeze({acquireMs: 5000, queryMs: 35000, closeMs: 2000});
@@ -200,6 +205,43 @@ export function createProductionGenerationNodePgPoolsV1(
   secrets: GenerationNodePgSecretsV1, enabled: () => boolean = () => false,
 ) {
   return poolPair(generationProductionPgConfigV1('reader', secrets), generationProductionPgConfigV1('gateway', secrets), enabled);
+}
+
+/** Explicit Stage-only session pooler. Verify full TLS identity using the separately
+ * admitted root CA and project-qualified custom role; never falls back to owner.
+ * The current direct/production config factories are untouched.
+ */
+export function generationStagingSessionPoolerConfigV1(channel:'reader'|'gateway',secrets:GenerationNodePgSecretsV1):RestrictedPgConfig{
+ const base=restrictedPgConfig(channel,secrets,generationStagingSessionPoolerHostV1);
+ if(new X509Certificate(secrets.ca).fingerprint256!==stagingPoolerCaFingerprint)throw Error('GENERATION_STAGING_POOLER_CA_PIN_MISMATCH');
+ const role=channel==='reader'?roles[0]:roles[1];
+ return {...base,user:`${role}.${stagingProjectRef}`};
+}
+
+/** Admission of an actual leased session, not a SET ROLE or client claim. Every
+ * lease must demonstrably authenticate as the pre-existing limited role.
+ */
+export function fenceGenerationSessionPoolV1<Row>(pool:GenerationNodePgPoolV1<Row>,role:typeof roles[number]):GenerationNodePgPoolV1<Row>{
+ if(!roles.includes(role))throw Error('GENERATION_PG_ROLE_INVALID');
+ return Object.freeze({async acquire(){
+  const connection=await pool.acquire();
+  try{
+   const proof=await connection.query('SELECT SESSION_USER::text AS session_user, CURRENT_USER::text AS current_user, pg_catalog.current_database()::text AS database',[]);
+   const row=proof.rows[0] as unknown as {session_user?:unknown;current_user?:unknown;database?:unknown}|undefined;
+   if(proof.rows.length!==1||!row||row.session_user!==role||row.current_user!==role||row.database!=='postgres')
+    throw Error('GENERATION_PG_ROLE_MISMATCH');
+   return connection;
+  }catch{
+   await connection.release(true).catch(()=>{});
+   throw Error('GENERATION_PG_ROLE_ADMISSION_FAILED');
+  }
+ },close:()=>pool.close()});
+}
+export function createStagingSessionPoolerGenerationNodePgPoolsV1(secrets:GenerationNodePgSecretsV1,enabled:()=>boolean=()=>false){
+ const reader=generationStagingSessionPoolerConfigV1('reader',secrets),gateway=generationStagingSessionPoolerConfigV1('gateway',secrets);
+ const raw=poolPair(reader,gateway,enabled);
+ return Object.freeze({sourcesPool:fenceGenerationSessionPoolV1(raw.sourcesPool,roles[0]),
+  gatewayPool:fenceGenerationSessionPoolV1(raw.gatewayPool,roles[1]),close:()=>raw.close()});
 }
 
 /** Explicit Node AAAA preparation. Own and validate both secret/config snapshots
