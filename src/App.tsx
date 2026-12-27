@@ -5,6 +5,8 @@ import { isStagingComponentPilotEnabled } from './services/stagingComponentPilot
 const StagingComponentPilot = lazy(() => import('./pages/StagingComponentPilot'));
 import {isStagingVarietyPilotEnabled} from './services/stagingComponentVarietyPilotV3';
 const StagingComponentVarietyPilot=lazy(()=>import('./pages/StagingComponentVarietyPilot'));
+import {isStagingMultiGoalPilotEnabled} from './services/stagingMultiGoalPilotV4';
+const StagingMultiGoalPilot=lazy(()=>import('./pages/StagingMultiGoalPilot'));
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from './context/AuthContext';
 import Login from './pages/Login';
@@ -378,6 +380,7 @@ function AppRoutes() {
         element={<Navigate to="/progress" replace />}
       />
       {isStagingVarietyPilotEnabled() && <Route path="/staging-nutrition-variety" element={<ProtectedRoute><Suspense fallback={<p>Загрузка теста…</p>}>{user && <StagingComponentVarietyPilot key={user.id} accountId={user.id} />}</Suspense></ProtectedRoute>} />}
+      {isStagingMultiGoalPilotEnabled() && <Route path="/staging-nutrition-goals" element={<ProtectedRoute><Suspense fallback={<p>Загрузка теста…</p>}>{user && <StagingMultiGoalPilot key={user.id} accountId={user.id} />}</Suspense></ProtectedRoute>} />}
       {isStagingComponentPilotEnabled() && <Route path="/staging-nutrition-components" element={<ProtectedRoute><Suspense fallback={<p>Загрузка теста…</p>}>{user && <StagingComponentPilot key={user.id} accountId={user.id} />}</Suspense></ProtectedRoute>} />}
       {isStagingNutritionPilotEnabled() && <Route path="/staging-nutrition-pilot" element={<ProtectedRoute><Suspense fallback={<p>Загрузка теста…</p>}>{user && <StagingNutritionPilot key={user.id} accountId={user.id} />}</Suspense></ProtectedRoute>} />}
       <Route

@@ -1,0 +1,49 @@
+import {referenceGoalsV4,verifyReferenceWeekV4,swapReferenceSideV4,type ReferenceGoalV4,type RefRecipeV4,type PortionV4,type WeekV4} from './stagingMultiGoalVarietyV4';
+export const multiGoalDigestV4='4e82a20e18dae15adcf0aaeb592aa203fb8cea83c4efc779461d5b644ca2b23e';
+export const multiGoalContractV4='potok-staging-multi-goal-pilot-v4';
+export const multiGoalLabelsV4:Record<ReferenceGoalV4,string>={loss:'Похудение',maintain:'Поддержание',gain:'Набор',cut:'Сушка'};
+export const multiGoalTargetsV4:Record<ReferenceGoalV4,readonly[number,number,number,number]>={loss:[1700,110,60,180],maintain:[2100,130,70,237.5],gain:[2400,150,75,281.25],cut:[1703,145,65,134]};
+export function isStagingMultiGoalPilotEnabled(env:Record<string,string|undefined>=import.meta.env){return env.MODE==='staging-preview'&&env.VITE_POTOK_STAGING_PREVIEW==='true'&&env.VITE_SUPABASE_URL==='https://ozidryfvhkcbtpnulakq.supabase.co'&&env.VITE_POTOK_STAGING_MULTI_GOAL_PILOT==='true';}
+const axes=['calories','protein','fat','carbs','fiber'] as const,slots=['breakfast','lunch','dinner','snack'] as const;
+const decimal=/^(0|[1-9][0-9]{0,5})\.[0-9]{3}$/;
+const fields=['id','name','allowedMealTypes','role','anchor','reusable','repeatFamily','dominantFamily','specialty','expensive','proteinSource','produceSource','nutrition','proteinGroup','cutEligible','portionKind','porridge','breakfastCompanion','snackEligible'] as const;
+type Nutrition=Record<typeof axes[number],number>;
+export type MultiGoalRecipe=RefRecipeV4&{ingredients:{name:string;amount:string;unit:string;state:string;sourceKey?:string}[];referenceOnly:boolean;method?:string;baseServings?:string};
+export type MultiGoalDraft={version:number;goal:ReferenceGoalV4;noAvocado:boolean;createdAt:string;days:{day:number;totals:Nutrition;meals:{mealType:typeof slots[number];portions:PortionV4[];nutrition:Nutrition}[]}[]};
+const obj=(v:unknown)=>{if(!v||typeof v!=='object'||Array.isArray(v))throw Error('V4_RESPONSE');return v as Record<string,unknown>;};
+const stable=(v:unknown):string=>v===null||typeof v!=='object'?JSON.stringify(v):Array.isArray(v)?'['+v.map(stable).join(',')+']':'{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+stable((v as Record<string,unknown>)[k])).join(',')+'}';
+function decodeRecipe(v:unknown):MultiGoalRecipe{
+ const r=obj(v);if(fields.some(k=>!Object.prototype.hasOwnProperty.call(r,k))||typeof r.id!=='string'||!r.id||typeof r.name!=='string'||!r.name||!Array.isArray(r.ingredients)||!r.ingredients.length||typeof r.referenceOnly!=='boolean')throw Error('V4_CATALOG');
+ if(r.referenceOnly&&(typeof r.baseServings!=='string'||!decimal.test(r.baseServings)||typeof r.method!=='string'))throw Error('V4_REFERENCE');
+ for(const item of r.ingredients){const a=obj(item);if(typeof a.name!=='string'||typeof a.amount!=='string'||!decimal.test(a.amount)||Number(a.amount)<=0||typeof a.unit!=='string'||!['g','ml','piece'].includes(a.unit)||typeof a.state!=='string'||r.referenceOnly&&typeof a.sourceKey!=='string')throw Error('V4_INGREDIENT');}
+ const n=obj(r.nutrition);if(!axes.every(k=>typeof n[k]==='string'&&decimal.test(n[k] as string)))throw Error('V4_NUTRIENT');
+ return r as unknown as MultiGoalRecipe;
+}
+export function multiGoalUnavailableV4(goal:ReferenceGoalV4,noAvocado:boolean){if(!referenceGoalsV4.includes(goal)||noAvocado&&goal!=='cut')throw Error('V4_SCOPE');return noAvocado?['D34','2625d36f-2671-5f16-b50e-333f87a6b4fb']:['REFERENCE_SINGLE_WALNUT_30G'];}
+export async function decodeMultiGoalContextV4(raw:unknown,goal:ReferenceGoalV4,noAvocado:boolean){
+ const r=obj(raw),unavailable=multiGoalUnavailableV4(goal,noAvocado);
+ if(r.contract!==multiGoalContractV4||r.catalogDigest!==multiGoalDigestV4||r.goal!==goal||r.noAvocado!==noAvocado||JSON.stringify(r.unavailable)!==JSON.stringify(unavailable)||!Array.isArray(r.catalog)||r.catalog.length!==99)throw Error('V4_CONTEXT');
+ const catalog=r.catalog.map(decodeRecipe);if(new Set(catalog.map(x=>x.id)).size!==99||catalog.filter(x=>!x.referenceOnly).length!==24)throw Error('V4_CATALOG');
+ const projection=catalog.map(r=>Object.fromEntries(fields.map(k=>[k,r[k]])));
+ const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(stable({domain:'potok-staging-multi-goal-reference-v4',payload:projection})));
+ if([...new Uint8Array(hash)].map(x=>x.toString(16).padStart(2,'0')).join('')!==multiGoalDigestV4)throw Error('V4_CATALOG_DIGEST');
+ return {catalog,unavailable,draft:r.draft===null?null:decodeMultiGoalDraftV4(r.draft,catalog,goal,noAvocado)};
+}
+const num=(v:unknown)=>{const a=obj(v);if(!axes.every(k=>typeof a[k]==='number'&&Number.isFinite(a[k])&&(a[k] as number)>=0))throw Error('V4_TOTAL');return a as Nutrition;};
+export const weekOfMultiGoalV4=(d:MultiGoalDraft):WeekV4=>d.days.map(x=>x.meals.map(m=>m.portions));
+export function decodeMultiGoalDraftV4(raw:unknown,catalog:readonly MultiGoalRecipe[],goal:ReferenceGoalV4,noAvocado:boolean):MultiGoalDraft{
+ const r=obj(raw);if(r.contract!=='potok-staging-multi-goal-draft-v4'||r.catalogDigest!==multiGoalDigestV4||r.status!=='REFERENCE_ONLY'||r.goal!==goal||r.noAvocado!==noAvocado||r.mayActivate!==false||r.createsDiaryFact!==false||r.createsCookEvent!==false||r.claimsPreparedBatch!==false||typeof r.createdAt!=='string'||typeof r.version!=='number'||!Number.isInteger(r.version)||r.version<1||!Array.isArray(r.days)||r.days.length!==7)throw Error('V4_DRAFT');
+ const by=new Map(catalog.map(x=>[x.id,x]));
+ const days=r.days.map((x,j)=>{const d=obj(x);if(d.day!==j+1||!Array.isArray(d.meals)||d.meals.length!==4)throw Error('V4_DAY');
+ return {day:j+1,totals:num(d.totals),meals:d.meals.map((v,k)=>{const m=obj(v);if(m.mealType!==slots[k]||!Array.isArray(m.portions)||m.portions.length<1||m.portions.length>3)throw Error('V4_MEAL');const portions=m.portions.map(x=>{const p=obj(x);if(typeof p.id!=='string'||!by.has(p.id)||typeof p.twelfths!=='number'||!Number.isInteger(p.twelfths)||Object.keys(p).length!==2)throw Error('V4_PORTION');return {id:p.id,twelfths:p.twelfths};});
+ const nutrition=num(m.nutrition);for(const axis of axes){const expected=portions.reduce((s,p)=>s+Math.round(Number(by.get(p.id)!.nutrition[axis])*1000)*p.twelfths,0)/12000;if(Math.abs(nutrition[axis]-expected)>1e-8)throw Error('V4_MEAL_TOTAL');}
+ return {mealType:slots[k],portions,nutrition};})};});
+ const draft={version:r.version,goal,noAvocado,createdAt:r.createdAt,days};const totals=verifyReferenceWeekV4(catalog,{goal,unavailable:multiGoalUnavailableV4(goal,noAvocado)},weekOfMultiGoalV4(draft)).totals;
+ for(let d=0;d<7;d++)for(const axis of axes)if(Math.abs(totals[d][axis]-draft.days[d].totals[axis])>1e-8)throw Error('V4_DAILY_TOTAL');
+ return draft;
+}
+export function eligibleMultiGoalSwapsV4(catalog:readonly MultiGoalRecipe[],draft:MultiGoalDraft,day:number,slot:number){
+ const week=weekOfMultiGoalV4(draft),request={goal:draft.goal,unavailable:multiGoalUnavailableV4(draft.goal,draft.noAvocado)};
+ const old=week[day]?.[slot]?.find(p=>catalog.find(x=>x.id===p.id)?.role==='CARB_SIDE');if(!old)return [];
+ return catalog.filter(c=>c.role==='CARB_SIDE'&&c.id!==old.id).filter(c=>{try{swapReferenceSideV4(catalog,request,week,day,slot,c.id);return true;}catch{return false;}});
+}

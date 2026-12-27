@@ -1,0 +1,200 @@
+/** Isolated reference generator. Never accepts a personal target or publishes
+ * a source. The trusted caller must recompile/pin the source catalog. Portions
+ * are exact rational weighed references, not claims about finished yield.
+ */
+export const referenceGoalsV4 = ['loss','maintain','gain','cut'] as const;
+export type ReferenceGoalV4 = typeof referenceGoalsV4[number];
+const axes=['calories','protein','fat','carbs','fiber'] as const;
+type Axis=typeof axes[number];
+type Numbers=[number,number,number,number,number];
+const targets:Readonly<Record<ReferenceGoalV4,readonly[number,number,number,number]>>=Object.freeze({
+ loss:[1700,110,60,180],maintain:[2100,130,70,237.5],gain:[2400,150,75,281.25],cut:[1703,145,65,134],
+});
+const slotTypes=['breakfast','lunch','dinner','snack'] as const;
+const slotPercents=[[25,35],[20,35],[20,35],[10,20]] as const;
+const units=12000; // exact 1/12000 unit; 1 portion = 12 twelfths.
+const portionChoices={fixed:[12],grain:[12,15,18,21,24],fruit:[12,15,18],cookedProtein:[10,12,14,16]} as const;
+export type RefRecipeV4={
+ id:string;name:string;allowedMealTypes:readonly string[];role:'MAIN_COMPONENT'|'CARB_SIDE'|'VEGETABLE_SIDE'|'SALAD'|'EXTRA';
+ anchor:'COMPLETE'|'PARTIAL'|'NONE';reusable:boolean;repeatFamily:string;dominantFamily:string;specialty:boolean;expensive:boolean;
+ proteinSource:boolean;produceSource:boolean;nutrition:Readonly<Record<Axis,string>>;
+ proteinGroup:string|null;cutEligible:boolean;portionKind:keyof typeof portionChoices;porridge:boolean;breakfastCompanion:boolean;snackEligible:boolean;
+};
+export type PortionV4={id:string;twelfths:number};
+export type WeekV4=PortionV4[][][];
+type RequestV4={goal:ReferenceGoalV4;unavailable?:readonly string[];seed?:number;maxSamples?:number};
+const re=/^(0|[1-9][0-9]{0,5})\.[0-9]{3}$/;
+const reportFlags={mayActivate:false,createsDiaryFact:false,createsCookEvent:false,claimsPreparedBatch:false} as const;
+const empty=():Numbers=>[0,0,0,0,0];
+const add=(a:Numbers,b:Numbers):Numbers=>a.map((v,i)=>v+b[i]) as Numbers;
+const sign=(p:readonly PortionV4[])=>JSON.stringify(p.map(x=>x.id).sort());
+const mains=(p:readonly PortionV4[])=>p[0].id;
+const fishFormerSnack='59718a40-3152-5196-919c-aabeabae2fa7';
+const boolFields=['reusable','specialty','expensive','proteinSource','produceSource','cutEligible','porridge','breakfastCompanion','snackEligible'] as const;
+function context(catalog:readonly RefRecipeV4[],request:RequestV4){
+ if(!referenceGoalsV4.includes(request.goal)||catalog.length===0||catalog.length>500)throw Error('V4_SCOPE');
+ const map=new Map<string,RefRecipeV4>();
+ for(const r of catalog){
+  if(!r.id||map.has(r.id)||!r.name||!r.repeatFamily||!r.dominantFamily||!axes.every(k=>re.test(r.nutrition[k]))||!boolFields.every(k=>typeof r[k]==='boolean')||
+      !Object.prototype.hasOwnProperty.call(portionChoices,r.portionKind)||!r.allowedMealTypes.every(x=>slotTypes.includes(x as typeof slotTypes[number])))throw Error('V4_CATALOG');
+  const roleOk=r.anchor==='NONE'&&['CARB_SIDE','VEGETABLE_SIDE','SALAD','EXTRA'].includes(r.role)||r.role==='MAIN_COMPONENT'&&['COMPLETE','PARTIAL'].includes(r.anchor);
+  if(!roleOk||r.reusable!==(r.anchor!=='COMPLETE')||r.porridge&&!(r.role==='MAIN_COMPONENT'&&r.portionKind==='grain')||r.portionKind==='cookedProtein'&&r.anchor!=='PARTIAL'||r.snackEligible&&!r.allowedMealTypes.includes('snack'))throw Error('V4_CATALOG_ROLE');
+  map.set(r.id,r);
+ }
+ const unavailable=new Set(request.unavailable??[]);if([...unavailable].some(id=>!map.has(id)))throw Error('V4_UNAVAILABLE_UNKNOWN');
+ const eligible=(r:RefRecipeV4)=>!r.specialty&&!r.expensive&&!unavailable.has(r.id)&&(request.goal!=='cut'||r.cutEligible);
+ const target=targets[request.goal];const low=[target[0]-50,target[1]*.9,target[2]*.9,target[3]*.85].map(x=>Math.ceil(x*units-1e-6));
+ const high=[target[0]+50,target[1]*1.1,target[2]*1.1,target[3]*1.15].map(x=>Math.floor(x*units+1e-6));
+ return {map,eligible,target,low,high};
+}
+type Context=ReturnType<typeof context>;
+function resolve(c:Context,p:PortionV4){
+ const r=c.map.get(p.id);
+ if(!r||!c.eligible(r)||!(portionChoices[r.portionKind] as readonly number[]).includes(p.twelfths))throw Error('V4_UNADMITTED_PORTION');
+ return r;
+}
+function nutrient(r:RefRecipeV4,p:PortionV4):Numbers{return axes.map(k=>Math.round(Number(r.nutrition[k])*1000)*p.twelfths) as Numbers;}
+function slotRange(n:number,c:Context,slot:number){const [lo,hi]=slotPercents[slot];return n*100>=c.target[0]*units*lo&&n*100<=c.target[0]*units*hi;}
+function slot(c:Context,plate:readonly PortionV4[],j:number){
+ if(!Array.isArray(plate)||plate.length<1||plate.length>3||new Set(plate.map(p=>p.id)).size!==plate.length)throw Error('V4_PLATE');
+ const rs=plate.map(p=>resolve(c,p));const first=rs[0];const mainSlot=j===1||j===2;
+ if(j===3){
+  if(rs.length!==1||!first.snackEligible||first.id===fishFormerSnack||!first.allowedMealTypes.includes('snack'))throw Error('V4_SNACK');
+ }else if(j===0){
+  if(!first.allowedMealTypes.includes('breakfast')||first.anchor!=='COMPLETE'||first.role!=='MAIN_COMPONENT')throw Error('V4_BREAKFAST');
+  if(first.porridge){if(rs.length!==2||!rs[1].breakfastCompanion||plate[1].twelfths!==12)throw Error('V4_BREAKFAST_COMPANION');}
+  else if(rs.length!==1||!first.proteinSource||!first.produceSource)throw Error('V4_BREAKFAST');
+ }else if(mainSlot){
+  if(first.role!=='MAIN_COMPONENT'||!first.proteinSource||!(first.allowedMealTypes.includes(slotTypes[j])||first.id===fishFormerSnack))throw Error('V4_MAIN');
+  if(first.anchor==='COMPLETE'){
+   if(rs.length!==1||!first.produceSource)throw Error('V4_MAIN');
+  }else if(first.anchor==='PARTIAL'){
+   const sides=rs.slice(1);
+   if(!sides.length||sides.some(x=>x.anchor!=='NONE'||!x.allowedMealTypes.includes(slotTypes[j])||!['CARB_SIDE','VEGETABLE_SIDE','SALAD'].includes(x.role))||
+      sides.filter(x=>x.role==='CARB_SIDE').length>1||sides.filter(x=>x.role!=='CARB_SIDE').length>1||!rs.some(x=>x.produceSource))throw Error('V4_SIDE');
+  }else throw Error('V4_MAIN');
+ }
+ const n=plate.reduce((acc,p,i)=>add(acc,nutrient(rs[i],p)),empty());
+ if(!slotRange(n[0],c,j))throw Error('V4_SLOT_ENERGY');
+ return n;
+}
+function validDay(c:Context,day:readonly (readonly PortionV4[])[]){
+ if(day.length!==4)throw Error('V4_DAY');
+ const ns=day.map((p,j)=>slot(c,p,j));const sums=ns.reduce(add,empty());
+ if(c.map.get(mains(day[1]))!.repeatFamily===c.map.get(mains(day[2]))!.repeatFamily)throw Error('V4_SAME_MAIN');
+ if(new Set(day.map(sign)).size!==4)throw Error('V4_IDENTICAL_PLATE');
+ const count=new Map<string,number>();for(const p of day.flat()){const n=(count.get(p.id)??0)+1;count.set(p.id,n);if(n>2||n>1&&!c.map.get(p.id)!.reusable)throw Error('V4_SAME_DAY_REPEAT');}
+ if(!c.low.every((v,i)=>v<=sums[i]&&sums[i]<=c.high[i]))throw Error('V4_DAILY_KBJU');
+ return sums;
+}
+/** Distinguish repeated finished plates from ingredients in differing plates.
+ * Repeating an independently prepared dish is NOT an assertion of leftovers.
+ * Main base <=2, main family <=3; exactly same plate <=2, no duplicate day.
+ */
+export function verifyReferenceWeekV4(catalog:readonly RefRecipeV4[],request:RequestV4,week:WeekV4){
+ const c=context(catalog,request);if(!Array.isArray(week)||week.length!==7)throw Error('V4_WEEK');
+ const counts=new Map<string,number>();
+ const bump=(key:string,cap:number)=>{const n=(counts.get(key)??0)+1;if(n>cap)throw Error('V4_WEEK_REPEAT');counts.set(key,n);};
+ const totals=week.map(day=>{
+  const n=validDay(c,day);const ss=day.map(sign);
+  bump('day:'+JSON.stringify(ss.slice().sort()),1);
+  ss.forEach(s=>bump('plate:'+s,2));
+  for(let j=1;j<=2;j++){const r=c.map.get(mains(day[j]))!;bump('main:'+r.id,2);bump('family:'+r.repeatFamily,3);}
+  return Object.fromEntries(axes.map((k,i)=>[k,n[i]/units])) as Record<Axis,number>;
+ });
+ return {totals,...reportFlags};
+}
+type Meal={p:PortionV4[];n:Numbers;signature:string;family:string;group:string|null};
+function pools(c:Context){
+ const rs=[...c.map.values()].filter(c.eligible);
+ const variants=(r:RefRecipeV4)=>portionChoices[r.portionKind].map(twelfths=>({id:r.id,twelfths}));
+ const bs:PortionV4[][]=[],ms:PortionV4[][]=[],ss:PortionV4[][]=[];
+ const eggs=rs.filter(r=>r.breakfastCompanion).map(r=>({id:r.id,twelfths:12}));
+ const carbs=rs.filter(r=>r.role==='CARB_SIDE').flatMap(variants);
+ const veg=rs.filter(r=>['VEGETABLE_SIDE','SALAD'].includes(r.role)).flatMap(variants);
+ for(const r of rs){
+  if(r.snackEligible)for(const p of variants(r))ss.push([p]);
+  if(r.allowedMealTypes.includes('breakfast')&&r.anchor==='COMPLETE'){
+   if(r.porridge){for(const p of variants(r))for(const e of eggs)bs.push([p,e]);}
+   else bs.push([{id:r.id,twelfths:12}]);
+  }
+  if(r.role==='MAIN_COMPONENT'&&(r.allowedMealTypes.includes('lunch')||r.id===fishFormerSnack)){
+   if(r.anchor==='COMPLETE')ms.push([{id:r.id,twelfths:12}]);
+   if(r.anchor==='PARTIAL')for(const p of variants(r)){
+    for(const v of veg)ms.push([p,v]);
+    for(const g of carbs){ms.push([p,g]);for(const v of veg)ms.push([p,g,v]);}
+   }
+  }
+ }
+ const convert=(ps:PortionV4[][],j:number)=>ps.flatMap(p=>{try{const n=slot(c,p,j);const first=c.map.get(p[0].id)!;return [{p,n,signature:sign(p),family:first.repeatFamily,group:first.proteinGroup}];}catch{return [];}});
+ return [convert(bs,0),convert(ms,1),convert(ms,2),convert(ss,3)] as const;
+}
+type Day={meals:Meal[];key:string;tokens:number[];score:number};
+function rng(seed:number){let state=seed|0;return ()=>{state=(Math.imul(state,1664525)+1013904223)|0;return (state>>>0)/4294967296;};}
+/** Bounded deterministic search. SEARCH_LIMIT/NO_WITNESS never means no
+ * feasible human diet; don't quietly widen nutrition or publish fake menus. */
+export function generateReferenceWeekV4(catalog:readonly RefRecipeV4[],request:RequestV4){
+ const c=context(catalog,request),ps=pools(c);if(ps.some(x=>!x.length))return {status:'NO_ELIGIBLE_SLOT' as const,...reportFlags};
+ const seed=request.seed??851,maxSamples=request.maxSamples??1_500_000;
+ if(!Number.isSafeInteger(seed)||!Number.isSafeInteger(maxSamples)||maxSamples<1||maxSamples>4_000_000)throw Error('V4_SEARCH_BOUNDS');
+ const rand=rng(seed),pick=(pool:Meal[])=>pool[Math.floor(rand()*pool.length)];
+ const tokenIndex=new Map<string,number>(),caps:number[]=[];
+ const token=(k:string,cap:number)=>{let ix=tokenIndex.get(k);if(ix===undefined){ix=caps.length;caps.push(cap);tokenIndex.set(k,ix);}return ix;};
+ const days:Day[]=[],seen=new Set<string>();
+ for(let i=0;i<maxSamples&&days.length<25000;i++){
+  const b=pick(ps[0]),l=pick(ps[1]),d=pick(ps[2]),s=pick(ps[3]);
+  if(l.family===d.family)continue;
+  const ms=[b,l,d,s];let good=true;
+  for(let j=0;j<4;j++){const n=b.n[j]+l.n[j]+d.n[j]+s.n[j];if(n<c.low[j]||n>c.high[j]){good=false;break;}}
+  if(!good)continue;
+  const key=JSON.stringify(ms.map(m=>m.signature).sort());if(seen.has(key))continue;
+  try{validDay(c,ms.map(m=>m.p));}catch{continue;}
+  seen.add(key);
+  const ts=[token('day:'+key,1),...ms.map(m=>token('plate:'+m.signature,2)),...ms.slice(1,3).flatMap(m=>[token('main:'+m.p[0].id,2),token('family:'+m.family,3)])];
+  const score=Number(!!l.group&&l.group===d.group)*4 + ms.reduce((n,m)=>n+m.p.reduce((s,p)=>s+Math.abs(p.twelfths-12)/12,0)*.05,0);
+  days.push({meals:ms,key,tokens:ts,score});
+ }
+ if(days.length<7)return {status:'NO_WEEK_WITNESS' as const,dayCandidates:days.length,...reportFlags};
+ let best:Day[]|null=null,bestScore=Infinity;
+ const randomDay=()=>days[Math.floor(rand()*days.length)];
+ for(let restart=0;restart<16;restart++){
+  const current=Array.from({length:7},randomDay),counts=new Int16Array(caps.length);
+  for(const d of current)for(const t of d.tokens)counts[t]++;
+  for(let it=0;it<160;it++){
+   let hard=0;for(let k=0;k<caps.length;k++)hard+=Math.max(0,counts[k]-caps[k]);
+   if(hard===0){const score=current.reduce((s,d)=>s+d.score,0);if(score<bestScore){bestScore=score;best=current.slice();}if(bestScore<2)break;}
+   const j=Math.floor(rand()*7);for(const t of current[j].tokens)counts[t]--;
+   let chosen=current[j],score=Infinity;
+   // All tokens for a legal day are unique. No exact week claim from a bounded search.
+   for(let z=0;z<Math.min(days.length,700);z++){
+    const d=randomDay();let s=d.score;
+    for(const t of d.tokens)s+=Math.max(0,counts[t]+1-caps[t])*1000;
+    if(rand()<.04)s+=rand()*5000;
+    if(s<score){score=s;chosen=d;}
+   }
+   current[j]=chosen;for(const t of chosen.tokens)counts[t]++;
+  }
+  if(bestScore<2)break;
+ }
+ if(!best)return {status:'SEARCH_LIMIT' as const,dayCandidates:days.length,...reportFlags};
+ // Reorder only for preference: a non-adjacent repeat is fresh preparation.
+ const selected=best.slice();let order=selected.slice(),penaltyBest=Infinity;
+ function arrange(prefix:Day[],remaining:Day[]){
+  if(remaining.length){for(let i=0;i<remaining.length;i++)arrange([...prefix,remaining[i]],remaining.filter((_,j)=>i!==j));return;}
+  const last=new Map<string,number>();let penalty=0;
+  prefix.forEach((d,i)=>d.meals.slice(1,3).forEach(m=>{const k=m.p[0].id;const prev=last.get(k);if(prev!==undefined&&i-prev>1)penalty++;last.set(k,i);}));
+  if(penalty<penaltyBest){penaltyBest=penalty;order=prefix;}
+ }
+ arrange([],selected);
+ const week=order.map(d=>d.meals.map(m=>m.p.map(p=>({...p}))));
+ return {status:'WITNESS' as const,week,dayCandidates:days.length,...verifyReferenceWeekV4(catalog,request,week)};
+}
+/** Replaces only the starch side, retaining its exact portion factor. */
+export function swapReferenceSideV4(catalog:readonly RefRecipeV4[],request:RequestV4,week:WeekV4,day:number,meal:number,newId:string){
+ verifyReferenceWeekV4(catalog,request,week);const c=context(catalog,request);
+ if(!Number.isInteger(day)||day<0||day>6||![1,2].includes(meal))throw Error('V4_SWAP_SLOT');
+ const old=week[day][meal].findIndex(x=>c.map.get(x.id)?.role==='CARB_SIDE');
+ if(old<0||c.map.get(newId)?.role!=='CARB_SIDE'||week[day][meal][old].id===newId)throw Error('V4_SWAP_SIDE');
+ const next=week.map(d=>d.map(m=>m.map(p=>({...p}))));next[day][meal][old].id=newId;
+ return {week:next,...verifyReferenceWeekV4(catalog,request,next)};
+}
