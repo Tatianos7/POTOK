@@ -9,7 +9,7 @@
       "codex/free-workout-muscle-audit-20261224": false
     }
   },
-  "buildCommand": "node scripts/security/staging-preview-guard.mjs && VITE_POTOK_STAGING_NUTRITION_PILOT=true VITE_POTOK_STAGING_COMPONENT_PILOT=true VITE_POTOK_STAGING_VARIETY_PILOT=true VITE_POTOK_STAGING_MULTI_GOAL_PILOT=true npm run build -- --mode staging-preview",
+  "buildCommand": "node scripts/security/staging-preview-guard.mjs && VITE_POTOK_STAGING_NUTRITION_PILOT=true VITE_POTOK_STAGING_COMPONENT_PILOT=true VITE_POTOK_STAGING_VARIETY_PILOT=true VITE_POTOK_STAGING_MULTI_GOAL_PILOT=true VITE_POTOK_STAGING_PERSONAL_GOAL_PILOT=true npm run build -- --mode staging-preview",
   "outputDirectory": "dist",
   "rewrites": [
     {

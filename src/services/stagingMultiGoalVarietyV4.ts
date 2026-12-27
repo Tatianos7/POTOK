@@ -1,4 +1,5 @@
-/** Isolated reference generator. Never accepts a personal target or publishes
+import {assertPersonalGoalValuesV5,type PersonalGoalTargetV5,type GoalValuesV5} from './stagingPersonalGoalTargetV5';
+/** Isolated reference generator. V4 control scenarios remain fixed. Never publishes
  * a source. The trusted caller must recompile/pin the source catalog. Portions
  * are exact rational weighed references, not claims about finished yield.
  */
@@ -31,7 +32,7 @@ const sign=(p:readonly PortionV4[])=>JSON.stringify(p.map(x=>x.id).sort());
 const mains=(p:readonly PortionV4[])=>p[0].id;
 const fishFormerSnack='59718a40-3152-5196-919c-aabeabae2fa7';
 const boolFields=['reusable','specialty','expensive','proteinSource','produceSource','cutEligible','porridge','breakfastCompanion','snackEligible'] as const;
-function context(catalog:readonly RefRecipeV4[],request:RequestV4){
+function context(catalog:readonly RefRecipeV4[],request:RequestV4,confirmedValues?:GoalValuesV5){
  if(!referenceGoalsV4.includes(request.goal)||catalog.length===0||catalog.length>500)throw Error('V4_SCOPE');
  const map=new Map<string,RefRecipeV4>();
  for(const r of catalog){
@@ -43,7 +44,7 @@ function context(catalog:readonly RefRecipeV4[],request:RequestV4){
  }
  const unavailable=new Set(request.unavailable??[]);if([...unavailable].some(id=>!map.has(id)))throw Error('V4_UNAVAILABLE_UNKNOWN');
  const eligible=(r:RefRecipeV4)=>!r.specialty&&!r.expensive&&!unavailable.has(r.id)&&(request.goal!=='cut'||r.cutEligible);
- const target=targets[request.goal];const low=[target[0]-50,target[1]*.9,target[2]*.9,target[3]*.85].map(x=>Math.ceil(x*units-1e-6));
+ const target=confirmedValues??targets[request.goal];const low=[target[0]-50,target[1]*.9,target[2]*.9,target[3]*.85].map(x=>Math.ceil(x*units-1e-6));
  const high=[target[0]+50,target[1]*1.1,target[2]*1.1,target[3]*1.15].map(x=>Math.floor(x*units+1e-6));
  return {map,eligible,target,low,high};
 }
@@ -91,8 +92,8 @@ function validDay(c:Context,day:readonly (readonly PortionV4[])[]){
  * Repeating an independently prepared dish is NOT an assertion of leftovers.
  * Main base <=2, main family <=3; exactly same plate <=2, no duplicate day.
  */
-export function verifyReferenceWeekV4(catalog:readonly RefRecipeV4[],request:RequestV4,week:WeekV4){
- const c=context(catalog,request);if(!Array.isArray(week)||week.length!==7)throw Error('V4_WEEK');
+function verifyCore(catalog:readonly RefRecipeV4[],request:RequestV4,week:WeekV4,confirmedValues?:GoalValuesV5){
+ const c=context(catalog,request,confirmedValues);if(!Array.isArray(week)||week.length!==7)throw Error('V4_WEEK');
  const counts=new Map<string,number>();
  const bump=(key:string,cap:number)=>{const n=(counts.get(key)??0)+1;if(n>cap)throw Error('V4_WEEK_REPEAT');counts.set(key,n);};
  const totals=week.map(day=>{
@@ -104,6 +105,7 @@ export function verifyReferenceWeekV4(catalog:readonly RefRecipeV4[],request:Req
  });
  return {totals,...reportFlags};
 }
+export function verifyReferenceWeekV4(catalog:readonly RefRecipeV4[],request:RequestV4,week:WeekV4){return verifyCore(catalog,request,week);}
 type Meal={p:PortionV4[];n:Numbers;signature:string;family:string;group:string|null};
 function pools(c:Context){
  const rs=[...c.map.values()].filter(c.eligible);
@@ -133,8 +135,8 @@ type Day={meals:Meal[];key:string;tokens:number[];score:number};
 function rng(seed:number){let state=seed|0;return ()=>{state=(Math.imul(state,1664525)+1013904223)|0;return (state>>>0)/4294967296;};}
 /** Bounded deterministic search. SEARCH_LIMIT/NO_WITNESS never means no
  * feasible human diet; don't quietly widen nutrition or publish fake menus. */
-export function generateReferenceWeekV4(catalog:readonly RefRecipeV4[],request:RequestV4){
- const c=context(catalog,request),ps=pools(c);if(ps.some(x=>!x.length))return {status:'NO_ELIGIBLE_SLOT' as const,...reportFlags};
+function generateCore(catalog:readonly RefRecipeV4[],request:RequestV4,confirmedValues?:GoalValuesV5){
+ const c=context(catalog,request,confirmedValues),ps=pools(c);if(ps.some(x=>!x.length))return {status:'NO_ELIGIBLE_SLOT' as const,...reportFlags};
  const seed=request.seed??851,maxSamples=request.maxSamples??1_500_000;
  if(!Number.isSafeInteger(seed)||!Number.isSafeInteger(maxSamples)||maxSamples<1||maxSamples>4_000_000)throw Error('V4_SEARCH_BOUNDS');
  const rand=rng(seed),pick=(pool:Meal[])=>pool[Math.floor(rand()*pool.length)];
@@ -187,14 +189,33 @@ export function generateReferenceWeekV4(catalog:readonly RefRecipeV4[],request:R
  }
  arrange([],selected);
  const week=order.map(d=>d.meals.map(m=>m.p.map(p=>({...p}))));
- return {status:'WITNESS' as const,week,dayCandidates:days.length,...verifyReferenceWeekV4(catalog,request,week)};
+ return {status:'WITNESS' as const,week,dayCandidates:days.length,...verifyCore(catalog,request,week,confirmedValues)};
 }
+export function generateReferenceWeekV4(catalog:readonly RefRecipeV4[],request:RequestV4){return generateCore(catalog,request);}
 /** Replaces only the starch side, retaining its exact portion factor. */
-export function swapReferenceSideV4(catalog:readonly RefRecipeV4[],request:RequestV4,week:WeekV4,day:number,meal:number,newId:string){
- verifyReferenceWeekV4(catalog,request,week);const c=context(catalog,request);
+function swapCore(catalog:readonly RefRecipeV4[],request:RequestV4,week:WeekV4,day:number,meal:number,newId:string,confirmedValues?:GoalValuesV5){
+ verifyCore(catalog,request,week,confirmedValues);const c=context(catalog,request,confirmedValues);
  if(!Number.isInteger(day)||day<0||day>6||![1,2].includes(meal))throw Error('V4_SWAP_SLOT');
  const old=week[day][meal].findIndex(x=>c.map.get(x.id)?.role==='CARB_SIDE');
  if(old<0||c.map.get(newId)?.role!=='CARB_SIDE'||week[day][meal][old].id===newId)throw Error('V4_SWAP_SIDE');
  const next=week.map(d=>d.map(m=>m.map(p=>({...p}))));next[day][meal][old].id=newId;
- return {week:next,...verifyReferenceWeekV4(catalog,request,next)};
+ return {week:next,...verifyCore(catalog,request,next,confirmedValues)};
+}
+
+export function swapReferenceSideV4(catalog:readonly RefRecipeV4[],request:RequestV4,week:WeekV4,day:number,meal:number,newId:string){return swapCore(catalog,request,week,day,meal,newId);}
+/** V5 reference pilot receives only the server-bound exact target. The server
+ * independently recomputes the target from its locked owner row before save. */
+function personalRequest(target:PersonalGoalTargetV5,search:{seed?:number;maxSamples?:number}={}){
+ const s=target.snapshot,values=assertPersonalGoalValuesV5(target.values);
+ if(!['loss','maintain','gain'].includes(s.goal)||values.some((v,i)=>v!==Number([s.calories,s.protein,s.fat,s.carbs][i])))throw Error('V5_GOAL_TARGET');
+ return {goal:s.goal,seed:search.seed,maxSamples:search.maxSamples,unavailable:['REFERENCE_SINGLE_WALNUT_30G']};
+}
+export function generatePersonalReferenceWeekV5(catalog:readonly RefRecipeV4[],target:PersonalGoalTargetV5,search:{seed?:number;maxSamples?:number}={}){
+ return generateCore(catalog,personalRequest(target,search),target.values);
+}
+export function verifyPersonalReferenceWeekV5(catalog:readonly RefRecipeV4[],target:PersonalGoalTargetV5,week:WeekV4){
+ return verifyCore(catalog,personalRequest(target),week,target.values);
+}
+export function swapPersonalReferenceSideV5(catalog:readonly RefRecipeV4[],target:PersonalGoalTargetV5,week:WeekV4,day:number,meal:number,newId:string){
+ return swapCore(catalog,personalRequest(target),week,day,meal,newId,target.values);
 }

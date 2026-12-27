@@ -20,13 +20,18 @@ function decodeRecipe(v:unknown):MultiGoalRecipe{
  return r as unknown as MultiGoalRecipe;
 }
 export function multiGoalUnavailableV4(goal:ReferenceGoalV4,noAvocado:boolean){if(!referenceGoalsV4.includes(goal)||noAvocado&&goal!=='cut')throw Error('V4_SCOPE');return noAvocado?['D34','2625d36f-2671-5f16-b50e-333f87a6b4fb']:['REFERENCE_SINGLE_WALNUT_30G'];}
-export async function decodeMultiGoalContextV4(raw:unknown,goal:ReferenceGoalV4,noAvocado:boolean){
- const r=obj(raw),unavailable=multiGoalUnavailableV4(goal,noAvocado);
- if(r.contract!==multiGoalContractV4||r.catalogDigest!==multiGoalDigestV4||r.goal!==goal||r.noAvocado!==noAvocado||JSON.stringify(r.unavailable)!==JSON.stringify(unavailable)||!Array.isArray(r.catalog)||r.catalog.length!==99)throw Error('V4_CONTEXT');
- const catalog=r.catalog.map(decodeRecipe);if(new Set(catalog.map(x=>x.id)).size!==99||catalog.filter(x=>!x.referenceOnly).length!==24)throw Error('V4_CATALOG');
+export async function decodeMultiGoalCatalogV4(raw:unknown){
+ if(!Array.isArray(raw)||raw.length!==99)throw Error('V4_CATALOG');
+ const catalog=raw.map(decodeRecipe);if(new Set(catalog.map(x=>x.id)).size!==99||catalog.filter(x=>!x.referenceOnly).length!==24)throw Error('V4_CATALOG');
  const projection=catalog.map(r=>Object.fromEntries(fields.map(k=>[k,r[k]])));
  const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(stable({domain:'potok-staging-multi-goal-reference-v4',payload:projection})));
  if([...new Uint8Array(hash)].map(x=>x.toString(16).padStart(2,'0')).join('')!==multiGoalDigestV4)throw Error('V4_CATALOG_DIGEST');
+ return catalog;
+}
+export async function decodeMultiGoalContextV4(raw:unknown,goal:ReferenceGoalV4,noAvocado:boolean){
+ const r=obj(raw),unavailable=multiGoalUnavailableV4(goal,noAvocado);
+ if(r.contract!==multiGoalContractV4||r.catalogDigest!==multiGoalDigestV4||r.goal!==goal||r.noAvocado!==noAvocado||JSON.stringify(r.unavailable)!==JSON.stringify(unavailable)||!Array.isArray(r.catalog)||r.catalog.length!==99)throw Error('V4_CONTEXT');
+ const catalog=await decodeMultiGoalCatalogV4(r.catalog);
  return {catalog,unavailable,draft:r.draft===null?null:decodeMultiGoalDraftV4(r.draft,catalog,goal,noAvocado)};
 }
 const num=(v:unknown)=>{const a=obj(v);if(!axes.every(k=>typeof a[k]==='number'&&Number.isFinite(a[k])&&(a[k] as number)>=0))throw Error('V4_TOTAL');return a as Nutrition;};
