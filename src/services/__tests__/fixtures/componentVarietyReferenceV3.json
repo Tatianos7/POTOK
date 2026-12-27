@@ -1,0 +1,1114 @@
+[
+  {
+    "id": "0955b6f4-95a9-5443-adf8-df27f7e3079c",
+    "name": "Картофельная запеканка с треской",
+    "allowedMealTypes": [
+      "lunch",
+      "dinner"
+    ],
+    "role": "MAIN_COMPONENT",
+    "anchor": "COMPLETE",
+    "reusable": false,
+    "repeatFamily": "potato_bake_main",
+    "dominantFamily": "vegetable",
+    "specialty": false,
+    "expensive": false,
+    "proteinSource": true,
+    "produceSource": true,
+    "nutrition": {
+      "fat": "18.231",
+      "carbs": "46.530",
+      "fiber": "6.300",
+      "protein": "44.488",
+      "calories": "556.180"
+    }
+  },
+  {
+    "id": "2625d36f-2671-5f16-b50e-333f87a6b4fb",
+    "name": "Яйца с авокадо и огурцом",
+    "allowedMealTypes": [
+      "snack"
+    ],
+    "role": "MAIN_COMPONENT",
+    "anchor": "COMPLETE",
+    "reusable": false,
+    "repeatFamily": "control_20261225_s_egg_avocado",
+    "dominantFamily": "egg",
+    "specialty": false,
+    "expensive": false,
+    "proteinSource": true,
+    "produceSource": true,
+    "nutrition": {
+      "fat": "21.370",
+      "carbs": "5.940",
+      "fiber": "5.960",
+      "protein": "14.940",
+      "calories": "289.000"
+    }
+  },
+  {
+    "id": "0c4bf1a0-a55f-5b45-a5bc-480c628b5044",
+    "name": "Нут с яйцами, зелёным огурцом и помидором",
+    "allowedMealTypes": [
+      "breakfast"
+    ],
+    "role": "MAIN_COMPONENT",
+    "anchor": "COMPLETE",
+    "reusable": false,
+    "repeatFamily": "control_20261225_b_chickpea",
+    "dominantFamily": "legume",
+    "specialty": false,
+    "expensive": false,
+    "proteinSource": true,
+    "produceSource": true,
+    "nutrition": {
+      "fat": "18.745",
+      "carbs": "36.808",
+      "fiber": "13.340",
+      "protein": "27.556",
+      "calories": "469.800"
+    }
+  },
+  {
+    "id": "a99a71af-9857-5c43-ab95-ea916b2d2ade",
+    "name": "Гречка с куриной грудкой, грибами и помидором",
+    "allowedMealTypes": [
+      "breakfast"
+    ],
+    "role": "MAIN_COMPONENT",
+    "anchor": "COMPLETE",
+    "reusable": false,
+    "repeatFamily": "control_20261225_b_chicken_buck",
+    "dominantFamily": "poultry",
+    "specialty": false,
+    "expensive": false,
+    "proteinSource": true,
+    "produceSource": true,
+    "nutrition": {
+      "fat": "15.336",
+      "carbs": "42.388",
+      "fiber": "8.440",
+      "protein": "52.596",
+      "calories": "536.120"
+    }
+  },
+  {
+    "id": "ea472747-0761-57c4-8b93-ff5c3e1b370f",
+    "name": "Яичница с гречкой и помидором",
+    "allowedMealTypes": [
+      "breakfast"
+    ],
+    "role": "MAIN_COMPONENT",
+    "anchor": "COMPLETE",
+    "reusable": false,
+    "repeatFamily": "control_20261225_b_egg_buck",
+    "dominantFamily": "egg",
+    "specialty": false,
+    "expensive": false,
+    "proteinSource": true,
+    "produceSource": true,
+    "nutrition": {
+      "fat": "21.850",
+      "carbs": "41.655",
+      "fiber": "7.800",
+      "protein": "21.830",
+      "calories": "464.200"
+    }
+  },
+  {
+    "id": "827dbbbf-980e-435d-803a-fec2378fac35",
+    "name": "Курица с булгуром и кабачком",
+    "allowedMealTypes": [
+      "lunch",
+      "dinner"
+    ],
+    "role": "MAIN_COMPONENT",
+    "anchor": "COMPLETE",
+    "reusable": false,
+    "repeatFamily": "chicken_bulgur_zucchini",
+    "dominantFamily": "poultry",
+    "specialty": false,
+    "expensive": false,
+    "proteinSource": true,
+    "produceSource": true,
+    "nutrition": {
+      "fat": "10.341",
+      "carbs": "47.524",
+      "fiber": "10.250",
+      "protein": "44.168",
+      "calories": "489.100"
+    }
+  },
+  {
+    "id": "53da7aa9-a31c-5e7c-b618-bc671550f7ff",
+    "name": "Постная говядина из верхней части бедра с перловкой и грибами",
+    "allowedMealTypes": [
+      "lunch",
+      "dinner"
+    ],
+    "role": "MAIN_COMPONENT",
+    "anchor": "COMPLETE",
+    "reusable": false,
+    "repeatFamily": "lean_beef_with_side",
+    "dominantFamily": "beef",
+    "specialty": true,
+    "expensive": false,
+    "proteinSource": true,
+    "produceSource": true,
+    "nutrition": {
+      "fat": "11.071",
+      "carbs": "43.917",
+      "fiber": "11.460",
+      "protein": "57.539",
+      "calories": "534.900"
+    }
+  },
+  {
+    "id": "8de7f37b-1a2c-5f19-8d42-1094c8ffe3fb",
+    "name": "Запеканка из яиц с картофелем, грибами и помидорами",
+    "allowedMealTypes": [
+      "lunch",
+      "dinner"
+    ],
+    "role": "MAIN_COMPONENT",
+    "anchor": "COMPLETE",
+    "reusable": false,
+    "repeatFamily": "control_20261225_m_egg_potato",
+    "dominantFamily": "egg",
+    "specialty": false,
+    "expensive": false,
+    "proteinSource": true,
+    "produceSource": true,
+    "nutrition": {
+      "fat": "20.565",
+      "carbs": "42.518",
+      "fiber": "9.740",
+      "protein": "31.451",
+      "calories": "501.300"
+    }
+  },
+  {
+    "id": "225e698e-5029-5b09-b977-cfd8ec4f9335",
+    "name": "Перловка с индейкой и грибами",
+    "allowedMealTypes": [
+      "breakfast"
+    ],
+    "role": "MAIN_COMPONENT",
+    "anchor": "COMPLETE",
+    "reusable": false,
+    "repeatFamily": "savory_barley_breakfast",
+    "dominantFamily": "grain",
+    "specialty": false,
+    "expensive": false,
+    "proteinSource": true,
+    "produceSource": true,
+    "nutrition": {
+      "fat": "10.164",
+      "carbs": "36.410",
+      "fiber": "9.480",
+      "protein": "43.722",
+      "calories": "446.280"
+    }
+  },
+  {
+    "id": "5bcd8e31-53f4-5f25-a81e-8d1b87c5336b",
+    "name": "Помидоры и огурцы с яйцом",
+    "allowedMealTypes": [
+      "snack"
+    ],
+    "role": "MAIN_COMPONENT",
+    "anchor": "COMPLETE",
+    "reusable": false,
+    "repeatFamily": "vegetable_egg_snack",
+    "dominantFamily": "vegetable",
+    "specialty": false,
+    "expensive": false,
+    "proteinSource": true,
+    "produceSource": true,
+    "nutrition": {
+      "fat": "16.953",
+      "carbs": "8.824",
+      "fiber": "2.450",
+      "protein": "14.725",
+      "calories": "251.380"
+    }
+  },
+  {
+    "id": "e73bd691-ae63-5583-b4c5-cc00a11c9e1f",
+    "name": "Яблоко с миндалём",
+    "allowedMealTypes": [
+      "snack"
+    ],
+    "role": "MAIN_COMPONENT",
+    "anchor": "COMPLETE",
+    "reusable": false,
+    "repeatFamily": "fruit_nut_snack",
+    "dominantFamily": "fruit",
+    "specialty": false,
+    "expensive": false,
+    "proteinSource": false,
+    "produceSource": true,
+    "nutrition": {
+      "fat": "15.285",
+      "carbs": "23.253",
+      "fiber": "8.070",
+      "protein": "6.813",
+      "calories": "267.300"
+    }
+  },
+  {
+    "id": "4f8589d5-eee9-539f-8f0b-700cc3c8c980",
+    "name": "Капуста с курицей и грибами",
+    "allowedMealTypes": [
+      "lunch",
+      "dinner"
+    ],
+    "role": "MAIN_COMPONENT",
+    "anchor": "COMPLETE",
+    "reusable": false,
+    "repeatFamily": "cabbage_stew_main",
+    "dominantFamily": "vegetable",
+    "specialty": false,
+    "expensive": false,
+    "proteinSource": true,
+    "produceSource": true,
+    "nutrition": {
+      "fat": "17.618",
+      "carbs": "12.160",
+      "fiber": "8.500",
+      "protein": "49.680",
+      "calories": "431.080"
+    }
+  },
+  {
+    "id": "9a15ba0f-d03a-5a1a-a60f-eb837adc85bb",
+    "name": "Чечевица с постной говядиной из верхней части бедра и морковью",
+    "allowedMealTypes": [
+      "lunch",
+      "dinner"
+    ],
+    "role": "MAIN_COMPONENT",
+    "anchor": "COMPLETE",
+    "reusable": false,
+    "repeatFamily": "control_20261225_m_lentil_beef",
+    "dominantFamily": "legume",
+    "specialty": true,
+    "expensive": false,
+    "proteinSource": true,
+    "produceSource": true,
+    "nutrition": {
+      "fat": "8.500",
+      "carbs": "35.060",
+      "fiber": "19.450",
+      "protein": "43.110",
+      "calories": "453.200"
+    }
+  },
+  {
+    "id": "0b2c9ce7-c5e5-4b5e-b89f-67acfbfc2f32",
+    "name": "Говяжьи котлеты с запечённой морковью",
+    "allowedMealTypes": [
+      "lunch",
+      "dinner"
+    ],
+    "role": "MAIN_COMPONENT",
+    "anchor": "COMPLETE",
+    "reusable": false,
+    "repeatFamily": "beef_patties_roasted_carrot",
+    "dominantFamily": "beef",
+    "specialty": false,
+    "expensive": false,
+    "proteinSource": true,
+    "produceSource": true,
+    "nutrition": {
+      "fat": "28.100",
+      "carbs": "16.950",
+      "fiber": "7.000",
+      "protein": "30.210",
+      "calories": "469.200"
+    }
+  },
+  {
+    "id": "34bd3772-0428-5690-998d-36b4a9cd53e3",
+    "name": "Нут с индейкой, помидорами и сладким перцем",
+    "allowedMealTypes": [
+      "lunch",
+      "dinner"
+    ],
+    "role": "MAIN_COMPONENT",
+    "anchor": "COMPLETE",
+    "reusable": false,
+    "repeatFamily": "control_20261225_m_chickpea_turkey",
+    "dominantFamily": "legume",
+    "specialty": false,
+    "expensive": false,
+    "proteinSource": true,
+    "produceSource": true,
+    "nutrition": {
+      "fat": "11.742",
+      "carbs": "43.781",
+      "fiber": "17.580",
+      "protein": "41.918",
+      "calories": "506.400"
+    }
+  },
+  {
+    "id": "5776339f-7b1b-5df6-bb97-76624be939ac",
+    "name": "Атлантическая треска с картофелем и морковью",
+    "allowedMealTypes": [
+      "lunch",
+      "dinner"
+    ],
+    "role": "MAIN_COMPONENT",
+    "anchor": "COMPLETE",
+    "reusable": false,
+    "repeatFamily": "cod_with_side",
+    "dominantFamily": "fish",
+    "specialty": false,
+    "expensive": false,
+    "proteinSource": true,
+    "produceSource": true,
+    "nutrition": {
+      "fat": "7.095",
+      "carbs": "37.560",
+      "fiber": "7.000",
+      "protein": "49.555",
+      "calories": "444.200"
+    }
+  },
+  {
+    "id": "d004887e-5563-5868-9506-0da017962464",
+    "name": "Треска с бурым рисом и брокколи",
+    "allowedMealTypes": [
+      "lunch",
+      "dinner"
+    ],
+    "role": "MAIN_COMPONENT",
+    "anchor": "COMPLETE",
+    "reusable": false,
+    "repeatFamily": "cod_with_side",
+    "dominantFamily": "fish",
+    "specialty": false,
+    "expensive": false,
+    "proteinSource": true,
+    "produceSource": true,
+    "nutrition": {
+      "fat": "9.150",
+      "carbs": "49.650",
+      "fiber": "6.060",
+      "protein": "53.279",
+      "calories": "520.400"
+    }
+  },
+  {
+    "id": "59718a40-3152-5196-919c-aabeabae2fa7",
+    "name": "Треска с огурцом и авокадо",
+    "allowedMealTypes": [
+      "snack"
+    ],
+    "role": "MAIN_COMPONENT",
+    "anchor": "COMPLETE",
+    "reusable": false,
+    "repeatFamily": "control_20261225_s_cod_cucumber",
+    "dominantFamily": "fish",
+    "specialty": false,
+    "expensive": false,
+    "proteinSource": true,
+    "produceSource": true,
+    "nutrition": {
+      "fat": "11.600",
+      "carbs": "5.037",
+      "fiber": "5.290",
+      "protein": "34.238",
+      "calories": "277.600"
+    }
+  },
+  {
+    "id": "fdf5dbb5-c67c-5d9d-b1ee-136acd16c7ca",
+    "name": "Гречневая каша с яблоком и миндалём, яйца отдельно",
+    "allowedMealTypes": [
+      "breakfast"
+    ],
+    "role": "MAIN_COMPONENT",
+    "anchor": "COMPLETE",
+    "reusable": false,
+    "repeatFamily": "control_20261225_b_buck_apple",
+    "dominantFamily": "grain",
+    "specialty": false,
+    "expensive": false,
+    "proteinSource": true,
+    "produceSource": true,
+    "nutrition": {
+      "fat": "21.791",
+      "carbs": "56.545",
+      "fiber": "12.100",
+      "protein": "25.130",
+      "calories": "542.600"
+    }
+  },
+  {
+    "id": "832ed7a7-a3d7-56a1-82e3-0c6c08dadbee",
+    "name": "Овсяные оладьи с яблоком и миндалём",
+    "allowedMealTypes": [
+      "breakfast"
+    ],
+    "role": "MAIN_COMPONENT",
+    "anchor": "COMPLETE",
+    "reusable": false,
+    "repeatFamily": "control_20261225_b_oat_apple",
+    "dominantFamily": "grain",
+    "specialty": false,
+    "expensive": false,
+    "proteinSource": true,
+    "produceSource": true,
+    "nutrition": {
+      "fat": "26.167",
+      "carbs": "53.753",
+      "fiber": "11.535",
+      "protein": "24.013",
+      "calories": "579.450"
+    }
+  },
+  {
+    "id": "a5ac2c45-909a-51ce-b91e-885ed1b7ee64",
+    "name": "Несладкая овсянка с индейкой и помидорами",
+    "allowedMealTypes": [
+      "breakfast"
+    ],
+    "role": "MAIN_COMPONENT",
+    "anchor": "COMPLETE",
+    "reusable": false,
+    "repeatFamily": "control_20261225_b_chicken_buck",
+    "dominantFamily": "grain",
+    "specialty": false,
+    "expensive": false,
+    "proteinSource": true,
+    "produceSource": true,
+    "nutrition": {
+      "fat": "13.878",
+      "carbs": "34.835",
+      "fiber": "6.875",
+      "protein": "41.325",
+      "calories": "458.570"
+    }
+  },
+  {
+    "id": "448e0ba3-30ab-53ee-b288-99e699d8e23f",
+    "name": "Груша с миндалём",
+    "allowedMealTypes": [
+      "snack"
+    ],
+    "role": "MAIN_COMPONENT",
+    "anchor": "COMPLETE",
+    "reusable": false,
+    "repeatFamily": "fruit_nut_snack",
+    "dominantFamily": "fruit",
+    "specialty": false,
+    "expensive": false,
+    "proteinSource": false,
+    "produceSource": true,
+    "nutrition": {
+      "fat": "15.217",
+      "carbs": "23.336",
+      "fiber": "9.020",
+      "protein": "6.957",
+      "calories": "270.600"
+    }
+  },
+  {
+    "id": "a8960ad1-cf81-5ffc-94fe-0394dc75b17f",
+    "name": "Постная говядина из верхней части бедра с кабачками",
+    "allowedMealTypes": [
+      "lunch",
+      "dinner"
+    ],
+    "role": "MAIN_COMPONENT",
+    "anchor": "COMPLETE",
+    "reusable": false,
+    "repeatFamily": "lean_beef_with_side",
+    "dominantFamily": "beef",
+    "specialty": true,
+    "expensive": false,
+    "proteinSource": true,
+    "produceSource": true,
+    "nutrition": {
+      "fat": "10.930",
+      "carbs": "14.180",
+      "fiber": "5.450",
+      "protein": "51.453",
+      "calories": "369.450"
+    }
+  },
+  {
+    "id": "6ad719f0-be77-5501-b22b-0be3bcfd1a02",
+    "name": "Индейка, тушенная с капустой и морковью",
+    "allowedMealTypes": [
+      "lunch",
+      "dinner"
+    ],
+    "role": "MAIN_COMPONENT",
+    "anchor": "COMPLETE",
+    "reusable": false,
+    "repeatFamily": "control_20261225_m_turkey_cabbage",
+    "dominantFamily": "poultry",
+    "specialty": false,
+    "expensive": false,
+    "proteinSource": true,
+    "produceSource": true,
+    "nutrition": {
+      "fat": "8.440",
+      "carbs": "17.435",
+      "fiber": "9.200",
+      "protein": "51.768",
+      "calories": "385.450"
+    }
+  },
+  {
+    "id": "P02",
+    "name": "Говяжий гуляш",
+    "allowedMealTypes": [
+      "lunch",
+      "dinner"
+    ],
+    "role": "MAIN_COMPONENT",
+    "anchor": "PARTIAL",
+    "reusable": true,
+    "repeatFamily": "beef_stew",
+    "dominantFamily": "beef",
+    "specialty": false,
+    "expensive": false,
+    "proteinSource": true,
+    "produceSource": true,
+    "nutrition": {
+      "fat": "8.186",
+      "carbs": "6.468",
+      "fiber": "1.230",
+      "protein": "30.670",
+      "calories": "223.153"
+    }
+  },
+  {
+    "id": "G03",
+    "name": "Булгур со специями",
+    "allowedMealTypes": [
+      "lunch",
+      "dinner"
+    ],
+    "role": "CARB_SIDE",
+    "anchor": "NONE",
+    "reusable": true,
+    "repeatFamily": "bulgur_spiced",
+    "dominantFamily": "grain",
+    "specialty": false,
+    "expensive": false,
+    "proteinSource": false,
+    "produceSource": true,
+    "nutrition": {
+      "fat": "7.129",
+      "carbs": "40.623",
+      "fiber": "9.310",
+      "protein": "8.450",
+      "calories": "278.585"
+    }
+  },
+  {
+    "id": "G04",
+    "name": "Перловка с овощами",
+    "allowedMealTypes": [
+      "lunch",
+      "dinner"
+    ],
+    "role": "CARB_SIDE",
+    "anchor": "NONE",
+    "reusable": true,
+    "repeatFamily": "barley_vegetable",
+    "dominantFamily": "grain",
+    "specialty": false,
+    "expensive": false,
+    "proteinSource": false,
+    "produceSource": true,
+    "nutrition": {
+      "fat": "6.651",
+      "carbs": "31.659",
+      "fiber": "8.875",
+      "protein": "5.151",
+      "calories": "235.190"
+    }
+  },
+  {
+    "id": "G09",
+    "name": "Рассыпчатая зелёная гречка с базиликом",
+    "allowedMealTypes": [
+      "lunch",
+      "dinner"
+    ],
+    "role": "CARB_SIDE",
+    "anchor": "NONE",
+    "reusable": true,
+    "repeatFamily": "buckwheat_basil",
+    "dominantFamily": "grain",
+    "specialty": false,
+    "expensive": false,
+    "proteinSource": false,
+    "produceSource": false,
+    "nutrition": {
+      "fat": "6.112",
+      "carbs": "36.929",
+      "fiber": "6.040",
+      "protein": "8.071",
+      "calories": "242.225"
+    }
+  },
+  {
+    "id": "OLD043",
+    "name": "Постная говядина с картофелем",
+    "allowedMealTypes": [
+      "lunch",
+      "dinner"
+    ],
+    "role": "MAIN_COMPONENT",
+    "anchor": "COMPLETE",
+    "reusable": false,
+    "repeatFamily": "lean_beef_with_side",
+    "dominantFamily": "beef",
+    "specialty": false,
+    "expensive": false,
+    "proteinSource": true,
+    "produceSource": true,
+    "nutrition": {
+      "calories": "430.700",
+      "carbs": "42.295",
+      "fat": "8.950",
+      "fiber": "6.100",
+      "protein": "41.060"
+    }
+  },
+  {
+    "id": "OLD044",
+    "name": "Куриная грудка с рисом",
+    "allowedMealTypes": [
+      "lunch",
+      "dinner"
+    ],
+    "role": "MAIN_COMPONENT",
+    "anchor": "COMPLETE",
+    "reusable": false,
+    "repeatFamily": "chicken_rice",
+    "dominantFamily": "poultry",
+    "specialty": false,
+    "expensive": false,
+    "proteinSource": true,
+    "produceSource": false,
+    "nutrition": {
+      "calories": "479.700",
+      "carbs": "55.055",
+      "fat": "9.392",
+      "fiber": "0.910",
+      "protein": "38.741"
+    }
+  },
+  {
+    "id": "OLD045",
+    "name": "Индейка с гречкой",
+    "allowedMealTypes": [
+      "lunch",
+      "dinner"
+    ],
+    "role": "MAIN_COMPONENT",
+    "anchor": "COMPLETE",
+    "reusable": false,
+    "repeatFamily": "turkey_buckwheat",
+    "dominantFamily": "poultry",
+    "specialty": false,
+    "expensive": false,
+    "proteinSource": true,
+    "produceSource": true,
+    "nutrition": {
+      "calories": "506.050",
+      "carbs": "52.165",
+      "fat": "9.830",
+      "fiber": "9.950",
+      "protein": "46.013"
+    }
+  },
+  {
+    "id": "OLD056",
+    "name": "Паста с тунцом и помидорами",
+    "allowedMealTypes": [
+      "lunch",
+      "dinner"
+    ],
+    "role": "MAIN_COMPONENT",
+    "anchor": "COMPLETE",
+    "reusable": false,
+    "repeatFamily": "tuna_pasta",
+    "dominantFamily": "fish",
+    "specialty": false,
+    "expensive": false,
+    "proteinSource": true,
+    "produceSource": true,
+    "nutrition": {
+      "calories": "470.100",
+      "carbs": "54.064",
+      "fat": "7.341",
+      "fiber": "4.040",
+      "protein": "41.060"
+    }
+  },
+  {
+    "id": "OLD070",
+    "name": "Курица с запечённой свёклой и картофелем",
+    "allowedMealTypes": [
+      "lunch",
+      "dinner"
+    ],
+    "role": "MAIN_COMPONENT",
+    "anchor": "COMPLETE",
+    "reusable": false,
+    "repeatFamily": "chicken_roast",
+    "dominantFamily": "poultry",
+    "specialty": false,
+    "expensive": false,
+    "proteinSource": true,
+    "produceSource": true,
+    "nutrition": {
+      "calories": "484.200",
+      "carbs": "48.120",
+      "fat": "9.500",
+      "fiber": "10.650",
+      "protein": "41.620"
+    }
+  },
+  {
+    "id": "OLD076",
+    "name": "Треска с овощами в духовке",
+    "allowedMealTypes": [
+      "lunch",
+      "dinner"
+    ],
+    "role": "MAIN_COMPONENT",
+    "anchor": "COMPLETE",
+    "reusable": false,
+    "repeatFamily": "cod_with_side",
+    "dominantFamily": "fish",
+    "specialty": false,
+    "expensive": false,
+    "proteinSource": true,
+    "produceSource": true,
+    "nutrition": {
+      "calories": "434.200",
+      "carbs": "42.323",
+      "fat": "7.150",
+      "fiber": "8.400",
+      "protein": "42.480"
+    }
+  },
+  {
+    "id": "OLD083",
+    "name": "Куриные тефтели с гречкой",
+    "allowedMealTypes": [
+      "lunch",
+      "dinner"
+    ],
+    "role": "MAIN_COMPONENT",
+    "anchor": "COMPLETE",
+    "reusable": false,
+    "repeatFamily": "chicken_patties",
+    "dominantFamily": "poultry",
+    "specialty": false,
+    "expensive": false,
+    "proteinSource": true,
+    "produceSource": false,
+    "nutrition": {
+      "calories": "463.400",
+      "carbs": "46.704",
+      "fat": "9.040",
+      "fiber": "7.130",
+      "protein": "43.475"
+    }
+  },
+  {
+    "id": "G05",
+    "name": "Запечённый картофель с чесноком",
+    "allowedMealTypes": [
+      "lunch",
+      "dinner"
+    ],
+    "role": "CARB_SIDE",
+    "anchor": "NONE",
+    "reusable": true,
+    "repeatFamily": "potato_side",
+    "dominantFamily": "vegetable",
+    "specialty": false,
+    "expensive": false,
+    "proteinSource": false,
+    "produceSource": true,
+    "nutrition": {
+      "calories": "220.433",
+      "carbs": "29.789",
+      "fat": "8.233",
+      "fiber": "4.076",
+      "protein": "4.236"
+    }
+  },
+  {
+    "id": "P01",
+    "name": "Куриная подлива",
+    "allowedMealTypes": [
+      "lunch",
+      "dinner"
+    ],
+    "role": "MAIN_COMPONENT",
+    "anchor": "PARTIAL",
+    "reusable": true,
+    "repeatFamily": "chicken_gravy",
+    "dominantFamily": "poultry",
+    "specialty": false,
+    "expensive": false,
+    "proteinSource": true,
+    "produceSource": true,
+    "nutrition": {
+      "calories": "195.128",
+      "carbs": "11.178",
+      "fat": "7.215",
+      "fiber": "2.722",
+      "protein": "18.627"
+    }
+  },
+  {
+    "id": "P03",
+    "name": "Запечённые куриные котлеты",
+    "allowedMealTypes": [
+      "lunch",
+      "dinner"
+    ],
+    "role": "MAIN_COMPONENT",
+    "anchor": "PARTIAL",
+    "reusable": true,
+    "repeatFamily": "chicken_patties",
+    "dominantFamily": "poultry",
+    "specialty": false,
+    "expensive": false,
+    "proteinSource": true,
+    "produceSource": false,
+    "nutrition": {
+      "calories": "176.189",
+      "carbs": "1.666",
+      "fat": "4.488",
+      "fiber": "0.372",
+      "protein": "29.928"
+    }
+  },
+  {
+    "id": "B14",
+    "name": "Нежный белковый омлет на пару",
+    "allowedMealTypes": [
+      "breakfast",
+      "snack"
+    ],
+    "role": "MAIN_COMPONENT",
+    "anchor": "COMPLETE",
+    "reusable": false,
+    "repeatFamily": "egg_omelet",
+    "dominantFamily": "egg",
+    "specialty": false,
+    "expensive": false,
+    "proteinSource": true,
+    "produceSource": false,
+    "nutrition": {
+      "calories": "197.050",
+      "carbs": "4.339",
+      "fat": "13.822",
+      "fiber": "0.000",
+      "protein": "13.503"
+    }
+  },
+  {
+    "id": "G07",
+    "name": "Перловка с морковью, луком и томатной пастой",
+    "allowedMealTypes": [
+      "lunch",
+      "dinner"
+    ],
+    "role": "CARB_SIDE",
+    "anchor": "NONE",
+    "reusable": true,
+    "repeatFamily": "barley_vegetable",
+    "dominantFamily": "grain",
+    "specialty": false,
+    "expensive": false,
+    "proteinSource": false,
+    "produceSource": true,
+    "nutrition": {
+      "calories": "322.064",
+      "carbs": "49.108",
+      "fat": "5.989",
+      "fiber": "12.938",
+      "protein": "7.775"
+    }
+  },
+  {
+    "id": "P14",
+    "name": "Тушёная говядина с луком и морковью",
+    "allowedMealTypes": [
+      "lunch",
+      "dinner"
+    ],
+    "role": "MAIN_COMPONENT",
+    "anchor": "PARTIAL",
+    "reusable": true,
+    "repeatFamily": "beef_stew",
+    "dominantFamily": "beef",
+    "specialty": false,
+    "expensive": false,
+    "proteinSource": true,
+    "produceSource": true,
+    "nutrition": {
+      "calories": "316.015",
+      "carbs": "8.468",
+      "fat": "11.984",
+      "fiber": "2.392",
+      "protein": "42.562"
+    }
+  },
+  {
+    "id": "P16",
+    "name": "Куриное филе в соево-томатном соусе",
+    "allowedMealTypes": [
+      "lunch",
+      "dinner"
+    ],
+    "role": "MAIN_COMPONENT",
+    "anchor": "PARTIAL",
+    "reusable": true,
+    "repeatFamily": "chicken_gravy",
+    "dominantFamily": "poultry",
+    "specialty": false,
+    "expensive": false,
+    "proteinSource": true,
+    "produceSource": false,
+    "nutrition": {
+      "calories": "256.550",
+      "carbs": "5.780",
+      "fat": "7.789",
+      "fiber": "0.330",
+      "protein": "38.651"
+    }
+  },
+  {
+    "id": "P20",
+    "name": "Запечённая скумбрия с лимоном и розмарином",
+    "allowedMealTypes": [
+      "lunch",
+      "dinner"
+    ],
+    "role": "MAIN_COMPONENT",
+    "anchor": "PARTIAL",
+    "reusable": true,
+    "repeatFamily": "baked_mackerel",
+    "dominantFamily": "fish",
+    "specialty": false,
+    "expensive": false,
+    "proteinSource": true,
+    "produceSource": false,
+    "nutrition": {
+      "calories": "325.185",
+      "carbs": "3.344",
+      "fat": "20.946",
+      "fiber": "0.797",
+      "protein": "28.367"
+    }
+  },
+  {
+    "id": "D29",
+    "name": "Гречневая каша с бананом и корицей",
+    "allowedMealTypes": [
+      "breakfast"
+    ],
+    "role": "MAIN_COMPONENT",
+    "anchor": "COMPLETE",
+    "reusable": false,
+    "repeatFamily": "buckwheat_porridge",
+    "dominantFamily": "grain",
+    "specialty": false,
+    "expensive": false,
+    "proteinSource": false,
+    "produceSource": true,
+    "nutrition": {
+      "calories": "431.555",
+      "carbs": "86.133",
+      "fat": "2.782",
+      "fiber": "13.454",
+      "protein": "11.481"
+    }
+  },
+  {
+    "id": "D30",
+    "name": "Овсяная каша с яблоком и грецкими орехами",
+    "allowedMealTypes": [
+      "breakfast"
+    ],
+    "role": "MAIN_COMPONENT",
+    "anchor": "COMPLETE",
+    "reusable": false,
+    "repeatFamily": "oat_porridge",
+    "dominantFamily": "grain",
+    "specialty": false,
+    "expensive": false,
+    "proteinSource": false,
+    "produceSource": true,
+    "nutrition": {
+      "calories": "441.975",
+      "carbs": "46.881",
+      "fat": "20.514",
+      "fiber": "9.908",
+      "protein": "12.234"
+    }
+  },
+  {
+    "id": "D31",
+    "name": "Банан с грецкими орехами",
+    "allowedMealTypes": [
+      "snack"
+    ],
+    "role": "MAIN_COMPONENT",
+    "anchor": "COMPLETE",
+    "reusable": false,
+    "repeatFamily": "fruit_nut_snack",
+    "dominantFamily": "fruit",
+    "specialty": false,
+    "expensive": false,
+    "proteinSource": false,
+    "produceSource": true,
+    "nutrition": {
+      "calories": "237.600",
+      "carbs": "25.690",
+      "fat": "13.438",
+      "fiber": "4.460",
+      "protein": "4.354"
+    }
+  },
+  {
+    "id": "D34",
+    "name": "Авокадо с яйцами в духовке",
+    "allowedMealTypes": [
+      "breakfast"
+    ],
+    "role": "MAIN_COMPONENT",
+    "anchor": "COMPLETE",
+    "reusable": false,
+    "repeatFamily": "egg_avocado",
+    "dominantFamily": "egg",
+    "specialty": false,
+    "expensive": false,
+    "proteinSource": true,
+    "produceSource": true,
+    "nutrition": {
+      "calories": "431.000",
+      "carbs": "4.014",
+      "fat": "35.898",
+      "fiber": "12.060",
+      "protein": "16.160"
+    }
+  }
+]

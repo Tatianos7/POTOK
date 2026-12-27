@@ -38,8 +38,10 @@ function adjust(target:Map<string,number>,delta:Map<string,number>,sign:1|-1){
  * repeat restriction, plus an ordinary-only option for a feasibility diagnostic.
  */
 export function findExactWeekFeasibilityV1(pools:readonly (readonly WeekDayFactsV1[])[],
- options:Readonly<{ordinaryOnly:boolean;maxAttempts:number;maxLookaheadChecks?:number;allowPreparationReuse?:boolean}>):ExactWeekFeasibilityResultV1{
+ options:Readonly<{ordinaryOnly:boolean;maxAttempts:number;maxLookaheadChecks?:number;allowPreparationReuse?:boolean;preferVariedDays?:boolean}>):ExactWeekFeasibilityResultV1{
  const reuse=options.allowPreparationReuse===true;
+ const varied=options.preferVariedDays===true;
+ if(options.preferVariedDays!==undefined&&typeof options.preferVariedDays!=='boolean')throw Error('INVALID_VARIETY_OPTION');
  if(options.allowPreparationReuse!==undefined&&typeof options.allowPreparationReuse!=='boolean')throw Error('INVALID_REUSE_OPTION');
  const lookaheadBudget=options.maxLookaheadChecks??10_000_000;
  if(!Number.isSafeInteger(lookaheadBudget)||lookaheadBudget<1||lookaheadBudget>20_000_000||pools.length!==7||typeof options.ordinaryOnly!=='boolean'||!Number.isSafeInteger(options.maxAttempts)
@@ -64,11 +66,13 @@ export function findExactWeekFeasibilityV1(pools:readonly (readonly WeekDayFacts
   const recipes=countMap(facts.map(r=>r.recipeRevision)),families=countMap(facts.map(r=>r.repeatFamily)),dominant=countMap(facts.map(r=>r.dominantIngredientFamily));
   const valid=dayPreparationReuseV1(meals,reuse)&&[...recipes.values()].every(n=>n===1)&&[...families.values()].every(n=>n<=3)&&[...dominant.values()].every(n=>n<=4)
    &&specialty<=1&&expensive<=2&&(!options.ordinaryOnly||specialty+expensive===0);
-  return {index,recipes,families,dominant,specialty,expensive,valid,facts};
+  const plateSignatures=meals.map(rs=>JSON.stringify(rs.map(r=>r.recipeRevision).sort()));
+  const daySignature=JSON.stringify([...plateSignatures].sort());
+  return {index,recipes,families,dominant,specialty,expensive,valid,facts,plateSignatures,daySignature};
  }).filter(x=>x.valid));
  if(days.some(d=>!d.length))return Object.freeze({status:'NO_WITNESS_IN_PROVIDED_POOL',attempts:0,lookaheadChecks:0});
  const recipes=new Map<string,number>(),families=new Map<string,number>(),dominant=new Map<string,number>(),last=new Map<string,number>();
- const path:number[]=[];let attempts=0,lookaheadChecks=0,hitLimit=false;
+ const path:number[]=[];const selected:typeof days[number][number][]=[];let attempts=0,lookaheadChecks=0,hitLimit=false;
  const budget=options.maxAttempts;
  // Necessary lookahead. Earlier used recipes may recur only on the next day;
  // subsequent future days cannot contain them. Aggregate remaining maxima can
@@ -97,19 +101,22 @@ export function findExactWeekFeasibilityV1(pools:readonly (readonly WeekDayFacts
  // original indexes tie-break so no random selection or policy preference is added.
  function walk(depth:number,specialty:number,expensive:number):boolean{
   if(depth===7)return true;
+  const previous=selected[depth-1];
   const rank=(day:typeof days[number][number])=>day.facts.reduce((sum,r)=>sum+10*(dominant.get(r.dominantIngredientFamily)??0)
-   +3*(families.get(r.repeatFamily)??0)-(last.get(r.recipeRevision)===depth-1?18:0),0);
+   +3*(families.get(r.repeatFamily)??0)-(last.get(r.recipeRevision)===depth-1?(varied?(r.reusable?18:-12):18):0),0)
+   +(varied&&previous?day.plateSignatures.filter(p=>previous.plateSignatures.includes(p)).length*40:0);
   const candidates=days[depth].map(d=>({d,rank:rank(d)})).sort((a,b)=>a.rank-b.rank||a.d.index-b.d.index);
   for(const {d} of candidates){
    if(attempts>=budget){hitLimit=true;return false;}attempts++;
+   if(varied&&selected.some(p=>p.daySignature===d.daySignature))continue;
    if(specialty+d.specialty>1||expensive+d.expensive>2||!allowed(recipes,d.recipes,2)||!allowed(families,d.families,3)||!allowed(dominant,d.dominant,4))continue;
    if([...d.recipes.keys()].some(k=>recipes.has(k)&&last.get(k)!==depth-1))continue;
    const previous=[...d.recipes.keys()].map(k=>[k,last.get(k)] as const);
    adjust(recipes,d.recipes,1);adjust(families,d.families,1);adjust(dominant,d.dominant,1);
    for(const key of d.recipes.keys())last.set(key,depth);
-   path.push(d.index);
+   path.push(d.index);selected.push(d);
    if(forwardPossible(depth+1,specialty+d.specialty,expensive+d.expensive)&&walk(depth+1,specialty+d.specialty,expensive+d.expensive))return true;
-   path.pop();for(const [k,v] of previous){if(v===undefined)last.delete(k);else last.set(k,v);}
+   path.pop();selected.pop();for(const [k,v] of previous){if(v===undefined)last.delete(k);else last.set(k,v);}
    adjust(recipes,d.recipes,-1);adjust(families,d.families,-1);adjust(dominant,d.dominant,-1);
    if(hitLimit)return false;
   }

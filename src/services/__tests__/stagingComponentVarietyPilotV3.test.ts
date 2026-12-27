@@ -1,0 +1,6 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {isStagingVarietyPilotEnabled,decodeVarietyContext,varietyPilotDigest,varietyPilotContract} from '../stagingComponentVarietyPilotV3';
+const valid={MODE:'staging-preview',VITE_POTOK_STAGING_PREVIEW:'true',VITE_SUPABASE_URL:'https://ozidryfvhkcbtpnulakq.supabase.co',VITE_POTOK_STAGING_VARIETY_PILOT:'true'};
+test('variety preview is unavailable in production/mobile and requires exact Stage project plus explicit opt-in',()=>{assert.equal(isStagingVarietyPilotEnabled(valid),true);for(const [k,v] of [['MODE','production'],['MODE','mobile'],['VITE_POTOK_STAGING_PREVIEW','false'],['VITE_POTOK_STAGING_VARIETY_PILOT','false'],['VITE_SUPABASE_URL','https://dtsdnhbcwpbfrhcazqkb.supabase.co']])assert.equal(isStagingVarietyPilotEnabled({...valid,[k]:v}),false);});
+test('stale or incomplete variety reference catalog fails before worker starts',()=>{assert.throws(()=>decodeVarietyContext({contract:varietyPilotContract,catalogDigest:'bad',catalog:[],draft:null}));assert.throws(()=>decodeVarietyContext({contract:varietyPilotContract,catalogDigest:varietyPilotDigest,catalog:[],draft:null}));assert.throws(()=>decodeVarietyContext({contract:varietyPilotContract,catalogDigest:varietyPilotDigest,catalog:Array(47).fill({id:'invalid'}),draft:null}));});
