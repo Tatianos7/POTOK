@@ -1,3 +1,4 @@
+import {dayPreparationReuseV1,dayRepeatOccurrencesV1} from '../utils/mealPreparationReuseV1';
 /**
  * Deterministic feasibility diagnostic over complete, externally validated day
  * pools. This is NOT a validation/ordinary-fallback/optimization receipt and
@@ -8,6 +9,7 @@ export interface WeekRecipeFactV1{
  readonly recipeRevision:string;
  readonly repeatFamily:string;
  readonly dominantIngredientFamily:string;
+ readonly reusable?:boolean;
 }
 export interface WeekMealFactV1{
  readonly recipes:readonly WeekRecipeFactV1[];
@@ -36,26 +38,31 @@ function adjust(target:Map<string,number>,delta:Map<string,number>,sign:1|-1){
  * repeat restriction, plus an ordinary-only option for a feasibility diagnostic.
  */
 export function findExactWeekFeasibilityV1(pools:readonly (readonly WeekDayFactsV1[])[],
- options:Readonly<{ordinaryOnly:boolean;maxAttempts:number;maxLookaheadChecks?:number}>):ExactWeekFeasibilityResultV1{
+ options:Readonly<{ordinaryOnly:boolean;maxAttempts:number;maxLookaheadChecks?:number;allowPreparationReuse?:boolean}>):ExactWeekFeasibilityResultV1{
+ const reuse=options.allowPreparationReuse===true;
+ if(options.allowPreparationReuse!==undefined&&typeof options.allowPreparationReuse!=='boolean')throw Error('INVALID_REUSE_OPTION');
  const lookaheadBudget=options.maxLookaheadChecks??10_000_000;
  if(!Number.isSafeInteger(lookaheadBudget)||lookaheadBudget<1||lookaheadBudget>20_000_000||pools.length!==7||typeof options.ordinaryOnly!=='boolean'||!Number.isSafeInteger(options.maxAttempts)
   ||options.maxAttempts<1||options.maxAttempts>2_000_000||pools.some(pool=>pool.length>1024))throw Error('INVALID_EXACT_WEEK_LIMIT');
  const metadata=new Map<string,string>();
  const days=pools.map(pool=>pool.map((day,index)=>{
   if(!Array.isArray(day.meals)||day.meals.length<1||day.meals.length>12)throw Error('INVALID_EXACT_WEEK_DAY');
-  const facts:WeekRecipeFactV1[]=[];let specialty=0,expensive=0;
+  const meals:WeekRecipeFactV1[][]=[];let specialty=0,expensive=0;
   for(const meal of day.meals){
    if(typeof meal.specialty!=='boolean'||typeof meal.expensive!=='boolean'||!Array.isArray(meal.recipes)||meal.recipes.length<1||meal.recipes.length>5)throw Error('INVALID_EXACT_WEEK_MEAL');
    specialty+=Number(meal.specialty);expensive+=Number(meal.expensive);
+   const facts:WeekRecipeFactV1[]=[];
    for(const r of meal.recipes){
-    if(!token(r.recipeRevision)||!token(r.repeatFamily)||!token(r.dominantIngredientFamily))throw Error('INVALID_EXACT_WEEK_RECIPE');
-    const m=JSON.stringify([r.repeatFamily,r.dominantIngredientFamily]),known=metadata.get(r.recipeRevision);
+    if(!token(r.recipeRevision)||!token(r.repeatFamily)||!token(r.dominantIngredientFamily)||(r.reusable!==undefined&&typeof r.reusable!=='boolean'))throw Error('INVALID_EXACT_WEEK_RECIPE');
+    const m=JSON.stringify([r.repeatFamily,r.dominantIngredientFamily,reuse&&r.reusable===true]),known=metadata.get(r.recipeRevision);
     if(known!==undefined&&known!==m)throw Error('EXACT_WEEK_RECIPE_METADATA_DRIFT');
     metadata.set(r.recipeRevision,m);facts.push(r);
    }
+   meals.push(facts);
   }
+  const facts=dayRepeatOccurrencesV1(meals,reuse);
   const recipes=countMap(facts.map(r=>r.recipeRevision)),families=countMap(facts.map(r=>r.repeatFamily)),dominant=countMap(facts.map(r=>r.dominantIngredientFamily));
-  const valid=[...recipes.values()].every(n=>n===1)&&[...families.values()].every(n=>n<=3)&&[...dominant.values()].every(n=>n<=4)
+  const valid=dayPreparationReuseV1(meals,reuse)&&[...recipes.values()].every(n=>n===1)&&[...families.values()].every(n=>n<=3)&&[...dominant.values()].every(n=>n<=4)
    &&specialty<=1&&expensive<=2&&(!options.ordinaryOnly||specialty+expensive===0);
   return {index,recipes,families,dominant,specialty,expensive,valid,facts};
  }).filter(x=>x.valid));

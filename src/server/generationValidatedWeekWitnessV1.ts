@@ -1,6 +1,7 @@
+import {preparationReuseBalancePolicyContractV1,isReusablePreparationV1} from '../utils/mealPreparationReuseV1';
 import {assertRawJsonWithoutDuplicateKeysV1,canonicalJsonV1} from '../utils/adaptiveNutritionWireV1';
 import {decodeAdaptiveNutritionCandidateManifestV2} from '../utils/adaptiveNutritionAuthoritiesV1';
-import {validateDaySnapshotRawV2,validateWeekSnapshotRawV2,weekValidatorInputContractV2,type DayValidationInputV1,type ValidatorResultV1} from '../utils/adaptiveNutritionMealBalanceV1';
+import {validateDaySnapshotRawV2,validateWeekSnapshotRawV2,weekValidatorInputContractV2,decodeBalancePolicyV1,type DayValidationInputV1,type ValidatorResultV1} from '../utils/adaptiveNutritionMealBalanceV1';
 import {findExactWeekFeasibilityV1,type WeekDayFactsV1} from './generationExactWeekFeasibilityV1';
 
 export const generationValidatedWeekWitnessContractV1='potok-generation-validated-week-witness-v1';
@@ -30,6 +31,7 @@ export async function findValidatedWeekWitnessRawV1(inputRaw:string,pinnedManife
  const anchor=new Date(header.weekAnchor+'T00:00:00.000Z');
  if(!Number.isFinite(anchor.valueOf())||anchor.toISOString().slice(0,10)!==header.weekAnchor||anchor.getUTCDay()!==1)throw Error('INVALID_VALIDATED_WITNESS_ANCHOR');
  if(!Array.isArray(p.dayOptions)||p.dayOptions.length!==7||p.dayOptions.some(d=>!Array.isArray(d)||d.length<1||d.length>1024))throw Error('INVALID_VALIDATED_WITNESS_POOL');
+ const balancePolicy=decodeBalancePolicyV1(header.balancePolicy);
  const manifest=await decodeAdaptiveNutritionCandidateManifestV2(JSON.parse(pinnedManifestRaw));
  // All inputs parser-owned. No mutable external objects or generated claims used as authority.
  const pools:Array<Array<{index:number;raw:DayValidationInputV1;facts:WeekDayFactsV1}>>=[];
@@ -50,14 +52,14 @@ export async function findValidatedWeekWitnessRawV1(inputRaw:string,pinnedManife
          if(!entry)throw Error('VALIDATED_WITNESS_MANIFEST_MISMATCH');
          return entry;
        });
-       return {recipes:entries.map(e=>({recipeRevision:e.recipeRevisionId,repeatFamily:e.repeatFamily,dominantIngredientFamily:e.dominantIngredientFamily})),specialty:entries.some(e=>e.specialty),expensive:entries.some(e=>e.expensive)};
+       return {recipes:entries.map(e=>({recipeRevision:e.recipeRevisionId,repeatFamily:e.repeatFamily,dominantIngredientFamily:e.dominantIngredientFamily,reusable:isReusablePreparationV1(e)})),specialty:entries.some(e=>e.specialty),expensive:entries.some(e=>e.expensive)};
      })};
      admitted.push({index:i,raw:day,facts});validatedDays++;
    }
    pools.push(admitted);
  }
  if(pools.some(d=>!d.length))return stop(blockedDays?'BLOCKED_MISSING_EVIDENCE':'NO_WITNESS_IN_VALIDATED_POOL');
- const selection=findExactWeekFeasibilityV1(pools.map(d=>d.map(x=>x.facts)),{ordinaryOnly:p.ordinaryOnly,maxAttempts:p.maxAttempts as number,maxLookaheadChecks:p.maxLookaheadChecks as number});
+ const selection=findExactWeekFeasibilityV1(pools.map(d=>d.map(x=>x.facts)),{ordinaryOnly:p.ordinaryOnly,maxAttempts:p.maxAttempts as number,maxLookaheadChecks:p.maxLookaheadChecks as number,allowPreparationReuse:balancePolicy.contract===preparationReuseBalancePolicyContractV1});
  if(selection.status==='SEARCH_LIMIT_REACHED')return stop('SEARCH_LIMIT_REACHED');
  if(selection.status!=='WITNESS_IN_PROVIDED_POOL')return stop(blockedDays?'BLOCKED_MISSING_EVIDENCE':'NO_WITNESS_IN_VALIDATED_POOL');
  const picked=selection.optionIndexes.map((i,d)=>pools[d][i]);

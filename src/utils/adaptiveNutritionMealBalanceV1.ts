@@ -1,3 +1,4 @@
+import { preparationReuseBalancePolicyContractV1, isReusablePreparationV1, dayPreparationReuseV1 } from './mealPreparationReuseV1';
 import {
   decodeMealSnapshotV1,
   type MealComponentRoleV1,
@@ -153,7 +154,7 @@ export interface GoalTargetFitResultV1 {
 }
 
 export interface BalancePolicyV1 {
-  contract: typeof balancePolicyContractV1;
+  contract: typeof balancePolicyContractV1 | typeof preparationReuseBalancePolicyContractV1;
   policyRevision: string;
   maxComponents: 5;
   exactRecipePerWeek: 2;
@@ -636,7 +637,7 @@ export function decodeBalancePolicyV1(value: unknown): BalancePolicyV1 {
   const row = record(value, ['contract', 'policyRevision', 'maxComponents', 'exactRecipePerWeek',
     'exactRecipePerDay', 'repeatFamilyPerWeek', 'dominantIngredientFamilyPerWeek',
     'specialtyMealsPerWeek', 'expensiveMealsPerWeek', 'allowedWarningCodes'], 'balance_policy');
-  if (row.contract !== balancePolicyContractV1) throw new Error('unsupported_balance_policy');
+  if (row.contract !== balancePolicyContractV1 && row.contract !== preparationReuseBalancePolicyContractV1) throw new Error('unsupported_balance_policy');
   const warnings = sortedEnums(row.allowedWarningCodes, allowedWarningCodes, 'allowed_warning_codes');
   if (row.maxComponents !== 5 || row.exactRecipePerWeek !== 2 || row.exactRecipePerDay !== 1
       || row.repeatFamilyPerWeek !== 3 || row.dominantIngredientFamilyPerWeek !== 4
@@ -644,7 +645,7 @@ export function decodeBalancePolicyV1(value: unknown): BalancePolicyV1 {
     throw new Error('unsupported_balance_policy_values');
   }
   return {
-    contract: balancePolicyContractV1,
+    contract: row.contract,
     policyRevision: uuid(row.policyRevision, 'balance_policy_revision'),
     maxComponents: 5,
     exactRecipePerWeek: 2,
@@ -1057,6 +1058,14 @@ async function validateDayOwned(input: DayValidationInputV1,
     if (mealInput.expected.compositionPolicyRevision !== input.compositionPolicyRevision) {
       reasons.push(reason('STALE_POLICY_REVISION', 'BLOCKER', `meals.${meal.slotId}`));
     }
+    // The new balance-policy contract must agree across the complete policy
+    // tree; a child cannot opt itself into preparation reuse under an old head.
+    if ((input.balancePolicy.contract === preparationReuseBalancePolicyContractV1
+        || mealInput.balancePolicy.contract === preparationReuseBalancePolicyContractV1)
+        && (mealInput.balancePolicy.contract !== input.balancePolicy.contract
+          || mealInput.balancePolicy.policyRevision !== input.balancePolicy.policyRevision)) {
+      reasons.push(reason('STALE_POLICY_REVISION', 'BLOCKER', `meals.${meal.slotId}.balancePolicy`));
+    }
     const mealResult = await validateMealSnapshotV1(mealInput);
     onMeal?.(meal.slotId, mealResult);
     failedChild ||= mealResult.status === 'INVALID' || mealResult.status === 'BLOCKED_MISSING_EVIDENCE';
@@ -1094,11 +1103,10 @@ async function validateDayOwned(input: DayValidationInputV1,
       }
     }
   }
-  const recipeCounts = new Map<string, number>();
-  for (const meal of decodedMeals) for (const component of meal.components) {
-    recipeCounts.set(component.recipeRevision, (recipeCounts.get(component.recipeRevision) ?? 0) + 1);
-  }
-  if ([...recipeCounts.values()].some((count) => count > input.balancePolicy.exactRecipePerDay)) {
+  const allowReuse = input.balancePolicy.contract === preparationReuseBalancePolicyContractV1;
+  if (!dayPreparationReuseV1(decodedMeals.map(meal=>meal.components.map(component=>({
+    recipeRevision:component.recipeRevision,reusable:isReusablePreparationV1(component.eligibility),
+  }))),allowReuse)) {
     reasons.push(reason('DAY_RECIPE_REPEAT_EXCEEDED', 'ERROR', 'meals'));
   }
   return result('DAY', input.balancePolicy.policyRevision, { ...input, nutrition: dayNutrition }, reasons);
@@ -1163,7 +1171,8 @@ async function validateWeekOwned(input: WeekValidationInputV1,
     }
     if (day.planRevision !== input.planRevision) reasons.push(reason('PLAN_REVISION_MISMATCH', 'BLOCKER', `days.${day.date}`));
     if (day.compositionPolicyRevision !== input.compositionPolicyRevision
-        || day.balancePolicy.policyRevision !== input.balancePolicy.policyRevision) {
+        || day.balancePolicy.policyRevision !== input.balancePolicy.policyRevision
+        || day.balancePolicy.contract !== input.balancePolicy.contract) {
       reasons.push(reason('WEEK_POLICY_MISMATCH', 'BLOCKER', `days.${day.date}`));
     }
     const meals: WeekValidationChildResultsV2['meals'] = [];
@@ -1181,32 +1190,49 @@ async function validateWeekOwned(input: WeekValidationInputV1,
   const ingredientCounts = new Map<string, number>();
   let specialtyMeals = 0;
   let expensiveMeals = 0;
-  for (const day of input.days) for (const dayMeal of day.meals) {
-    const meal = await decodeMealSnapshotV1(dayMeal.validationInput.meal);
-    const evidence = new Map(dayMeal.validationInput.componentEvidence.map((item) => [item.mealComponentId, item]));
-    let specialty = false;
-    let expensive = false;
-    for (const component of meal.components) {
-      recipeCounts.set(component.recipeRevision, (recipeCounts.get(component.recipeRevision) ?? 0) + 1);
-      const item = evidence.get(component.mealComponentId);
-      if (!item) continue;
-      familyCounts.set(item.repeatFamily, (familyCounts.get(item.repeatFamily) ?? 0) + 1);
-      ingredientCounts.set(item.dominantIngredientFamily,
-        (ingredientCounts.get(item.dominantIngredientFamily) ?? 0) + 1);
-      if (axes) {
-        const classification = axes.get(`${meal.mealSlotId}:${component.mealComponentId}`);
-        if (!classification) throw new Error('missing_bound_component_axes');
-        specialty ||= classification.specialty;
-        expensive ||= classification.expensive;
-      } else {
-        specialty ||= item.accessibility === 'SPECIALTY_PRODUCT_REQUIRED';
-        expensive ||= item.accessibility === 'EXPENSIVE_OPTIONAL';
+  const allowReuse = input.balancePolicy.contract === preparationReuseBalancePolicyContractV1;
+  const reusableLastDay = new Map<string,number>();
+  let nonAdjacentReuse = false;
+  for (const [dayIndex,day] of input.days.entries()) {
+    const seenReusable=new Set<string>();
+    for (const dayMeal of day.meals) {
+      const meal = await decodeMealSnapshotV1(dayMeal.validationInput.meal);
+      const evidence = new Map(dayMeal.validationInput.componentEvidence.map((item) => [item.mealComponentId, item]));
+      let specialty = false;
+      let expensive = false;
+      for (const component of meal.components) {
+        const reusable=allowReuse&&isReusablePreparationV1(component.eligibility);
+        const firstDailyUse=!reusable||!seenReusable.has(component.recipeRevision);
+        if(reusable&&firstDailyUse){
+          const last=reusableLastDay.get(component.recipeRevision);
+          if(last!==undefined&&last!==dayIndex-1)nonAdjacentReuse=true;
+          reusableLastDay.set(component.recipeRevision,dayIndex);
+          seenReusable.add(component.recipeRevision);
+        }
+        if(firstDailyUse)recipeCounts.set(component.recipeRevision, (recipeCounts.get(component.recipeRevision) ?? 0) + 1);
+        const item = evidence.get(component.mealComponentId);
+        if (!item) continue;
+        if(firstDailyUse){
+          familyCounts.set(item.repeatFamily, (familyCounts.get(item.repeatFamily) ?? 0) + 1);
+          ingredientCounts.set(item.dominantIngredientFamily,
+            (ingredientCounts.get(item.dominantIngredientFamily) ?? 0) + 1);
+        }
+        // Every actual meal retains its own specialty/expensive classification.
+        if (axes) {
+          const classification = axes.get(`${meal.mealSlotId}:${component.mealComponentId}`);
+          if (!classification) throw new Error('missing_bound_component_axes');
+          specialty ||= classification.specialty;
+          expensive ||= classification.expensive;
+        } else {
+          specialty ||= item.accessibility === 'SPECIALTY_PRODUCT_REQUIRED';
+          expensive ||= item.accessibility === 'EXPENSIVE_OPTIONAL';
+        }
       }
+      if (specialty) specialtyMeals += 1;
+      if (expensive) expensiveMeals += 1;
     }
-    if (specialty) specialtyMeals += 1;
-    if (expensive) expensiveMeals += 1;
   }
-  if ([...recipeCounts.values()].some((count) => count > input.balancePolicy.exactRecipePerWeek)) {
+  if (nonAdjacentReuse || [...recipeCounts.values()].some((count) => count > input.balancePolicy.exactRecipePerWeek)) {
     reasons.push(reason('WEEK_RECIPE_REPEAT_EXCEEDED', 'ERROR', 'days.meals'));
   }
   if ([...familyCounts.values()].some((count) => count > input.balancePolicy.repeatFamilyPerWeek)) {

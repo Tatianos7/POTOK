@@ -355,8 +355,9 @@ interface AxesFixtureClassification {
 }
 
 async function axesWeek(classify: (day: number, component: number) => AxesFixtureClassification,
-  suppliedDays?: DayValidationInputV1[]) {
+  suppliedDays?: DayValidationInputV1[], reuseFixture = false) {
   const days = suppliedDays ?? await sevenDays();
+  const sharedFixtureEvidence=new Map<string,MealComponentEvidenceV1>();
   const entries: AdaptiveNutritionCandidateManifestEntryV2[] = [];
   const week = weekInput(days);
   for (let dayIndex = 0; dayIndex < days.length; dayIndex += 1) {
@@ -368,6 +369,15 @@ async function axesWeek(classify: (day: number, component: number) => AxesFixtur
         const classification = classify(dayIndex, index);
         const eligibility = component.eligibility;
         item.accessibility = classification.accessibility ?? 'COMMON_RU_RETAIL';
+        if(reuseFixture){
+          const key=component.recipeRevision;
+          const previous=sharedFixtureEvidence.get(key);
+          if(previous){
+            Object.assign(item,previous,{mealComponentId:item.mealComponentId});
+            continue; // exact same synthetic immutable recipe already in manifest
+          }
+          sharedFixtureEvidence.set(key,{...item});
+        }
         entries.push({
           recipeId: component.recipe.recipeId, recipeRevisionId: component.recipeRevision,
           portionRevisionId: component.portionRevision, eligibilityRevisionId: eligibility.eligibilityRevisionId,
@@ -1024,4 +1034,69 @@ test('RawV2 child receipt API rejects arbitrary objects before reflection', asyn
   await assert.rejects(validateWeekSnapshotWithChildResultsRawV2(value as string,'{}'),/raw_string_required/);
   await assert.rejects(validateWeekSnapshotWithChildResultsRawV2('{}',value as string),/raw_string_required/);
   assert.equal(calls,0);
+});
+
+test('preparation reuse policy: two different plates with the same portioned gravy are valid, nutrition is not deduplicated',async()=>{
+ const {preparationReuseBalancePolicyContractV1}=await import('../mealPreparationReuseV1');
+ const shared=candidate({role:'MAIN_COMPONENT',anchorKind:'PARTIAL',required:[['CARB_SIDE']],nutrition:n('250.000')});
+ const sides=[candidate({role:'CARB_SIDE',nutrition:n('150.000')}),candidate({role:'CARB_SIDE',nutrition:n('200.000')})];
+ const roles:MealComponentRoleV1[]=['MAIN_COMPONENT','CARB_SIDE'];
+ const lunch=await mealFrom([shared,sides[0]],roles,'lunch'),dinner=await mealFrom([shared,sides[1]],roles,'dinner');
+ const day=dayInput('2026-09-28',[mealInput(lunch,[shared,sides[0]],roles),mealInput(dinner,[shared,sides[1]],roles)]);
+ assert.equal(day.goalTarget?.calories.target,'850.000');assert.equal((await validateDaySnapshotV1(day)).status,'INVALID');
+ const apply=(d:DayValidationInputV1)=>{d.balancePolicy={...d.balancePolicy,contract:preparationReuseBalancePolicyContractV1,policyRevision:uuid(811)};
+  for(const m of d.meals)m.validationInput.balancePolicy=d.balancePolicy;return d;};
+ assert.equal((await validateDaySnapshotV1(apply(day))).status,'VALID');
+ const wrong=structuredClone(day);wrong.goalTarget!.calories={target:'600.000',min:'600.000',max:'600.000'};
+ assert.ok((await validateDaySnapshotV1(wrong)).reasons.some(r=>r.code==='DAY_TARGET_MISMATCH'));
+ const legacyChild=structuredClone(day);legacyChild.meals[0].validationInput.balancePolicy={...legacyChild.balancePolicy,contract:balancePolicyContractV1};
+ assert.ok((await validateDaySnapshotV1(legacyChild)).reasons.some(r=>r.code==='STALE_POLICY_REVISION'));
+ const identical=await mealFrom([shared,sides[0]],roles,'dinner');
+ const bad=apply(dayInput('2026-09-28',[mealInput(lunch,[shared,sides[0]],roles),mealInput(identical,[shared,sides[0]],roles)]));
+ assert.ok((await validateDaySnapshotV1(bad)).reasons.some(r=>r.code==='DAY_RECIPE_REPEAT_EXCEEDED'));
+});
+test('preparation reuse policy: two adjacent days with two portions pass; non-adjacent or third day fail', async()=>{
+ const {preparationReuseBalancePolicyContractV1}=await import('../mealPreparationReuseV1');
+ const shared=candidate({role:'MAIN_COMPONENT',anchorKind:'PARTIAL',required:[['CARB_SIDE']],nutrition:n('250.000')});
+ const roles:MealComponentRoleV1[]=['MAIN_COMPONENT','CARB_SIDE'];
+ const policy={...balancePolicy(),contract:preparationReuseBalancePolicyContractV1,policyRevision:uuid(812)};
+ async function make(indices:number[]){
+  const days=await sevenDays({dominant:d=>'unique_dom_'+d});
+  for(const d of indices){
+   const sides=[candidate({role:'CARB_SIDE'}),candidate({role:'CARB_SIDE'})];
+   const meals=[];
+   for(const [j,side] of sides.entries()){
+    const m=await mealFrom([shared,side],roles,j===0?'lunch':'dinner');
+    meals.push(mealInput(m,[shared,side],roles,'COMPOSED_MEAL',[{dominantIngredientFamily:'shared_gravy',ingredientFamilies:['shared_gravy']},{dominantIngredientFamily:'distinct_side_'+d+'_'+j,ingredientFamilies:['distinct_side_'+d+'_'+j]}]));
+   }
+   days[d]=dayInput(days[d].date,meals);
+  }
+  for(const d of days){d.balancePolicy=policy;for(const m of d.meals)m.validationInput.balancePolicy=policy;}
+  return {...weekInput(days),balancePolicy:policy};
+ }
+ assert.equal((await validateWeekSnapshotV1(await make([0,1]))).status,'VALID');
+ for(const x of [[0,2],[0,1,2]])assert.ok((await validateWeekSnapshotV1(await make(x))).reasons.some(r=>r.code==='WEEK_RECIPE_REPEAT_EXCEEDED'));
+});
+
+test('V2 pinned manifest accepts reuse only under the new policy and stable reviewed component role',async()=>{
+ const {preparationReuseBalancePolicyContractV1}=await import('../mealPreparationReuseV1');
+ const roles:MealComponentRoleV1[]=['MAIN_COMPONENT','CARB_SIDE'];
+ const shared=candidate({role:'MAIN_COMPONENT',anchorKind:'PARTIAL',required:[['CARB_SIDE']],nutrition:n('250.000')});
+ const sides=[candidate({role:'CARB_SIDE'}),candidate({role:'CARB_SIDE'})];
+ const meals=[];
+ for(const [j,side] of sides.entries()){
+  const m=await mealFrom([shared,side],roles,j===0?'lunch':'dinner');
+  meals.push(mealInput(m,[shared,side],roles,'COMPOSED_MEAL',[{dominantIngredientFamily:'shared_gravy',ingredientFamilies:['shared_gravy']},{dominantIngredientFamily:'side_'+j,ingredientFamilies:['side_'+j]}]));
+ }
+ const days=await sevenDays({dominant:d=>'unique_dom_'+d});
+ days[0]=dayInput(days[0].date,meals);
+ const fixture=await axesWeek(()=>({specialty:false,expensive:false}),days,true);
+ assert.ok((await fixture.check()).reasons.some(r=>r.code==='DAY_RECIPE_REPEAT_EXCEEDED'));
+ const policy={...balancePolicy(),contract:preparationReuseBalancePolicyContractV1,policyRevision:uuid(813)};
+ fixture.value.balancePolicy=policy;
+ for(const d of fixture.value.days){d.balancePolicy=policy;for(const m of d.meals)m.validationInput.balancePolicy=policy;}
+ const validated=await fixture.check();assert.equal(validated.status,'VALID',JSON.stringify(validated.reasons));
+ const oldChild=structuredClone(fixture.value);
+ oldChild.days[0].balancePolicy={...policy,contract:balancePolicyContractV1};
+ assert.notEqual((await validateWeekSnapshotRawV2(JSON.stringify(oldChild),fixture.manifestRaw)).status,'VALID');
 });

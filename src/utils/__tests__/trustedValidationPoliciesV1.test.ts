@@ -366,3 +366,19 @@ test('full runtime export audit: only seven raw-only functions and seven domain 
  ].sort());
  assert.equal(Object.keys(policyModule).length,14);
 });
+
+test('preparation reuse is an independently pinned new balance-policy digest, not a caller toggle',async()=>{
+ const {preparationReuseBalancePolicyContractV1}=await import('../mealPreparationReuseV1');
+ const f=await fixture();
+ const next=structuredClone(f.balance);next.policy.contract=preparationReuseBalancePolicyContractV1;
+ const nextRaw=resignBalance(next);
+ const decoded=await decodeBalancePolicySnapshotRawV2(nextRaw,f.inputRaw);
+ assert.equal(decoded.policy.contract,preparationReuseBalancePolicyContractV1);assert.notEqual(decoded.digest,f.balance.digest);
+ await assert.rejects(decodeBalancePolicySnapshotRawV2(JSON.stringify(next),f.inputRaw));
+ const tampered=structuredClone(f.aggregate);tampered.balance=decoded;
+ await assert.rejects(decodeTrustedValidationPoliciesRawV2(JSON.stringify(tampered),f.contextRaw));
+ const nextAggregate=fixtureSeal(withoutDigest(tampered),trustedValidationPoliciesContractV1,trustedValidationPoliciesEncodingV1);
+ const nextAggregateRaw=JSON.stringify(nextAggregate);
+ assert.equal((await decodeTrustedValidationPoliciesRawV2(nextAggregateRaw,f.contextRaw)).balance.policy.contract,preparationReuseBalancePolicyContractV1);
+ await assert.rejects(assertTrustedValidationPoliciesPinnedRawV2(nextAggregateRaw,f.aggregateRaw,f.contextRaw));
+});

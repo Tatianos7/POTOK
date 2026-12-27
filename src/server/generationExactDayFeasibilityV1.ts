@@ -1,11 +1,12 @@
+import {dayPreparationReuseV1,type PreparationOccurrenceV1} from '../utils/mealPreparationReuseV1';
 import type { GraphNutritionV1 } from '../utils/adaptiveNutritionGraphV1';
 import type { GoalNutritionTargetV1 } from '../utils/adaptiveNutritionMealBalanceV1';
 
 const axes=['calories','protein','fat','carbs','fiber'] as const;
 type Axis=typeof axes[number];
 type GoalBands=Pick<GoalNutritionTargetV1,Axis>;
-type Candidate=Readonly<{nutrition:GraphNutritionV1;recipeRevisions:readonly string[]}>;
-type Limits=Readonly<{maxNodes:number;maxMatches:number}>;
+type Candidate=Readonly<{nutrition:GraphNutritionV1;recipeRevisions:readonly string[];reusableRecipeRevisions?:readonly string[]}>;
+type Limits=Readonly<{maxNodes:number;maxMatches:number;allowPreparationReuse?:boolean}>;
 export type ExactDayFeasibilityResultV1=Readonly<{
  status:'COMPLETE';visitedNodes:number;matches:readonly (readonly number[])[];
 }>|Readonly<{status:'RESOURCE_LIMIT_REACHED';visitedNodes:number}>;
@@ -35,12 +36,19 @@ export function enumerateExactDayFeasibilityV1(
   return {axis:a,low,high};
  });
  if(!bands.some(b=>b.axis==='calories'))throw Error('INVALID_EXACT_DAY_BAND');
+ const reuse=limits.allowPreparationReuse===true;
+ if(limits.allowPreparationReuse!==undefined&&typeof limits.allowPreparationReuse!=='boolean')throw Error('INVALID_REUSE_OPTION');
+ const metadata=new Map<string,boolean>();
  const options=pools.map(pool=>pool.map(candidate=>{
   const recipes=[...candidate.recipeRevisions];
   if(recipes.length<1||recipes.length>5||recipes.some(r=>typeof r!=='string'||!r))throw Error('INVALID_EXACT_DAY_RECIPE');
   // A repeated recipe inside one composed meal cannot pass the existing day validator.
   const unique=new Set(recipes);
-  return {nutrition:bands.map(b=>minor(candidate.nutrition[b.axis])),recipes,valid:unique.size===recipes.length};
+  const reuseIds=candidate.reusableRecipeRevisions??[];
+  if(!Array.isArray(reuseIds)||new Set(reuseIds).size!==reuseIds.length||reuseIds.some(r=>!unique.has(r)))throw Error('INVALID_REUSABLE_RECIPE_FACTS');
+  const facts:PreparationOccurrenceV1[]=recipes.map(recipeRevision=>({recipeRevision,reusable:reuse&&reuseIds.includes(recipeRevision)}));
+  for(const f of facts){const was=metadata.get(f.recipeRevision);if(was!==undefined&&was!==f.reusable)throw Error('EXACT_DAY_RECIPE_METADATA_DRIFT');metadata.set(f.recipeRevision,!!f.reusable);}
+  return {nutrition:bands.map(b=>minor(candidate.nutrition[b.axis])),recipes,facts,valid:unique.size===recipes.length};
  }));
  if(options.some(pool=>!pool.length||!pool.some(c=>c.valid)))return Object.freeze({status:'COMPLETE',visitedNodes:0,matches:Object.freeze([])});
  const low=Array.from({length:pools.length+1},()=>bands.map(()=>0n));
@@ -53,7 +61,7 @@ export function enumerateExactDayFeasibilityV1(
    low[d][i]=low[d+1][i]+min;high[d][i]=high[d+1][i]+max;
   }
  }
- const matches:number[][]=[],path:number[]=[],seen=new Set<string>();
+ const matches:number[][]=[],path:number[]=[],seen=new Set<string>(),selected:PreparationOccurrenceV1[][]=[];
  let visitedNodes=0,stopped=false;
  function walk(depth:number,total:bigint[]){
   if(stopped)return;
@@ -66,10 +74,10 @@ export function enumerateExactDayFeasibilityV1(
   }
   for(const [index,c] of options[depth].entries()){
    if(stopped)break;
-   if(!c.valid||c.recipes.some(r=>seen.has(r)))continue;
-   c.recipes.forEach(r=>seen.add(r));path.push(index);
+   if(!c.valid||(reuse?!dayPreparationReuseV1([...selected,c.facts],true):c.recipes.some(r=>seen.has(r))))continue;
+   if(!reuse)c.recipes.forEach(r=>seen.add(r));selected.push(c.facts);path.push(index);
    walk(depth+1,total.map((v,i)=>v+c.nutrition[i]));
-   path.pop();c.recipes.forEach(r=>seen.delete(r));
+   path.pop();selected.pop();if(!reuse)c.recipes.forEach(r=>seen.delete(r));
   }
  }
  walk(0,bands.map(()=>0n));

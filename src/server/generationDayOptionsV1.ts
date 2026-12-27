@@ -1,3 +1,4 @@
+import {preparationReuseBalancePolicyContractV1,isReusablePreparationV1} from '../utils/mealPreparationReuseV1';
 import {enumerateExactDayFeasibilityV1} from './generationExactDayFeasibilityV1';
 import {findExactWeekFeasibilityV1,type WeekDayFactsV1} from './generationExactWeekFeasibilityV1';
 import { createGenerationMenuCandidatePreparerV1, type GenerationMenuCandidateSourcePortV1,
@@ -205,8 +206,9 @@ function createGenerationDayOptionsInternalV1(sourcePort: GenerationMenuCandidat
       const stageChoices: WarnedOption[][]=[];
       const exact=stageExactManifestDigest===undefined?null:enumerateExactDayFeasibilityV1(
         pools.map(pool=>pool.map(({option})=>({nutrition:option.meal.nutrition,
-          recipeRevisions:option.meal.components.map(c=>c.recipeRevision)}))),input.goalNutritionTarget,
-        {maxNodes:100000,maxMatches:budget.maxDayEvaluations});
+          recipeRevisions:option.meal.components.map(c=>c.recipeRevision),
+          reusableRecipeRevisions:option.meal.components.filter(c=>isReusablePreparationV1(c.eligibility)).map(c=>c.recipeRevision)}))),input.goalNutritionTarget,
+        {maxNodes:100000,maxMatches:budget.maxDayEvaluations,allowPreparationReuse:policies.balance.policy.contract===preparationReuseBalancePolicyContractV1});
       if(exact?.status==='RESOURCE_LIMIT_REACHED')return stop('DAY_SEARCH_LIMIT_REACHED');
       const indexes = pools.map(() => 0);
       for (let n = 0; n < (exact?exact.matches.length:count); n++) {
@@ -252,10 +254,10 @@ function createGenerationDayOptionsInternalV1(sourcePort: GenerationMenuCandidat
           return e;
         });
         return {recipes:entries.map(e=>({recipeRevision:e.recipeRevisionId,repeatFamily:e.repeatFamily,
-          dominantIngredientFamily:e.dominantIngredientFamily})),specialty:entries.some(e=>e.specialty),
+          dominantIngredientFamily:e.dominantIngredientFamily,reusable:isReusablePreparationV1(e)})),specialty:entries.some(e=>e.specialty),
           expensive:entries.some(e=>e.expensive)};
       })})));
-      const result=findExactWeekFeasibilityV1(facts,{ordinaryOnly:true,maxAttempts:2_000_000,maxLookaheadChecks:20_000_000});
+      const result=findExactWeekFeasibilityV1(facts,{ordinaryOnly:true,maxAttempts:2_000_000,maxLookaheadChecks:20_000_000,allowPreparationReuse:policies.balance.policy.contract===preparationReuseBalancePolicyContractV1});
       if(result.status!=='WITNESS_IN_PROVIDED_POOL')return stop(result.status==='SEARCH_LIMIT_REACHED'
         ?'SEARCH_LIMIT_REACHED':days.some(d=>d.blocked)?'BLOCKED_MISSING_EVIDENCE':'NO_FEASIBLE_WEEK_IN_POOL');
       const selectedDays=stageDayChoices.map((pool,d)=>projectDay(evidence.distributionPolicy.days[d],pool[result.optionIndexes[d]]));
