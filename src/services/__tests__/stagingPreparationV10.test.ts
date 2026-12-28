@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {storageStatus,hoursFor,plannedMainGrams,keyFor,fromLocal,toLocal,dateFor,type Note} from '../stagingPreparationV10';
+import type {MultiGoalRecipe} from '../stagingMultiGoalPilotV4';
+const t=Date.parse('2026-12-28T07:00:00Z');
+const n:Note={weightGrams:540,cookedAt:t,chilledAt:t+1800000,weekStart:'2026-12-28',offsetMinutes:180,mealTimes:[t+3600000,t+30*3600000],coldConfirmed:true,notReheated:true};
+test('rice next day 30 hours rejected; unknown recipe never marked within',()=>{assert.equal(storageStatus(n,hoursFor('D03'),n.mealTimes[1],t+3600000),'outside');assert.equal(storageStatus(n,hoursFor('S02'),n.mealTimes[0],t+3600000),'unknown');});
+test('storage depends on elapsed time and explicit statements',()=>{assert.equal(storageStatus(n,24,n.mealTimes[0],t+3600000),'within');assert.equal(storageStatus(n,24,n.mealTimes[0],t+25*3600000),'outside');assert.equal(storageStatus({...n,coldConfirmed:false},24,n.mealTimes[0],t+3600000),'unknown');assert.equal(storageStatus({...n,chilledAt:t+3600001},24,t+7200000,t+7200000),'outside');assert.equal(storageStatus({...n,notReheated:false},24,n.mealTimes[0],t+3600000),'unknown');});
+const g={recipe:'D13',name:'Курица',startDay:1,portions12:40,occurrences:[{day:1,slot:2,twelfths:16},{day:2,slot:3,twelfths:24}]};
+test('only exact cooked primary grams; preserve stable assignment identity',()=>{const r={id:'D13',ingredients:[{name:'Курица',state:'cooked',unit:'g',amount:'150',sourceKey:'05065'}]} as MultiGoalRecipe;assert.equal(plannedMainGrams(g,r),500);assert.equal(plannedMainGrams(g,{...r,id:'P01'}),null);assert.equal(plannedMainGrams(g,{...r,ingredients:[{...r.ingredients[0],state:'raw'}]}),null);assert.equal(keyFor(g),'D13|1:2:16,2:3:24');});
+test('civil date and fixed time offset roundtrip',()=>{assert.equal(dateFor('2026-12-28',7),'2027-01-03');assert.equal(fromLocal(toLocal(t,180),180),t);assert.equal(fromLocal('',180),null);});
