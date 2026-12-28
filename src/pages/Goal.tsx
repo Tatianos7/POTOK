@@ -672,7 +672,7 @@ const Goal = () => {
                 </div>
               </div>
             )}
-            {readyStep&&<button type="button" onClick={()=>navigate('/goal',{replace:true})} className="min-h-11 w-full text-sm text-gray-600 dark:text-gray-300 underline">Вернуться к моей цели</button>}
+            {readyStep&&<button type="button" onClick={()=>navigate('/goal',{replace:true})} className="min-h-11 w-full max-w-full px-3 py-2 flex items-center justify-center rounded-xl border-2 border-gray-900 dark:border-gray-300 bg-transparent font-semibold text-xs min-[376px]:text-base uppercase text-gray-900 dark:text-white hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors break-words overflow-wrap-anywhere">Вернуться к моей цели</button>}
             {saveNotice && (
               <div
                 className={`mb-3 rounded-lg px-3 py-2 text-xs ${
@@ -689,7 +689,7 @@ const Goal = () => {
             {!readyStep&&(runtimeStatus === 'active' || runtimeStatus === 'empty') && (!guided||scopeSettled) && <button disabled={guided&&savingMacros}
               onClick={handleSetGoal}
               style={{ height: '40px', minHeight: '40px', maxHeight: '40px', boxSizing: 'border-box' }}
-              className={guided&&hasGoal?"min-h-11 w-full text-sm font-medium text-emerald-700 underline-offset-2 hover:underline":"w-full max-w-full min-[768px]:button-limited px-2 min-[376px]:px-2.5 flex items-center justify-center rounded-xl font-semibold text-xs min-[376px]:text-base uppercase bg-gray-900 text-white dark:bg-white dark:text-gray-900 hover:bg-gray-800 dark:hover:bg-gray-100 transition-colors mb-2 min-[376px]:mb-3"}
+              className={guided&&hasGoal?"w-full max-w-full min-[768px]:button-limited px-2 min-[376px]:px-2.5 flex items-center justify-center rounded-xl border-2 border-gray-900 dark:border-gray-300 font-semibold text-xs min-[376px]:text-base uppercase bg-gray-900 text-white dark:bg-white dark:text-gray-900 hover:bg-gray-800 dark:hover:bg-gray-100 transition-colors mb-2 min-[376px]:mb-3 disabled:opacity-50":"w-full max-w-full min-[768px]:button-limited px-2 min-[376px]:px-2.5 flex items-center justify-center rounded-xl font-semibold text-xs min-[376px]:text-base uppercase bg-gray-900 text-white dark:bg-white dark:text-gray-900 hover:bg-gray-800 dark:hover:bg-gray-100 transition-colors mb-2 min-[376px]:mb-3"}
             >
               {hasGoal ? (guided?'Изменить цель':'ИЗМЕНИТЬ ЦЕЛЬ') : 'ЗАДАТЬ ЦЕЛЬ'}
             </button>}
