@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef, lazy, Suspense } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { X } from 'lucide-react';
@@ -11,7 +11,10 @@ import { uiRuntimeAdapter, type RuntimeStatus } from '../services/uiRuntimeAdapt
 import { calculateBMR, calculateGoalTimeline, formatGoalDuration, getActivityFactor, isGoalEnergyConsistent, type GoalEditValues } from '../utils/goalProjection';
 import { latestRecordedWeight, normalizeGoalMode, weightLeftToGoal } from '../utils/goalWeight';
 
+import { isStagingGoalPreferencesEnabledV18 } from '../services/stagingGoalPreferencesV18';
 import { clearGoalEditDraft, readGoalEditDraft, storeGoalEditDraft, type GoalEditDraft } from '../utils/goalEditDraft';
+
+const StagingGoalFoodPreferencesV18 = lazy(() => import('../components/StagingGoalFoodPreferencesV18'));
 
 const readCachedGoal = (owner: string): Partial<GoalData> & { protein?: string; fat?: string } => {
   try {
@@ -598,6 +601,8 @@ const Goal = () => {
           )}
 
           </>}
+
+          {isStagingGoalPreferencesEnabledV18() && authStatus === 'authenticated' && user?.id && <Suspense fallback={null}><StagingGoalFoodPreferencesV18 key={user.id} accountId={user.id}/></Suspense>}
 
           {/* AI Advice Block */}
           {SHOW_GOAL_PDF_RECOMMENDATIONS && <AiAdviceBlock />}
