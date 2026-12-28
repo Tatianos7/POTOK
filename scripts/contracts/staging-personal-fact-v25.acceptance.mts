@@ -186,4 +186,89 @@ try{
  }
 
 
+
+ // V26 independent combined journey: one ordinary account, distinct goal revisions,
+ // four simultaneous target bounds, exclusions, list of purchases and FACT.
+ await actor(owner,session);
+ await rpc('staging_personal_fact_undo_v25',[rec2.eventId,crypto.randomUUID()]);
+ await db.query("insert into public.food_diary_entries(user_id,date,meal_type,product_name,weight,protein,fat,carbs,calories,fiber,base_unit) values($1,$2,'snack','Unrelated manual fixture',50,1,1,2,21,0,'г')",[owner,today]);
+ const manual=(await db.query<any>("select id from public.food_diary_entries where product_name='Unrelated manual fixture'")).rows[0].id;
+ const exKeys=['avocado','cabbage','eggplant','mushrooms'];
+ const exCtx=await decodeExclusionContextV12(await rpc('staging_personal_calendar_exclusions_v17',[0,exKeys]));
+ assert.equal(exCtx.exclusions.revision,1);assert.deepEqual(exCtx.exclusions.keys,[...exKeys].sort());
+ await assert.rejects(rpc('staging_personal_calendar_exclusions_v17',[0,['avocado']]),/V12_/);
+ const {verifyPersonalReferenceWeekV5}=await import('../../src/services/stagingMultiGoalVarietyV4');
+ const histories:{goal:string,week:any,version:number}[]=[];
+ let periods=0,swaps=0,actualMeals=0,exactDays=0;
+ for(const mode of ['loss','maintain','gain','cut','recomposition'] as const){
+  if(mode==='cut'||mode==='recomposition'){
+   const input:PremiumGoalInputV19={goal:mode,gender:'female',age:35,weight:65,height:170,lifestyle:'light',trainingPlace:'gym',trainingKind:'strength',intensity:mode==='cut'?10:0,bodyFat:null};
+   const p=previewSpecialGoalV19(input);assert.deepEqual(await rpc('staging_premium_goal_preview_v19',[JSON.stringify(input)]),p);
+   const rev=(await rpc('staging_premium_goal_scope_v19')).revision;
+   await rpc('staging_premium_goal_save_v19',[rev,JSON.stringify(input),JSON.stringify(p),'Europe/Moscow']);
+  }else{
+   const values=mode==='loss'?[1712,112,60,181]:mode==='maintain'?[2098,130,70,237]:[2399,150,75,281];
+   await db.query('update public.user_goals set goal_type=$2,calories=$3,protein=$4,fat=$5,carbs=$6 where user_id=$1',[owner,mode==='loss'?'weight-loss':mode,...values]);
+  }
+  let ctx=await decodeExclusionContextV12(await rpc('staging_personal_calendar_read_v17'));
+  assert.equal(ctx.target!.snapshot.goal,mode);assert.deepEqual(ctx.exclusions.keys,[...exKeys].sort());
+  // An unchanged first loss goal could already have an incompatible saved version, or no draft.
+  let applicable=ctx.draft?weekOfPersonalDraftV5(ctx.draft):null;
+  if(!applicable){
+   const w=generatePersonalReferenceWeekV5(ctx.catalog,ctx.target!,{unavailable:ctx.exclusions.blocked});
+   if(w.status!=='WITNESS')throw Error('missing integrated witness '+mode+': '+w.status);
+   assert(!hasExcludedRecipeV12(w.week,ctx.exclusions.blocked));
+   await rpc('staging_personal_calendar_save_v17',[ctx.target!.snapshot.goalRevision,ctx.target!.targetDigest,multiGoalDigestV4,JSON.stringify(w.week),ctx.exclusions.revision,ctx.baseVersion,today,'Europe/Moscow']);
+   ctx=await decodeExclusionContextV12(await rpc('staging_personal_calendar_read_v17'));
+  }
+  assert(ctx.draft);let raw=await rpc('staging_personal_calendar_read_v17'),cal=decodePersonalCalendarV17(raw.calendar,ctx.draft)!;
+  assert.equal(cal.startDate,today);assert.equal(cal.dates.length,7);assert.equal(cal.dates[6],shiftNutritionDate(today,6));
+  if(mode==='cut'){
+   assert(weekOfPersonalDraftV5(ctx.draft!).flat(2).some(p=>p.id==='REFERENCE_SINGLE_WALNUT_30G'));
+   await assert.rejects(rpc('staging_personal_exclusion_shopping_v12',[ctx.target!.snapshot.goalRevision,ctx.draft!.version,1,7,ctx.exclusions.revision]),/V4_UNADMITTED_PORTION/);
+   await db.exec('SET SESSION AUTHORIZATION postgres; RESET ROLE');
+   const fixSQL=await readFile(new URL('../../docs/premium/drafts/20261228_staging_cut_shopping_parity_v26.sql',import.meta.url),'utf8');
+   await assert.rejects(db.exec(fixSQL),/V26_WRONG_CLUSTER/);await db.exec('ROLLBACK');
+   const oldHash=(await db.query<any>("select md5(pg_get_functiondef('public.staging_personal_shopping_read_v6(uuid,integer,integer,integer)'::regprocedure)) d")).rows[0].d;
+   console.log('V26 reproduced stale shopping policy on CUT walnut; old definition',oldHash);
+   await db.exec(fixSQL.replaceAll(cluster,"'7642734024280108049'"));
+   const grants=(await db.query<any>("select has_function_privilege('authenticated','public.staging_personal_shopping_read_v6(uuid,integer,integer,integer)','EXECUTE') a,has_function_privilege('anon','public.staging_personal_shopping_read_v6(uuid,integer,integer,integer)','EXECUTE') n,has_function_privilege('service_role','public.staging_personal_shopping_read_v6(uuid,integer,integer,integer)','EXECUTE') s")).rows[0];assert.deepEqual(grants,{a:true,n:false,s:false});
+   await actor(owner,session);
+  }
+  const assertShopping=async(period:{fromDay:number,dayCount:1|2|3|7})=>{
+   const shopping=await rpc('staging_personal_exclusion_shopping_v12',[ctx.target!.snapshot.goalRevision,ctx.draft!.version,period.fromDay,period.dayCount,ctx.exclusions.revision]);
+   const result=decodePersonalShoppingV6(shopping,ctx.draft!,ctx.catalog,period);assert.equal(result.mealCount,period.dayCount*4);assert(result.lines.length);periods++;return result;
+  };
+  for(const period of [{fromDay:1,dayCount:1},{fromDay:2,dayCount:2},{fromDay:4,dayCount:3},{fromDay:1,dayCount:7}] as const)await assertShopping(period);
+  const oldWeek=weekOfPersonalDraftV5(ctx.draft);
+  let swapDone=false;
+  for(let di=1;di<7&&!swapDone;di++)for(const mi of [1,2]){
+   const opts=eligiblePersonalSwapsV5(ctx.catalog,ctx.draft!,di,mi).filter(x=>!ctx.exclusions.blocked.includes(x.id));
+   if(!opts.length)continue;
+   const candidate=swapPersonalReferenceSideV5(ctx.catalog,ctx.target!,oldWeek,di,mi,opts[0].id,ctx.exclusions.blocked);
+   const res=await rpc('staging_personal_calendar_swap_v17',[ctx.target!.snapshot.goalRevision,ctx.target!.targetDigest,ctx.draft!.version,di+1,mi+1,opts[0].id,ctx.exclusions.revision,cal.revision]);
+   const newDraft=await decodePersonalDraftV5(res.draft,ctx.catalog,ctx.target!);assert.deepEqual(weekOfPersonalDraftV5(newDraft),candidate.week);
+   let modified=0;for(let i=0;i<7;i++)for(let j=0;j<4;j++)if(JSON.stringify(oldWeek[i][j])!==JSON.stringify(candidate.week[i][j]))modified++;assert.equal(modified,1);
+
+   ctx=await decodeExclusionContextV12(await rpc('staging_personal_calendar_read_v17'));cal=decodePersonalCalendarV17(res.calendar,ctx.draft)!;assert.equal(cal.startDate,today);await assertShopping({fromDay:1,dayCount:7});
+   swaps++;swapDone=true;break;
+  }
+  const ff=weekOfPersonalDraftV5(ctx.draft!);verifyPersonalReferenceWeekV5(ctx.catalog,ctx.target!,ff,ctx.exclusions.blocked);
+  if(mode==='cut')for(const q of ff.flat(2))assert(ctx.catalog.find(x=>x.id===q.id)?.cutEligible);
+  const scopeX=[ctx.target!.snapshot.goalRevision,ctx.target!.targetDigest,ctx.draft!.version,cal.revision,ctx.exclusions.revision];
+  const st=await rpc('staging_personal_fact_status_v25',scopeX);assert(st.sourceReady);assert.equal(st.preview.length,7);
+  for(const d of st.preview){exactDays++;const [k,p,f,c]=ctx.target!.values;assert(Math.abs(d.totals.calories-k)<=50+1e-8);assert(Math.abs(d.totals.protein-p)<=p*.1+1e-8);assert(Math.abs(d.totals.fat-f)<=f*.1+1e-8);assert(Math.abs(d.totals.carbs-c)<=c*.15+1e-8);}
+  for(let slot=1;slot<=4;slot++){
+   const rec=await rpc('staging_personal_fact_record_v25',[...scopeX,1,slot,crypto.randomUUID()]);assert.equal(rec.status,'RECORDED');assert.deepEqual(rec.nutrition,st.preview[0].meals[slot-1].nutrition);
+   const dup=await rpc('staging_personal_fact_record_v25',[...scopeX,1,slot,crypto.randomUUID()]);assert.equal(dup.status,'ALREADY_RECORDED');assert.equal(dup.eventId,rec.eventId);
+   const undo=await rpc('staging_personal_fact_undo_v25',[rec.eventId,crypto.randomUUID()]);assert.equal(undo.status,'RETRACTED');
+   actualMeals++;
+  }
+  assert.deepEqual((await db.query<any>('select id from public.food_diary_entries where user_id=$1',[owner])).rows,[{id:manual}]);
+  histories.push({goal:scopeX[0] as string,week:ff,version:ctx.draft!.version});
+  console.log('V26 PASS combined mode',mode,'7 days, 4 shopping ranges, 4 actual meals and retractions, swap',swapDone);
+ }
+ for(const h of histories){const history=await rpc('staging_personal_calendar_history_v17',[h.goal]);assert.equal(history.draft.version,h.version);assert.equal(history.calendar.startDate,today);assert.deepEqual(weekOfPersonalDraftV5(await decodePersonalDraftV5(history.draft,r.rows[0].c)),h.week);}
+ await actor(other,otherSession);await assert.rejects(rpc('staging_personal_calendar_history_v17',[histories[0].goal]));assert.equal((await db.query<any>('select count(*)::int n from public.food_diary_entries')).rows[0].n,0);
+ console.log('V26 PASS complete modes',histories.length,'exact days',exactDays,'shopping periods',periods,'swaps',swaps,'FACT roundtrip meals',actualMeals,'history',histories.length,'other account denied; manual entry preserved');
 }finally{await db.close();}

@@ -31,3 +31,10 @@ test('unsupported goals, low bands and inconsistent macros fail closed',async()=
 test('bounded infeasible target never falls back to a canned week',async()=>{
  const t=await decodePersonalGoalTargetV5(await target('gain',[5000,200,100,825]));const r=generatePersonalReferenceWeekV5(catalog,t,{maxSamples:1000});assert.notEqual(r.status,'WITNESS');assert.equal(r.mayActivate,false);
 });
+
+test('seven-day snack capacity counts distinct dishes, not portion variants',async()=>{
+ const t=await decodePersonalGoalTargetV5(await target('gain',[3254,158,74,489]));const before=structuredClone(t);const r=generatePersonalReferenceWeekV5(catalog,t);
+ assert.equal(r.status,'INSUFFICIENT_SNACK_VARIETY');if(r.status!=='INSUFFICIENT_SNACK_VARIETY')throw Error('missed structural capacity limit');
+ assert.equal(r.eligibleSnackPlates,3);assert.equal(r.maxSnackDays,6);assert.deepEqual(t,before);
+ assert.equal(r.mayActivate,false);assert.equal(r.createsDiaryFact,false);assert.ok(!('week' in r));
+});

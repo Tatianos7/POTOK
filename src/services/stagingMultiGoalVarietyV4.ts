@@ -140,6 +140,14 @@ function generateCore(catalog:readonly RefRecipeV4[],request:RequestV4,confirmed
  const c=context(catalog,request,confirmedValues),ps=pools(c);if(ps.some(x=>!x.length))return {status:'NO_ELIGIBLE_SLOT' as const,...reportFlags};
  const seed=request.seed??851,maxSamples=request.maxSamples??1_500_000;
  if(!Number.isSafeInteger(seed)||!Number.isSafeInteger(maxSamples)||maxSamples<1||maxSamples>4_000_000)throw Error('V4_SEARCH_BOUNDS');
+ // The seven-day policy permits at most two occurrences of the same finished
+ // plate. A different portion of the same snack is still the same plate.
+ // With fewer than four distinct eligible snacks no legal week can exist.
+ // This is a proved catalogue-capacity limit, not a random-search failure.
+ if(confirmedValues){
+  const snackPlates=new Set(ps[3].map(m=>m.signature)).size;
+  if(snackPlates*2<7)return {status:'INSUFFICIENT_SNACK_VARIETY' as const,eligibleSnackPlates:snackPlates,maxSnackDays:snackPlates*2,...reportFlags};
+ }
  const rand=rng(seed),pick=(pool:Meal[])=>pool[Math.floor(rand()*pool.length)];
  const tokenIndex=new Map<string,number>(),caps:number[]=[];
  const token=(k:string,cap:number)=>{let ix=tokenIndex.get(k);if(ix===undefined){ix=caps.length;caps.push(cap);tokenIndex.set(k,ix);}return ix;};
