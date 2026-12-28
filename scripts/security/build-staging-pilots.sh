@@ -11,4 +11,5 @@ export VITE_POTOK_STAGING_SOURCE_REVIEW=true
 export VITE_POTOK_STAGING_PERSONAL_CALENDAR=true
 export VITE_POTOK_STAGING_GOAL_PREFERENCES=true
 export VITE_POTOK_STAGING_PREMIUM_GOALS=true
+export VITE_POTOK_STAGING_FACT=true
 exec npm run build -- --mode staging-preview

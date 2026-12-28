@@ -359,3 +359,15 @@ test('water and meal notes keep confirmed food status and propagate browser writ
     Object.assign(svc, original);
   }
 });
+
+test('protected menu recipe uses explicit portion without a fake gram weight or product id', async () => {
+  const svc = mealService as unknown as { mapSupabaseEntryToMealEntry(record: unknown): MealEntry };
+  const id='a1111111-1111-4111-8111-111111111111', event='b2222222-2222-4222-8222-222222222222';
+  const row={id,product_name:'Тестовая порция',weight:null,canonical_food_id:null,calories:315.21,protein:24.11,fat:10.15,carbs:32.13,fiber:5.11,base_unit:'порция',display_unit:'порция',display_amount:1,nutrition_event_id:event,idempotency_key:'potok-stage-fact-v25:request:1'};
+  const entry=svc.mapSupabaseEntryToMealEntry(row);
+  assert.equal(entry.planFactEventId,event);assert.equal(entry.planFactRecipe,true);assert.equal(entry.canonicalFoodId,null);
+  assert.equal(entry.weight,0);assert.equal(entry.displayUnit,'порция');assert.equal(entry.displayAmount,1);assert.equal(entry.calories,315.21);
+  assert.notEqual(entry.foodId,id);
+  await assert.rejects(mealService.updateMealEntry('fixture','2026-12-28','lunch',id,entry),/plan_fact_requires_retraction/);
+  const spoof=svc.mapSupabaseEntryToMealEntry({...row,nutrition_event_id:null});assert.equal(spoof.planFactEventId,undefined);
+});

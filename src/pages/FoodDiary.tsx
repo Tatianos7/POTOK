@@ -1,3 +1,4 @@
+import {isStagingPersonalFactEnabledV25,undoFactV25} from '../services/stagingPersonalFactV25';
 import { saveWithDiaryAddIntent } from '../utils/diaryAddIntent';
 import LowGoalCaloriesWarning from '../components/LowGoalCaloriesWarning';
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
@@ -117,6 +118,7 @@ const FoodDiaryForAccount = () => {
   const mixedCopyEnabled = mixedFoodDiaryCopyStagingEnabled || pilot;
   // Получаем сегодняшнюю дату в локальном времени (не UTC)
   const getTodayDate = () => getLocalDayKey();
+  const undoPlanFactPending=useRef(false);
   const [selectedDate, setSelectedDate] = useState(() =>
     resolveDiarySelectedDateFromState(location.state, getTodayDate())
   );
@@ -338,7 +340,7 @@ const FoodDiaryForAccount = () => {
       const owner = user.id;
       const hasSupplement = nativeManualDiaryReadEnabled || freeDiaryForwardEnabled;
       const [state, nativeRows, futureRows] = await Promise.all([
-        uiRuntimeAdapter.getFoodDiaryState(owner, selectedDate, { fresh: hasSupplement || diaryDayMetadataSyncEnabled }),
+        uiRuntimeAdapter.getFoodDiaryState(owner, selectedDate, { fresh: hasSupplement || diaryDayMetadataSyncEnabled || isStagingPersonalFactEnabledV25() }),
         nativeManualDiaryReadEnabled
           ? readDiarySupplement(() => readNativeManualDiaryDay(owner, selectedDate))
           : Promise.resolve([]),
@@ -776,6 +778,7 @@ const FoodDiaryForAccount = () => {
   };
 
   const handleEntryClick = (entry: MealEntry, mealType: 'breakfast' | 'lunch' | 'dinner' | 'snack') => {
+    if(entry.planFactEventId)return;
     setEditingEntry(entry);
     setSelectedMealType(mealType);
     setIsEditEntryModalOpen(true);
@@ -1004,6 +1007,14 @@ const FoodDiaryForAccount = () => {
   }
 
   // Компонент блока приёма пищи с локальным меню
+  async function undoPlanMeal(entry:MealEntry,mealType:'breakfast'|'lunch'|'dinner'|'snack'){
+    if(!user?.id||!entry.planFactEventId||!isStagingPersonalFactEnabledV25()||undoPlanFactPending.current)return;
+    const owner=user.id,day=selectedDate,scope=diaryScope;
+    undoPlanFactPending.current=true;
+    try{await undoFactV25(owner,entry.planFactEventId,day,mealType,crypto.randomUUID());if(activeNativeScope.current===scope){await reloadMeals();setSuccessMessage('Приём пищи из меню отменён.');}}
+    catch{if(activeNativeScope.current===scope){setErrorMessage('Отмена не подтверждена. Обнови дневник и проверь запись.');await reloadMeals();}}
+    finally{undoPlanFactPending.current=false;}
+  }
   const MealBlock: React.FC<{
     meal: (typeof meals)[number];
     mealType: 'breakfast' | 'lunch' | 'dinner' | 'snack';
@@ -1064,8 +1075,9 @@ const FoodDiaryForAccount = () => {
     const hasActual = mealEntries.length > 0 || hasNative;
     const plannedTotals = addForwardTotals(emptyTotals, forwardEntries);
     const mixed = hasNative && mealEntries.length > 0;
-    const canCopyMeal = allowWholeMealActions && hasEntries && (mixed ? mixedCopyEnabled : !hasNative || nativeCopyEnabled);
-    const canSaveAsRecipe = hasActual && (hasNative ? mixedMealRecipeEnabled : !forwardEntries.length);
+    const projected=mealEntries.find(entry=>entry.planFactEventId);
+    const canCopyMeal = !projected && allowWholeMealActions && hasEntries && (mixed ? mixedCopyEnabled : !hasNative || nativeCopyEnabled);
+    const canSaveAsRecipe = !projected && hasActual && (hasNative ? mixedMealRecipeEnabled : !forwardEntries.length);
     return (
       <div className="border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 overflow-visible">
         <div className="relative flex items-center py-3 border-b border-gray-200 dark:border-gray-700">
@@ -1206,7 +1218,8 @@ const FoodDiaryForAccount = () => {
                   <Heart className="h-4 w-4 shrink-0" aria-hidden="true" />
                   Сохранить как рецепт
                 </button>}
-              {!hasNative && !forwardEntries.length && <button
+              {projected&&isStagingPersonalFactEnabledV25()&&<button type="button" onClick={()=>{setMenuOpen(false);void undoPlanMeal(projected,mealType);}} className="flex min-h-11 items-center gap-2 rounded-lg px-3 text-left text-sm text-gray-800 hover:bg-gray-100 dark:text-gray-200"><Trash2 className="h-4 w-4"/>Отменить приём из меню</button>}
+              {!projected && !hasNative && !forwardEntries.length && <button
                   type="button"
                   onClick={() => { setMenuOpen(false); onDeleteMeal(mealType); }}
                   className="flex min-h-11 items-center gap-2 rounded-lg px-3 text-left text-sm text-gray-800 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-gray-700"
@@ -1265,7 +1278,7 @@ const FoodDiaryForAccount = () => {
                 </NativeRow>;
               })}
               {mealEntries.map((entry) => {
-                const isEaten = eatenEntries[entry.id] || false;
+                const isEaten = !!entry.planFactEventId || eatenEntries[entry.id] || false;
                 return (
                   <div
                     key={entry.id}
@@ -1274,11 +1287,11 @@ const FoodDiaryForAccount = () => {
                   >
                     <div 
                       className="flex-1 min-w-0 max-w-full cursor-pointer overflow-hidden"
-                      onClick={summaryReady ? () => handleEntryClick(entry, mealType) : undefined}
+                      onClick={summaryReady&&!entry.planFactEventId ? () => handleEntryClick(entry, mealType) : undefined}
                     >
                       <ProductIdentity name={entry.food.name} brand={entry.food.brand} showBarcode={false} nameClassName="text-sm font-medium" />
                       <div className="flex flex-wrap items-center gap-1.5 mb-0.5 max-w-full">
-                        <FoodSourceBadge food={entry.food} className="flex-shrink-0" />
+                        {entry.planFactEventId?<span className="text-xs text-emerald-700">Из меню</span>:<FoodSourceBadge food={entry.food} className="flex-shrink-0" />}
                         <span className="text-xs text-gray-500 dark:text-gray-400 break-words">
                           {formatDisplayAmount(entry.displayAmount, entry.displayUnit) || `${Math.round(Number(entry.weight) || 0)} г`}
                         </span>
@@ -1297,7 +1310,7 @@ const FoodDiaryForAccount = () => {
                     </div>
 
                     <button
-                      disabled={!summaryReady}
+                      disabled={!summaryReady||!!entry.planFactEventId}
                       onClick={(e) => {
                         e.stopPropagation();
                         toggleEntryEaten(entry.id);

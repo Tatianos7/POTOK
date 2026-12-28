@@ -115,6 +115,8 @@ export interface MealEntry {
   canonicalFoodId?: string | null;
   note?: string | null; // Заметка к продукту в приёме пищи
   recipeId?: string; // Опционально: запись создана из рецепта
+  planFactEventId?: string; // Server-owned plan fact; retract the whole recorded meal.
+  planFactRecipe?: boolean; // Selected portion; no measured cooked weight.
 }
 
 export interface DailyMeals {

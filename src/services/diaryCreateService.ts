@@ -63,7 +63,7 @@ export interface DiaryEntryRecord {
   meal_type: DiaryMealType;
   canonical_food_id: string;
   product_name: string;
-  weight: number;
+  weight: number | null;
   calories: number;
   protein: number;
   fat: number;
@@ -75,6 +75,7 @@ export interface DiaryEntryRecord {
   display_unit?: string | null;
   display_amount?: number | null;
   planned?: boolean | null;
+  nutrition_event_id?: string | null;
 }
 
 export interface DiaryInsertPayload {
@@ -375,6 +376,7 @@ export async function copyDiaryEntries(
       || (row.planned === true && !planning)) {
       throw new DiaryCreateServiceError('copy_source_changed', 'Source entry is not in the selected diary meal');
     }
+    if (row.nutrition_event_id) throw new DiaryCreateServiceError('copy_source_changed', 'Protected plan fact cannot be copied as a manual product');
     if (planning && !('planned' in row)) {
       throw new DiaryCreateServiceError('copy_plan_unavailable', 'Future planned diary entries are not supported');
     }

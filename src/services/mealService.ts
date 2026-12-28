@@ -467,7 +467,11 @@ class MealService {
       canonical_food_id: entry.canonical_food_id ?? null,
       food_id: entry.food_id ?? null,
     });
-    const foodId = String(canonicalFoodId ?? entry.id);
+    const planFactEventId = typeof entry.idempotency_key === 'string' && entry.idempotency_key.startsWith('potok-stage-fact-v25:') && this.isValidUUID(entry.nutrition_event_id) ? String(entry.nutrition_event_id) : undefined;
+    const planFactRecipe = !!planFactEventId && entry.weight === null && entry.base_unit === 'порция' && entry.display_unit === 'порция' && Number(entry.display_amount) === 1 && canonicalFoodId === null;
+    const foodId = planFactRecipe ? 'plan-fact:' + entry.id : String(canonicalFoodId ?? entry.id);
+    // The existing numeric view model uses 0 only for unknown weight; the
+    // persisted recipe amount remains NULL and the diary displays one portion.
     const weight = Number(entry.weight ?? 0);
     const totalCalories = Number(entry.calories ?? 0);
     const totalProtein = Number(entry.protein ?? 0);
@@ -512,6 +516,7 @@ class MealService {
       displayAmount: Number(entry.display_amount ?? entry.weight ?? 0),
       idempotencyKey: entry.idempotency_key ?? undefined,
       canonicalFoodId,
+      ...(planFactEventId?{planFactEventId,planFactRecipe}:{}),
     };
   }
 
@@ -738,11 +743,10 @@ class MealService {
           }
           
           // Для будущих дат показываем только planned = true
-          if (isFuture && !entryPlanned) {
-            return; // Пропускаем не планируемые записи для будущих дат
-          }
-          
           const mealEntry = this.mapSupabaseEntryToMealEntry(entry);
+          if (isFuture && !entryPlanned && !mealEntry.planFactEventId) {
+            return; // Confirmed menu facts use the plan's saved civil timezone.
+          }
 
           if (entry.meal_type === 'breakfast') meals.breakfast.push(mealEntry);
           else if (entry.meal_type === 'lunch') meals.lunch.push(mealEntry);
@@ -929,7 +933,7 @@ class MealService {
         ];
         const hasCanonicalOrRecipeEntries =
           [...meals.breakfast, ...meals.lunch, ...meals.dinner, ...meals.snack].some(
-            (entry) => this.isCanonicalDiaryEntry(entry) || Boolean(entry.recipeId)
+            (entry) => this.isCanonicalDiaryEntry(entry) || Boolean(entry.recipeId) || Boolean(entry.planFactEventId)
           );
         const entryIds = [
           ...meals.breakfast.map((entry) => entry.id),
@@ -1362,6 +1366,7 @@ class MealService {
 
   // Update meal entry (используем локальные данные, чтобы избежать устаревших значений)
   async updateMealEntry(userId: string, date: string, mealType: 'breakfast' | 'lunch' | 'dinner' | 'snack', entryId: string, updatedEntry: MealEntry): Promise<void> {
+    if(updatedEntry.planFactEventId) throw new Error('plan_fact_requires_retraction');
     let canSyncSupabase = false;
     try {
       await this.requireSessionUser(userId);
@@ -1617,6 +1622,7 @@ class MealService {
       rows.push(...((data ?? []) as DiaryEntryRecord[]));
     }
     checkGeneration();
+    if(rows.some(row=>row.nutrition_event_id)) throw new Error('plan_fact_requires_explicit_copy_policy');
     const notes = await mealEntryNotesService.getNotesByEntryIds(ownerId, rows.map((row) => row.id), { strict: true });
     const results = await copyDiaryEntries(ownerId,
       { date: sourceDate, meal: sourceMealType, ids: selectedEntryIds, rows },
