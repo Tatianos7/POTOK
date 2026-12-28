@@ -670,16 +670,37 @@ const CreateGoalModal = ({ isOpen, onClose, onCalculate, initialForm,premiumScop
                   );
                 })}
               </div>
+              {premiumScope&&<p className="mt-2 text-xs text-stone-600 dark:text-gray-400">На выбранный процент меньше расчётной суточной нормы калорий.</p>}
             </div>
           )}
 
           {special&&premiumScope&&<div className="space-y-3">
             <p className="text-xs text-stone-600">{formData.goal==='cut'?'Снижение жировой массы без экстремальных ограничений.':'Снижение жировой массы с сохранением или развитием мышц. Не привязано к целевому весу.'}</p>
-            <label className="block text-sm">Интенсивность
-              <select value={formData.intensity} className="mt-1 w-full rounded-xl border p-3 dark:bg-gray-800" disabled={premiumBusy} onChange={e=>{clearPremiumPreview();setFormData(p=>({...p,intensity:e.target.value}));}}>
-               {(formData.goal==='cut'?[10,15]:[0,5]).map(n=><option key={n} value={String(n)}>{n===0?'Поддержание':n+'% дефицит'}</option>)}
-              </select>
-            </label>
+            <fieldset className="min-w-0 space-y-1" aria-describedby="premium-nutrition-mode-hint">
+              <legend className="text-xs min-[376px]:text-sm font-medium text-gray-700 dark:text-gray-300">
+                {formData.goal==='cut'?'Интенсивность сушки:':'Режим питания:'}
+              </legend>
+              <div className="flex flex-wrap gap-x-4">
+                {(formData.goal==='cut'
+                  ? [{value:'10',label:'Дефицит 10%'},{value:'15',label:'Дефицит 15%'}]
+                  : [{value:'0',label:'Поддержание (0%)'},{value:'5',label:'Дефицит 5%'}]
+                ).map(option=>{
+                  const checked=formData.intensity===option.value;
+                  return <label key={option.value} className="flex min-h-11 items-center gap-1.5 min-[376px]:gap-2 cursor-pointer">
+                    <input type="radio" name="intensity" value={option.value} checked={checked} disabled={premiumBusy} onChange={handleChange('intensity')} className="peer sr-only"/>
+                    <span aria-hidden="true" className={`w-4 h-4 min-[376px]:w-5 min-[376px]:h-5 rounded-full border-2 flex items-center justify-center flex-shrink-0 peer-focus-visible:ring-2 peer-focus-visible:ring-green-600 peer-focus-visible:ring-offset-2 ${checked?'border-green-500 bg-green-500':'border-gray-300 dark:border-gray-600'}`}>
+                      {checked&&<Check className="w-2.5 h-2.5 min-[376px]:w-3 min-[376px]:h-3 text-white" strokeWidth={3}/>}
+                    </span>
+                    <span className="text-xs min-[376px]:text-sm font-medium text-gray-900 dark:text-white">{option.label}</span>
+                  </label>;
+                })}
+              </div>
+              <p id="premium-nutrition-mode-hint" className="text-xs text-stone-600 dark:text-gray-400">
+                {formData.goal==='cut'
+                  ? 'На 10% или 15% меньше расчётной суточной нормы калорий.'
+                  : 'Поддержание — без дефицита калорий. Дефицит 5% — немного меньше расчётной суточной нормы.'}
+              </p>
+            </fieldset>
 
             <p className="text-xs text-stone-600">Тестовый расчёт для взрослых; не медицинская рекомендация. При беременности, кормлении, заболеваниях, нарушениях пищевого поведения или высокой спортивной нагрузке необходима индивидуальная консультация. КБЖУ одинаковы во все дни.</p>
             {premiumPreview&&<div role="status" className="rounded-xl bg-emerald-50 p-3 text-sm text-gray-900"><strong>Предварительный расчёт</strong><p>{premiumPreview.preview.calories} ккал · Б {premiumPreview.preview.protein} · Ж {premiumPreview.preview.fat} · У {premiumPreview.preview.carbs} г</p><p>Цель изменится только после подтверждения.</p></div>}

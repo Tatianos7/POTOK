@@ -26,3 +26,25 @@ test('Premium form fills mobile viewport with a sticky header while Free retains
  const html=render();assert.match(html,/data-goal-form-layout="responsive-fullscreen"/);assert.match(html,/role="dialog" aria-modal="true"/);assert.match(html,/h-full max-h-\[100dvh\]/);assert.match(html,/md:max-h-\[90vh\]/);assert.match(html,/sticky top-0/);assert.match(html,/safe-area-inset-bottom/);
  const free=render({},false);assert.doesNotMatch(free,/data-goal-form-layout|100dvh|safe-area-inset-bottom/);assert.match(free,/max-h-\[90vh\]/);
 });
+
+test('nutrition mode uses goal-specific exclusive radios, preserving existing calculation values',()=>{
+ const modes=(html:string)=>Array.from(html.matchAll(/<input[^>]*name="intensity"[^>]*>/g),m=>m[0]);
+ const values=(html:string)=>modes(html).map(input=>input.match(/value="([^"]+)"/)?.[1]);
+ for(const [goal,expected] of [['weight-loss',['10','15','20']],['cut',['10','15']],['recomposition',['0','5']],['maintain',[]],['gain',[]]] as const){
+  for(const intensity of expected.length?expected:['10']){
+   const html=render({goal,intensity,trainingPlace:'gym',trainingKind:'strength'});
+   assert.deepEqual(values(html),expected);
+   assert.deepEqual(modes(html).filter(input=>input.includes('checked=""')).map(input=>input.match(/value="([^"]+)"/)?.[1]),expected.length?[intensity]:[]);
+   assert(modes(html).every(input=>input.includes('type="radio"')));
+   if(goal==='cut'||goal==='recomposition'){
+    assert.match(html,/id="premium-nutrition-mode-hint"/);
+    assert.doesNotMatch(html,/<select/);
+   }
+  }
+ }
+ assert.match(render({goal:'cut'}),/Интенсивность сушки:.*Дефицит 10%.*Дефицит 15%/);
+ assert.match(render({goal:'recomposition',intensity:'0'}),/Режим питания:.*Поддержание \(0%\).*Дефицит 5%/);
+ const free=render({goal:'weight-loss'},false);
+ assert.deepEqual(values(free),['10','15','20']);
+ assert.doesNotMatch(free,/premium-nutrition-mode-hint|На выбранный процент меньше/);
+});
