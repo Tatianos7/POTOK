@@ -142,6 +142,8 @@ function toFiniteNumber(value: unknown): number | null {
 
 export function getGoalTypeLabel(goalType: string | undefined): string | null {
   const value = goalType?.trim().toLowerCase();
+  if(value==='сушка'||value==='cut')return 'Сушка';
+  if(value==='рекомпозиция тела'||value==='recomposition')return 'Рекомпозиция тела';
   if (!value || !/^(?:weight-loss|maintain|gain|похуд.*|поддерж.*|набор.*)$/.test(value)) return null;
   const mode = normalizeGoalMode(value);
   return mode === 'weight-loss' ? 'Похудение' : mode === 'gain' ? 'Набор массы' : 'Поддержка формы';

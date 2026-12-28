@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { X, Check } from 'lucide-react';
 import { ACTIVITY_HINTS } from '../constants/activityHints';
+import {isSpecialGoalV19,strengthSelectedV19,type GoalScopeV19,type GoalPreviewV19,type PremiumGoalInputV19,type TrainingKindV19} from '../services/stagingPremiumGoalV19';
 import BaseInput from './ui/BaseInput';
 import { GOAL_LOSS_INTENSITIES, GOAL_TARGET_STEP, getGoalTargetRange, isGoalTargetStep, validateGoalInput, type GoalInputField } from '../utils/goalValidation';
 
@@ -9,6 +10,9 @@ interface CreateGoalModalProps {
   onClose: () => void;
   onCalculate: (data: GoalFormData) => void;
   initialForm?: GoalFormData;
+  premiumScope?: GoalScopeV19|null;
+  onPremiumPreview?: (data:PremiumGoalInputV19)=>Promise<GoalPreviewV19>;
+  onPremiumSave?: (data:PremiumGoalInputV19,preview:GoalPreviewV19)=>Promise<void>;
 }
 
 export interface GoalFormData {
@@ -21,9 +25,11 @@ export interface GoalFormData {
   goal: string;
   targetWeight: string;
   intensity: string;
+  trainingKind?:TrainingKindV19;
+  bodyFat?:string;
 }
 
-const CreateGoalModal = ({ isOpen, onClose, onCalculate, initialForm }: CreateGoalModalProps) => {
+const CreateGoalModal = ({ isOpen, onClose, onCalculate, initialForm,premiumScope,onPremiumPreview,onPremiumSave }: CreateGoalModalProps) => {
   const [openLifestyleHint, setOpenLifestyleHint] = useState<string | null>(null);
   const [hintPosition, setHintPosition] = useState<{ top: number; left: number; width: number } | null>(null);
   const lifestyleHintRef = useRef<HTMLDivElement | null>(null);
@@ -39,6 +45,13 @@ const CreateGoalModal = ({ isOpen, onClose, onCalculate, initialForm }: CreateGo
     targetWeight: '55',
     intensity: '10',
   });
+  const [premiumPreview,setPremiumPreview]=useState<{input:PremiumGoalInputV19;preview:GoalPreviewV19}|null>(null);
+  const [premiumBusy,setPremiumBusy]=useState(false),[premiumNotice,setPremiumNotice]=useState('');
+  const premiumFence=useRef(0);
+  const special=isSpecialGoalV19(formData.goal);
+  const clearPremiumPreview=()=>{++premiumFence.current;setPremiumPreview(null);setPremiumBusy(false);setPremiumNotice('');};
+  useEffect(()=>{if(isOpen&&premiumScope&&initialForm){setFormData(initialForm);}clearPremiumPreview();},[isOpen,premiumScope?.revision]);
+  useEffect(()=>{if(!premiumScope&&special){clearPremiumPreview();}},[premiumScope,special]);
   const [validationErrors, setValidationErrors] = useState<Partial<Record<GoalInputField, string>>>({});
 
   useEffect(() => {
@@ -144,10 +157,14 @@ const CreateGoalModal = ({ isOpen, onClose, onCalculate, initialForm }: CreateGo
         return next;
       });
     }
-    setFormData((prev) => ({
-      ...prev,
-      [field]: e.target.value,
-    }));
+    clearPremiumPreview();
+    setFormData((prev) => {
+      const next={...prev,[field]:e.target.value};
+      if(field==='trainingPlace')next.trainingKind=e.target.value==='none'?'none':undefined;
+      if(field==='goal'&&isSpecialGoalV19(e.target.value))next.intensity=e.target.value==='cut'?'10':'0';
+      if(premiumScope&&field==='goal'&&e.target.value==='weight-loss'&&!GOAL_LOSS_INTENSITIES.some(v=>v===prev.intensity))next.intensity='10';
+      return next;
+    });
   };
 
   const handleSliderChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -165,8 +182,24 @@ const CreateGoalModal = ({ isOpen, onClose, onCalculate, initialForm }: CreateGo
   };
 
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if(premiumBusy)return;
+    if(special){
+      if(!premiumScope||!onPremiumPreview||!onPremiumSave||!isSpecialGoalV19(formData.goal))return;
+      if(!formData.trainingKind||!formData.age.trim()||!formData.weight.trim()||!formData.height.trim()){
+       setPremiumNotice('Заполните возраст, рост, вес и тип тренировок.');return;
+      }
+      const input:PremiumGoalInputV19={goal:formData.goal,gender:formData.gender,age:Number(formData.age),weight:Number(formData.weight),height:Number(formData.height),lifestyle:formData.lifestyle,trainingPlace:formData.trainingPlace,trainingKind:formData.trainingKind,intensity:Number(formData.intensity),bodyFat:formData.bodyFat?.trim()?Number(formData.bodyFat):null};
+      const token=++premiumFence.current;setPremiumBusy(true);setPremiumNotice('');
+      try{if(premiumPreview&&JSON.stringify(premiumPreview.input)===JSON.stringify(input)){await onPremiumSave(input,premiumPreview.preview);}
+      else{const preview=await onPremiumPreview(input);if(token===premiumFence.current)setPremiumPreview({input,preview});}}
+      catch(err){if(token===premiumFence.current){setPremiumPreview(null);setPremiumNotice(err instanceof Error&&err.message==='V19_STRENGTH_REQUIRED'?'Рекомпозиция доступна только при силовых тренировках.':err instanceof Error&&err.message==='V19_PROFILE'?'Проверьте параметры и тип тренировок.':'Расчёт или сохранение не подтверждены. Проверьте параметры; при необходимости выберите более мягкую интенсивность или обратитесь к специалисту.');}}
+      finally{if(token===premiumFence.current)setPremiumBusy(false);}return;
+    }
+    if(premiumScope&&(!formData.trainingKind||formData.trainingPlace==='none'&&formData.trainingKind!=='none'||formData.trainingPlace!=='none'&&formData.trainingKind==='none')){
+      setValidationErrors(prev=>({...prev,goal:'Укажите тип тренировок.'}));return;
+    }
     const submitted = target === null ? formData : { ...formData, targetWeight: String(target) };
     const validation = validateGoalInput(submitted);
     if (!validation.isValid) {
@@ -191,6 +224,7 @@ const CreateGoalModal = ({ isOpen, onClose, onCalculate, initialForm }: CreateGo
               onClick={onClose}
               className="p-1.5 min-[376px]:p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors flex-shrink-0"
               aria-label="Закрыть"
+              disabled={premiumBusy}
             >
               <X className="w-5 h-5 min-[376px]:w-6 min-[376px]:h-6 text-gray-700 dark:text-gray-300" />
             </button>
@@ -198,6 +232,7 @@ const CreateGoalModal = ({ isOpen, onClose, onCalculate, initialForm }: CreateGo
         </header>
 
         <form onSubmit={handleSubmit} className="px-2 min-[376px]:px-4 py-4 min-[376px]:py-6 space-y-4 min-[376px]:space-y-6 w-full max-w-full overflow-hidden">
+          <fieldset disabled={premiumBusy} className="space-y-4 min-[376px]:space-y-6 min-w-0 border-0 p-0">
           {/* Gender Selection */}
           <div className="w-full max-w-full overflow-hidden">
             <label className="block text-xs min-[376px]:text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 min-[376px]:mb-3">
@@ -438,6 +473,16 @@ const CreateGoalModal = ({ isOpen, onClose, onCalculate, initialForm }: CreateGo
             </div>
           </div>
 
+          {premiumScope&&<div className="space-y-2">
+            <label htmlFor="premium-training-kind" className="block text-sm font-medium">Тип тренировок</label>
+            <select id="premium-training-kind" className="w-full rounded-xl border p-3 text-sm dark:bg-gray-800" disabled={premiumBusy||formData.trainingPlace==='none'} value={formData.trainingPlace==='none'?'none':formData.trainingKind??''} onChange={e=>{clearPremiumPreview();setFormData(p=>({...p,trainingKind:e.target.value as TrainingKindV19}));}}>
+             <option value="" disabled>Выберите тип нагрузки</option><option value="none" disabled={formData.trainingPlace!=='none'}>Без тренировок</option><option value="strength">Силовые</option><option value="cardio">Кардио</option><option value="mixed">Силовые и кардио</option>
+            </select>
+            <p className="text-xs text-stone-600">Рекомпозиция доступна только при силовых тренировках. Уровень активности уже учитывает нагрузку.</p>
+            <label className="block text-sm">Процент жира (необязательно)
+              <input type="number" step="0.1" min="0.1" max="99.9" value={formData.bodyFat??''} disabled={premiumBusy} onChange={handleChange('bodyFat')} className="mt-1 w-full rounded-xl border p-3 dark:bg-gray-800"/>
+            </label>
+          </div>}
           {/* Goal */}
           <div className="w-full max-w-full overflow-hidden">
             <label className="block text-xs min-[376px]:text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 min-[376px]:mb-3">
@@ -448,6 +493,7 @@ const CreateGoalModal = ({ isOpen, onClose, onCalculate, initialForm }: CreateGo
                 { value: 'weight-loss', label: 'Похудение' },
                 { value: 'maintain', label: 'Поддержка формы' },
                 { value: 'gain', label: 'Набор' },
+                ...(premiumScope?[{value:'cut',label:'Сушка'},{value:'recomposition',label:'Рекомпозиция тела'}]:[]),
               ].map((option) => {
                 const isChecked = formData.goal === option.value;
                 return (
@@ -456,7 +502,7 @@ const CreateGoalModal = ({ isOpen, onClose, onCalculate, initialForm }: CreateGo
                       type="radio"
                       name="goal"
                       value={option.value}
-                      disabled={option.value === 'weight-loss' && Boolean(lossUnavailable)}
+                      disabled={premiumBusy||option.value==='recomposition'&&!strengthSelectedV19(formData.trainingKind??'none')||option.value === 'weight-loss' && Boolean(lossUnavailable)}
                       aria-describedby={option.value === 'weight-loss' && lossUnavailable && changeMode !== 'weight-loss' ? 'goal-loss-unavailable' : undefined}
                       checked={isChecked}
                       onChange={handleChange('goal')}
@@ -608,15 +654,28 @@ const CreateGoalModal = ({ isOpen, onClose, onCalculate, initialForm }: CreateGo
             </div>
           )}
 
+          {special&&premiumScope&&<div className="space-y-3">
+            <p className="text-xs text-stone-600">{formData.goal==='cut'?'Снижение жировой массы без экстремальных ограничений.':'Снижение жировой массы с сохранением или развитием мышц. Не привязано к целевому весу.'}</p>
+            <label className="block text-sm">Интенсивность
+              <select value={formData.intensity} className="mt-1 w-full rounded-xl border p-3 dark:bg-gray-800" disabled={premiumBusy} onChange={e=>{clearPremiumPreview();setFormData(p=>({...p,intensity:e.target.value}));}}>
+               {(formData.goal==='cut'?[10,15]:[0,5]).map(n=><option key={n} value={String(n)}>{n===0?'Поддержание':n+'% дефицит'}</option>)}
+              </select>
+            </label>
+
+            <p className="text-xs text-stone-600">Тестовый расчёт для взрослых; не медицинская рекомендация. При беременности, кормлении, заболеваниях, нарушениях пищевого поведения или высокой спортивной нагрузке необходима индивидуальная консультация. КБЖУ одинаковы во все дни.</p>
+            {premiumPreview&&<div role="status" className="rounded-xl bg-emerald-50 p-3 text-sm text-gray-900"><strong>Предварительный расчёт</strong><p>{premiumPreview.preview.calories} ккал · Б {premiumPreview.preview.protein} · Ж {premiumPreview.preview.fat} · У {premiumPreview.preview.carbs} г</p><p>Цель изменится только после подтверждения.</p></div>}
+            {premiumNotice&&<p role="alert" className="text-sm text-red-600">{premiumNotice}</p>}
+          </div>}
           {/* Calculate Button */}
           <button
             type="submit"
-            disabled={Boolean(range?.unavailable)}
+            disabled={premiumBusy||Boolean(range?.unavailable)||special&&(!premiumScope||formData.goal==='recomposition'&&!strengthSelectedV19(formData.trainingKind??'none'))}
             className="disabled:opacity-50 w-full max-w-full py-3 min-[376px]:py-4 rounded-xl font-semibold text-xs min-[376px]:text-base uppercase bg-gray-900 text-white dark:bg-white dark:text-gray-900 hover:bg-gray-800 dark:hover:bg-gray-100 transition-colors"
             style={{ boxSizing: 'border-box' }}
           >
-            РАСЧИТАТЬ
+            {premiumBusy?'Проверяем…':special&&premiumPreview?'СОХРАНИТЬ ЦЕЛЬ':'РАССЧИТАТЬ'}
           </button>
+          </fieldset>
         </form>
       </div>
     </div>

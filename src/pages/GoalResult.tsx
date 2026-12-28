@@ -1,3 +1,5 @@
+import {isStagingPremiumGoalEnabledV19} from '../services/stagingPremiumGoalV19';
+import {readPremiumGoalScopeV19} from '../services/stagingPremiumGoalClientV19';
 import { useRef, useState, useEffect, useMemo } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
@@ -157,6 +159,8 @@ const GoalResult = () => {
         });
       }
 
+      const stageContext=isStagingPremiumGoalEnabledV19()&&formData.trainingKind?{trainingKind:formData.trainingKind,bodyFat:formData.bodyFat?.trim()?Number(formData.bodyFat):null}:undefined;
+      if(stageContext)await readPremiumGoalScopeV19(user.id);
       const saveResult = await goalService.saveUserGoal(user.id, {
         calories: result.calories,
         protein: result.proteins,
@@ -176,7 +180,7 @@ const GoalResult = () => {
         height: Number(formData.height),
         lifestyle: formData.lifestyle,
         intensity: formData.intensity,
-      }, { confirmedOnly: true });
+      }, { confirmedOnly: true, ...(stageContext?{stagingPremiumContext:stageContext}:{}) });
 
       if (!saveResult.remoteSaved) {
         setSaveNotice({ type: 'error', text: 'Не удалось подтвердить сохранение. Повторите попытку. Дневник использует только сохранённую цель.' });

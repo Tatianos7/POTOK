@@ -1,3 +1,4 @@
+import {premiumGoalPolicyV19,isSpecialGoalV19} from './stagingPremiumGoalV19';
 import {assertPersonalGoalValuesV5,type PersonalGoalTargetV5,type GoalValuesV5} from './stagingPersonalGoalTargetV5';
 /** Isolated reference generator. V4 control scenarios remain fixed. Never publishes
  * a source. The trusted caller must recompile/pin the source catalog. Portions
@@ -207,8 +208,8 @@ export function swapReferenceSideV4(catalog:readonly RefRecipeV4[],request:Reque
  * independently recomputes the target from its locked owner row before save. */
 function personalRequest(target:PersonalGoalTargetV5,search:{seed?:number;maxSamples?:number;unavailable?:readonly string[]}={}){
  const s=target.snapshot,values=assertPersonalGoalValuesV5(target.values);
- if(!['loss','maintain','gain'].includes(s.goal)||values.some((v,i)=>v!==Number([s.calories,s.protein,s.fat,s.carbs][i])))throw Error('V5_GOAL_TARGET');
- return {goal:s.goal,seed:search.seed,maxSamples:search.maxSamples,unavailable:[...new Set(['REFERENCE_SINGLE_WALNUT_30G',...(search.unavailable??[])])]};
+ if(!['loss','maintain','gain','cut','recomposition'].includes(s.goal)||isSpecialGoalV19(s.goal)&&s.targetPolicyRevision!==premiumGoalPolicyV19||values.some((v,i)=>v!==Number([s.calories,s.protein,s.fat,s.carbs][i])))throw Error('V5_GOAL_TARGET');
+ return {goal:s.goal==='recomposition'?'maintain' as const:s.goal,seed:search.seed,maxSamples:search.maxSamples,unavailable:[...new Set([...(s.goal==='cut'?[]:['REFERENCE_SINGLE_WALNUT_30G']),...(search.unavailable??[])])]};
 }
 export function generatePersonalReferenceWeekV5(catalog:readonly RefRecipeV4[],target:PersonalGoalTargetV5,search:{seed?:number;maxSamples?:number;unavailable?:readonly string[]}={}){
  return generateCore(catalog,personalRequest(target,search),target.values);

@@ -11,6 +11,8 @@ import { uiRuntimeAdapter, type RuntimeStatus } from '../services/uiRuntimeAdapt
 import { calculateBMR, calculateGoalTimeline, formatGoalDuration, getActivityFactor, isGoalEnergyConsistent, type GoalEditValues } from '../utils/goalProjection';
 import { latestRecordedWeight, normalizeGoalMode, weightLeftToGoal } from '../utils/goalWeight';
 
+import {isStagingPremiumGoalEnabledV19,specializedGoalFromLabelV19,type GoalScopeV19,type GoalPreviewV19,type PremiumGoalInputV19} from '../services/stagingPremiumGoalV19';
+import {readPremiumGoalScopeV19,previewPremiumGoalV19,savePremiumGoalV19,savePremiumManualV19} from '../services/stagingPremiumGoalClientV19';
 import { isStagingGoalPreferencesEnabledV18 } from '../services/stagingGoalPreferencesV18';
 import { clearGoalEditDraft, readGoalEditDraft, storeGoalEditDraft, type GoalEditDraft } from '../utils/goalEditDraft';
 
@@ -103,6 +105,7 @@ const Goal = () => {
   const ownerRef = useRef(user?.id);
   ownerRef.current = user?.id;
   const [isEditGoalModalOpen, setIsEditGoalModalOpen] = useState(false);
+  const [premiumScope,setPremiumScope]=useState<GoalScopeV19|null>(null);
   const [goalData, setGoalData] = useState<GoalData>(EMPTY_GOAL_DATA);
   const [recordedWeight, setRecordedWeight] = useState<number | null>(null);
   const loadRequestIdRef = useRef(0);
@@ -169,6 +172,9 @@ const Goal = () => {
     }
   }, [user?.id]);
 
+  const specialGoal=isStagingPremiumGoalEnabledV19()?specializedGoalFromLabelV19(goalData.goalType):null;
+  useEffect(()=>{let active=true;setPremiumScope(null);if(isStagingPremiumGoalEnabledV19()&&authStatus==='authenticated'&&user?.id)void readPremiumGoalScopeV19(user.id).then(s=>{if(active)setPremiumScope(s);}).catch(()=>{});return()=>{active=false;};},[user?.id,authStatus,goalData.goalType,goalData.calories,goalData.proteins,goalData.fats,goalData.carbs]);
+  const premiumInitial:GoalFormData|undefined=premiumScope?{gender:goalData.gender??'female',age:goalData.age?.toString()??'',weight:recordedWeight?.toString()??goalData.currentWeight??'',height:goalData.height?.toString()??'',lifestyle:goalData.lifestyle??'',trainingPlace:goalData.trainingPlace??'home',goal:specialGoal??(goalData.goalType?normalizeGoalMode(goalData.goalType):''),targetWeight:goalData.targetWeight??'',intensity:goalData.intensity??'10',trainingKind:premiumScope.trainingKind??(goalData.trainingPlace==='none'?'none':undefined),bodyFat:premiumScope.bodyFat?.toString()??''}:undefined;
   const hasGoal = Number(goalData.calories) > 0;
   const startWeight = Number(goalData.currentWeight);
   const currentWeight = measurementsStatus === 'available' && recordedWeight !== null ? recordedWeight : NaN;
@@ -283,7 +289,9 @@ const Goal = () => {
     const attempt = storeGoalEditDraft(owner, data);
     if (attempt) setEditDraft({ attempt, values: data });
     try {
-      const result = await goalService.saveUserGoal(owner, {
+      const result = specialGoal
+        ? await (async()=>{if(!premiumScope||premiumScope.goal!==specialGoal)throw Error('Обновите цель перед сохранением.');await savePremiumManualV19(owner,premiumScope,[+data.calories,+data.proteins,+data.fats,+data.carbs]);const scope=await readPremiumGoalScopeV19(owner);if(ownerRef.current===owner)setPremiumScope(scope);return {remoteSaved:true};})()
+        : await goalService.saveUserGoal(owner, {
         calories: +data.calories, protein: +data.proteins, fat: +data.fats, carbs: +data.carbs,
       }, { confirmedOnly: true, macrosOnly: true });
       if (!result.remoteSaved) {
@@ -437,7 +445,7 @@ const Goal = () => {
                   {projectionWeight > 0 ? `${projectionWeight} кг` : startWeight > 0 ? `${startWeight} кг` : '-'}
                 </p>
               </div>
-              <div className="flex items-center justify-between gap-2 w-full max-w-full overflow-hidden">
+              {!specialGoal&&<><div className="flex items-center justify-between gap-2 w-full max-w-full overflow-hidden">
                 <p className="text-xs min-[376px]:text-sm text-gray-600 dark:text-gray-400 flex-shrink-0">Целевой вес:</p>
                 <p className="text-sm min-[376px]:text-base font-medium text-gray-900 dark:text-white whitespace-nowrap flex-shrink-0">
                   {goalData.targetWeight || '-'}
@@ -448,7 +456,7 @@ const Goal = () => {
                 <p className="text-sm min-[376px]:text-base font-medium text-gray-900 dark:text-white whitespace-nowrap flex-shrink-0">
                   {weightDifference !== '-' ? `${weightDifference} кг` : '-'}
                 </p>
-              </div>
+              </div></>}
             </div>
             <div className="flex items-center justify-between gap-2 w-full max-w-full overflow-hidden">
               <p className="text-xs min-[376px]:text-sm text-gray-600 dark:text-gray-400 flex-shrink-0">Тренировки:</p>
@@ -463,12 +471,12 @@ const Goal = () => {
                   {formatDate(goalData.startDate)}
                 </p>
               </div>
-              <div className="flex items-center justify-between gap-2 w-full max-w-full overflow-hidden">
+              {!specialGoal&&<div className="flex items-center justify-between gap-2 w-full max-w-full overflow-hidden">
                 <p className="text-xs min-[376px]:text-sm text-gray-600 dark:text-gray-400 flex-shrink-0">Осталось:</p>
                 <p className="text-sm min-[376px]:text-base font-medium text-gray-900 dark:text-white whitespace-nowrap flex-shrink-0">
                   {remainingLabel}
                 </p>
-              </div>
+              </div>}
             </div>
           </div>
 
@@ -526,7 +534,7 @@ const Goal = () => {
                 <div className="mt-3 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-xs text-gray-700">
                   <p>Ваши текущие КБЖУ: {goalData.proteins} г белка, {goalData.fats} г жиров и {goalData.carbs} г углеводов. Калории соответствуют этим значениям.</p>
                   <p>Расход энергии ниже — расчётная оценка с учётом активности{canRecalculateExpenditure ? ' и последнего записанного веса' : ''}. После записи нового веса сохранённые КБЖУ сами не меняются.</p>
-                  {isMaintainGoal ? (
+                  {specialGoal ? <p>Цель оценивается по составу тела и тренировочному прогрессу, а не только по весу. Расход около {Math.round(tdeeValue)} ккал. Сохранённые КБЖУ не меняются сами.</p> : isMaintainGoal ? (
                     <>
                       <p>Ваш базовый обмен — около {Math.round(bmrValue)} ккал, расход с учётом активности — около {Math.round(tdeeValue)} ккал в день.</p>
                       <p>Для поддержания веса ориентир — примерно {Math.round(tdeeValue)} ккал в день. Сейчас вы выбрали {Math.round(caloriesValue)} ккал в день ({caloriesValue >= tdeeValue ? '+' : '−'}{Math.abs(Math.round(caloriesValue - tdeeValue))} ккал к расчётному расходу).</p>
@@ -654,7 +662,10 @@ const Goal = () => {
         isOpen={isCreateGoalModalOpen}
         onClose={() => setIsCreateGoalModalOpen(false)}
         onCalculate={handleCalculate}
-        initialForm={resumedForm}
+        initialForm={resumedForm??premiumInitial}
+        premiumScope={premiumScope}
+        onPremiumPreview={user?.id?input=>previewPremiumGoalV19(user.id,input):undefined}
+        onPremiumSave={user?.id&&premiumScope?async(input:PremiumGoalInputV19,preview:GoalPreviewV19)=>{const owner=user.id;await savePremiumGoalV19(owner,premiumScope,input,preview);if(ownerRef.current!==owner)return;setIsCreateGoalModalOpen(false);setSaveNotice({type:'success',text:'Цель сохранена.'});await loadGoalState();const scope=await readPremiumGoalScopeV19(owner);if(ownerRef.current===owner)setPremiumScope(scope);}:undefined}
       />
 
       {/* Edit Goal Modal */}

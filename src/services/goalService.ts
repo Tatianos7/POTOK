@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabaseClient';
+import {isStagingPremiumGoalEnabledV19,type TrainingKindV19} from './stagingPremiumGoalV19';
 import { isGoalEnergyConsistent } from '../utils/goalProjection';
 
 export type GoalTrainingPlace = 'none' | 'home' | 'gym';
@@ -224,7 +225,7 @@ class GoalService {
   }
 
   // Save user goal to Supabase and localStorage
-  async saveUserGoal(userId: string, goal: UserGoal, options: { confirmedOnly?: boolean; macrosOnly?: boolean } = {}): Promise<GoalSaveResult> {
+  async saveUserGoal(userId: string, goal: UserGoal, options: { confirmedOnly?: boolean; macrosOnly?: boolean; stagingPremiumContext?:{trainingKind:TrainingKindV19;bodyFat:number|null} } = {}): Promise<GoalSaveResult> {
     let remoteSaved = false;
     let localSaved = false;
 
@@ -267,6 +268,9 @@ class GoalService {
           height?: number;
           lifestyle?: string;
           intensity?: string;
+          premium_training_kind?:TrainingKindV19;
+          premium_body_fat?:number|null;
+          premium_goal_policy_revision?:null;
         }
 
         const payload: UserGoalUpsertPayload = {
@@ -291,6 +295,11 @@ class GoalService {
         if (goal.height !== undefined) payload.height = goal.height;
         if (goal.lifestyle !== undefined) payload.lifestyle = goal.lifestyle;
         if (goal.intensity !== undefined) payload.intensity = goal.intensity;
+        if(options.stagingPremiumContext&&isStagingPremiumGoalEnabledV19()&&!options.macrosOnly){
+          const {trainingKind,bodyFat}=options.stagingPremiumContext;
+          if(!['none','cardio','strength','mixed'].includes(trainingKind)||(goal.training_place==='none')!==(trainingKind==='none')||bodyFat!==null&&(!Number.isFinite(bodyFat)||bodyFat<=0||bodyFat>=100))throw Error('V19_PROFILE');
+          payload.premium_training_kind=trainingKind;payload.premium_body_fat=bodyFat;payload.premium_goal_policy_revision=null;
+        }
         const goals = supabase.from('user_goals');
         const write = options.macrosOnly
           ? goals.update({
