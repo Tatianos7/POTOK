@@ -48,3 +48,14 @@ test('nutrition mode uses goal-specific exclusive radios, preserving existing ca
  assert.deepEqual(values(free),['10','15','20']);
  assert.doesNotMatch(free,/premium-nutrition-mode-hint|На выбранный процент меньше/);
 });
+
+test('guided first goal uses fullscreen and step count while a scoped Free account receives only Free goals',()=>{
+ const html=renderToStaticMarkup(<CreateGoalModal isOpen guided onClose={()=>{}} onCalculate={()=>{}} initialForm={{...form,goal:''}} premiumScope={null}/>);
+ assert.match(html,/data-goal-form-layout="responsive-fullscreen"/);
+ assert.match(html,/Шаг 1 из 2/);
+ assert.equal((html.match(/name="goal"/g)??[]).length,3);
+ assert.doesNotMatch(html,/Рекомпозиция тела|Тип тренировок:/);
+ const premium=renderToStaticMarkup(<CreateGoalModal isOpen guided onClose={()=>{}} onCalculate={()=>{}} initialForm={{...form,goal:''}} premiumScope={scope}/>);
+ assert.match(premium,/Шаг 1 из 3/);
+ assert.equal((premium.match(/name="goal"/g)??[]).length,5);
+});

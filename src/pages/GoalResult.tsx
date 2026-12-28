@@ -51,10 +51,14 @@ const GoalResult = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const guided=isStagingPremiumGoalEnabledV19();
+  const ownerRef=useRef(user?.id);ownerRef.current=user?.id;
+  const alive=useRef(true);useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
   const formData = useMemo<GoalFormData | null>(() => {
+    if(guided&&location.state?.guidedOwnerId!==user?.id)return null;
     const data = location.state?.formData;
     return data ? { ...data, trainingPlace: data.trainingPlace ?? 'home' } : null;
-  }, [location.state]);
+  }, [location.state,guided,user?.id]);
   const validation = formData && validateGoalInput(formData);
   const validationError = validation && !validation.isValid
     ? (validation.errors.targetWeight ?? 'Проверьте данные цели и попробуйте рассчитать её снова.')
@@ -121,6 +125,7 @@ const GoalResult = () => {
   const handleSave = async () => {
     if (!user?.id || !formData || !result || !validateGoalInput(formData).isValid || getAutomaticGoalPlanBlock(result, Number(formData.age))) return;
     if (saveInFlightRef.current) return;
+    const owner=user.id;
     saveInFlightRef.current = true;
     setIsSaving(true);
     setSaveNotice(null);
@@ -159,8 +164,10 @@ const GoalResult = () => {
         });
       }
 
-      const stageContext=isStagingPremiumGoalEnabledV19()&&formData.trainingKind?{trainingKind:formData.trainingKind,bodyFat:formData.bodyFat?.trim()?Number(formData.bodyFat):null}:undefined;
+      const stageContext=isStagingPremiumGoalEnabledV19()&&(!guided||location.state?.guidedPremium===true)&&formData.trainingKind?{trainingKind:formData.trainingKind,bodyFat:formData.bodyFat?.trim()?Number(formData.bodyFat):null}:undefined;
+      if(guided&&location.state?.guidedPremium===true&&!stageContext)throw Error('Не удалось подтвердить параметры Premium');
       if(stageContext)await readPremiumGoalScopeV19(user.id);
+      if(!alive.current||ownerRef.current!==owner)return;
       const saveResult = await goalService.saveUserGoal(user.id, {
         calories: result.calories,
         protein: result.proteins,
@@ -187,7 +194,8 @@ const GoalResult = () => {
         return;
       }
 
-      navigate('/goal');
+      if(!alive.current||ownerRef.current!==owner)return;
+      navigate(guided?'/goal/ready':'/goal',guided?{replace:true}:undefined);
 
       const today = getLocalDayKey();
       const context: DayAnalysisContext = {
@@ -226,9 +234,9 @@ const GoalResult = () => {
     return (
       <div
         className="flex flex-col bg-white dark:bg-gray-900 overflow-hidden"
-        style={{ minWidth: '320px', maxHeight: '90dvh', height: 'auto' }}
+        style={guided?{minHeight:'100dvh'}:{minWidth:'320px',maxHeight:'90dvh',height:'auto'}}
       >
-        <div className="mx-auto w-full flex flex-col" style={{ maxWidth: 480, maxHeight: '90dvh' }}>
+        <div className="mx-auto w-full flex flex-col" style={guided?{maxWidth:560,minHeight:'100dvh'}:{maxWidth:480,maxHeight:'90dvh'}}>
           <header className="px-4 py-3 flex items-center justify-between">
             <div className="w-6" />
             <h1 className="text-sm font-semibold text-gray-900 dark:text-white uppercase tracking-wide">
@@ -275,14 +283,14 @@ const GoalResult = () => {
   const alternatives = !canSave && formData.goal === 'weight-loss'
     ? GOAL_LOSS_INTENSITIES.filter((intensity) => intensity !== formData.intensity && getAutomaticGoalPlanBlock(planForForm({ ...formData, intensity }), Number(formData.age)) === null)
     : [];
-  const returnToInputs = () => navigate('/goal', { replace: true, state: { resumeGoalForm: formData } });
+  const returnToInputs = () => navigate('/goal', { replace: true, state: { resumeGoalForm: formData, ...(guided?{guidedOwnerId:user?.id,guidedPremium:location.state?.guidedPremium===true}:{}) } });
 
   return (
     <div
       className="flex flex-col bg-white dark:bg-gray-900 overflow-hidden"
-      style={{ minWidth: '320px', maxHeight: '90dvh', height: 'auto' }}
+      style={guided?{minHeight:'100dvh'}:{minWidth:'320px',maxHeight:'90dvh',height:'auto'}}
     >
-      <div className="mx-auto w-full flex flex-col" style={{ maxWidth: 480, maxHeight: '90dvh' }}>
+      <div className="mx-auto w-full flex flex-col" style={guided?{maxWidth:560,minHeight:'100dvh'}:{maxWidth:480,maxHeight:'90dvh'}}>
         <header className="px-4 py-3 flex items-center justify-between">
           <div className="w-6" />
           <h1 className="text-sm font-semibold text-gray-900 dark:text-white uppercase tracking-wide">
@@ -290,6 +298,7 @@ const GoalResult = () => {
           </h1>
           <button
             onClick={handleClose}
+            disabled={guided&&isSaving}
             className="p-1.5 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors"
             aria-label="Закрыть"
           >
@@ -298,6 +307,7 @@ const GoalResult = () => {
         </header>
 
         <main className="flex-1 overflow-y-auto min-h-0 px-5 pb-4">
+          {guided&&<div className="mb-4"><p className="text-xs font-medium text-emerald-700">{location.state?.guidedPremium?'Шаг 2 из 3':'Шаг 2 из 2'}</p><h2 className="mt-1 text-lg font-semibold">Твой результат</h2><p className="mt-1 text-sm text-gray-600 dark:text-gray-300">Проверь расчёт и сохрани цель.</p></div>}
           <div className="space-y-3 text-sm text-gray-900 dark:text-white">
             <p>
               Ваш возраст: <span className="font-medium">{formData.age} лет</span>
@@ -383,8 +393,8 @@ const GoalResult = () => {
         >
           {canSave ? (
             <button type="button" onClick={handleSave} disabled={isSaving}
-              className="w-full rounded-full border border-gray-900 dark:border-gray-300 py-3 text-sm font-semibold uppercase text-gray-900 dark:text-white disabled:opacity-50">
-              {isSaving ? 'Сохраняем…' : 'СОХРАНИТЬ'}
+              className={guided?'min-h-12 w-full rounded-xl bg-emerald-700 py-3 text-sm font-semibold text-white disabled:opacity-50':'w-full rounded-full border border-gray-900 dark:border-gray-300 py-3 text-sm font-semibold uppercase text-gray-900 dark:text-white disabled:opacity-50'}>
+              {isSaving ? 'Сохраняем…' : guided?'Сохранить и продолжить':'СОХРАНИТЬ'}
             </button>
           ) : (
             <div className="space-y-2 text-sm">
@@ -402,7 +412,7 @@ const GoalResult = () => {
               )}
               {alternatives.map((intensity) => (
                 <button key={intensity} type="button" className="mr-2 rounded-lg border px-3 py-2"
-                  onClick={() => navigate('/goal/result', { replace: true, state: { formData: { ...formData, intensity } } })}>
+                  onClick={() => navigate('/goal/result', { replace: true, state: { formData: { ...formData, intensity }, ...(guided?{guidedOwnerId:user?.id,guidedPremium:location.state?.guidedPremium===true}:{}) } })}>
                   Пересчитать с {intensity}%
                 </button>
               ))}
@@ -412,6 +422,7 @@ const GoalResult = () => {
               )}
             </div>
           )}
+          {guided&&canSave&&<button type="button" disabled={isSaving} onClick={returnToInputs} className="min-h-11 mt-2 w-full text-sm text-emerald-700">Изменить параметры</button>}
           {saveNotice && (
             <p
               role="alert"

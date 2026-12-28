@@ -1,14 +1,17 @@
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {Link} from 'react-router-dom';
 import {supabase} from '../lib/supabaseClient';
 import {decodeExclusionContextV12,normalizeExclusionsV12,type ExclusionsV12} from '../services/stagingPersonalExclusionsV12';
 import {isStagingGoalPreferencesEnabledV18} from '../services/stagingGoalPreferencesV18';
 import StagingFoodExclusionsV12 from './StagingFoodExclusionsV12';
 
-export default function StagingGoalFoodPreferencesV18({accountId}:{accountId:string}){
+export default function StagingGoalFoodPreferencesV18({accountId,hideMenuLink=false,onPendingChange}:{accountId:string;hideMenuLink?:boolean;onPendingChange?:(pending:boolean)=>void}){
  const [preferences,setPreferences]=useState<ExclusionsV12|null>(null);
  const [status,setStatus]=useState<'loading'|'ready'|'busy'|'failed'|'denied'>('loading');
  const [notice,setNotice]=useState('');
+ const [editing,setEditing]=useState(false);
+ const pending=status!=='ready'||editing;
+ useLayoutEffect(()=>{onPendingChange?.(pending);return()=>onPendingChange?.(false);},[pending,onPendingChange]);
  const live=useRef(false),epoch=useRef(0),working=useRef(false),section=useRef<HTMLElement|null>(null),didScroll=useRef(false);
  const currentClient=supabase;
  async function requireOwner(){
@@ -18,7 +21,7 @@ export default function StagingGoalFoodPreferencesV18({accountId}:{accountId:str
   return currentClient;
  }
  async function load(){
-  const job=++epoch.current;working.current=true;setPreferences(null);setStatus('loading');setNotice('');
+  const job=++epoch.current;working.current=true;setEditing(false);setPreferences(null);setStatus('loading');setNotice('');
   try{
    const c=await requireOwner();
    const r=await c.rpc('staging_personal_calendar_read_v17');
@@ -67,11 +70,13 @@ export default function StagingGoalFoodPreferencesV18({accountId}:{accountId:str
   }catch{if(live.current&&job===epoch.current){setPreferences(null);setStatus('failed');setNotice('Сохранение не подтверждено. Обнови список перед повтором.');}}
   finally{if(live.current&&job===epoch.current)working.current=false;}
  }
- if(!isStagingGoalPreferencesEnabledV18()||status==='denied')return null;
+ if(!isStagingGoalPreferencesEnabledV18()||status==='denied'&&!hideMenuLink)return null;
  return <section ref={section} id="food-preferences" className="mb-4 w-full max-w-full" aria-label="Предпочтения питания">
   {status==='loading'&&<p role="status" className="text-sm text-gray-500">Загружаем предпочтения питания…</p>}
-  {preferences&&<><h2 className="text-xs min-[376px]:text-sm text-gray-600 dark:text-gray-400">Предпочтения питания</h2><StagingFoodExclusionsV12 key={accountId+':'+preferences.revision} value={preferences} disabled={status!=='ready'} onSave={save}/><Link to="/staging-nutrition-personal-goal" className="block min-h-11 text-sm text-emerald-700 py-2">К генератору меню</Link></>}
-  {notice&&<p role="status" className="mb-2 rounded-xl bg-stone-100 p-3 text-sm">{notice}</p>}
-  {status==='failed'&&<button type="button" className="min-h-11 rounded-xl border px-3 text-sm" onClick={()=>void load()}>Обновить предпочтения питания</button>}
+  {preferences&&<><h2 className="text-xs min-[376px]:text-sm text-gray-600 dark:text-gray-400">Предпочтения питания</h2><StagingFoodExclusionsV12 key={accountId+':'+preferences.revision} value={preferences} disabled={status!=='ready'} onSave={save} onEditingChange={setEditing}/>{!hideMenuLink&&<Link to="/staging-nutrition-personal-goal" className="block min-h-11 text-sm text-emerald-700 py-2" >К генератору меню</Link>}</>}
+  {hideMenuLink&&editing&&<p className="text-xs text-stone-600">Примени выбор или сверни список, чтобы продолжить.</p>}
+ {notice&&<p role="status" className="mb-2 rounded-xl bg-stone-100 p-3 text-sm">{notice}</p>}
+  {status==='denied'&&<p role="alert" className="text-sm text-amber-800">Доступ к предпочтениям не подтверждён.</p>}
+  {(status==='failed'||status==='denied')&&<button type="button" className="min-h-11 rounded-xl border px-3 text-sm" onClick={()=>void load()}>Обновить предпочтения питания</button>}
  </section>;
 }

@@ -11,6 +11,7 @@ interface CreateGoalModalProps {
   onCalculate: (data: GoalFormData) => void;
   initialForm?: GoalFormData;
   premiumScope?: GoalScopeV19|null;
+  guided?: boolean;
   onPremiumPreview?: (data:PremiumGoalInputV19)=>Promise<GoalPreviewV19>;
   onPremiumSave?: (data:PremiumGoalInputV19,preview:GoalPreviewV19)=>Promise<void>;
 }
@@ -29,7 +30,7 @@ export interface GoalFormData {
   bodyFat?:string;
 }
 
-const CreateGoalModal = ({ isOpen, onClose, onCalculate, initialForm,premiumScope,onPremiumPreview,onPremiumSave }: CreateGoalModalProps) => {
+const CreateGoalModal = ({ isOpen, onClose, onCalculate, initialForm,premiumScope,guided=false,onPremiumPreview,onPremiumSave }: CreateGoalModalProps) => {
   const [openLifestyleHint, setOpenLifestyleHint] = useState<string | null>(null);
   const [hintPosition, setHintPosition] = useState<{ top: number; left: number; width: number } | null>(null);
   const lifestyleHintRef = useRef<HTMLDivElement | null>(null);
@@ -51,7 +52,7 @@ const CreateGoalModal = ({ isOpen, onClose, onCalculate, initialForm,premiumScop
   const special=isSpecialGoalV19(formData.goal);
   const recompAvailable=formData.trainingPlace!=='none'&&strengthSelectedV19(formData.trainingKind??'none');
   const clearPremiumPreview=()=>{++premiumFence.current;setPremiumPreview(null);setPremiumBusy(false);setPremiumNotice('');};
-  useEffect(()=>{if(isOpen&&premiumScope&&initialForm){setFormData(initialForm);}clearPremiumPreview();},[isOpen,premiumScope?.revision]);
+  useEffect(()=>{if(isOpen&&(premiumScope||guided)&&initialForm){setFormData(initialForm);}clearPremiumPreview();},[isOpen,premiumScope?.revision,guided]);
   useEffect(()=>{if(!premiumScope&&special){clearPremiumPreview();}},[premiumScope,special]);
   const [validationErrors, setValidationErrors] = useState<Partial<Record<GoalInputField, string>>>({});
 
@@ -128,6 +129,7 @@ const CreateGoalModal = ({ isOpen, onClose, onCalculate, initialForm,premiumScop
     };
   }, [openLifestyleHint]);
 
+  useEffect(()=>{if(guided&&premiumPreview)modalBodyRef.current?.scrollTo({top:0});},[guided,premiumPreview]);
   if (!isOpen) return null;
 
   const changeMode = formData.goal === 'weight-loss' || formData.goal === 'gain' ? formData.goal : null;
@@ -162,7 +164,7 @@ const CreateGoalModal = ({ isOpen, onClose, onCalculate, initialForm,premiumScop
     clearPremiumPreview();
     setFormData((prev) => {
       const next={...prev,[field]:e.target.value};
-      if(field==='trainingPlace')next.trainingKind=e.target.value==='none'?'none':undefined;
+      if(field==='trainingPlace'&&premiumScope)next.trainingKind=e.target.value==='none'?'none':undefined;
       if(field==='goal'&&isSpecialGoalV19(e.target.value))next.intensity=e.target.value==='cut'?'10':'0';
       if(premiumScope&&field==='goal'&&e.target.value==='weight-loss'&&!GOAL_LOSS_INTENSITIES.some(v=>v===prev.intensity))next.intensity='10';
       return next;
@@ -213,25 +215,25 @@ const CreateGoalModal = ({ isOpen, onClose, onCalculate, initialForm,premiumScop
   };
 
   return (
-    <div className={premiumScope
+    <div className={premiumScope||guided
       ? "fixed inset-0 z-[70] flex items-center justify-center md:bg-black/50 md:p-4"
       : "fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 p-2 min-[376px]:p-4"}>
       <div ref={modalBodyRef}
-        role={premiumScope?'dialog':undefined} aria-modal={premiumScope?true:undefined} aria-labelledby={premiumScope?'premium-goal-form-title':undefined}
-        data-goal-form-layout={premiumScope?'responsive-fullscreen':undefined}
-        className={premiumScope
+        role={premiumScope||guided?'dialog':undefined} aria-modal={premiumScope||guided?true:undefined} aria-labelledby={premiumScope||guided?'premium-goal-form-title':undefined}
+        data-goal-form-layout={premiumScope||guided?'responsive-fullscreen':undefined}
+        className={premiumScope||guided
           ? "bg-white dark:bg-gray-900 w-full h-full max-h-[100dvh] overflow-y-auto overflow-x-hidden overscroll-contain md:h-auto md:rounded-xl md:max-w-md md:max-h-[90vh]"
           : "bg-white dark:bg-gray-900 rounded-xl w-full max-w-[calc(100vw-16px)] min-[376px]:max-w-md max-h-[90vh] overflow-y-auto"}>
         {/* Header */}
-        <header className={`flex items-center justify-between border-b border-gray-200 dark:border-gray-700 sticky top-0 bg-white dark:bg-gray-900 z-10 w-full max-w-full overflow-hidden ${premiumScope?'px-4 pt-[max(12px,env(safe-area-inset-top))] pb-3 md:py-4':'px-2 min-[376px]:px-4 py-3 min-[376px]:py-4'}`}>
+        <header className={`flex items-center justify-between border-b border-gray-200 dark:border-gray-700 sticky top-0 bg-white dark:bg-gray-900 z-10 w-full max-w-full overflow-hidden ${premiumScope||guided?'px-4 pt-[max(12px,env(safe-area-inset-top))] pb-3 md:py-4':'px-2 min-[376px]:px-4 py-3 min-[376px]:py-4'}`}>
           <div className="flex-1"></div>
-          <h1 id={premiumScope?'premium-goal-form-title':undefined} className="text-base min-[376px]:text-lg font-semibold text-gray-900 dark:text-white flex-1 text-center uppercase whitespace-nowrap">
-            ЗАДАЙ ЦЕЛЬ
+          <h1 id={premiumScope||guided?'premium-goal-form-title':undefined} className="text-base min-[376px]:text-lg font-semibold text-gray-900 dark:text-white flex-1 text-center uppercase whitespace-nowrap">
+            {guided&&premiumPreview?'ТВОЙ РЕЗУЛЬТАТ':'ЗАДАЙ ЦЕЛЬ'}
           </h1>
           <div className="flex-1 flex justify-end">
             <button
               onClick={onClose}
-              className={`hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors flex-shrink-0 ${premiumScope?'flex h-11 w-11 items-center justify-center':'p-1.5 min-[376px]:p-2'}`}
+              className={`hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors flex-shrink-0 ${premiumScope||guided?'flex h-11 w-11 items-center justify-center':'p-1.5 min-[376px]:p-2'}`}
               aria-label="Закрыть"
               disabled={premiumBusy}
             >
@@ -240,8 +242,18 @@ const CreateGoalModal = ({ isOpen, onClose, onCalculate, initialForm,premiumScop
           </div>
         </header>
 
-        <form onSubmit={handleSubmit} className={`space-y-4 min-[376px]:space-y-6 w-full max-w-full overflow-hidden ${premiumScope?'px-4 pt-4 pb-[calc(16px+env(safe-area-inset-bottom,0px))] min-[376px]:pt-6 md:py-6':'px-2 min-[376px]:px-4 py-4 min-[376px]:py-6'}`}>
+        <form onSubmit={handleSubmit} className={`space-y-4 min-[376px]:space-y-6 w-full max-w-full overflow-hidden ${premiumScope||guided?'px-4 pt-4 pb-[calc(16px+env(safe-area-inset-bottom,0px))] min-[376px]:pt-6 md:py-6':'px-2 min-[376px]:px-4 py-4 min-[376px]:py-6'}`}>
           <fieldset disabled={premiumBusy} className="space-y-4 min-[376px]:space-y-6 min-w-0 border-0 p-0">
+          {guided&&<p className="text-xs font-medium text-emerald-700">{premiumScope?(premiumPreview?'Шаг 2 из 3':'Шаг 1 из 3'):'Шаг 1 из 2'}</p>}
+          {guided&&premiumPreview?<section aria-label="Результат расчёта" className="space-y-4">
+            <h2 className="text-lg font-semibold">{formData.goal==='cut'?'Сушка':'Рекомпозиция тела'}</h2>
+            <p className="text-sm text-gray-600 dark:text-gray-300">Ваша расчётная суточная норма. Сохраните цель, затем проверьте предпочтения перед меню.</p>
+            <div className="grid grid-cols-2 gap-3">
+              {([['Калории',premiumPreview.preview.calories,'ккал'],['Белки',premiumPreview.preview.protein,'г'],['Жиры',premiumPreview.preview.fat,'г'],['Углеводы',premiumPreview.preview.carbs,'г']] as const).map(([label,value,unit])=><div key={label} className="rounded-xl border p-3"><p className="text-xs text-gray-500">{label}</p><p className="font-semibold">{value} {unit}</p></div>)}
+            </div>
+            <p className="text-xs text-gray-600 dark:text-gray-300">Тестовый расчёт для взрослых; не медицинская рекомендация. Цель не изменится до подтверждения.</p>
+            <button type="button" className="min-h-11 text-sm text-emerald-700 underline" onClick={()=>clearPremiumPreview()}>Изменить параметры</button>
+          </section>:<>
           {/* Gender Selection */}
           <div className="w-full max-w-full overflow-hidden">
             <label className="block text-xs min-[376px]:text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 min-[376px]:mb-3">
@@ -713,6 +725,7 @@ const CreateGoalModal = ({ isOpen, onClose, onCalculate, initialForm,premiumScop
             </label>
             <p className="mt-1 text-xs">Можно оставить пустым. Сейчас не влияет на расчёт КБЖУ.</p>
           </details>}
+          </>}
           {/* Calculate Button */}
           <button
             type="submit"
@@ -720,7 +733,7 @@ const CreateGoalModal = ({ isOpen, onClose, onCalculate, initialForm,premiumScop
             className="disabled:opacity-50 w-full max-w-full py-3 min-[376px]:py-4 rounded-xl font-semibold text-xs min-[376px]:text-base uppercase bg-gray-900 text-white dark:bg-white dark:text-gray-900 hover:bg-gray-800 dark:hover:bg-gray-100 transition-colors"
             style={{ boxSizing: 'border-box' }}
           >
-            {premiumBusy?'Проверяем…':special&&premiumPreview?'СОХРАНИТЬ ЦЕЛЬ':'РАССЧИТАТЬ'}
+            {premiumBusy?'Проверяем…':special&&premiumPreview?(guided?'СОХРАНИТЬ И ПРОДОЛЖИТЬ':'СОХРАНИТЬ ЦЕЛЬ'):'РАССЧИТАТЬ'}
           </button>
           </fieldset>
         </form>

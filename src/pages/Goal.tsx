@@ -95,7 +95,9 @@ const Goal = () => {
   const { user, authStatus } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const resumedForm = location.state?.resumeGoalForm as GoalFormData | undefined;
+  const guided=isStagingPremiumGoalEnabledV19();
+  const readyStep=guided&&location.pathname==='/goal/ready';
+  const resumedForm = (!guided||location.state?.guidedOwnerId===user?.id) ? location.state?.resumeGoalForm as GoalFormData | undefined : undefined;
   const [isCreateGoalModalOpen, setIsCreateGoalModalOpen] = useState(Boolean(resumedForm));
   const [measurementsStatus, setMeasurementsStatus] = useState<'loading' | 'available' | 'unavailable'>('loading');
   const [editDraft, setEditDraft] = useState<GoalEditDraft | null>(null);
@@ -106,6 +108,10 @@ const Goal = () => {
   ownerRef.current = user?.id;
   const [isEditGoalModalOpen, setIsEditGoalModalOpen] = useState(false);
   const [premiumScope,setPremiumScope]=useState<GoalScopeV19|null>(null);
+  const [scopeStatus,setScopeStatus]=useState<'loading'|'ready'|'denied'|'failed'>(guided?'loading':'denied');
+  const [scopeRetry,setScopeRetry]=useState(0);
+  const autoOpened=useRef(false);
+  const [preferencesBlocked,setPreferencesBlocked]=useState(guided);
   const [goalData, setGoalData] = useState<GoalData>(EMPTY_GOAL_DATA);
   const [recordedWeight, setRecordedWeight] = useState<number | null>(null);
   const loadRequestIdRef = useRef(0);
@@ -173,9 +179,25 @@ const Goal = () => {
   }, [user?.id]);
 
   const specialGoal=isStagingPremiumGoalEnabledV19()?specializedGoalFromLabelV19(goalData.goalType):null;
-  useEffect(()=>{let active=true;setPremiumScope(null);if(isStagingPremiumGoalEnabledV19()&&authStatus==='authenticated'&&user?.id)void readPremiumGoalScopeV19(user.id).then(s=>{if(active)setPremiumScope(s);}).catch(()=>{});return()=>{active=false;};},[user?.id,authStatus,goalData.goalType,goalData.calories,goalData.proteins,goalData.fats,goalData.carbs]);
-  const premiumInitial:GoalFormData|undefined=premiumScope?{gender:goalData.gender??'female',age:goalData.age?.toString()??'',weight:recordedWeight?.toString()??goalData.currentWeight??'',height:goalData.height?.toString()??'',lifestyle:goalData.lifestyle??'',trainingPlace:goalData.trainingPlace??'home',goal:specialGoal??(goalData.goalType?normalizeGoalMode(goalData.goalType):''),targetWeight:goalData.targetWeight??'',intensity:goalData.intensity??'10',trainingKind:premiumScope.trainingKind??(goalData.trainingPlace==='none'?'none':undefined),bodyFat:premiumScope.bodyFat?.toString()??''}:undefined;
+  useEffect(()=>{
+    let active=true;setPremiumScope(null);
+    if(!guided||authStatus!=='authenticated'||!user?.id){setScopeStatus('denied');return;}
+    setScopeStatus('loading');
+    void readPremiumGoalScopeV19(user.id).then(s=>{if(active){setPremiumScope(s);setScopeStatus('ready');}})
+      .catch(e=>{if(active)setScopeStatus(e instanceof Error&&e.message==='V19_ACCESS'?'denied':'failed');});
+    return()=>{active=false;};
+  },[user?.id,authStatus,goalData.goalType,goalData.calories,goalData.proteins,goalData.fats,goalData.carbs,scopeRetry,guided]);
+  const premiumInitial:GoalFormData|undefined=(premiumScope||guided)?{gender:goalData.gender??'female',age:goalData.age?.toString()??'',weight:recordedWeight?.toString()??goalData.currentWeight??'',height:goalData.height?.toString()??'',lifestyle:goalData.lifestyle??'',trainingPlace:goalData.trainingPlace??'home',goal:specialGoal??(goalData.goalType?normalizeGoalMode(goalData.goalType):''),targetWeight:goalData.targetWeight??'',intensity:goalData.intensity??'10',trainingKind:premiumScope?.trainingKind??(premiumScope&&goalData.trainingPlace==='none'?'none':undefined),bodyFat:premiumScope?.bodyFat?.toString()??''}:undefined;
   const hasGoal = Number(goalData.calories) > 0;
+  const scopeSettled=scopeStatus==='ready'||scopeStatus==='denied'&&!specialGoal;
+  const canStartGuided=guided&&scopeSettled&&(runtimeStatus==='active'||runtimeStatus==='empty');
+  useEffect(()=>{
+    if(!guided||readyStep||autoOpened.current||runtimeStatus!=='empty'||!scopeSettled)return;
+    autoOpened.current=true;setIsCreateGoalModalOpen(true);
+  },[guided,readyStep,runtimeStatus,scopeSettled]);
+  // The result route only displays a confirmed persisted goal. Never manufacture a successful result.
+  useEffect(()=>{if(readyStep&&runtimeStatus==='empty')navigate('/goal',{replace:true});},[readyStep,runtimeStatus,navigate]);
+
   const startWeight = Number(goalData.currentWeight);
   const currentWeight = measurementsStatus === 'available' && recordedWeight !== null ? recordedWeight : NaN;
   const projectionWeight = Number.isFinite(currentWeight) ? currentWeight : measurementsStatus === 'available' ? startWeight : NaN;
@@ -251,13 +273,14 @@ const Goal = () => {
   }, [goalData, derived]);
 
   const handleSetGoal = () => {
+    if(guided&&!canStartGuided)return;
     setIsCreateGoalModalOpen(true);
   };
 
   const handleCalculate = (formData: GoalFormData) => {
     // Перенаправляем на страницу результатов с данными формы
     setIsCreateGoalModalOpen(false);
-    navigate('/goal/result', { state: { formData } });
+    navigate('/goal/result', { state: { formData, ...(guided?{guidedOwnerId:user?.id,guidedPremium:!!premiumScope}: {}) } });
   };
 
   const handleEditGoal = () => {
@@ -314,7 +337,7 @@ const Goal = () => {
   };
 
   const handleClose = () => {
-    navigate('/');
+    navigate(readyStep?'/goal':'/');
   };
 
   // Расчет разницы в весе до цели
@@ -358,14 +381,19 @@ const Goal = () => {
 
   const fieldClasses = 'w-full max-w-full px-2 min-[376px]:px-4 py-2 min-[376px]:py-3 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-white placeholder:text-gray-500 dark:placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-500';
 
+  const preferenceEditor=isStagingGoalPreferencesEnabledV18()&&authStatus==='authenticated'&&user?.id&&(!guided||hasGoal&&runtimeStatus==='active'&&!!premiumScope)
+    ? <Suspense fallback={<p role="status">Загружаем предпочтения…</p>}><StagingGoalFoodPreferencesV18 key={user.id} accountId={user.id} hideMenuLink={guided} onPendingChange={guided?setPreferencesBlocked:undefined}/></Suspense>:null;
+  const primaryAction=guided&&hasGoal&&runtimeStatus==='active'&&scopeSettled
+    ? <button type="button" disabled={!!premiumScope&&preferencesBlocked} onClick={()=>navigate(premiumScope?'/staging-nutrition-personal-goal':'/nutrition',{replace:readyStep})} className="mb-4 min-h-12 w-full rounded-xl bg-emerald-700 px-4 py-3 text-base font-semibold text-white disabled:opacity-50">{premiumScope?(readyStep?'Перейти к меню':'Открыть меню'):'Открыть дневник питания'}</button>:null;
+
   return (
-    <div className="flex flex-col h-screen bg-white dark:bg-gray-900 overflow-hidden w-full min-w-[320px] max-w-full">
-      <div className="max-w-[768px] mx-auto w-full flex flex-col h-full max-w-full overflow-hidden">
+    <div className={guided?"flex flex-col min-h-screen bg-white dark:bg-gray-900 w-full max-w-full":"flex flex-col h-screen bg-white dark:bg-gray-900 overflow-hidden w-full min-w-[320px] max-w-full"}>
+      <div className={guided?"max-w-[560px] mx-auto w-full flex flex-col max-w-full":"max-w-[768px] mx-auto w-full flex flex-col h-full max-w-full overflow-hidden"}>
         {/* Header */}
         <header className="px-2 min-[376px]:px-4 py-3 min-[376px]:py-4 flex items-center justify-between border-b border-gray-200 dark:border-gray-700 flex-shrink-0 w-full max-w-full overflow-hidden">
           <div className="flex-1"></div>
           <h1 className="text-base min-[376px]:text-lg font-semibold text-gray-900 dark:text-white flex-1 text-center uppercase break-words overflow-wrap-anywhere">
-            ТВОЯ ЦЕЛЬ
+            {readyStep?'ЦЕЛЬ ГОТОВА':'ТВОЯ ЦЕЛЬ'}
           </h1>
           <div className="flex-1 flex justify-end">
             <button
@@ -378,7 +406,11 @@ const Goal = () => {
           </div>
         </header>
 
-        <main className="flex-1 overflow-y-auto min-h-0 px-2 min-[376px]:px-4 py-4 min-[376px]:py-6 w-full max-w-full overflow-hidden">
+        <main className={guided?"flex-1 px-4 py-4 pb-8 w-full max-w-full":"flex-1 overflow-y-auto min-h-0 px-2 min-[376px]:px-4 py-4 min-[376px]:py-6 w-full max-w-full overflow-hidden"}>
+          {guided&&scopeStatus==='loading'&&<p role="status" className="text-sm text-gray-500 mb-3">Проверяем доступ…</p>}
+          {guided&&(scopeStatus==='failed'||scopeStatus==='denied'&&!!specialGoal)&&<div role="alert" className="rounded-xl bg-amber-50 p-3 mb-3 text-sm text-amber-900">Не удалось подтвердить доступ к целям. <button className="underline min-h-11" onClick={()=>setScopeRetry(x=>x+1)}>Повторить</button></div>}
+          {readyStep&&runtimeStatus==='active'&&hasGoal&&scopeSettled&&<div className="mb-4 rounded-xl bg-emerald-50 p-4 text-emerald-900"><p className="text-xs font-medium">{premiumScope?'Шаг 2 из 3':'Шаг 2 из 2'}</p><p className="mt-1 font-semibold">Цель сохранена</p><p className="mt-1 text-sm">{premiumScope?'Проверь предпочтения и переходи к меню.':'Теперь можно вести дневник питания.'}</p></div>}
+
           {runtimeStatus === 'loading' && (
             <div className="mb-4 rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-700">
               Загрузка цели...
@@ -420,7 +452,7 @@ const Goal = () => {
           )}
           {runtimeStatus === 'empty' && (
             <div className="mb-4 rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-700">
-              Цель ещё не задана. Начните с расчёта.
+              {guided?'Задайте цель: рассчитаем вашу суточную норму питания.':'Цель ещё не задана. Начните с расчёта.'}
             </div>
           )}
           {hasGoal && measurementsStatus === 'unavailable' && (
@@ -430,55 +462,66 @@ const Goal = () => {
             </div>
           )}
           {hasGoal && <>
+          {guided?<section aria-label="Текущая цель" className="mb-4 space-y-3">
+            <h2 className="text-xl font-semibold text-gray-900 dark:text-white break-words">{goalData.goalType}</h2>
+            {!readyStep&&<><div className="grid grid-cols-2 gap-2 text-sm">
+              <div className="rounded-xl bg-gray-50 dark:bg-gray-800 p-3 min-w-0"><span className="block text-xs text-gray-600 dark:text-gray-300">{Number.isFinite(currentWeight)?'Текущий вес':'Стартовый вес'}</span><strong>{projectionWeight>0?projectionWeight:startWeight>0?startWeight:'—'}{projectionWeight>0||startWeight>0?' кг':''}</strong></div>
+              {!specialGoal&&<div className="rounded-xl bg-gray-50 dark:bg-gray-800 p-3 min-w-0"><span className="block text-xs text-gray-600 dark:text-gray-300">Целевой вес</span><strong>{goalData.targetWeight||'—'}{goalData.targetWeight?' кг':''}</strong></div>}
+              {!specialGoal&&<><div className="rounded-xl bg-gray-50 dark:bg-gray-800 p-3 min-w-0"><span className="block text-xs text-gray-600 dark:text-gray-300">{isMaintainGoal?'Отклонение':'До цели'}</span><strong>{weightDifference!=='-'?weightDifference+' кг':'—'}</strong></div><div className="rounded-xl bg-gray-50 dark:bg-gray-800 p-3 min-w-0"><span className="block text-xs text-gray-600 dark:text-gray-300">Осталось</span><strong className="break-words">{remainingLabel}</strong></div></>}
+            </div>
+            <p className="text-xs text-gray-600 dark:text-gray-300">Начало: {formatDate(goalData.startDate)} · {getTrainingPlaceLabel(goalData.trainingPlace)}</p></>}
+          </section>:<>
           {/* Goal Summary Section */}
           <div className="space-y-3 min-[376px]:space-y-4 mb-4 min-[376px]:mb-6 w-full max-w-full overflow-hidden">
             <div className="flex items-center justify-between gap-2 w-full max-w-full overflow-hidden">
               <p className="text-xs min-[376px]:text-sm text-gray-600 dark:text-gray-400 flex-shrink-0">Цель:</p>
-              <p className="text-sm min-[376px]:text-base font-medium text-gray-900 dark:text-white whitespace-nowrap flex-shrink-0">
+              <p className={guided?"min-w-0 text-right text-sm font-medium text-gray-900 dark:text-white break-words":"text-sm min-[376px]:text-base font-medium text-gray-900 dark:text-white whitespace-nowrap flex-shrink-0"}>
                 {goalData.goalType || '-'}
               </p>
             </div>
-            <div className="grid grid-cols-1 min-[376px]:grid-cols-2 gap-3 min-[376px]:gap-4 w-full max-w-full">
+            <div className={guided?"grid grid-cols-1 sm:grid-cols-2 gap-3 w-full max-w-full":"grid grid-cols-1 min-[376px]:grid-cols-2 gap-3 min-[376px]:gap-4 w-full max-w-full"}>
               <div className="flex items-center justify-between gap-2 w-full max-w-full overflow-hidden">
                 <p className="text-xs min-[376px]:text-sm text-gray-600 dark:text-gray-400 flex-shrink-0">{Number.isFinite(currentWeight) ? 'Текущий вес:' : 'Стартовый вес:'}</p>
-                <p className="text-sm min-[376px]:text-base font-medium text-gray-900 dark:text-white whitespace-nowrap flex-shrink-0">
+                <p className={guided?"min-w-0 text-right text-sm font-medium text-gray-900 dark:text-white break-words":"text-sm min-[376px]:text-base font-medium text-gray-900 dark:text-white whitespace-nowrap flex-shrink-0"}>
                   {projectionWeight > 0 ? `${projectionWeight} кг` : startWeight > 0 ? `${startWeight} кг` : '-'}
                 </p>
               </div>
               {!specialGoal&&<><div className="flex items-center justify-between gap-2 w-full max-w-full overflow-hidden">
                 <p className="text-xs min-[376px]:text-sm text-gray-600 dark:text-gray-400 flex-shrink-0">Целевой вес:</p>
-                <p className="text-sm min-[376px]:text-base font-medium text-gray-900 dark:text-white whitespace-nowrap flex-shrink-0">
+                <p className={guided?"min-w-0 text-right text-sm font-medium text-gray-900 dark:text-white break-words":"text-sm min-[376px]:text-base font-medium text-gray-900 dark:text-white whitespace-nowrap flex-shrink-0"}>
                   {goalData.targetWeight || '-'}
                 </p>
               </div>
               <div className="flex items-center justify-between gap-2 w-full max-w-full overflow-hidden">
                 <p className="text-xs min-[376px]:text-sm text-gray-600 dark:text-gray-400 flex-shrink-0">{isMaintainGoal ? 'Отклонение:' : 'До цели:'}</p>
-                <p className="text-sm min-[376px]:text-base font-medium text-gray-900 dark:text-white whitespace-nowrap flex-shrink-0">
+                <p className={guided?"min-w-0 text-right text-sm font-medium text-gray-900 dark:text-white break-words":"text-sm min-[376px]:text-base font-medium text-gray-900 dark:text-white whitespace-nowrap flex-shrink-0"}>
                   {weightDifference !== '-' ? `${weightDifference} кг` : '-'}
                 </p>
               </div></>}
             </div>
             <div className="flex items-center justify-between gap-2 w-full max-w-full overflow-hidden">
               <p className="text-xs min-[376px]:text-sm text-gray-600 dark:text-gray-400 flex-shrink-0">Тренировки:</p>
-              <p className="text-sm min-[376px]:text-base font-medium text-gray-900 dark:text-white whitespace-nowrap flex-shrink-0">
+              <p className={guided?"min-w-0 text-right text-sm font-medium text-gray-900 dark:text-white break-words":"text-sm min-[376px]:text-base font-medium text-gray-900 dark:text-white whitespace-nowrap flex-shrink-0"}>
                 {getTrainingPlaceLabel(goalData.trainingPlace)}
               </p>
             </div>
-            <div className="grid grid-cols-1 min-[376px]:grid-cols-2 gap-3 min-[376px]:gap-4 w-full max-w-full">
+            <div className={guided?"grid grid-cols-1 sm:grid-cols-2 gap-3 w-full max-w-full":"grid grid-cols-1 min-[376px]:grid-cols-2 gap-3 min-[376px]:gap-4 w-full max-w-full"}>
               <div className="flex items-center justify-between gap-2 w-full max-w-full overflow-hidden">
                 <p className="text-xs min-[376px]:text-sm text-gray-600 dark:text-gray-400 flex-shrink-0">Начало:</p>
-                <p className="text-sm min-[376px]:text-base font-medium text-gray-900 dark:text-white whitespace-nowrap flex-shrink-0">
+                <p className={guided?"min-w-0 text-right text-sm font-medium text-gray-900 dark:text-white break-words":"text-sm min-[376px]:text-base font-medium text-gray-900 dark:text-white whitespace-nowrap flex-shrink-0"}>
                   {formatDate(goalData.startDate)}
                 </p>
               </div>
               {!specialGoal&&<div className="flex items-center justify-between gap-2 w-full max-w-full overflow-hidden">
                 <p className="text-xs min-[376px]:text-sm text-gray-600 dark:text-gray-400 flex-shrink-0">Осталось:</p>
-                <p className="text-sm min-[376px]:text-base font-medium text-gray-900 dark:text-white whitespace-nowrap flex-shrink-0">
+                <p className={guided?"min-w-0 text-right text-sm font-medium text-gray-900 dark:text-white break-words":"text-sm min-[376px]:text-base font-medium text-gray-900 dark:text-white whitespace-nowrap flex-shrink-0"}>
                   {remainingLabel}
                 </p>
               </div>}
             </div>
           </div>
+
+          </>}
 
           {/* Daily Calorie and Macronutrient Section */}
           <div className="mb-4 min-[376px]:mb-6 w-full max-w-full overflow-hidden">
@@ -521,7 +564,10 @@ const Goal = () => {
             </div>
           </div>
           <LowGoalCaloriesWarning calories={caloriesValue} />
-          {showWhyBlock && (
+          {!readyStep&&primaryAction}
+          {readyStep&&preferenceEditor}
+          {readyStep&&primaryAction}
+          {showWhyBlock && !readyStep && (
             <div className="mb-4 w-full max-w-full">
               <button
                 type="button"
@@ -610,14 +656,14 @@ const Goal = () => {
 
           </>}
 
-          {isStagingGoalPreferencesEnabledV18() && authStatus === 'authenticated' && user?.id && <Suspense fallback={null}><StagingGoalFoodPreferencesV18 key={user.id} accountId={user.id}/></Suspense>}
+          {!readyStep&&preferenceEditor}
 
           {/* AI Advice Block */}
           {SHOW_GOAL_PDF_RECOMMENDATIONS && <AiAdviceBlock />}
 
           {/* Action Buttons */}
-          <div className="pt-4 min-[376px]:pt-6 pb-4 min-[376px]:pb-6 w-full max-w-full overflow-hidden">
-            {editDraft && (
+          <div className={readyStep?"w-full":"pt-4 min-[376px]:pt-6 pb-4 min-[376px]:pb-6 w-full max-w-full overflow-hidden"}>
+            {editDraft && !readyStep && (
               <div className="mb-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
                 Есть черновик КБЖУ. Он не меняет норму, пока сохранение не подтверждено.
                 <div className="mt-2 flex gap-3">
@@ -626,6 +672,7 @@ const Goal = () => {
                 </div>
               </div>
             )}
+            {readyStep&&<button type="button" onClick={()=>navigate('/goal',{replace:true})} className="min-h-11 w-full text-sm text-gray-600 dark:text-gray-300 underline">Вернуться к моей цели</button>}
             {saveNotice && (
               <div
                 className={`mb-3 rounded-lg px-3 py-2 text-xs ${
@@ -639,14 +686,14 @@ const Goal = () => {
                 {saveNotice.text}
               </div>
             )}
-            {(runtimeStatus === 'active' || runtimeStatus === 'empty') && <button
+            {!readyStep&&(runtimeStatus === 'active' || runtimeStatus === 'empty') && (!guided||scopeSettled) && <button disabled={guided&&savingMacros}
               onClick={handleSetGoal}
               style={{ height: '40px', minHeight: '40px', maxHeight: '40px', boxSizing: 'border-box' }}
-              className="w-full max-w-full min-[768px]:button-limited px-2 min-[376px]:px-2.5 flex items-center justify-center rounded-xl font-semibold text-xs min-[376px]:text-base uppercase bg-gray-900 text-white dark:bg-white dark:text-gray-900 hover:bg-gray-800 dark:hover:bg-gray-100 transition-colors mb-2 min-[376px]:mb-3"
+              className={guided&&hasGoal?"min-h-11 w-full text-sm font-medium text-emerald-700 underline-offset-2 hover:underline":"w-full max-w-full min-[768px]:button-limited px-2 min-[376px]:px-2.5 flex items-center justify-center rounded-xl font-semibold text-xs min-[376px]:text-base uppercase bg-gray-900 text-white dark:bg-white dark:text-gray-900 hover:bg-gray-800 dark:hover:bg-gray-100 transition-colors mb-2 min-[376px]:mb-3"}
             >
-              {hasGoal ? 'ИЗМЕНИТЬ ЦЕЛЬ' : 'ЗАДАТЬ ЦЕЛЬ'}
+              {hasGoal ? (guided?'Изменить цель':'ИЗМЕНИТЬ ЦЕЛЬ') : 'ЗАДАТЬ ЦЕЛЬ'}
             </button>}
-            {hasGoal && <button
+            {hasGoal&&!readyStep && <button
               onClick={handleEditGoal}
               style={{ height: '40px', minHeight: '40px', maxHeight: '40px', boxSizing: 'border-box' }}
               className="w-full max-w-full min-[768px]:button-limited px-2 min-[376px]:px-2.5 flex items-center justify-center rounded-xl font-semibold text-xs min-[376px]:text-base uppercase bg-white dark:bg-gray-800 border-2 border-gray-900 dark:border-gray-300 text-gray-900 dark:text-white hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors mb-2 min-[376px]:mb-3 break-words overflow-wrap-anywhere"
@@ -659,13 +706,15 @@ const Goal = () => {
 
       {/* Create Goal Modal */}
       <CreateGoalModal
-        isOpen={isCreateGoalModalOpen}
+        key={user?.id}
+        isOpen={isCreateGoalModalOpen&&(!guided||scopeSettled)}
+        guided={guided}
         onClose={() => setIsCreateGoalModalOpen(false)}
         onCalculate={handleCalculate}
         initialForm={resumedForm??premiumInitial}
         premiumScope={premiumScope}
         onPremiumPreview={user?.id?input=>previewPremiumGoalV19(user.id,input):undefined}
-        onPremiumSave={user?.id&&premiumScope?async(input:PremiumGoalInputV19,preview:GoalPreviewV19)=>{const owner=user.id;await savePremiumGoalV19(owner,premiumScope,input,preview);if(ownerRef.current!==owner)return;setIsCreateGoalModalOpen(false);setSaveNotice({type:'success',text:'Цель сохранена.'});await loadGoalState();const scope=await readPremiumGoalScopeV19(owner);if(ownerRef.current===owner)setPremiumScope(scope);}:undefined}
+        onPremiumSave={user?.id&&premiumScope?async(input:PremiumGoalInputV19,preview:GoalPreviewV19)=>{const owner=user.id;await savePremiumGoalV19(owner,premiumScope,input,preview);if(ownerRef.current!==owner)return;setIsCreateGoalModalOpen(false);if(guided){navigate('/goal/ready',{replace:true});return;}setSaveNotice({type:'success',text:'Цель сохранена.'});await loadGoalState();const scope=await readPremiumGoalScopeV19(owner);if(ownerRef.current===owner)setPremiumScope(scope);}:undefined}
       />
 
       {/* Edit Goal Modal */}

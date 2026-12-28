@@ -7,6 +7,7 @@ import {isStagingVarietyPilotEnabled} from './services/stagingComponentVarietyPi
 const StagingComponentVarietyPilot=lazy(()=>import('./pages/StagingComponentVarietyPilot'));
 import {isStagingMultiGoalPilotEnabled} from './services/stagingMultiGoalPilotV4';
 const StagingMultiGoalPilot=lazy(()=>import('./pages/StagingMultiGoalPilot'));
+import {isStagingPremiumGoalEnabledV19} from './services/stagingPremiumGoalV19';
 import {isStagingPersonalGoalPilotEnabled} from './services/stagingPersonalGoalPilotV5';
 const StagingPersonalGoalPilot=lazy(()=>import('./pages/StagingPersonalGoalPilot'));
 import {isStagingSourceReviewEnabledV15} from './services/stagingSourceReviewV15';
@@ -239,6 +240,7 @@ function AppRoutes() {
           </ProtectedRoute>
         }
       />
+      {isStagingPremiumGoalEnabledV19() && <Route path="/goal/ready" element={<ProtectedRoute><Goal key="goal-ready" /></ProtectedRoute>} />}
       <Route
         path="/goal/result"
         element={
@@ -453,7 +455,8 @@ function AppRoutes() {
 function AppShell() {
   const { authStatus, user } = useAuth();
   const location = useLocation();
-  const showBottomNavigation = shouldShowBottomNavigation(authStatus, location.pathname);
+  const guidedStep=isStagingPremiumGoalEnabledV19()&&['/goal/result','/goal/ready'].includes(location.pathname);
+  const showBottomNavigation = !guidedStep&&shouldShowBottomNavigation(authStatus, location.pathname);
   const hasPremiumAccess = hasEffectivePremiumAccess(user);
   // Clear mounted forms, photo previews and navigation action state when account
   // ownership changes, even when both accounts land on the same route.

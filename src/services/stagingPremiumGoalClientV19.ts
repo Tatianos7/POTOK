@@ -10,7 +10,7 @@ async function clientFor(owner:string){
 async function recheck(owner:string,token:string){if((await clientFor(owner)).token!==token)throw Error('V19_SESSION_CHANGED');}
 export async function readPremiumGoalScopeV19(owner:string):Promise<GoalScopeV19>{
  const {c,token}=await clientFor(owner);const r=await c.rpc('staging_premium_goal_scope_v19');await recheck(owner,token);
- if(r.error)throw Error('V19_ACCESS');const s=r.data;
+ if(r.error)throw Error(r.error.code==='42501'||r.error.message.includes('V5_ACCESS')?'V19_ACCESS':'V19_SCOPE_UNAVAILABLE');const s=r.data;
  if(!s||!(s.revision===null||typeof s.revision==='string'&&uuid.test(s.revision))||!(s.goal===null||isSpecialGoalV19(s.goal))||!(s.trainingKind===null||['none','cardio','strength','mixed'].includes(s.trainingKind))||!(s.bodyFat===null||typeof s.bodyFat==='number'&&Number.isFinite(s.bodyFat)))throw Error('V19_SCOPE');
  return s;
 }
