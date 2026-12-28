@@ -1,0 +1,47 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {exclusionGroupsV12,normalizeExclusionsV12,blockedRecipeIdsV12,hasExcludedRecipeV12} from '../stagingPersonalExclusionsV12';
+import {canonicalJsonV1,adaptiveNutritionSha256HexV1} from '../../utils/adaptiveNutritionWireV1';
+import {personalGoalContractV5,personalGoalPolicyRevisionV5,decodePersonalGoalTargetV5,type PersonalGoalModeV5,type GoalValuesV5} from '../stagingPersonalGoalTargetV5';
+import {generatePersonalReferenceWeekV5,verifyPersonalReferenceWeekV5,swapPersonalReferenceSideV5,type RefRecipeV4} from '../stagingMultiGoalVarietyV4';
+import catalogFixture from './fixtures/stagingMultiGoalReferenceV4.json';
+const catalog=catalogFixture as RefRecipeV4[];
+async function target(goal:PersonalGoalModeV5,n:GoalValuesV5){
+ const snapshot={contract:personalGoalContractV5,goalRevision:'a1111111-1111-4111-8111-111111111111',goal,targetPolicyRevision:personalGoalPolicyRevisionV5,calories:String(n[0]),protein:String(n[1]),fat:String(n[2]),carbs:String(n[3])};
+ const targetDigest=await adaptiveNutritionSha256HexV1(new TextEncoder().encode(canonicalJsonV1({domain:personalGoalContractV5,payload:snapshot})));return decodePersonalGoalTargetV5({snapshot,targetDigest});
+}
+test('exact product forms, combined ingredients and overlapping groups',()=>{
+ assert.equal(exclusionGroupsV12.length,69);
+ assert.equal(new Set(exclusionGroupsV12.flatMap(g=>g.identities)).size,86);
+ assert.ok(blockedRecipeIdsV12(['avocado']).includes('D34'));
+ assert.ok(blockedRecipeIdsV12(['egg']).includes('D18'));
+ assert.ok(blockedRecipeIdsV12(['potato']).includes('D06'));
+ assert.ok(blockedRecipeIdsV12(['chicken']).includes('D13'));
+ assert.ok(blockedRecipeIdsV12(['garlic']).includes('D13'));
+ assert.ok(blockedRecipeIdsV12(['fish']).includes('D36'));
+ assert.ok(blockedRecipeIdsV12(['tomato']).includes('P02'));
+ assert.ok(blockedRecipeIdsV12(['dairy']).includes('G09'));
+ assert.deepEqual(normalizeExclusionsV12(['fish','avocado']),['avocado','fish']);
+ assert.throws(()=>normalizeExclusionsV12(['egg','egg']));assert.throws(()=>normalizeExclusionsV12(['unknown']));
+ assert.ok(blockedRecipeIdsV12(exclusionGroupsV12.map(g=>g.key)).every(id=>catalog.some(r=>r.id===id)));
+});
+for(const [goal,nums] of [['loss',[1712,112,60,181]],['maintain',[2098,130,70,237]],['gain',[2399,150,75,281]]] as const)test('excluded avocado: seven days '+goal,async()=>{
+ const t=await target(goal,nums),unavailable=blockedRecipeIdsV12(['avocado']);
+ const r=generatePersonalReferenceWeekV5(catalog,t,{unavailable});
+ assert.equal(r.status,'WITNESS');if(r.status!=='WITNESS')throw Error('NO_WITNESS');
+ assert.equal(hasExcludedRecipeV12(r.week,unavailable),false);
+ assert.deepEqual(verifyPersonalReferenceWeekV5(catalog,t,r.week,unavailable).totals,r.totals);
+ assert.deepEqual(t.values,nums);
+});
+test('impossible preferences produce no alternative or changed goal',async()=>{
+ const t=await target('loss',[1712,112,60,181]);const blocked=blockedRecipeIdsV12(exclusionGroupsV12.map(g=>g.key));
+ const r=generatePersonalReferenceWeekV5(catalog,t,{unavailable:blocked});assert.notEqual(r.status,'WITNESS');assert.deepEqual(t.values,[1712,112,60,181]);
+});
+test('excluded side is rejected even when valid on original plan',async()=>{
+ const t=await target('loss',[1712,112,60,181]),r=generatePersonalReferenceWeekV5(catalog,t);
+ if(r.status!=='WITNESS')throw Error('NO_WITNESS');let hit=false;
+ for(let d=0;d<7&&!hit;d++)for(const m of [1,2])for(const x of catalog.filter(r=>r.role==='CARB_SIDE')){
+  try{swapPersonalReferenceSideV5(catalog,t,r.week,d,m,x.id);}catch{continue;}
+  assert.throws(()=>swapPersonalReferenceSideV5(catalog,t,r.week,d,m,x.id,[x.id]));hit=true;break;
+ }assert.ok(hit);
+});

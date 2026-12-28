@@ -1,0 +1,1174 @@
+[
+  {
+    "key": "avocado",
+    "label": "Авокадо",
+    "identities": [
+      "canonical:8debf0a5-54ff-5d2c-8932-986b3fc9b93a"
+    ],
+    "recipeIds": [
+      "2625d36f-2671-5f16-b50e-333f87a6b4fb",
+      "59718a40-3152-5196-919c-aabeabae2fa7",
+      "D34"
+    ],
+    "additionalRecipeIds": []
+  },
+  {
+    "key": "egg",
+    "label": "Яйца и яичный белок",
+    "identities": [
+      "canonical:77e37526-dc52-5699-af3e-9c2e50ad6538",
+      "reference:01124",
+      "reference:01129"
+    ],
+    "recipeIds": [
+      "0955b6f4-95a9-5443-adf8-df27f7e3079c",
+      "0c4bf1a0-a55f-5b45-a5bc-480c628b5044",
+      "2625d36f-2671-5f16-b50e-333f87a6b4fb",
+      "5bcd8e31-53f4-5f25-a81e-8d1b87c5336b",
+      "832ed7a7-a3d7-56a1-82e3-0c6c08dadbee",
+      "8de7f37b-1a2c-5f19-8d42-1094c8ffe3fb",
+      "B14",
+      "D18",
+      "D27",
+      "D34",
+      "OLD022",
+      "OLD024",
+      "OLD025",
+      "OLD122",
+      "P03",
+      "S09",
+      "ea472747-0761-57c4-8b93-ff5c3e1b370f",
+      "fdf5dbb5-c67c-5d9d-b1ee-136acd16c7ca"
+    ],
+    "additionalRecipeIds": []
+  },
+  {
+    "key": "chicken",
+    "label": "Курица",
+    "identities": [
+      "canonical:b2a26e9d-8c1c-476b-971f-36d9bdd92187",
+      "reference:05065",
+      "reference:05098"
+    ],
+    "recipeIds": [
+      "4f8589d5-eee9-539f-8f0b-700cc3c8c980",
+      "827dbbbf-980e-435d-803a-fec2378fac35",
+      "D13",
+      "D26",
+      "OLD044",
+      "OLD070",
+      "OLD083",
+      "P01",
+      "P03",
+      "P16",
+      "a99a71af-9857-5c43-ab95-ea916b2d2ade"
+    ],
+    "additionalRecipeIds": []
+  },
+  {
+    "key": "turkey",
+    "label": "Индейка",
+    "identities": [
+      "canonical:7a24c241-1915-5b05-9b99-21e8aed3adcf",
+      "reference:05711",
+      "reference:05722"
+    ],
+    "recipeIds": [
+      "225e698e-5029-5b09-b977-cfd8ec4f9335",
+      "34bd3772-0428-5690-998d-36b4a9cd53e3",
+      "6ad719f0-be77-5501-b22b-0be3bcfd1a02",
+      "D21",
+      "D35",
+      "OLD045",
+      "OLD066",
+      "a5ac2c45-909a-51ce-b91e-885ed1b7ee64"
+    ],
+    "additionalRecipeIds": []
+  },
+  {
+    "key": "beef",
+    "label": "Говядина",
+    "identities": [
+      "canonical:59fc8866-1444-51b0-a78e-d276f3f60dc5",
+      "canonical:e3e34c6e-2c8a-4aba-8055-f3573f40dabe"
+    ],
+    "recipeIds": [
+      "0b2c9ce7-c5e5-4b5e-b89f-67acfbfc2f32",
+      "53da7aa9-a31c-5e7c-b618-bc671550f7ff",
+      "9a15ba0f-d03a-5a1a-a60f-eb837adc85bb",
+      "OLD043",
+      "P02",
+      "P14",
+      "a8960ad1-cf81-5ffc-94fe-0394dc75b17f"
+    ],
+    "additionalRecipeIds": []
+  },
+  {
+    "key": "fish",
+    "label": "Рыба (вся)",
+    "identities": [
+      "canonical:57244e3d-045e-5495-a2bb-632f8ec3cd4f",
+      "reference:15016",
+      "reference:15040",
+      "reference:15046",
+      "reference:15047",
+      "reference:15067",
+      "reference:15184",
+      "reference:15212"
+    ],
+    "recipeIds": [
+      "0955b6f4-95a9-5443-adf8-df27f7e3079c",
+      "5776339f-7b1b-5df6-bb97-76624be939ac",
+      "59718a40-3152-5196-919c-aabeabae2fa7",
+      "D22",
+      "D23",
+      "D24",
+      "D25",
+      "D36",
+      "OLD056",
+      "OLD076",
+      "P20",
+      "d004887e-5563-5868-9506-0da017962464"
+    ],
+    "additionalRecipeIds": []
+  },
+  {
+    "key": "cod",
+    "label": "Треска",
+    "identities": [
+      "canonical:57244e3d-045e-5495-a2bb-632f8ec3cd4f",
+      "reference:15016"
+    ],
+    "recipeIds": [
+      "0955b6f4-95a9-5443-adf8-df27f7e3079c",
+      "5776339f-7b1b-5df6-bb97-76624be939ac",
+      "59718a40-3152-5196-919c-aabeabae2fa7",
+      "D23",
+      "OLD076",
+      "d004887e-5563-5868-9506-0da017962464"
+    ],
+    "additionalRecipeIds": []
+  },
+  {
+    "key": "herring",
+    "label": "Сельдь",
+    "identities": [
+      "reference:15040"
+    ],
+    "recipeIds": [
+      "D25"
+    ],
+    "additionalRecipeIds": []
+  },
+  {
+    "key": "mackerel",
+    "label": "Скумбрия",
+    "identities": [
+      "reference:15046",
+      "reference:15047"
+    ],
+    "recipeIds": [
+      "D24",
+      "P20"
+    ],
+    "additionalRecipeIds": []
+  },
+  {
+    "key": "pollock",
+    "label": "Минтай",
+    "identities": [
+      "reference:15067"
+    ],
+    "recipeIds": [
+      "D22"
+    ],
+    "additionalRecipeIds": []
+  },
+  {
+    "key": "tuna",
+    "label": "Тунец",
+    "identities": [
+      "reference:15184"
+    ],
+    "recipeIds": [
+      "OLD056"
+    ],
+    "additionalRecipeIds": []
+  },
+  {
+    "key": "pink_salmon",
+    "label": "Горбуша",
+    "identities": [
+      "reference:15212"
+    ],
+    "recipeIds": [
+      "D36"
+    ],
+    "additionalRecipeIds": []
+  },
+  {
+    "key": "dairy",
+    "label": "Молочные продукты",
+    "identities": [
+      "reference:01145",
+      "reference:01174"
+    ],
+    "recipeIds": [
+      "B14",
+      "B20",
+      "G09",
+      "G13",
+      "OLD013",
+      "OLD015",
+      "OLD016",
+      "OLD017",
+      "OLD019",
+      "OLD020",
+      "OLD042"
+    ],
+    "additionalRecipeIds": []
+  },
+  {
+    "key": "milk",
+    "label": "Молоко",
+    "identities": [
+      "reference:01174"
+    ],
+    "recipeIds": [
+      "B14",
+      "B20",
+      "OLD013",
+      "OLD015",
+      "OLD016",
+      "OLD017",
+      "OLD019",
+      "OLD042"
+    ],
+    "additionalRecipeIds": []
+  },
+  {
+    "key": "butter",
+    "label": "Сливочное масло",
+    "identities": [
+      "reference:01145"
+    ],
+    "recipeIds": [
+      "B14",
+      "G09",
+      "G13",
+      "OLD017",
+      "OLD019",
+      "OLD020"
+    ],
+    "additionalRecipeIds": []
+  },
+  {
+    "key": "nuts",
+    "label": "Орехи (все)",
+    "identities": [
+      "canonical:34c8c97c-b51d-5f3d-becc-0e7694487fe5",
+      "reference:12155"
+    ],
+    "recipeIds": [
+      "448e0ba3-30ab-53ee-b288-99e699d8e23f",
+      "832ed7a7-a3d7-56a1-82e3-0c6c08dadbee",
+      "B20",
+      "D30",
+      "D31",
+      "OLD015",
+      "REFERENCE_SINGLE_WALNUT_30G",
+      "e73bd691-ae63-5583-b4c5-cc00a11c9e1f",
+      "fdf5dbb5-c67c-5d9d-b1ee-136acd16c7ca"
+    ],
+    "additionalRecipeIds": []
+  },
+  {
+    "key": "almond",
+    "label": "Миндаль",
+    "identities": [
+      "canonical:34c8c97c-b51d-5f3d-becc-0e7694487fe5"
+    ],
+    "recipeIds": [
+      "448e0ba3-30ab-53ee-b288-99e699d8e23f",
+      "832ed7a7-a3d7-56a1-82e3-0c6c08dadbee",
+      "e73bd691-ae63-5583-b4c5-cc00a11c9e1f",
+      "fdf5dbb5-c67c-5d9d-b1ee-136acd16c7ca"
+    ],
+    "additionalRecipeIds": []
+  },
+  {
+    "key": "walnut",
+    "label": "Грецкие орехи",
+    "identities": [
+      "reference:12155"
+    ],
+    "recipeIds": [
+      "B20",
+      "D30",
+      "D31",
+      "OLD015",
+      "REFERENCE_SINGLE_WALNUT_30G"
+    ],
+    "additionalRecipeIds": []
+  },
+  {
+    "key": "flax",
+    "label": "Льняное семя",
+    "identities": [
+      "reference:12220"
+    ],
+    "recipeIds": [
+      "B06"
+    ],
+    "additionalRecipeIds": []
+  },
+  {
+    "key": "buckwheat",
+    "label": "Гречка",
+    "identities": [
+      "canonical:4d2b8a22-1e93-5953-8c3c-c1171a0f088f",
+      "reference:20009"
+    ],
+    "recipeIds": [
+      "D01",
+      "D29",
+      "G09",
+      "OLD017",
+      "OLD040",
+      "OLD045",
+      "OLD066",
+      "OLD083",
+      "a99a71af-9857-5c43-ab95-ea916b2d2ade",
+      "ea472747-0761-57c4-8b93-ff5c3e1b370f",
+      "fdf5dbb5-c67c-5d9d-b1ee-136acd16c7ca"
+    ],
+    "additionalRecipeIds": []
+  },
+  {
+    "key": "oats",
+    "label": "Овсянка",
+    "identities": [
+      "canonical:57724da6-9b8a-55a8-bdcd-de4b34ae1592"
+    ],
+    "recipeIds": [
+      "832ed7a7-a3d7-56a1-82e3-0c6c08dadbee",
+      "B17",
+      "B20",
+      "D02",
+      "D30",
+      "OLD013",
+      "OLD015",
+      "OLD016",
+      "a5ac2c45-909a-51ce-b91e-885ed1b7ee64"
+    ],
+    "additionalRecipeIds": []
+  },
+  {
+    "key": "rice",
+    "label": "Рис (весь)",
+    "identities": [
+      "canonical:66f62fcb-8b97-590b-b37c-af005c3ba31a",
+      "reference:20444"
+    ],
+    "recipeIds": [
+      "D03",
+      "OLD044",
+      "d004887e-5563-5868-9506-0da017962464"
+    ],
+    "additionalRecipeIds": []
+  },
+  {
+    "key": "bulgur",
+    "label": "Булгур",
+    "identities": [
+      "canonical:1240cfc5-c62d-45e8-be39-ded36c005ed1"
+    ],
+    "recipeIds": [
+      "827dbbbf-980e-435d-803a-fec2378fac35",
+      "D04",
+      "G03"
+    ],
+    "additionalRecipeIds": []
+  },
+  {
+    "key": "barley",
+    "label": "Перловка",
+    "identities": [
+      "canonical:83fa93aa-2f71-5466-8b98-775250547b96"
+    ],
+    "recipeIds": [
+      "225e698e-5029-5b09-b977-cfd8ec4f9335",
+      "53da7aa9-a31c-5e7c-b618-bc671550f7ff",
+      "D05",
+      "G04",
+      "G07",
+      "OLD020"
+    ],
+    "additionalRecipeIds": []
+  },
+  {
+    "key": "millet",
+    "label": "Пшено",
+    "identities": [
+      "reference:20031"
+    ],
+    "recipeIds": [
+      "D28",
+      "D32",
+      "OLD019",
+      "OLD042"
+    ],
+    "additionalRecipeIds": []
+  },
+  {
+    "key": "pasta",
+    "label": "Макароны",
+    "identities": [
+      "reference:20420"
+    ],
+    "recipeIds": [
+      "OLD056"
+    ],
+    "additionalRecipeIds": []
+  },
+  {
+    "key": "wheat",
+    "label": "Пшеничные продукты",
+    "identities": [
+      "canonical:1240cfc5-c62d-45e8-be39-ded36c005ed1",
+      "reference:18079",
+      "reference:20420",
+      "reference:20481",
+      "reference:16123"
+    ],
+    "recipeIds": [
+      "827dbbbf-980e-435d-803a-fec2378fac35",
+      "D04",
+      "G03",
+      "G15",
+      "OLD056",
+      "OLD083",
+      "P01",
+      "P02",
+      "P16"
+    ],
+    "additionalRecipeIds": []
+  },
+  {
+    "key": "flour",
+    "label": "Пшеничная мука",
+    "identities": [
+      "reference:20481"
+    ],
+    "recipeIds": [
+      "P01",
+      "P02"
+    ],
+    "additionalRecipeIds": []
+  },
+  {
+    "key": "breadcrumbs",
+    "label": "Панировочные сухари",
+    "identities": [
+      "reference:18079"
+    ],
+    "recipeIds": [
+      "OLD083"
+    ],
+    "additionalRecipeIds": []
+  },
+  {
+    "key": "chickpeas",
+    "label": "Нут",
+    "identities": [
+      "canonical:6a6b5b22-9974-5ef3-97b2-d1c62d7c0b30"
+    ],
+    "recipeIds": [
+      "0c4bf1a0-a55f-5b45-a5bc-480c628b5044",
+      "34bd3772-0428-5690-998d-36b4a9cd53e3"
+    ],
+    "additionalRecipeIds": []
+  },
+  {
+    "key": "lentils",
+    "label": "Чечевица",
+    "identities": [
+      "canonical:bac0fbf6-9be4-5020-8239-230656b2c180"
+    ],
+    "recipeIds": [
+      "9a15ba0f-d03a-5a1a-a60f-eb837adc85bb"
+    ],
+    "additionalRecipeIds": []
+  },
+  {
+    "key": "beans",
+    "label": "Стручковая фасоль",
+    "identities": [
+      "reference:11060",
+      "reference:11061"
+    ],
+    "recipeIds": [
+      "D09",
+      "G13"
+    ],
+    "additionalRecipeIds": []
+  },
+  {
+    "key": "potato",
+    "label": "Картофель",
+    "identities": [
+      "canonical:e2a8cb47-677b-5cf1-b9db-660269217528",
+      "reference:11367"
+    ],
+    "recipeIds": [
+      "0955b6f4-95a9-5443-adf8-df27f7e3079c",
+      "5776339f-7b1b-5df6-bb97-76624be939ac",
+      "8de7f37b-1a2c-5f19-8d42-1094c8ffe3fb",
+      "D06",
+      "G05",
+      "OLD043",
+      "OLD066",
+      "OLD070",
+      "OLD076"
+    ],
+    "additionalRecipeIds": []
+  },
+  {
+    "key": "carrot",
+    "label": "Морковь",
+    "identities": [
+      "canonical:02f0b241-ab4a-4f8f-86f5-fbbcf24a729d",
+      "reference:11125"
+    ],
+    "recipeIds": [
+      "0b2c9ce7-c5e5-4b5e-b89f-67acfbfc2f32",
+      "5776339f-7b1b-5df6-bb97-76624be939ac",
+      "6ad719f0-be77-5501-b22b-0be3bcfd1a02",
+      "9a15ba0f-d03a-5a1a-a60f-eb837adc85bb",
+      "D11",
+      "G04",
+      "G07",
+      "G10",
+      "G11",
+      "G17",
+      "OLD045",
+      "OLD066",
+      "OLD076",
+      "P01",
+      "P14",
+      "S03",
+      "a8960ad1-cf81-5ffc-94fe-0394dc75b17f"
+    ],
+    "additionalRecipeIds": []
+  },
+  {
+    "key": "tomato",
+    "label": "Помидоры и томатная паста",
+    "identities": [
+      "canonical:b736b2e2-f1b5-5132-809e-40719fba123d",
+      "reference:11546"
+    ],
+    "recipeIds": [
+      "0c4bf1a0-a55f-5b45-a5bc-480c628b5044",
+      "34bd3772-0428-5690-998d-36b4a9cd53e3",
+      "5bcd8e31-53f4-5f25-a81e-8d1b87c5336b",
+      "8de7f37b-1a2c-5f19-8d42-1094c8ffe3fb",
+      "G03",
+      "G07",
+      "G10",
+      "G13",
+      "G17",
+      "OLD022",
+      "OLD056",
+      "P01",
+      "P02",
+      "P16",
+      "S02",
+      "S09",
+      "a5ac2c45-909a-51ce-b91e-885ed1b7ee64",
+      "a99a71af-9857-5c43-ab95-ea916b2d2ade",
+      "ea472747-0761-57c4-8b93-ff5c3e1b370f"
+    ],
+    "additionalRecipeIds": []
+  },
+  {
+    "key": "cucumber",
+    "label": "Огурцы",
+    "identities": [
+      "canonical:ba6b4870-a7b0-535c-9636-acf852c3527d"
+    ],
+    "recipeIds": [
+      "0c4bf1a0-a55f-5b45-a5bc-480c628b5044",
+      "2625d36f-2671-5f16-b50e-333f87a6b4fb",
+      "59718a40-3152-5196-919c-aabeabae2fa7",
+      "5bcd8e31-53f4-5f25-a81e-8d1b87c5336b",
+      "OLD122",
+      "S02",
+      "S03"
+    ],
+    "additionalRecipeIds": []
+  },
+  {
+    "key": "onion",
+    "label": "Лук",
+    "identities": [
+      "canonical:61ae0b99-c184-50ea-a4f3-65ad59a526ba"
+    ],
+    "recipeIds": [
+      "53da7aa9-a31c-5e7c-b618-bc671550f7ff",
+      "6ad719f0-be77-5501-b22b-0be3bcfd1a02",
+      "9a15ba0f-d03a-5a1a-a60f-eb837adc85bb",
+      "G04",
+      "G07",
+      "G10",
+      "G13",
+      "G17",
+      "OLD040",
+      "OLD043",
+      "OLD045",
+      "OLD066",
+      "OLD070",
+      "OLD076",
+      "OLD083",
+      "P01",
+      "P02",
+      "P03",
+      "P14",
+      "P20",
+      "a8960ad1-cf81-5ffc-94fe-0394dc75b17f"
+    ],
+    "additionalRecipeIds": []
+  },
+  {
+    "key": "garlic",
+    "label": "Чеснок",
+    "identities": [
+      "reference:11215"
+    ],
+    "recipeIds": [
+      "D13",
+      "G03",
+      "G05",
+      "G07",
+      "G11",
+      "G13",
+      "G15",
+      "G16",
+      "G17",
+      "P14",
+      "P16",
+      "S09"
+    ],
+    "additionalRecipeIds": [
+      "D13"
+    ]
+  },
+  {
+    "key": "mushrooms",
+    "label": "Грибы (шампиньоны)",
+    "identities": [
+      "canonical:817dc97a-b531-5d36-87d1-5fab503bb8a1"
+    ],
+    "recipeIds": [
+      "225e698e-5029-5b09-b977-cfd8ec4f9335",
+      "4f8589d5-eee9-539f-8f0b-700cc3c8c980",
+      "53da7aa9-a31c-5e7c-b618-bc671550f7ff",
+      "8de7f37b-1a2c-5f19-8d42-1094c8ffe3fb",
+      "OLD025",
+      "OLD040",
+      "a99a71af-9857-5c43-ab95-ea916b2d2ade"
+    ],
+    "additionalRecipeIds": []
+  },
+  {
+    "key": "cabbage",
+    "label": "Белокочанная капуста",
+    "identities": [
+      "canonical:81cd369c-6499-58ae-a32e-3259428fdc4c"
+    ],
+    "recipeIds": [
+      "4f8589d5-eee9-539f-8f0b-700cc3c8c980",
+      "6ad719f0-be77-5501-b22b-0be3bcfd1a02",
+      "G10",
+      "G17",
+      "S02",
+      "S03"
+    ],
+    "additionalRecipeIds": []
+  },
+  {
+    "key": "broccoli",
+    "label": "Брокколи",
+    "identities": [
+      "canonical:cfeac1c1-c6be-57fb-8fb9-ecd29c1350b8",
+      "reference:11091"
+    ],
+    "recipeIds": [
+      "8de7f37b-1a2c-5f19-8d42-1094c8ffe3fb",
+      "D07",
+      "G15",
+      "OLD024",
+      "d004887e-5563-5868-9506-0da017962464"
+    ],
+    "additionalRecipeIds": []
+  },
+  {
+    "key": "cauliflower",
+    "label": "Цветная капуста",
+    "identities": [
+      "reference:11135",
+      "reference:11136"
+    ],
+    "recipeIds": [
+      "D08",
+      "G16"
+    ],
+    "additionalRecipeIds": []
+  },
+  {
+    "key": "brussels",
+    "label": "Брюссельская капуста",
+    "identities": [
+      "reference:11099"
+    ],
+    "recipeIds": [
+      "D10"
+    ],
+    "additionalRecipeIds": []
+  },
+  {
+    "key": "zucchini",
+    "label": "Кабачки",
+    "identities": [
+      "canonical:4a5abfb0-8c91-4457-a598-b3a7863fd63f",
+      "reference:11478"
+    ],
+    "recipeIds": [
+      "827dbbbf-980e-435d-803a-fec2378fac35",
+      "D12",
+      "OLD076",
+      "S09",
+      "a8960ad1-cf81-5ffc-94fe-0394dc75b17f"
+    ],
+    "additionalRecipeIds": []
+  },
+  {
+    "key": "eggplant",
+    "label": "Баклажаны",
+    "identities": [
+      "reference:11209"
+    ],
+    "recipeIds": [
+      "G04",
+      "G17"
+    ],
+    "additionalRecipeIds": []
+  },
+  {
+    "key": "beet",
+    "label": "Свёкла",
+    "identities": [
+      "reference:11080"
+    ],
+    "recipeIds": [
+      "G14",
+      "OLD070"
+    ],
+    "additionalRecipeIds": []
+  },
+  {
+    "key": "pumpkin",
+    "label": "Тыква",
+    "identities": [
+      "reference:11422"
+    ],
+    "recipeIds": [
+      "D28",
+      "OLD016",
+      "OLD019"
+    ],
+    "additionalRecipeIds": []
+  },
+  {
+    "key": "sweet_pepper",
+    "label": "Сладкий перец и паприка",
+    "identities": [
+      "canonical:e5872a57-bf56-44b2-9c8f-3f6481b1055f",
+      "reference:02028"
+    ],
+    "recipeIds": [
+      "34bd3772-0428-5690-998d-36b4a9cd53e3",
+      "G03"
+    ],
+    "additionalRecipeIds": []
+  },
+  {
+    "key": "apple",
+    "label": "Яблоки",
+    "identities": [
+      "canonical:17d50b92-2700-55a1-afc7-8316ec1b5519"
+    ],
+    "recipeIds": [
+      "832ed7a7-a3d7-56a1-82e3-0c6c08dadbee",
+      "D30",
+      "OLD013",
+      "OLD020",
+      "S03",
+      "e73bd691-ae63-5583-b4c5-cc00a11c9e1f",
+      "fdf5dbb5-c67c-5d9d-b1ee-136acd16c7ca"
+    ],
+    "additionalRecipeIds": []
+  },
+  {
+    "key": "pear",
+    "label": "Груши",
+    "identities": [
+      "canonical:499e4c76-cf89-5332-b3f1-34a7dcc86eda"
+    ],
+    "recipeIds": [
+      "448e0ba3-30ab-53ee-b288-99e699d8e23f",
+      "OLD015",
+      "OLD042"
+    ],
+    "additionalRecipeIds": []
+  },
+  {
+    "key": "banana",
+    "label": "Бананы",
+    "identities": [
+      "reference:09040"
+    ],
+    "recipeIds": [
+      "B06",
+      "B17",
+      "B20",
+      "D29",
+      "D31"
+    ],
+    "additionalRecipeIds": []
+  },
+  {
+    "key": "lemon",
+    "label": "Лимон и лимонный сок",
+    "identities": [
+      "reference:09152"
+    ],
+    "recipeIds": [
+      "G15",
+      "P20",
+      "S02"
+    ],
+    "additionalRecipeIds": [
+      "P20"
+    ]
+  },
+  {
+    "key": "honey",
+    "label": "Мёд",
+    "identities": [
+      "reference:19296"
+    ],
+    "recipeIds": [
+      "B20",
+      "G14",
+      "P16",
+      "S03"
+    ],
+    "additionalRecipeIds": []
+  },
+  {
+    "key": "olive_oil",
+    "label": "Оливковое масло",
+    "identities": [
+      "canonical:0c76c008-21ea-468f-bc90-ca24af50609f"
+    ],
+    "recipeIds": [
+      "0955b6f4-95a9-5443-adf8-df27f7e3079c",
+      "0b2c9ce7-c5e5-4b5e-b89f-67acfbfc2f32",
+      "0c4bf1a0-a55f-5b45-a5bc-480c628b5044",
+      "225e698e-5029-5b09-b977-cfd8ec4f9335",
+      "34bd3772-0428-5690-998d-36b4a9cd53e3",
+      "4f8589d5-eee9-539f-8f0b-700cc3c8c980",
+      "53da7aa9-a31c-5e7c-b618-bc671550f7ff",
+      "5776339f-7b1b-5df6-bb97-76624be939ac",
+      "5bcd8e31-53f4-5f25-a81e-8d1b87c5336b",
+      "6ad719f0-be77-5501-b22b-0be3bcfd1a02",
+      "827dbbbf-980e-435d-803a-fec2378fac35",
+      "832ed7a7-a3d7-56a1-82e3-0c6c08dadbee",
+      "8de7f37b-1a2c-5f19-8d42-1094c8ffe3fb",
+      "9a15ba0f-d03a-5a1a-a60f-eb837adc85bb",
+      "G15",
+      "OLD022",
+      "OLD024",
+      "OLD025",
+      "OLD040",
+      "OLD043",
+      "OLD044",
+      "OLD045",
+      "OLD056",
+      "OLD066",
+      "OLD070",
+      "OLD076",
+      "OLD083",
+      "S02",
+      "a5ac2c45-909a-51ce-b91e-885ed1b7ee64",
+      "a8960ad1-cf81-5ffc-94fe-0394dc75b17f",
+      "a99a71af-9857-5c43-ab95-ea916b2d2ade",
+      "d004887e-5563-5868-9506-0da017962464",
+      "ea472747-0761-57c4-8b93-ff5c3e1b370f"
+    ],
+    "additionalRecipeIds": []
+  },
+  {
+    "key": "sunflower_oil",
+    "label": "Подсолнечное масло",
+    "identities": [
+      "reference:04506"
+    ],
+    "recipeIds": [
+      "G03",
+      "G04",
+      "G05",
+      "G07",
+      "G10",
+      "G11",
+      "G13",
+      "G14",
+      "G16",
+      "G17",
+      "P01",
+      "P02",
+      "P14",
+      "P16",
+      "S03",
+      "S09"
+    ],
+    "additionalRecipeIds": []
+  },
+  {
+    "key": "salt",
+    "label": "Соль",
+    "identities": [
+      "canonical:6f03327c-2356-4384-b510-9b520b78252d"
+    ],
+    "recipeIds": [
+      "0955b6f4-95a9-5443-adf8-df27f7e3079c",
+      "0b2c9ce7-c5e5-4b5e-b89f-67acfbfc2f32",
+      "225e698e-5029-5b09-b977-cfd8ec4f9335",
+      "4f8589d5-eee9-539f-8f0b-700cc3c8c980",
+      "6ad719f0-be77-5501-b22b-0be3bcfd1a02",
+      "B14",
+      "B17",
+      "G03",
+      "G04",
+      "G05",
+      "G07",
+      "G09",
+      "G10",
+      "G11",
+      "G13",
+      "G14",
+      "G16",
+      "G17",
+      "OLD066",
+      "OLD070",
+      "OLD076",
+      "OLD083",
+      "P01",
+      "P02",
+      "P03",
+      "P14",
+      "P20",
+      "S02",
+      "S03",
+      "S09",
+      "a5ac2c45-909a-51ce-b91e-885ed1b7ee64",
+      "a8960ad1-cf81-5ffc-94fe-0394dc75b17f",
+      "d004887e-5563-5868-9506-0da017962464"
+    ],
+    "additionalRecipeIds": []
+  },
+  {
+    "key": "basil",
+    "label": "Базилик",
+    "identities": [
+      "reference:02003",
+      "reference:02044"
+    ],
+    "recipeIds": [
+      "G03",
+      "G09"
+    ],
+    "additionalRecipeIds": []
+  },
+  {
+    "key": "cinnamon",
+    "label": "Корица",
+    "identities": [
+      "reference:02010"
+    ],
+    "recipeIds": [
+      "D29",
+      "OLD013",
+      "OLD015",
+      "OLD016",
+      "OLD020"
+    ],
+    "additionalRecipeIds": []
+  },
+  {
+    "key": "curry",
+    "label": "Карри",
+    "identities": [
+      "reference:02015"
+    ],
+    "recipeIds": [
+      "G16"
+    ],
+    "additionalRecipeIds": []
+  },
+  {
+    "key": "oregano",
+    "label": "Орегано",
+    "identities": [
+      "reference:02027"
+    ],
+    "recipeIds": [
+      "G03",
+      "G11",
+      "G16"
+    ],
+    "additionalRecipeIds": []
+  },
+  {
+    "key": "black_pepper",
+    "label": "Чёрный перец",
+    "identities": [
+      "reference:02030"
+    ],
+    "recipeIds": [
+      "D21",
+      "D22",
+      "D23",
+      "D24",
+      "D25",
+      "D26",
+      "D35",
+      "D36",
+      "G07",
+      "G10",
+      "G13",
+      "G14",
+      "G16",
+      "G17",
+      "P01",
+      "P02",
+      "P03",
+      "P14"
+    ],
+    "additionalRecipeIds": [
+      "G10"
+    ]
+  },
+  {
+    "key": "dill",
+    "label": "Укроп",
+    "identities": [
+      "reference:02045"
+    ],
+    "recipeIds": [
+      "G13",
+      "S02",
+      "S03"
+    ],
+    "additionalRecipeIds": []
+  },
+  {
+    "key": "mustard",
+    "label": "Горчица",
+    "identities": [
+      "reference:02046"
+    ],
+    "recipeIds": [
+      "G14",
+      "G16"
+    ],
+    "additionalRecipeIds": []
+  },
+  {
+    "key": "vinegar",
+    "label": "Уксус",
+    "identities": [
+      "reference:02048",
+      "reference:02068"
+    ],
+    "recipeIds": [
+      "G14",
+      "S03"
+    ],
+    "additionalRecipeIds": []
+  },
+  {
+    "key": "thyme",
+    "label": "Тимьян",
+    "identities": [
+      "reference:02049"
+    ],
+    "recipeIds": [
+      "G14"
+    ],
+    "additionalRecipeIds": []
+  },
+  {
+    "key": "vanilla",
+    "label": "Ваниль",
+    "identities": [
+      "reference:02050"
+    ],
+    "recipeIds": [
+      "B17",
+      "B20"
+    ],
+    "additionalRecipeIds": []
+  },
+  {
+    "key": "rosemary",
+    "label": "Розмарин",
+    "identities": [
+      "reference:02063"
+    ],
+    "recipeIds": [
+      "P20"
+    ],
+    "additionalRecipeIds": [
+      "P20"
+    ]
+  },
+  {
+    "key": "parsley",
+    "label": "Петрушка",
+    "identities": [
+      "reference:11297"
+    ],
+    "recipeIds": [
+      "G03",
+      "G05",
+      "G10",
+      "G17",
+      "S09"
+    ],
+    "additionalRecipeIds": []
+  },
+  {
+    "key": "soy_sauce",
+    "label": "Соевый соус",
+    "identities": [
+      "reference:16123"
+    ],
+    "recipeIds": [
+      "G15",
+      "P16"
+    ],
+    "additionalRecipeIds": []
+  }
+]

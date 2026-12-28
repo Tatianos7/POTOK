@@ -205,17 +205,17 @@ function swapCore(catalog:readonly RefRecipeV4[],request:RequestV4,week:WeekV4,d
 export function swapReferenceSideV4(catalog:readonly RefRecipeV4[],request:RequestV4,week:WeekV4,day:number,meal:number,newId:string){return swapCore(catalog,request,week,day,meal,newId);}
 /** V5 reference pilot receives only the server-bound exact target. The server
  * independently recomputes the target from its locked owner row before save. */
-function personalRequest(target:PersonalGoalTargetV5,search:{seed?:number;maxSamples?:number}={}){
+function personalRequest(target:PersonalGoalTargetV5,search:{seed?:number;maxSamples?:number;unavailable?:readonly string[]}={}){
  const s=target.snapshot,values=assertPersonalGoalValuesV5(target.values);
  if(!['loss','maintain','gain'].includes(s.goal)||values.some((v,i)=>v!==Number([s.calories,s.protein,s.fat,s.carbs][i])))throw Error('V5_GOAL_TARGET');
- return {goal:s.goal,seed:search.seed,maxSamples:search.maxSamples,unavailable:['REFERENCE_SINGLE_WALNUT_30G']};
+ return {goal:s.goal,seed:search.seed,maxSamples:search.maxSamples,unavailable:[...new Set(['REFERENCE_SINGLE_WALNUT_30G',...(search.unavailable??[])])]};
 }
-export function generatePersonalReferenceWeekV5(catalog:readonly RefRecipeV4[],target:PersonalGoalTargetV5,search:{seed?:number;maxSamples?:number}={}){
+export function generatePersonalReferenceWeekV5(catalog:readonly RefRecipeV4[],target:PersonalGoalTargetV5,search:{seed?:number;maxSamples?:number;unavailable?:readonly string[]}={}){
  return generateCore(catalog,personalRequest(target,search),target.values);
 }
-export function verifyPersonalReferenceWeekV5(catalog:readonly RefRecipeV4[],target:PersonalGoalTargetV5,week:WeekV4){
- return verifyCore(catalog,personalRequest(target),week,target.values);
+export function verifyPersonalReferenceWeekV5(catalog:readonly RefRecipeV4[],target:PersonalGoalTargetV5,week:WeekV4,unavailable:readonly string[]=[]){
+ return verifyCore(catalog,personalRequest(target,{unavailable}),week,target.values);
 }
-export function swapPersonalReferenceSideV5(catalog:readonly RefRecipeV4[],target:PersonalGoalTargetV5,week:WeekV4,day:number,meal:number,newId:string){
- return swapCore(catalog,personalRequest(target),week,day,meal,newId,target.values);
+export function swapPersonalReferenceSideV5(catalog:readonly RefRecipeV4[],target:PersonalGoalTargetV5,week:WeekV4,day:number,meal:number,newId:string,unavailable:readonly string[]=[]){
+ return swapCore(catalog,personalRequest(target,{unavailable}),week,day,meal,newId,target.values);
 }
