@@ -21,3 +21,8 @@ test('saved optional fat remains in form; inconsistent no-training strength cann
 test('Free retains its three goals without Premium controls',()=>{
  const html=render({},false);assert.equal((html.match(/name="goal"/g)??[]).length,3);assert.doesNotMatch(html,/premium-training-kind|Дополнительные сведения|Рекомпозиция тела/);
 });
+
+test('Premium form fills mobile viewport with a sticky header while Free retains existing layout',()=>{
+ const html=render();assert.match(html,/data-goal-form-layout="responsive-fullscreen"/);assert.match(html,/role="dialog" aria-modal="true"/);assert.match(html,/h-full max-h-\[100dvh\]/);assert.match(html,/md:max-h-\[90vh\]/);assert.match(html,/sticky top-0/);assert.match(html,/safe-area-inset-bottom/);
+ const free=render({},false);assert.doesNotMatch(free,/data-goal-form-layout|100dvh|safe-area-inset-bottom/);assert.match(free,/max-h-\[90vh\]/);
+});

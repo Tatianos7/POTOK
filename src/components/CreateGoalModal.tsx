@@ -213,18 +213,25 @@ const CreateGoalModal = ({ isOpen, onClose, onCalculate, initialForm,premiumScop
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 p-2 min-[376px]:p-4">
-      <div ref={modalBodyRef} className="bg-white dark:bg-gray-900 rounded-xl w-full max-w-[calc(100vw-16px)] min-[376px]:max-w-md max-h-[90vh] overflow-y-auto">
+    <div className={premiumScope
+      ? "fixed inset-0 z-[70] flex items-center justify-center md:bg-black/50 md:p-4"
+      : "fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 p-2 min-[376px]:p-4"}>
+      <div ref={modalBodyRef}
+        role={premiumScope?'dialog':undefined} aria-modal={premiumScope?true:undefined} aria-labelledby={premiumScope?'premium-goal-form-title':undefined}
+        data-goal-form-layout={premiumScope?'responsive-fullscreen':undefined}
+        className={premiumScope
+          ? "bg-white dark:bg-gray-900 w-full h-full max-h-[100dvh] overflow-y-auto overflow-x-hidden overscroll-contain md:h-auto md:rounded-xl md:max-w-md md:max-h-[90vh]"
+          : "bg-white dark:bg-gray-900 rounded-xl w-full max-w-[calc(100vw-16px)] min-[376px]:max-w-md max-h-[90vh] overflow-y-auto"}>
         {/* Header */}
-        <header className="px-2 min-[376px]:px-4 py-3 min-[376px]:py-4 flex items-center justify-between border-b border-gray-200 dark:border-gray-700 sticky top-0 bg-white dark:bg-gray-900 z-10 w-full max-w-full overflow-hidden">
+        <header className={`flex items-center justify-between border-b border-gray-200 dark:border-gray-700 sticky top-0 bg-white dark:bg-gray-900 z-10 w-full max-w-full overflow-hidden ${premiumScope?'px-4 pt-[max(12px,env(safe-area-inset-top))] pb-3 md:py-4':'px-2 min-[376px]:px-4 py-3 min-[376px]:py-4'}`}>
           <div className="flex-1"></div>
-          <h1 className="text-base min-[376px]:text-lg font-semibold text-gray-900 dark:text-white flex-1 text-center uppercase whitespace-nowrap">
+          <h1 id={premiumScope?'premium-goal-form-title':undefined} className="text-base min-[376px]:text-lg font-semibold text-gray-900 dark:text-white flex-1 text-center uppercase whitespace-nowrap">
             ЗАДАЙ ЦЕЛЬ
           </h1>
           <div className="flex-1 flex justify-end">
             <button
               onClick={onClose}
-              className="p-1.5 min-[376px]:p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors flex-shrink-0"
+              className={`hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors flex-shrink-0 ${premiumScope?'flex h-11 w-11 items-center justify-center':'p-1.5 min-[376px]:p-2'}`}
               aria-label="Закрыть"
               disabled={premiumBusy}
             >
@@ -233,7 +240,7 @@ const CreateGoalModal = ({ isOpen, onClose, onCalculate, initialForm,premiumScop
           </div>
         </header>
 
-        <form onSubmit={handleSubmit} className="px-2 min-[376px]:px-4 py-4 min-[376px]:py-6 space-y-4 min-[376px]:space-y-6 w-full max-w-full overflow-hidden">
+        <form onSubmit={handleSubmit} className={`space-y-4 min-[376px]:space-y-6 w-full max-w-full overflow-hidden ${premiumScope?'px-4 pt-4 pb-[calc(16px+env(safe-area-inset-bottom,0px))] min-[376px]:pt-6 md:py-6':'px-2 min-[376px]:px-4 py-4 min-[376px]:py-6'}`}>
           <fieldset disabled={premiumBusy} className="space-y-4 min-[376px]:space-y-6 min-w-0 border-0 p-0">
           {/* Gender Selection */}
           <div className="w-full max-w-full overflow-hidden">
