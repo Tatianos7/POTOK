@@ -49,6 +49,7 @@ const CreateGoalModal = ({ isOpen, onClose, onCalculate, initialForm,premiumScop
   const [premiumBusy,setPremiumBusy]=useState(false),[premiumNotice,setPremiumNotice]=useState('');
   const premiumFence=useRef(0);
   const special=isSpecialGoalV19(formData.goal);
+  const recompAvailable=formData.trainingPlace!=='none'&&strengthSelectedV19(formData.trainingKind??'none');
   const clearPremiumPreview=()=>{++premiumFence.current;setPremiumPreview(null);setPremiumBusy(false);setPremiumNotice('');};
   useEffect(()=>{if(isOpen&&premiumScope&&initialForm){setFormData(initialForm);}clearPremiumPreview();},[isOpen,premiumScope?.revision]);
   useEffect(()=>{if(!premiumScope&&special){clearPremiumPreview();}},[premiumScope,special]);
@@ -157,6 +158,7 @@ const CreateGoalModal = ({ isOpen, onClose, onCalculate, initialForm,premiumScop
         return next;
       });
     }
+    if(premiumScope&&(field==='trainingKind'||field==='trainingPlace'))setValidationErrors(errors=>({...errors,goal:undefined}));
     clearPremiumPreview();
     setFormData((prev) => {
       const next={...prev,[field]:e.target.value};
@@ -186,7 +188,7 @@ const CreateGoalModal = ({ isOpen, onClose, onCalculate, initialForm,premiumScop
     e.preventDefault();
     if(premiumBusy)return;
     if(special){
-      if(!premiumScope||!onPremiumPreview||!onPremiumSave||!isSpecialGoalV19(formData.goal))return;
+      if(!premiumScope||!onPremiumPreview||!onPremiumSave||!isSpecialGoalV19(formData.goal)||formData.goal==='recomposition'&&!recompAvailable)return;
       if(!formData.trainingKind||!formData.age.trim()||!formData.weight.trim()||!formData.height.trim()){
        setPremiumNotice('Заполните возраст, рост, вес и тип тренировок.');return;
       }
@@ -473,16 +475,24 @@ const CreateGoalModal = ({ isOpen, onClose, onCalculate, initialForm,premiumScop
             </div>
           </div>
 
-          {premiumScope&&<div className="space-y-2">
-            <label htmlFor="premium-training-kind" className="block text-sm font-medium">Тип тренировок</label>
-            <select id="premium-training-kind" className="w-full rounded-xl border p-3 text-sm dark:bg-gray-800" disabled={premiumBusy||formData.trainingPlace==='none'} value={formData.trainingPlace==='none'?'none':formData.trainingKind??''} onChange={e=>{clearPremiumPreview();setFormData(p=>({...p,trainingKind:e.target.value as TrainingKindV19}));}}>
-             <option value="" disabled>Выберите тип нагрузки</option><option value="none" disabled={formData.trainingPlace!=='none'}>Без тренировок</option><option value="strength">Силовые</option><option value="cardio">Кардио</option><option value="mixed">Силовые и кардио</option>
-            </select>
-            <p className="text-xs text-stone-600">Рекомпозиция доступна только при силовых тренировках. Уровень активности уже учитывает нагрузку.</p>
-            <label className="block text-sm">Процент жира (необязательно)
-              <input type="number" step="0.1" min="0.1" max="99.9" value={formData.bodyFat??''} disabled={premiumBusy} onChange={handleChange('bodyFat')} className="mt-1 w-full rounded-xl border p-3 dark:bg-gray-800"/>
-            </label>
-          </div>}
+          {premiumScope&&formData.trainingPlace!=='none'&&(
+            <div id="premium-training-kind" role="group" aria-labelledby="premium-training-label" className="space-y-2">
+              <p id="premium-training-label" className="text-xs min-[376px]:text-sm font-medium text-gray-700 dark:text-gray-300">Тип тренировок:</p>
+              <div className="flex flex-wrap gap-3 min-[376px]:gap-4">
+                {([{value:'strength',label:'Силовые'},{value:'cardio',label:'Кардио'},{value:'mixed',label:'Силовые и кардио'}] as const).map(option=>{
+                  const checked=formData.trainingKind===option.value;
+                  return <label key={option.value} className="flex min-h-8 items-center gap-1.5 min-[376px]:gap-2 cursor-pointer flex-shrink-0">
+                    <input type="radio" name="trainingKind" value={option.value} checked={checked} onChange={handleChange('trainingKind')} className="peer sr-only"/>
+                    <span aria-hidden="true" className={`w-4 h-4 min-[376px]:w-5 min-[376px]:h-5 rounded-full border-2 flex items-center justify-center flex-shrink-0 peer-focus-visible:ring-2 peer-focus-visible:ring-green-600 peer-focus-visible:ring-offset-2 ${checked?'border-green-500 bg-green-500':'border-gray-300 dark:border-gray-600'}`}>
+                      {checked&&<Check className="w-2.5 h-2.5 min-[376px]:w-3 min-[376px]:h-3 text-white" strokeWidth={3}/>}
+                    </span>
+                    <span className="text-xs min-[376px]:text-sm font-medium text-gray-900 dark:text-white">{option.label}</span>
+                  </label>;
+                })}
+              </div>
+              <p className="text-xs text-stone-600 dark:text-gray-400">Уровень активности уже учитывает нагрузку.</p>
+            </div>
+          )}
           {/* Goal */}
           <div className="w-full max-w-full overflow-hidden">
             <label className="block text-xs min-[376px]:text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 min-[376px]:mb-3">
@@ -496,20 +506,21 @@ const CreateGoalModal = ({ isOpen, onClose, onCalculate, initialForm,premiumScop
                 ...(premiumScope?[{value:'cut',label:'Сушка'},{value:'recomposition',label:'Рекомпозиция тела'}]:[]),
               ].map((option) => {
                 const isChecked = formData.goal === option.value;
+                const unavailableRecomp=option.value==='recomposition'&&!recompAvailable;
                 return (
-                  <label key={option.value} className="flex items-center gap-1.5 min-[376px]:gap-2 cursor-pointer flex-shrink-0">
+                  <label key={option.value} className={`flex items-center gap-1.5 min-[376px]:gap-2 flex-shrink-0 ${unavailableRecomp?'cursor-not-allowed text-gray-500 dark:text-gray-400':'cursor-pointer'}`}>
                     <input
                       type="radio"
                       name="goal"
                       value={option.value}
-                      disabled={premiumBusy||option.value==='recomposition'&&!strengthSelectedV19(formData.trainingKind??'none')||option.value === 'weight-loss' && Boolean(lossUnavailable)}
-                      aria-describedby={option.value === 'weight-loss' && lossUnavailable && changeMode !== 'weight-loss' ? 'goal-loss-unavailable' : undefined}
+                      disabled={premiumBusy||unavailableRecomp||option.value === 'weight-loss' && Boolean(lossUnavailable)}
+                      aria-describedby={unavailableRecomp?'goal-recomposition-unavailable':option.value === 'weight-loss' && lossUnavailable && changeMode !== 'weight-loss' ? 'goal-loss-unavailable' : undefined}
                       checked={isChecked}
                       onChange={handleChange('goal')}
                       className="sr-only"
                     />
                     <div className={`w-4 h-4 min-[376px]:w-5 min-[376px]:h-5 rounded-full border-2 flex items-center justify-center transition-colors flex-shrink-0 ${
-                      isChecked
+                      unavailableRecomp ? (isChecked?'border-gray-500 bg-gray-500':'border-gray-400 bg-gray-100 dark:border-gray-500 dark:bg-gray-800') : isChecked
                         ? 'border-green-500 bg-green-500'
                         : 'border-gray-300 dark:border-gray-600'
                     }`}>
@@ -517,7 +528,7 @@ const CreateGoalModal = ({ isOpen, onClose, onCalculate, initialForm,premiumScop
                         <Check className="w-2.5 h-2.5 min-[376px]:w-3 min-[376px]:h-3 text-white" strokeWidth={3} />
                       )}
                     </div>
-                    <span className="text-xs min-[376px]:text-sm font-medium text-gray-900 dark:text-white break-words overflow-wrap-anywhere">
+                    <span className={`text-xs min-[376px]:text-sm font-medium break-words overflow-wrap-anywhere ${unavailableRecomp?'text-gray-500 dark:text-gray-400':'text-gray-900 dark:text-white'}`}>
                       {option.value === 'maintain' ? (
                         <>
                           Поддержка<br />формы
@@ -530,6 +541,7 @@ const CreateGoalModal = ({ isOpen, onClose, onCalculate, initialForm,premiumScop
                 );
               })}
             </div>
+            {premiumScope&&!recompAvailable&&<p id="goal-recomposition-unavailable" className="mt-2 text-xs text-gray-600 dark:text-gray-400">Рекомпозиция доступна при силовых тренировках. {formData.goal==='recomposition'&&'Выберите силовые или другую цель.'}</p>}
             {lossUnavailable && changeMode !== 'weight-loss' && (
               <p id="goal-loss-unavailable" className="mt-2 text-xs text-gray-700 dark:text-gray-300">{lossUnavailable}</p>
             )}
@@ -666,10 +678,17 @@ const CreateGoalModal = ({ isOpen, onClose, onCalculate, initialForm,premiumScop
             {premiumPreview&&<div role="status" className="rounded-xl bg-emerald-50 p-3 text-sm text-gray-900"><strong>Предварительный расчёт</strong><p>{premiumPreview.preview.calories} ккал · Б {premiumPreview.preview.protein} · Ж {premiumPreview.preview.fat} · У {premiumPreview.preview.carbs} г</p><p>Цель изменится только после подтверждения.</p></div>}
             {premiumNotice&&<p role="alert" className="text-sm text-red-600">{premiumNotice}</p>}
           </div>}
+          {premiumScope&&<details className="text-xs min-[376px]:text-sm text-gray-600 dark:text-gray-400">
+            <summary className="cursor-pointer py-2 font-medium">Дополнительные сведения</summary>
+            <label className="block mt-2">Процент жира (необязательно)
+              <input type="number" step="0.1" min="0.1" max="99.9" value={formData.bodyFat??''} disabled={premiumBusy} onChange={handleChange('bodyFat')} onInvalid={event=>{const details=event.currentTarget.closest('details');if(details)details.open=true;}} className="mt-1 w-full rounded-xl border p-3 dark:bg-gray-800"/>
+            </label>
+            <p className="mt-1 text-xs">Можно оставить пустым. Сейчас не влияет на расчёт КБЖУ.</p>
+          </details>}
           {/* Calculate Button */}
           <button
             type="submit"
-            disabled={premiumBusy||Boolean(range?.unavailable)||special&&(!premiumScope||formData.goal==='recomposition'&&!strengthSelectedV19(formData.trainingKind??'none'))}
+            disabled={premiumBusy||Boolean(range?.unavailable)||special&&(!premiumScope||formData.goal==='recomposition'&&!recompAvailable)}
             className="disabled:opacity-50 w-full max-w-full py-3 min-[376px]:py-4 rounded-xl font-semibold text-xs min-[376px]:text-base uppercase bg-gray-900 text-white dark:bg-white dark:text-gray-900 hover:bg-gray-800 dark:hover:bg-gray-100 transition-colors"
             style={{ boxSizing: 'border-box' }}
           >
