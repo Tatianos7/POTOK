@@ -9,6 +9,8 @@ import {isStagingMultiGoalPilotEnabled} from './services/stagingMultiGoalPilotV4
 const StagingMultiGoalPilot=lazy(()=>import('./pages/StagingMultiGoalPilot'));
 import {isStagingPersonalGoalPilotEnabled} from './services/stagingPersonalGoalPilotV5';
 const StagingPersonalGoalPilot=lazy(()=>import('./pages/StagingPersonalGoalPilot'));
+import {isStagingSourceReviewEnabledV15} from './services/stagingSourceReviewV15';
+const StagingSourceReviewV15=lazy(()=>import('./pages/StagingSourceReviewV15'));
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from './context/AuthContext';
 import Login from './pages/Login';
@@ -383,6 +385,7 @@ function AppRoutes() {
       />
       {isStagingVarietyPilotEnabled() && <Route path="/staging-nutrition-variety" element={<ProtectedRoute><Suspense fallback={<p>Загрузка теста…</p>}>{user && <StagingComponentVarietyPilot key={user.id} accountId={user.id} />}</Suspense></ProtectedRoute>} />}
       {isStagingMultiGoalPilotEnabled() && <Route path="/staging-nutrition-goals" element={<ProtectedRoute><Suspense fallback={<p>Загрузка теста…</p>}>{user && <StagingMultiGoalPilot key={user.id} accountId={user.id} />}</Suspense></ProtectedRoute>} />}
+      {isStagingSourceReviewEnabledV15() && <Route path="/staging-source-review" element={<ProtectedRoute><Suspense fallback={<p>Загрузка теста…</p>}>{user && <StagingSourceReviewV15 key={user.id} accountId={user.id} />}</Suspense></ProtectedRoute>} />}
       {isStagingPersonalGoalPilotEnabled() && <Route path="/staging-nutrition-personal-goal" element={<ProtectedRoute><Suspense fallback={<p>Загрузка теста…</p>}>{user && <StagingPersonalGoalPilot key={user.id} accountId={user.id} />}</Suspense></ProtectedRoute>} />}
       {isStagingComponentPilotEnabled() && <Route path="/staging-nutrition-components" element={<ProtectedRoute><Suspense fallback={<p>Загрузка теста…</p>}>{user && <StagingComponentPilot key={user.id} accountId={user.id} />}</Suspense></ProtectedRoute>} />}
       {isStagingNutritionPilotEnabled() && <Route path="/staging-nutrition-pilot" element={<ProtectedRoute><Suspense fallback={<p>Загрузка теста…</p>}>{user && <StagingNutritionPilot key={user.id} accountId={user.id} />}</Suspense></ProtectedRoute>} />}
