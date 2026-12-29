@@ -11,8 +11,8 @@ async function target(goal:PersonalGoalModeV5,n:GoalValuesV5){
  const targetDigest=await adaptiveNutritionSha256HexV1(new TextEncoder().encode(canonicalJsonV1({domain:personalGoalContractV5,payload:snapshot})));return decodePersonalGoalTargetV5({snapshot,targetDigest});
 }
 test('exact product forms, combined ingredients and overlapping groups',()=>{
- assert.equal(exclusionGroupsV12.length,78);
- assert.equal(new Set(exclusionGroupsV12.flatMap(g=>g.identities)).size,95);
+ assert.equal(exclusionGroupsV12.length,120);
+ assert.equal(new Set(exclusionGroupsV12.flatMap(g=>g.identities)).size,178);
  assert.ok(blockedRecipeIdsV12(['avocado']).includes('D34'));
  assert.ok(blockedRecipeIdsV12(['egg']).includes('D18'));
  assert.ok(blockedRecipeIdsV12(['potato']).includes('D06'));
@@ -23,11 +23,11 @@ test('exact product forms, combined ingredients and overlapping groups',()=>{
  assert.ok(blockedRecipeIdsV12(['dairy']).includes('G09'));
  assert.deepEqual(normalizeExclusionsV12(['fish','avocado']),['avocado','fish']);
  assert.throws(()=>normalizeExclusionsV12(['egg','egg']));assert.throws(()=>normalizeExclusionsV12(['unknown']));
- assert.ok(blockedRecipeIdsV12(exclusionGroupsV12.map(g=>g.key)).every(id=>catalog.some(r=>r.id===id)||/^(?:Q(?:[1-9]|10|11)|H[1-6])$/.test(id)));
+ assert.ok(blockedRecipeIdsV12(exclusionGroupsV12.map(g=>g.key)).every(id=>catalog.some(r=>r.id===id)||/^(?:Q(?:[1-9]|10|11)|H[1-6]|V35_[A-Z0-9]+)$/.test(id)));
  for(const [key,recipe] of [['egg','Q1'],['broccoli','Q2'],['rye','Q6'],['leaf_lettuce','Q6'],['dairy','Q7'],['yogurt','Q7'],['wheat','Q10'],['wholegrain_bread','Q10'],['dairy','Q11'],['curd','Q3'],['curd','Q8'],['strawberry','Q9'],['kefir','Q9'],['cream_cheese','Q11'],['egg','Q4'],['oats','Q4'],['apple','Q5'],['crispbread','Q11'],['rice','H1'],['pumpkin','H1'],['apple','H1'],['millet','H2'],['banana','H2'],['bulgur','H3'],['wheat','H3'],['oats','H4'],['barley','H5'],['egg','H6'],['honey','H6']])assert.ok(blockedRecipeIdsV12([key]).includes(recipe));
 });
 for(const [goal,nums] of [['loss',[1712,112,60,181]],['maintain',[2098,130,70,237]],['gain',[2399,150,75,281]]] as const)test('excluded avocado: seven days '+goal,async()=>{
- const t=await target(goal,nums),unavailable=blockedRecipeIdsV12(['avocado']);
+ const t=await target(goal,nums),unavailable=blockedRecipeIdsV12(['avocado'],catalog);
  const r=generatePersonalReferenceWeekV5(catalog,t,{unavailable});
  assert.equal(r.status,'WITNESS');if(r.status!=='WITNESS')throw Error('NO_WITNESS');
  assert.equal(hasExcludedRecipeV12(r.week,unavailable),false);
@@ -45,4 +45,16 @@ test('excluded side is rejected even when valid on original plan',async()=>{
   try{swapPersonalReferenceSideV5(catalog,t,r.week,d,m,x.id);}catch{continue;}
   assert.throws(()=>swapPersonalReferenceSideV5(catalog,t,r.week,d,m,x.id,[x.id]));hit=true;break;
  }assert.ok(hit);
+});
+
+test('new ingredient groups cover alternate forms; legacy catalogs keep their exact recipe IDs',()=>{
+ assert.ok(blockedRecipeIdsV12(['apple']).includes('V35_SM11'));
+ assert.ok(blockedRecipeIdsV12(['onion']).includes('V35_UMAIN01A'));
+ assert.ok(blockedRecipeIdsV12(['dairy']).includes('V35_USAL08A'));
+ assert.ok(blockedRecipeIdsV12(['cabbage']).includes('V35_P01'));
+ assert.ok(blockedRecipeIdsV12(['tea']).includes('V35_BD04'));
+ assert.ok(blockedRecipeIdsV12(['milk']).includes('V35_BD04'));
+ assert.ok(blockedRecipeIdsV12(['fish']).includes('V35_SM10'));
+ assert.ok(blockedRecipeIdsV12(['avocado'],catalog).every(id=>catalog.some(r=>r.id===id)));
+ assert.ok(blockedRecipeIdsV12(['avocado'],catalog).every(id=>!id.startsWith('V35_')));
 });

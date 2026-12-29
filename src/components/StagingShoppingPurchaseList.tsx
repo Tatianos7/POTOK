@@ -11,7 +11,9 @@ type PurchaseRow={key:string;name:string;primary:string;detail?:string;state:str
 export function unifiedShoppingRows(procurement:Procurement):PurchaseRow[]{
  const direct=procurement.direct.map((l:ShoppingLineV6)=>{const display=shoppingDisplayUnits(l);return {key:JSON.stringify(['direct',l.identity,l.state,l.unit]),name:shoppingPurchaseName(l),primary:display.primary,detail:display.detail,state:shoppingStateLabels[l.state],note:l.identity.startsWith('reference:')?'Справочные данные':undefined,recipeIds:l.recipeIds};});
  const estimated=procurement.estimates.map(e=>({key:JSON.stringify(['estimate',e.identity]),name:e.purchase,primary:e.primary,detail:e.detail,state:'Расчётный вес покупки',note:e.note,source:e.source,recipeIds:e.recipeIds}));
- return [...direct,...estimated].sort((a,b)=>a.name.localeCompare(b.name,'ru')||a.key.localeCompare(b.key));
+ const prepared=(procurement.preparedDrinks??[]).map(l=>({key:JSON.stringify(['prepared',l.identity]),name:l.name,primary:l.occurrences.toLocaleString('ru-RU')+' чаш.',detail:shoppingDisplayUnits(l).primary+' готового напитка по меню',state:'Для заваривания',note:'Количество сухого чая или кофе зависит от способа заваривания; не пересчитано в покупочный вес.',recipeIds:l.recipeIds}));
+ const ready=(procurement.readyFoods??[]).map(l=>({key:JSON.stringify(['ready',l.identity]),name:'Свёкла отварная без добавок',primary:shoppingDisplayUnits(l).primary,state:'Готовый вес',note:'Можно купить готовую свёклу без добавок или отварить и взвесить. Сырой вес не утверждён.',recipeIds:l.recipeIds}));
+ return [...direct,...estimated,...prepared,...ready].sort((a,b)=>a.name.localeCompare(b.name,'ru')||a.key.localeCompare(b.key));
 }
 export default function StagingShoppingPurchaseList({procurement,catalog}:{procurement:Procurement;catalog:readonly MultiGoalRecipe[]}){
  const rows=unifiedShoppingRows(procurement);const seen=new Map<string,number>();for(const row of rows)seen.set(row.name,(seen.get(row.name)??0)+1);

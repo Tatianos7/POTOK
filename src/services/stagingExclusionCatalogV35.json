@@ -1,0 +1,1402 @@
+{
+  "existing": {
+    "beet": {
+      "identities": [
+        "reference:11080",
+        "reference:11081"
+      ],
+      "recipeIds": [
+        "V35_P01",
+        "V35_SM04",
+        "V35_USAL01A",
+        "V35_USAL02",
+        "V35_USAL11",
+        "V35_USAL11C",
+        "V35_USAL13C"
+      ]
+    },
+    "pear": {
+      "identities": [
+        "reference:09252"
+      ],
+      "recipeIds": [
+        "V35_USAL02"
+      ]
+    },
+    "dairy": {
+      "identities": [
+        "reference:01009",
+        "reference:01019",
+        "reference:01026",
+        "reference:01033",
+        "reference:01117",
+        "reference:01174",
+        "reference:01179",
+        "reference:01287",
+        "reference:01289",
+        "reference:FDC2129273"
+      ],
+      "recipeIds": [
+        "V35_B05",
+        "V35_B06",
+        "V35_B07",
+        "V35_BD03",
+        "V35_BD04",
+        "V35_BD05",
+        "V35_P11",
+        "V35_SM03",
+        "V35_SM05",
+        "V35_SM12",
+        "V35_UMAIN01A",
+        "V35_USAL01A",
+        "V35_USAL02",
+        "V35_USAL08A",
+        "V35_USAL13C",
+        "V35_USAL14",
+        "V35_USAL17",
+        "V35_USAL18"
+      ]
+    },
+    "nuts": {
+      "identities": [
+        "reference:12063",
+        "reference:12120",
+        "reference:12142",
+        "reference:12147",
+        "reference:12151",
+        "reference:12155"
+      ],
+      "recipeIds": [
+        "V35_USAL01A",
+        "V35_USAL02",
+        "V35_USAL05A",
+        "V35_USAL06",
+        "V35_USAL07A",
+        "V35_USAL08A",
+        "V35_USAL20",
+        "V35_USAL20C"
+      ]
+    },
+    "walnut": {
+      "identities": [
+        "reference:12155"
+      ],
+      "recipeIds": [
+        "V35_USAL02",
+        "V35_USAL06",
+        "V35_USAL20",
+        "V35_USAL20C"
+      ]
+    },
+    "olive_oil": {
+      "identities": [
+        "reference:04053"
+      ],
+      "recipeIds": [
+        "V35_USAL01A",
+        "V35_USAL02",
+        "V35_USAL03A",
+        "V35_USAL05A",
+        "V35_USAL07A",
+        "V35_USAL08A",
+        "V35_USAL09",
+        "V35_USAL16",
+        "V35_USAL19A"
+      ]
+    },
+    "lemon": {
+      "identities": [
+        "reference:09152",
+        "reference:09156"
+      ],
+      "recipeIds": [
+        "V35_B01",
+        "V35_P12",
+        "V35_SM01",
+        "V35_SM07",
+        "V35_SM10",
+        "V35_SM11",
+        "V35_SM12",
+        "V35_UMAIN01A",
+        "V35_USAL01A",
+        "V35_USAL02",
+        "V35_USAL03C",
+        "V35_USAL05A",
+        "V35_USAL09",
+        "V35_USAL09C",
+        "V35_USAL11",
+        "V35_USAL11C",
+        "V35_USAL12",
+        "V35_USAL12C",
+        "V35_USAL13C",
+        "V35_USAL16",
+        "V35_USAL16C",
+        "V35_USAL17",
+        "V35_USAL18",
+        "V35_USAL19A",
+        "V35_USAL19C",
+        "V35_USAL20",
+        "V35_USAL20C"
+      ]
+    },
+    "parsley": {
+      "identities": [
+        "reference:11297"
+      ],
+      "recipeIds": [
+        "V35_P07",
+        "V35_P08",
+        "V35_P15",
+        "V35_SM02",
+        "V35_SM12",
+        "V35_USAL02",
+        "V35_USAL06",
+        "V35_USAL09",
+        "V35_USAL09C",
+        "V35_USAL12",
+        "V35_USAL12C",
+        "V35_USAL13C",
+        "V35_USAL20",
+        "V35_USAL20C"
+      ]
+    },
+    "salt": {
+      "identities": [
+        "reference:02047"
+      ],
+      "recipeIds": [
+        "V35_P01",
+        "V35_P03",
+        "V35_P04",
+        "V35_P05",
+        "V35_P07",
+        "V35_P08",
+        "V35_P10",
+        "V35_P11",
+        "V35_P12",
+        "V35_P13",
+        "V35_P15",
+        "V35_UMAIN01A",
+        "V35_USAL01A",
+        "V35_USAL02",
+        "V35_USAL03A",
+        "V35_USAL03C",
+        "V35_USAL05A",
+        "V35_USAL06",
+        "V35_USAL07A",
+        "V35_USAL08A",
+        "V35_USAL09",
+        "V35_USAL09C",
+        "V35_USAL12",
+        "V35_USAL12C",
+        "V35_USAL13C",
+        "V35_USAL14",
+        "V35_USAL15C",
+        "V35_USAL17",
+        "V35_USAL19A",
+        "V35_USAL19C",
+        "V35_USAL20",
+        "V35_USAL20C"
+      ]
+    },
+    "black_pepper": {
+      "identities": [
+        "reference:02030"
+      ],
+      "recipeIds": [
+        "V35_P01",
+        "V35_P03",
+        "V35_P04",
+        "V35_P07",
+        "V35_P08",
+        "V35_P11",
+        "V35_P13",
+        "V35_P15",
+        "V35_UMAIN01A",
+        "V35_USAL01A",
+        "V35_USAL02",
+        "V35_USAL03A",
+        "V35_USAL03C",
+        "V35_USAL05A",
+        "V35_USAL06",
+        "V35_USAL07A",
+        "V35_USAL08A",
+        "V35_USAL12",
+        "V35_USAL12C",
+        "V35_USAL15C",
+        "V35_USAL19A",
+        "V35_USAL19C"
+      ]
+    },
+    "leaf_lettuce": {
+      "identities": [
+        "reference:11253"
+      ],
+      "recipeIds": [
+        "V35_UMAIN01A",
+        "V35_USAL03A",
+        "V35_USAL03C",
+        "V35_USAL16",
+        "V35_USAL16C"
+      ]
+    },
+    "onion": {
+      "identities": [
+        "reference:11282",
+        "reference:11291",
+        "reference:FDC790577"
+      ],
+      "recipeIds": [
+        "V35_P01",
+        "V35_P03",
+        "V35_P04",
+        "V35_P05",
+        "V35_P07",
+        "V35_P08",
+        "V35_P10",
+        "V35_P11",
+        "V35_P12",
+        "V35_P13",
+        "V35_P15",
+        "V35_UMAIN01A",
+        "V35_USAL03A",
+        "V35_USAL03C",
+        "V35_USAL06",
+        "V35_USAL12",
+        "V35_USAL12C",
+        "V35_USAL16",
+        "V35_USAL16C",
+        "V35_USAL19A",
+        "V35_USAL19C"
+      ]
+    },
+    "sweet_pepper": {
+      "identities": [
+        "reference:02028",
+        "reference:11333"
+      ],
+      "recipeIds": [
+        "V35_P10",
+        "V35_P12",
+        "V35_P15",
+        "V35_UMAIN01A",
+        "V35_USAL03A",
+        "V35_USAL03C"
+      ]
+    },
+    "garlic": {
+      "identities": [
+        "reference:02020",
+        "reference:11215"
+      ],
+      "recipeIds": [
+        "V35_P01",
+        "V35_P04",
+        "V35_P08",
+        "V35_P12",
+        "V35_P13",
+        "V35_P15",
+        "V35_USAL01A",
+        "V35_USAL03A",
+        "V35_USAL03C",
+        "V35_USAL05A",
+        "V35_USAL06",
+        "V35_USAL07A",
+        "V35_USAL08A",
+        "V35_USAL09",
+        "V35_USAL09C",
+        "V35_USAL16",
+        "V35_USAL16C",
+        "V35_USAL17"
+      ]
+    },
+    "tomato": {
+      "identities": [
+        "reference:11529",
+        "reference:11546",
+        "reference:11885"
+      ],
+      "recipeIds": [
+        "V35_P01",
+        "V35_P04",
+        "V35_P05",
+        "V35_P08",
+        "V35_P10",
+        "V35_P12",
+        "V35_P15",
+        "V35_UMAIN01A",
+        "V35_USAL05A",
+        "V35_USAL06",
+        "V35_USAL07A",
+        "V35_USAL08A"
+      ]
+    },
+    "cucumber": {
+      "identities": [
+        "reference:11205",
+        "reference:11206",
+        "reference:11941"
+      ],
+      "recipeIds": [
+        "V35_B01",
+        "V35_P03",
+        "V35_P12",
+        "V35_SM01",
+        "V35_SM05",
+        "V35_SM10",
+        "V35_UMAIN01A",
+        "V35_USAL06",
+        "V35_USAL09",
+        "V35_USAL09C",
+        "V35_USAL14",
+        "V35_USAL15C",
+        "V35_USAL17",
+        "V35_USAL19A",
+        "V35_USAL19C"
+      ]
+    },
+    "basil": {
+      "identities": [
+        "reference:02003",
+        "reference:02044"
+      ],
+      "recipeIds": [
+        "V35_P12",
+        "V35_UMAIN01A",
+        "V35_USAL06",
+        "V35_USAL07A",
+        "V35_USAL08A"
+      ]
+    },
+    "vinegar": {
+      "identities": [
+        "reference:02048",
+        "reference:02068"
+      ],
+      "recipeIds": [
+        "V35_P01",
+        "V35_USAL06",
+        "V35_USAL07A",
+        "V35_USAL15C"
+      ]
+    },
+    "cabbage": {
+      "identities": [
+        "reference:11109"
+      ],
+      "recipeIds": [
+        "V35_P01",
+        "V35_USAL09",
+        "V35_USAL09C",
+        "V35_USAL11",
+        "V35_USAL11C",
+        "V35_USAL12",
+        "V35_USAL12C",
+        "V35_USAL15C"
+      ]
+    },
+    "dill": {
+      "identities": [
+        "reference:02045"
+      ],
+      "recipeIds": [
+        "V35_P03",
+        "V35_P05",
+        "V35_P07",
+        "V35_P10",
+        "V35_P11",
+        "V35_SM12",
+        "V35_USAL09",
+        "V35_USAL09C",
+        "V35_USAL15C",
+        "V35_USAL16",
+        "V35_USAL16C",
+        "V35_USAL17",
+        "V35_USAL19A",
+        "V35_USAL19C"
+      ]
+    },
+    "carrot": {
+      "identities": [
+        "reference:11124"
+      ],
+      "recipeIds": [
+        "V35_B02",
+        "V35_P01",
+        "V35_P03",
+        "V35_P04",
+        "V35_P05",
+        "V35_P07",
+        "V35_P08",
+        "V35_P10",
+        "V35_P11",
+        "V35_P15",
+        "V35_USAL11",
+        "V35_USAL11C",
+        "V35_USAL12",
+        "V35_USAL12C",
+        "V35_USAL15C",
+        "V35_USAL18",
+        "V35_USAL20",
+        "V35_USAL20C"
+      ]
+    },
+    "sunflower_oil": {
+      "identities": [
+        "reference:04506"
+      ],
+      "recipeIds": [
+        "V35_P01",
+        "V35_P03",
+        "V35_P08",
+        "V35_P11",
+        "V35_P13",
+        "V35_USAL11",
+        "V35_USAL12",
+        "V35_USAL20"
+      ]
+    },
+    "apple": {
+      "identities": [
+        "reference:09003",
+        "reference:09004",
+        "reference:09016"
+      ],
+      "recipeIds": [
+        "V35_B02",
+        "V35_B03",
+        "V35_SM02",
+        "V35_SM03",
+        "V35_SM07",
+        "V35_SM10",
+        "V35_SM11",
+        "V35_USAL12",
+        "V35_USAL12C",
+        "V35_USAL18",
+        "V35_USAL20",
+        "V35_USAL20C"
+      ]
+    },
+    "curd": {
+      "identities": [
+        "reference:FDC2129273"
+      ],
+      "recipeIds": [
+        "V35_USAL13C"
+      ]
+    },
+    "egg": {
+      "identities": [
+        "reference:01123",
+        "reference:01129"
+      ],
+      "recipeIds": [
+        "V35_P07",
+        "V35_P11",
+        "V35_USAL14",
+        "V35_USAL19A",
+        "V35_USAL19C"
+      ]
+    },
+    "broccoli": {
+      "identities": [
+        "reference:11091"
+      ],
+      "recipeIds": [
+        "V35_USAL16",
+        "V35_USAL16C"
+      ]
+    },
+    "chicken": {
+      "identities": [
+        "reference:05062",
+        "reference:05065",
+        "reference:06194"
+      ],
+      "recipeIds": [
+        "V35_P11",
+        "V35_UMAIN01A",
+        "V35_USAL17"
+      ]
+    },
+    "avocado": {
+      "identities": [
+        "reference:09037"
+      ],
+      "recipeIds": [
+        "V35_SM12",
+        "V35_USAL17",
+        "V35_USAL19A",
+        "V35_USAL19C"
+      ]
+    },
+    "yogurt": {
+      "identities": [
+        "reference:01117",
+        "reference:01287"
+      ],
+      "recipeIds": [
+        "V35_B05",
+        "V35_B06",
+        "V35_SM03",
+        "V35_SM05",
+        "V35_SM12",
+        "V35_UMAIN01A",
+        "V35_USAL17"
+      ]
+    },
+    "mustard": {
+      "identities": [
+        "reference:02046"
+      ],
+      "recipeIds": [
+        "V35_UMAIN01A",
+        "V35_USAL01A",
+        "V35_USAL07A",
+        "V35_USAL17"
+      ]
+    },
+    "flax": {
+      "identities": [
+        "reference:12220"
+      ],
+      "recipeIds": [
+        "V35_SM03",
+        "V35_USAL20",
+        "V35_USAL20C"
+      ]
+    },
+    "rice": {
+      "identities": [
+        "reference:20036",
+        "reference:20444"
+      ],
+      "recipeIds": [
+        "V35_P11",
+        "V35_USAL08A"
+      ]
+    },
+    "almond": {
+      "identities": [
+        "reference:12063"
+      ],
+      "recipeIds": [
+        "V35_USAL05A"
+      ]
+    },
+    "honey": {
+      "identities": [
+        "reference:19296"
+      ],
+      "recipeIds": [
+        "V35_SM01",
+        "V35_USAL07A"
+      ]
+    },
+    "beef": {
+      "identities": [
+        "reference:17140",
+        "reference:23359"
+      ],
+      "recipeIds": [
+        "V35_P01",
+        "V35_P03",
+        "V35_P08"
+      ]
+    },
+    "potato": {
+      "identities": [
+        "reference:11352"
+      ],
+      "recipeIds": [
+        "V35_P01",
+        "V35_P03",
+        "V35_P04",
+        "V35_P05",
+        "V35_P07",
+        "V35_P08",
+        "V35_P11"
+      ]
+    },
+    "barley": {
+      "identities": [
+        "reference:20005"
+      ],
+      "recipeIds": [
+        "V35_P03"
+      ]
+    },
+    "fish": {
+      "identities": [
+        "reference:06971",
+        "reference:15062"
+      ],
+      "recipeIds": [
+        "V35_P04",
+        "V35_SM10"
+      ]
+    },
+    "cauliflower": {
+      "identities": [
+        "reference:11135"
+      ],
+      "recipeIds": [
+        "V35_P05"
+      ]
+    },
+    "bulgur": {
+      "identities": [
+        "reference:20012"
+      ],
+      "recipeIds": [
+        "V35_P10"
+      ]
+    },
+    "wheat": {
+      "identities": [
+        "reference:06971",
+        "reference:18069",
+        "reference:20012",
+        "reference:20481"
+      ],
+      "recipeIds": [
+        "V35_P10",
+        "V35_P11",
+        "V35_P12",
+        "V35_SM10",
+        "V35_UMAIN01A"
+      ]
+    },
+    "lentils": {
+      "identities": [
+        "reference:16069"
+      ],
+      "recipeIds": [
+        "V35_P10",
+        "V35_P15"
+      ]
+    },
+    "flour": {
+      "identities": [
+        "reference:20481"
+      ],
+      "recipeIds": [
+        "V35_P11",
+        "V35_UMAIN01A"
+      ]
+    },
+    "pumpkin": {
+      "identities": [
+        "reference:11422"
+      ],
+      "recipeIds": [
+        "V35_P13"
+      ]
+    },
+    "thyme": {
+      "identities": [
+        "reference:02042"
+      ],
+      "recipeIds": [
+        "V35_P15"
+      ]
+    },
+    "banana": {
+      "identities": [
+        "reference:09040"
+      ],
+      "recipeIds": [
+        "V35_B03",
+        "V35_B05",
+        "V35_B06",
+        "V35_SM04",
+        "V35_SM07"
+      ]
+    },
+    "oats": {
+      "identities": [
+        "reference:08120"
+      ],
+      "recipeIds": [
+        "V35_B05"
+      ]
+    },
+    "strawberry": {
+      "identities": [
+        "reference:09318"
+      ],
+      "recipeIds": [
+        "V35_B06"
+      ]
+    },
+    "milk": {
+      "identities": [
+        "reference:01174"
+      ],
+      "recipeIds": [
+        "V35_B06",
+        "V35_B07",
+        "V35_BD04",
+        "V35_BD05"
+      ]
+    },
+    "kefir": {
+      "identities": [
+        "reference:01289"
+      ],
+      "recipeIds": [
+        "V35_BD03"
+      ]
+    },
+    "oregano": {
+      "identities": [
+        "reference:02027"
+      ],
+      "recipeIds": [
+        "V35_UMAIN01A"
+      ]
+    }
+  },
+  "newGroups": [
+    {
+      "key": "cheese",
+      "label": "Сыр",
+      "identities": [
+        "reference:01009",
+        "reference:01019",
+        "reference:01026",
+        "reference:01033"
+      ],
+      "recipeIds": [
+        "V35_P11",
+        "V35_USAL01A",
+        "V35_USAL02",
+        "V35_USAL08A"
+      ],
+      "additionalRecipeIds": [
+        "V35_P11",
+        "V35_USAL01A",
+        "V35_USAL02",
+        "V35_USAL08A"
+      ]
+    },
+    {
+      "key": "sesame",
+      "label": "Кунжут",
+      "identities": [
+        "reference:12023"
+      ],
+      "recipeIds": [
+        "V35_USAL02",
+        "V35_USAL05A"
+      ],
+      "additionalRecipeIds": [
+        "V35_USAL02",
+        "V35_USAL05A"
+      ]
+    },
+    {
+      "key": "arugula",
+      "label": "Руккола",
+      "identities": [
+        "reference:11959"
+      ],
+      "recipeIds": [
+        "V35_SM10",
+        "V35_USAL01A",
+        "V35_USAL03A",
+        "V35_USAL03C"
+      ],
+      "additionalRecipeIds": [
+        "V35_SM10",
+        "V35_USAL01A",
+        "V35_USAL03A",
+        "V35_USAL03C"
+      ]
+    },
+    {
+      "key": "mint",
+      "label": "Мята",
+      "identities": [
+        "reference:02065"
+      ],
+      "recipeIds": [
+        "V35_SM02",
+        "V35_SM12",
+        "V35_USAL03A",
+        "V35_USAL03C"
+      ],
+      "additionalRecipeIds": [
+        "V35_SM02",
+        "V35_SM12",
+        "V35_USAL03A",
+        "V35_USAL03C"
+      ]
+    },
+    {
+      "key": "hot_pepper",
+      "label": "Острый перец",
+      "identities": [
+        "reference:02031",
+        "reference:11670",
+        "reference:11819"
+      ],
+      "recipeIds": [
+        "V35_P15",
+        "V35_SM10",
+        "V35_USAL03A",
+        "V35_USAL03C",
+        "V35_USAL05A"
+      ],
+      "additionalRecipeIds": [
+        "V35_P15",
+        "V35_SM10",
+        "V35_USAL03A",
+        "V35_USAL03C",
+        "V35_USAL05A"
+      ]
+    },
+    {
+      "key": "cilantro",
+      "label": "Кинза",
+      "identities": [
+        "reference:11165"
+      ],
+      "recipeIds": [
+        "V35_SM12",
+        "V35_USAL06"
+      ],
+      "additionalRecipeIds": [
+        "V35_SM12",
+        "V35_USAL06"
+      ]
+    },
+    {
+      "key": "coriander",
+      "label": "Кориандр",
+      "identities": [
+        "reference:02013",
+        "reference:11165"
+      ],
+      "recipeIds": [
+        "V35_SM12",
+        "V35_USAL05A",
+        "V35_USAL06"
+      ],
+      "additionalRecipeIds": [
+        "V35_SM12",
+        "V35_USAL05A",
+        "V35_USAL06"
+      ]
+    },
+    {
+      "key": "napa_cabbage",
+      "label": "Пекинская капуста",
+      "identities": [
+        "reference:11119"
+      ],
+      "recipeIds": [
+        "V35_USAL14",
+        "V35_USAL18"
+      ],
+      "additionalRecipeIds": [
+        "V35_USAL14",
+        "V35_USAL18"
+      ]
+    },
+    {
+      "key": "corn",
+      "label": "Кукуруза",
+      "identities": [
+        "reference:11172"
+      ],
+      "recipeIds": [
+        "V35_USAL14"
+      ],
+      "additionalRecipeIds": [
+        "V35_USAL14"
+      ]
+    },
+    {
+      "key": "sour_cream",
+      "label": "Сметана",
+      "identities": [
+        "reference:01179"
+      ],
+      "recipeIds": [
+        "V35_USAL14",
+        "V35_USAL18"
+      ],
+      "additionalRecipeIds": [
+        "V35_USAL14",
+        "V35_USAL18"
+      ]
+    },
+    {
+      "key": "radish",
+      "label": "Редис",
+      "identities": [
+        "reference:11429"
+      ],
+      "recipeIds": [
+        "V35_USAL16",
+        "V35_USAL16C"
+      ],
+      "additionalRecipeIds": [
+        "V35_USAL16",
+        "V35_USAL16C"
+      ]
+    },
+    {
+      "key": "pumpkin_seed",
+      "label": "Тыквенные семечки",
+      "identities": [
+        "reference:12016"
+      ],
+      "recipeIds": [
+        "V35_USAL16",
+        "V35_USAL16C"
+      ],
+      "additionalRecipeIds": [
+        "V35_USAL16",
+        "V35_USAL16C"
+      ]
+    },
+    {
+      "key": "date",
+      "label": "Финики",
+      "identities": [
+        "reference:09087"
+      ],
+      "recipeIds": [
+        "V35_USAL18"
+      ],
+      "additionalRecipeIds": [
+        "V35_USAL18"
+      ]
+    },
+    {
+      "key": "celery",
+      "label": "Сельдерей",
+      "identities": [
+        "reference:11141",
+        "reference:11143"
+      ],
+      "recipeIds": [
+        "V35_B01",
+        "V35_P04",
+        "V35_P15",
+        "V35_SM01",
+        "V35_SM02",
+        "V35_SM10",
+        "V35_SM11",
+        "V35_USAL20",
+        "V35_USAL20C"
+      ],
+      "additionalRecipeIds": [
+        "V35_B01",
+        "V35_P04",
+        "V35_P15",
+        "V35_SM01",
+        "V35_SM02",
+        "V35_SM10",
+        "V35_SM11",
+        "V35_USAL20",
+        "V35_USAL20C"
+      ]
+    },
+    {
+      "key": "pine_nut",
+      "label": "Кедровые орехи",
+      "identities": [
+        "reference:12147"
+      ],
+      "recipeIds": [
+        "V35_USAL07A",
+        "V35_USAL08A"
+      ],
+      "additionalRecipeIds": [
+        "V35_USAL07A",
+        "V35_USAL08A"
+      ]
+    },
+    {
+      "key": "hazelnut",
+      "label": "Фундук",
+      "identities": [
+        "reference:12120"
+      ],
+      "recipeIds": [
+        "V35_USAL05A"
+      ],
+      "additionalRecipeIds": [
+        "V35_USAL05A"
+      ]
+    },
+    {
+      "key": "pistachio",
+      "label": "Фисташки",
+      "identities": [
+        "reference:12151"
+      ],
+      "recipeIds": [
+        "V35_USAL05A"
+      ],
+      "additionalRecipeIds": [
+        "V35_USAL05A"
+      ]
+    },
+    {
+      "key": "cumin",
+      "label": "Зира",
+      "identities": [
+        "reference:02014"
+      ],
+      "recipeIds": [
+        "V35_USAL05A"
+      ],
+      "additionalRecipeIds": [
+        "V35_USAL05A"
+      ]
+    },
+    {
+      "key": "spinach",
+      "label": "Шпинат",
+      "identities": [
+        "reference:11457"
+      ],
+      "recipeIds": [
+        "V35_B01",
+        "V35_SM03",
+        "V35_SM05",
+        "V35_SM07",
+        "V35_SM10",
+        "V35_SM11",
+        "V35_USAL07A"
+      ],
+      "additionalRecipeIds": [
+        "V35_B01",
+        "V35_SM03",
+        "V35_SM05",
+        "V35_SM07",
+        "V35_SM10",
+        "V35_SM11",
+        "V35_USAL07A"
+      ]
+    },
+    {
+      "key": "pecan",
+      "label": "Пекан",
+      "identities": [
+        "reference:12142"
+      ],
+      "recipeIds": [
+        "V35_USAL01A"
+      ],
+      "additionalRecipeIds": [
+        "V35_USAL01A"
+      ]
+    },
+    {
+      "key": "cranberry",
+      "label": "Клюква",
+      "identities": [
+        "reference:09079"
+      ],
+      "recipeIds": [
+        "V35_USAL01A"
+      ],
+      "additionalRecipeIds": [
+        "V35_USAL01A"
+      ]
+    },
+    {
+      "key": "sugar",
+      "label": "Сахар",
+      "identities": [
+        "reference:19335"
+      ],
+      "recipeIds": [
+        "V35_P01"
+      ],
+      "additionalRecipeIds": [
+        "V35_P01"
+      ]
+    },
+    {
+      "key": "pickles",
+      "label": "Солёные огурцы",
+      "identities": [
+        "reference:11941"
+      ],
+      "recipeIds": [
+        "V35_P03"
+      ],
+      "additionalRecipeIds": [
+        "V35_P03"
+      ]
+    },
+    {
+      "key": "pike",
+      "label": "Щука",
+      "identities": [
+        "reference:15062"
+      ],
+      "recipeIds": [
+        "V35_P04"
+      ],
+      "additionalRecipeIds": [
+        "V35_P04"
+      ]
+    },
+    {
+      "key": "peas",
+      "label": "Зелёный горошек",
+      "identities": [
+        "reference:11312"
+      ],
+      "recipeIds": [
+        "V35_P05"
+      ],
+      "additionalRecipeIds": [
+        "V35_P05"
+      ]
+    },
+    {
+      "key": "broth",
+      "label": "Куриный бульон",
+      "identities": [
+        "reference:06194"
+      ],
+      "recipeIds": [
+        "V35_P11"
+      ],
+      "additionalRecipeIds": [
+        "V35_P11"
+      ]
+    },
+    {
+      "key": "white_bread",
+      "label": "Белый хлеб",
+      "identities": [
+        "reference:18069"
+      ],
+      "recipeIds": [
+        "V35_P12"
+      ],
+      "additionalRecipeIds": [
+        "V35_P12"
+      ]
+    },
+    {
+      "key": "seafood",
+      "label": "Морепродукты",
+      "identities": [
+        "reference:15149"
+      ],
+      "recipeIds": [
+        "V35_P13"
+      ],
+      "additionalRecipeIds": [
+        "V35_P13"
+      ]
+    },
+    {
+      "key": "shrimp",
+      "label": "Креветки",
+      "identities": [
+        "reference:15149"
+      ],
+      "recipeIds": [
+        "V35_P13"
+      ],
+      "additionalRecipeIds": [
+        "V35_P13"
+      ]
+    },
+    {
+      "key": "orange",
+      "label": "Апельсины и апельсиновый сок",
+      "identities": [
+        "reference:09200",
+        "reference:09206"
+      ],
+      "recipeIds": [
+        "V35_B02",
+        "V35_B03",
+        "V35_SM04"
+      ],
+      "additionalRecipeIds": [
+        "V35_B02",
+        "V35_B03",
+        "V35_SM04"
+      ]
+    },
+    {
+      "key": "cherry",
+      "label": "Вишня",
+      "identities": [
+        "reference:09068"
+      ],
+      "recipeIds": [
+        "V35_B05",
+        "V35_B06"
+      ],
+      "additionalRecipeIds": [
+        "V35_B05",
+        "V35_B06"
+      ]
+    },
+    {
+      "key": "currant",
+      "label": "Смородина",
+      "identities": [
+        "reference:09084"
+      ],
+      "recipeIds": [
+        "V35_B06"
+      ],
+      "additionalRecipeIds": [
+        "V35_B06"
+      ]
+    },
+    {
+      "key": "cocoa",
+      "label": "Какао",
+      "identities": [
+        "reference:19165"
+      ],
+      "recipeIds": [
+        "V35_B07"
+      ],
+      "additionalRecipeIds": [
+        "V35_B07"
+      ]
+    },
+    {
+      "key": "tea",
+      "label": "Чай",
+      "identities": [
+        "reference:14355"
+      ],
+      "recipeIds": [
+        "V35_BD01",
+        "V35_BD04"
+      ],
+      "additionalRecipeIds": [
+        "V35_BD01",
+        "V35_BD04"
+      ]
+    },
+    {
+      "key": "coffee",
+      "label": "Кофе",
+      "identities": [
+        "reference:14209"
+      ],
+      "recipeIds": [
+        "V35_BD02",
+        "V35_BD05"
+      ],
+      "additionalRecipeIds": [
+        "V35_BD02",
+        "V35_BD05"
+      ]
+    },
+    {
+      "key": "kiwi",
+      "label": "Киви",
+      "identities": [
+        "reference:09148"
+      ],
+      "recipeIds": [
+        "V35_SM01",
+        "V35_SM02",
+        "V35_SM07"
+      ],
+      "additionalRecipeIds": [
+        "V35_SM01",
+        "V35_SM02",
+        "V35_SM07"
+      ]
+    },
+    {
+      "key": "lime",
+      "label": "Лайм",
+      "identities": [
+        "reference:09160"
+      ],
+      "recipeIds": [
+        "V35_SM02"
+      ],
+      "additionalRecipeIds": [
+        "V35_SM02"
+      ]
+    },
+    {
+      "key": "kale",
+      "label": "Кейл",
+      "identities": [
+        "reference:11233"
+      ],
+      "recipeIds": [
+        "V35_SM03"
+      ],
+      "additionalRecipeIds": [
+        "V35_SM03"
+      ]
+    },
+    {
+      "key": "peach",
+      "label": "Персики",
+      "identities": [
+        "reference:09236"
+      ],
+      "recipeIds": [
+        "V35_SM05"
+      ],
+      "additionalRecipeIds": [
+        "V35_SM05"
+      ]
+    },
+    {
+      "key": "ginger",
+      "label": "Имбирь",
+      "identities": [
+        "reference:11216"
+      ],
+      "recipeIds": [
+        "V35_SM05"
+      ],
+      "additionalRecipeIds": [
+        "V35_SM05"
+      ]
+    },
+    {
+      "key": "mango",
+      "label": "Манго",
+      "identities": [
+        "reference:09176"
+      ],
+      "recipeIds": [
+        "V35_SM07"
+      ],
+      "additionalRecipeIds": [
+        "V35_SM07"
+      ]
+    },
+    {
+      "key": "worcestershire",
+      "label": "Вустерский соус",
+      "identities": [
+        "reference:06971"
+      ],
+      "recipeIds": [
+        "V35_SM10"
+      ],
+      "additionalRecipeIds": [
+        "V35_SM10"
+      ]
+    }
+  ]
+}
