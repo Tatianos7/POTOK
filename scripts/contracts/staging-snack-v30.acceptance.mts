@@ -217,6 +217,30 @@ try{
   assert.equal(ext33.c.length,116);assert.deepEqual(ext33.c.slice(0,110),ext.c);assert.deepEqual(ext33.h,ext.h);
   for(const id of ['H1','H2','H3','H4','H5','H6'])for(const factor of id==='H6'?[12]:[12,15,18,21,24]){const portion=(await db.query<any>('select potok_nutrition.staging_fact_portion_v25($1,$2,$3,$4,$5,$6) r',[JSON.stringify(ext33.c),JSON.stringify(ext33.p),JSON.stringify(old),JSON.stringify(ext33.h),id,factor])).rows[0].r;assert.equal(portion.referenceId,id);}
   console.log('V33 PASS six breakfast recipes, all 26 portions, unchanged 95 reviewed source pins');
+  if(process.env.POTOK_V34_TEST){
+   const revisions=[multiGoalDigestV4,rev,rev30,rev33];
+   const queryFor=async(revision:string)=>(await db.query<any>('select potok_nutrition.staging_breakfast_catalog_v33($1) c,potok_nutrition.staging_breakfast_payload_v33($1) p,potok_nutrition.staging_breakfast_heads_v33($1) h',[revision])).rows[0];
+   const priorValues=[];for(const revision of revisions)priorValues.push(await queryFor(revision));
+   const perfBefore=Date.now();await queryFor(rev33);const beforeMs=Date.now()-perfBefore;
+   const v34=await readFile(new URL('../../docs/premium/drafts/20261229_staging_menu_cache_v34.sql',import.meta.url),'utf8');
+   await assert.rejects(db.exec(v34),/V34_WRONG_CLUSTER/);await db.exec('ROLLBACK');await db.exec(v34.replaceAll(cluster,"'7642734024280108049'"));
+   for(let i=0;i<revisions.length;i++)assert.deepEqual(await queryFor(revisions[i]),priorValues[i]);
+   const perfAfter=Date.now();await queryFor(rev33);const afterMs=Date.now()-perfAfter;
+   console.log('V34 PASS four exact catalog/payload/head snapshots unchanged; benchmark ms',beforeMs,afterMs);
+   assert(afterMs<beforeMs);
+   await db.exec('BEGIN');await assert.rejects(db.exec("update potok_nutrition.staging_menu_catalog_cache_v34 set catalog='[]'::jsonb"),/V34_CACHE_IMMUTABLE/);await db.exec('ROLLBACK');
+   await db.exec('BEGIN');await db.exec("update potok_nutrition.staging_component_reference_v2 set payload=payload||jsonb_build_object('fixtureDrift',true)");await assert.rejects(queryFor(rev33),/V34_INPUT_DRIFT/);await db.exec('ROLLBACK');
+   await db.exec('BEGIN');await db.query("insert into potok_food_evidence.exact_events_v2 values('INVALIDATION',$1)",[v30heads[0].revision]);await db.exec('SAVEPOINT source_fail');await assert.rejects(queryFor(rev33),/V34_SOURCE_CHANGED/);await db.exec('ROLLBACK TO SAVEPOINT source_fail');
+   assert.deepEqual((await db.query<any>('select potok_nutrition.staging_breakfast_catalog_v33($1) c,potok_nutrition.staging_breakfast_payload_v33($1) p',[rev33])).rows[0],{c:priorValues[3].c,p:priorValues[3].p});
+   assert.deepEqual(await queryFor(rev),priorValues[1]);await db.exec('ROLLBACK');
+   await actor(owner,session);await assert.rejects(db.query('select * from potok_nutrition.staging_menu_catalog_cache_v34'),/permission denied/);await assert.rejects(db.query("select * from potok_nutrition.staging_menu_cache_read_v34($1,true)",[rev33]),/permission denied/);
+   await db.exec('SET SESSION AUTHORIZATION postgres; RESET ROLE');assert.deepEqual(await fingerprint(),before32);assert.deepEqual(await calendarFp(),calendarBefore);assert.deepEqual(await diaryFp(),diaryBefore);
+   if(process.env.POTOK_V34_REPRO){const user=JSON.parse(await readFile(process.env.POTOK_V34_REPRO,'utf8'));const t=Date.now();
+    const validated=(await db.query<any>('select potok_nutrition.staging_personal_goal_validate_v5($1,$2,$3,$4,$5) d',[JSON.stringify(user.week),JSON.stringify(ext33.c),'loss',[...user.blocked,'REFERENCE_SINGLE_WALNUT_30G'],[1698,111,54,192]])).rows[0].d;assert.equal(validated.days.length,7);
+    const exact=(await db.query<any>('select potok_nutrition.staging_fact_week_preview_v25($1,$2,$3,$4,$5,$6) p',[JSON.stringify(ext33.c),JSON.stringify(ext33.p),JSON.stringify(old),JSON.stringify(ext33.h),JSON.stringify(user.week),JSON.stringify(user.target)])).rows[0].p;assert.equal(exact.length,7);assert(exact.every(d=>d.meals.length===4));console.log('V34 PASS exact reported 1698 kcal goal with five exclusions, 7 days/28 meals; validation ms',Date.now()-t);}
+   console.log('V34 PASS immutable cache, input drift, source invalidation, private access, all user data unchanged');
+  }
+
   const matrix33=JSON.parse(await readFile(process.env.POTOK_V33_SQL_MATRIX,'utf8'));assert.equal(matrix33.length,108);
   let exactDays=0;
   for(const row of matrix33){
@@ -239,7 +263,7 @@ try{
   const nextPayload=[oldGoal,oldDigest,rev33,JSON.stringify(alt.week),ctx33.exclusions.revision,oldVersion,oldCalendar.revision,nextStart,'Europe/Moscow'];
   await assert.rejects(rpc('staging_personal_next_week_v32',[...nextPayload.slice(0,7),shiftNutritionDate(today,6),'Europe/Moscow']),/V32_NEXT_START/);
   await assert.rejects(rpc('staging_personal_next_week_v32',[...nextPayload.slice(0,3),JSON.stringify(oldWeek),...nextPayload.slice(4)]),/V32_IDENTICAL_MENU/);
-  const next=await rpc('staging_personal_next_week_v32',nextPayload);assert.equal(next.draft.version,oldVersion+1);assert.equal(next.calendar.startDate,nextStart);
+  const nextStartClock=Date.now();const next=await rpc('staging_personal_next_week_v32',nextPayload);console.log('NEXT_WEEK_RPC_MS',Date.now()-nextStartClock);if(process.env.POTOK_V34_TEST)assert(Date.now()-nextStartClock<8000);assert.equal(next.draft.version,oldVersion+1);assert.equal(next.calendar.startDate,nextStart);
   await assert.rejects(rpc('staging_personal_next_week_v32',nextPayload),/V32_STALE_PERIOD/);
   const {decodePeriodsV32}=await import('../../src/services/stagingPersonalPeriodsV32');
   const periods=await decodePeriodsV32(await rpc('staging_personal_periods_v32',[0]));assert.equal(periods.periods.filter(p=>p.goalRevision===oldGoal).length,2);
