@@ -24,3 +24,11 @@ test('snack-source review uses its own exact count and never accepts prior revie
  assert.throws(()=>decodeSourceReviewV15({...p,nutrition:1},'v27'));
  assert.throws(()=>decodeSourceReviewV15({...p,items:eight.slice(1)},'v27'));
 });
+test('dairy source review requires four exact source identities, including explicit non-SR28 keys',()=>{
+ const keys=['01289','43274','FDC2129273','RU_MGAU_2030_T1'];
+ const four=keys.map((key,i)=>({...items[i],key}));const p={...good,contract:'potok-staging-source-review-v29',total:4,items:four,identityPending:keys};
+ assert.equal(decodeSourceReviewV15(p,'v29').total,4);
+ assert.throws(()=>decodeSourceReviewV15(p,'v27'));
+ assert.throws(()=>decodeSourceReviewV15({...p,items:four.map((x,i)=>i===0?{...x,key:'99999'}:x)},'v29'));
+ assert.throws(()=>decodeSourceReviewV15({...p,identityPending:['99999',...keys.slice(1)]},'v29'));
+});
