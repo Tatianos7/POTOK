@@ -31,15 +31,25 @@ export async function decodeMultiGoalCatalogV4(raw:unknown){
 // V28 expands only the personal pilot. The legacy V4 decoder remains strict.
 export const personalCatalogDigestV28='c5f2c3db6176c13ad3203f28292f3bd9a3461dc6cece591b8ded8c05f9cf428f';
 export const personalCatalogDigestV30='13771aeb4d11477608f877233cd2fd24c22d91ca9ca81e92f824ed347765cd4e';
-export const personalCatalogRevision=(catalog:readonly MultiGoalRecipe[])=>catalog.length===110?personalCatalogDigestV30:catalog.length===104?personalCatalogDigestV28:multiGoalDigestV4;
+export const personalCatalogDigestV33='7966ff4d464c920ce98ad7fadaf8e5f12a933f4460a0acc0822130bb8749837d';
+export const personalCatalogRevision=(catalog:readonly MultiGoalRecipe[])=>catalog.length===116?personalCatalogDigestV33:catalog.length===110?personalCatalogDigestV30:catalog.length===104?personalCatalogDigestV28:multiGoalDigestV4;
 export const personalCatalogForDraft=(catalog:readonly MultiGoalRecipe[],digest:string)=>{
- if(digest===multiGoalDigestV4&&[99,104,110].includes(catalog.length))return catalog.slice(0,99);
- if(digest===personalCatalogDigestV28&&[104,110].includes(catalog.length))return catalog.slice(0,104);
- if(digest===personalCatalogDigestV30&&catalog.length===110)return catalog;
+ if(digest===multiGoalDigestV4&&[99,104,110,116].includes(catalog.length))return catalog.slice(0,99);
+ if(digest===personalCatalogDigestV28&&[104,110,116].includes(catalog.length))return catalog.slice(0,104);
+ if(digest===personalCatalogDigestV30&&[110,116].includes(catalog.length))return catalog.slice(0,110);
+ if(digest===personalCatalogDigestV33&&catalog.length===116)return catalog;
  throw Error('V28_CATALOG_REVISION');
 };
 export async function decodePersonalCatalogV28(raw:unknown,digest:unknown){
  if(digest===multiGoalDigestV4)return decodeMultiGoalCatalogV4(raw);
+ if(digest===personalCatalogDigestV33){
+  if(!Array.isArray(raw)||raw.length!==116)throw Error('V33_CATALOG');
+  await decodePersonalCatalogV28(raw.slice(0,110),personalCatalogDigestV30);
+  const c=raw.map(decodeRecipe);if(new Set(c.map(r=>r.id)).size!==116)throw Error('V33_CATALOG');
+  const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(stable({domain:'potok-staging-full-catalog-v33',payload:c})));
+  if([...new Uint8Array(hash)].map(x=>x.toString(16).padStart(2,'0')).join('')!==digest)throw Error('V33_CATALOG_DIGEST');
+  return c;
+ }
  if(digest===personalCatalogDigestV30){
   if(!Array.isArray(raw)||raw.length!==110)throw Error('V30_CATALOG');
   await decodePersonalCatalogV28(raw.slice(0,104),personalCatalogDigestV28);

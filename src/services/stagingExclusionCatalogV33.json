@@ -1,0 +1,82 @@
+{
+  "rice": {
+    "recipeIds": [
+      "H1"
+    ]
+  },
+  "pumpkin": {
+    "recipeIds": [
+      "H1",
+      "H3"
+    ]
+  },
+  "apple": {
+    "recipeIds": [
+      "H1",
+      "H2",
+      "H3",
+      "H4",
+      "H5"
+    ]
+  },
+  "salt": {
+    "recipeIds": [
+      "H1",
+      "H2",
+      "H3",
+      "H4",
+      "H5"
+    ]
+  },
+  "millet": {
+    "recipeIds": [
+      "H2"
+    ]
+  },
+  "banana": {
+    "recipeIds": [
+      "H2",
+      "H4",
+      "H6"
+    ]
+  },
+  "cinnamon": {
+    "recipeIds": [
+      "H2",
+      "H3",
+      "H5",
+      "H6"
+    ]
+  },
+  "bulgur": {
+    "recipeIds": [
+      "H3"
+    ]
+  },
+  "wheat": {
+    "recipeIds": [
+      "H3"
+    ]
+  },
+  "oats": {
+    "recipeIds": [
+      "H4",
+      "H6"
+    ]
+  },
+  "barley": {
+    "recipeIds": [
+      "H5"
+    ]
+  },
+  "egg": {
+    "recipeIds": [
+      "H6"
+    ]
+  },
+  "honey": {
+    "recipeIds": [
+      "H6"
+    ]
+  }
+}

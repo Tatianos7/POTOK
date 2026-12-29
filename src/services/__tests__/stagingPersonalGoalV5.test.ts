@@ -38,3 +38,22 @@ test('seven-day snack capacity counts distinct dishes, not portion variants',asy
  assert.equal(r.eligibleSnackPlates,3);assert.equal(r.maxSnackDays,6);assert.deepEqual(t,before);
  assert.equal(r.mayActivate,false);assert.equal(r.createsDiaryFact,false);assert.ok(!('week' in r));
 });
+
+test('new calendar request uses deterministic date/version-bound variety without changing the saved target',async()=>{
+ const {generateVariedPersonalReferenceWeekV31}=await import('../stagingMultiGoalVarietyV4');
+ const t=await decodePersonalGoalTargetV5(await target('loss',[1712,112,60,181]));
+ const base={startDate:'2026-12-29',baseVersion:0};
+ const first=generateVariedPersonalReferenceWeekV31(catalog,t,base);
+ const repeated=generateVariedPersonalReferenceWeekV31(catalog,t,base);
+ assert.equal(first.status,'WITNESS');assert.deepEqual(first,repeated);
+ if(first.status!=='WITNESS')throw Error('missing');
+ const saved=structuredClone(first.week);
+ const next=generateVariedPersonalReferenceWeekV31(catalog,t,{startDate:'2027-01-05',baseVersion:1,previousWeek:saved});
+ assert.equal(next.status,'WITNESS');if(next.status!=='WITNESS')throw Error('missing');
+ const plates=(w:WeekV4)=>w.flat().map(m=>m.map(p=>p.id).sort().join('+')).sort();
+ assert.notDeepEqual(plates(next.week),plates(saved));
+ assert.deepEqual(first.week,saved);
+ for(const w of [first,next])assert.deepEqual(verifyPersonalReferenceWeekV5(catalog,t,w.week).totals,w.totals);
+ assert.equal(next.createsDiaryFact,false);
+ assert.throws(()=>generateVariedPersonalReferenceWeekV31(catalog,t,{startDate:'bad',baseVersion:0}),/V31_REQUEST/);
+});

@@ -1,3 +1,4 @@
+import {parseNutritionDate} from '../utils/nutritionWeek';
 import {premiumGoalPolicyV19,isSpecialGoalV19} from './stagingPremiumGoalV19';
 import {assertPersonalGoalValuesV5,type PersonalGoalTargetV5,type GoalValuesV5} from './stagingPersonalGoalTargetV5';
 /** Isolated reference generator. V4 control scenarios remain fixed. Never publishes
@@ -24,7 +25,7 @@ export type RefRecipeV4={
 };
 export type PortionV4={id:string;twelfths:number};
 export type WeekV4=PortionV4[][][];
-type RequestV4={goal:ReferenceGoalV4;unavailable?:readonly string[];seed?:number;maxSamples?:number};
+type RequestV4={goal:ReferenceGoalV4;unavailable?:readonly string[];seed?:number;maxSamples?:number;preferVariety?:boolean;previousWeek?:WeekV4;reserveExactRounding?:boolean};
 const re=/^(0|[1-9][0-9]{0,5})\.[0-9]{3}$/;
 const reportFlags={mayActivate:false,createsDiaryFact:false,createsCookEvent:false,claimsPreparedBatch:false} as const;
 const empty=():Numbers=>[0,0,0,0,0];
@@ -132,7 +133,7 @@ function pools(c:Context){
  const convert=(ps:PortionV4[][],j:number)=>ps.flatMap(p=>{try{const n=slot(c,p,j);const first=c.map.get(p[0].id)!;return [{p,n,signature:sign(p),family:first.repeatFamily,group:first.proteinGroup}];}catch{return [];}});
  return [convert(bs,0),convert(ms,1),convert(ms,2),convert(ss,3)] as const;
 }
-type Day={meals:Meal[];key:string;tokens:number[];score:number};
+type Day={meals:Meal[];key:string;tokens:number[];softTokens:number[];score:number};
 function rng(seed:number){let state=seed|0;return ()=>{state=(Math.imul(state,1664525)+1013904223)|0;return (state>>>0)/4294967296;};}
 /** Bounded deterministic search. SEARCH_LIMIT/NO_WITNESS never means no
  * feasible human diet; don't quietly widen nutrition or publish fake menus. */
@@ -148,42 +149,57 @@ function generateCore(catalog:readonly RefRecipeV4[],request:RequestV4,confirmed
   const snackPlates=new Set(ps[3].map(m=>m.signature)).size;
   if(snackPlates*2<7)return {status:'INSUFFICIENT_SNACK_VARIETY' as const,eligibleSnackPlates:snackPlates,maxSnackDays:snackPlates*2,...reportFlags};
  }
+ // SQL recomputes reviewed ingredients (maximum ±0.010 per component)
+ // and rounds each component to two decimals (±0.005). A day has at most
+ // nine components, so reserve 0.150 of each axis during search. The
+ // hard verifier and the user's accepted tolerances remain unchanged.
+ const margin=request.reserveExactRounding?1800:0;
  const rand=rng(seed),pick=(pool:Meal[])=>pool[Math.floor(rand()*pool.length)];
  const tokenIndex=new Map<string,number>(),caps:number[]=[];
  const token=(k:string,cap:number)=>{let ix=tokenIndex.get(k);if(ix===undefined){ix=caps.length;caps.push(cap);tokenIndex.set(k,ix);}return ix;};
  const days:Day[]=[],seen=new Set<string>();
+ const softIndex=new Map<string,number>(),softCaps:number[]=[];
+ const softToken=(key:string,cap:number)=>{let ix=softIndex.get(key);if(ix===undefined){ix=softCaps.length;softCaps.push(cap);softIndex.set(key,ix);}return ix;};
+ const priorPlates=new Set(request.previousWeek?.flat().map(sign)??[]);
+ // These are preferences, never admission rules. A restricted catalog may
+ // legitimately need repeated breakfast bases to meet the exact target.
  for(let i=0;i<maxSamples&&days.length<25000;i++){
   const b=pick(ps[0]),l=pick(ps[1]),d=pick(ps[2]),s=pick(ps[3]);
   if(l.family===d.family)continue;
   const ms=[b,l,d,s];let good=true;
-  for(let j=0;j<4;j++){const n=b.n[j]+l.n[j]+d.n[j]+s.n[j];if(n<c.low[j]||n>c.high[j]){good=false;break;}}
+  for(let j=0;j<4;j++){const n=b.n[j]+l.n[j]+d.n[j]+s.n[j];if(n<c.low[j]+margin||n>c.high[j]-margin){good=false;break;}}
   if(!good)continue;
   const key=JSON.stringify(ms.map(m=>m.signature).sort());if(seen.has(key))continue;
   try{validDay(c,ms.map(m=>m.p));}catch{continue;}
   seen.add(key);
   const ts=[token('day:'+key,1),...ms.map(m=>token('plate:'+m.signature,2)),...ms.slice(1,3).flatMap(m=>[token('main:'+m.p[0].id,2),token('family:'+m.family,3)])];
-  const score=Number(!!l.group&&l.group===d.group)*4 + ms.reduce((n,m)=>n+m.p.reduce((s,p)=>s+Math.abs(p.twelfths-12)/12,0)*.05,0);
-  days.push({meals:ms,key,tokens:ts,score});
+  const sameSides=l.p.slice(1).filter(p=>d.p.slice(1).some(q=>q.id===p.id)).length;
+  const preference=request.preferVariety? 1.5*sameSides+ms.reduce((n,m)=>n+Number(priorPlates.has(m.signature))*1.5,0):0;
+  const score=Number(!!l.group&&l.group===d.group)*4 + ms.reduce((n,m)=>n+m.p.reduce((s,p)=>s+Math.abs(p.twelfths-12)/12,0)*.05,0)+preference;
+  const softTokens=request.preferVariety?[softToken('breakfast:'+b.p[0].id,2)]:[];
+  days.push({meals:ms,key,tokens:ts,softTokens,score});
  }
  if(days.length<7)return {status:'NO_WEEK_WITNESS' as const,dayCandidates:days.length,...reportFlags};
  let best:Day[]|null=null,bestScore=Infinity;
  const randomDay=()=>days[Math.floor(rand()*days.length)];
  for(let restart=0;restart<16;restart++){
-  const current=Array.from({length:7},randomDay),counts=new Int16Array(caps.length);
-  for(const d of current)for(const t of d.tokens)counts[t]++;
+  const current=Array.from({length:7},randomDay),counts=new Int16Array(caps.length),softCounts=new Int16Array(softCaps.length);
+  for(const d of current){for(const t of d.tokens)counts[t]++;for(const t of d.softTokens)softCounts[t]++;}
+  const softPenalty=()=>softCaps.reduce((sum,cap,i)=>sum+Math.max(0,softCounts[i]-cap)*3,0);
   for(let it=0;it<160;it++){
    let hard=0;for(let k=0;k<caps.length;k++)hard+=Math.max(0,counts[k]-caps[k]);
-   if(hard===0){const score=current.reduce((s,d)=>s+d.score,0);if(score<bestScore){bestScore=score;best=current.slice();}if(bestScore<2)break;}
-   const j=Math.floor(rand()*7);for(const t of current[j].tokens)counts[t]--;
+   if(hard===0){const score=current.reduce((s,d)=>s+d.score,0)+softPenalty();if(score<bestScore){bestScore=score;best=current.slice();}if(bestScore<2)break;}
+   const j=Math.floor(rand()*7);for(const t of current[j].tokens)counts[t]--;for(const t of current[j].softTokens)softCounts[t]--;
    let chosen=current[j],score=Infinity;
    // All tokens for a legal day are unique. No exact week claim from a bounded search.
    for(let z=0;z<Math.min(days.length,700);z++){
     const d=randomDay();let s=d.score;
     for(const t of d.tokens)s+=Math.max(0,counts[t]+1-caps[t])*1000;
+    for(const t of d.softTokens)s+=Number(softCounts[t]>=softCaps[t])*3;
     if(rand()<.04)s+=rand()*5000;
     if(s<score){score=s;chosen=d;}
    }
-   current[j]=chosen;for(const t of chosen.tokens)counts[t]++;
+   current[j]=chosen;for(const t of chosen.tokens)counts[t]++;for(const t of chosen.softTokens)softCounts[t]++;
   }
   if(bestScore<2)break;
  }
@@ -221,6 +237,19 @@ function personalRequest(target:PersonalGoalTargetV5,search:{seed?:number;maxSam
 }
 export function generatePersonalReferenceWeekV5(catalog:readonly RefRecipeV4[],target:PersonalGoalTargetV5,search:{seed?:number;maxSamples?:number;unavailable?:readonly string[]}={}){
  return generateCore(catalog,personalRequest(target,search),target.values);
+}
+/** Stable per new request; saved weeks are never regenerated on read.
+ * Previous-week input is a soft diversity preference, not an exclusion. */
+export function generateVariedPersonalReferenceWeekV31(catalog:readonly RefRecipeV4[],target:PersonalGoalTargetV5,search:{startDate:string;baseVersion:number;unavailable?:readonly string[];previousWeek?:WeekV4;maxSamples?:number}){
+ try{parseNutritionDate(search.startDate);}catch{throw Error('V31_REQUEST');}
+ if(!Number.isSafeInteger(search.baseVersion)||search.baseVersion<0)throw Error('V31_REQUEST');
+ let seed=2166136261;
+ for(const c of target.targetDigest+':'+search.startDate+':'+search.baseVersion)seed=Math.imul(seed^c.charCodeAt(0),16777619)>>>0;
+ const request={...personalRequest(target,{...search,seed}),preferVariety:true,reserveExactRounding:true,previousWeek:search.previousWeek};
+ const result=generateCore(catalog,request,target.values);
+ // An alternative search order cannot weaken a verified feasibility contract.
+ if(result.status==='WITNESS'||result.status==='NO_ELIGIBLE_SLOT'||result.status==='INSUFFICIENT_SNACK_VARIETY')return result;
+ return generateCore(catalog,{...request,seed:851},target.values);
 }
 export function verifyPersonalReferenceWeekV5(catalog:readonly RefRecipeV4[],target:PersonalGoalTargetV5,week:WeekV4,unavailable:readonly string[]=[]){
  return verifyCore(catalog,personalRequest(target,{unavailable}),week,target.values);

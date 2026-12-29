@@ -1,6 +1,7 @@
 import oldGroups from './stagingExclusionCatalogV12.json';
 import changes from './stagingExclusionCatalogV28.json';
 import dairyChanges from './stagingExclusionCatalogV30.json';
+import breakfastChanges from './stagingExclusionCatalogV33.json';
 import {decodePersonalContextV5,weekOfPersonalDraftV5,type PersonalDraftV5} from './stagingPersonalGoalPilotV5';
 import type {MultiGoalRecipe} from './stagingMultiGoalPilotV4';
 import type {WeekV4} from './stagingMultiGoalVarietyV4';
@@ -8,7 +9,9 @@ const delta=changes.existing as Record<string,{identities?:string[];recipeIds?:s
 const groups=[...oldGroups.map(g=>{const d=delta[g.key];if(!d)return g;return {...g,identities:[...new Set([...g.identities,...(d.identities??[])])].sort(),recipeIds:[...new Set([...g.recipeIds,...(d.recipeIds??[])])].sort(),additionalRecipeIds:[...new Set([...g.additionalRecipeIds,...(d.recipeIds??[])])].sort()};}),...changes.newGroups];
 const d30=dairyChanges.existing as Record<string,{identities?:string[];recipeIds?:string[]}>;
 const expanded=[...groups.map(g=>{const d=d30[g.key];if(!d)return g;return {...g,identities:[...new Set([...g.identities,...(d.identities??[])])].sort(),recipeIds:[...new Set([...g.recipeIds,...(d.recipeIds??[])])].sort(),additionalRecipeIds:[...new Set([...g.additionalRecipeIds,...(d.recipeIds??[])])].sort()};}),...dairyChanges.newGroups];
-export const exclusionGroupsV12=expanded.map(g=>Object.freeze({...g,identities:Object.freeze(g.identities),recipeIds:Object.freeze(g.recipeIds),additionalRecipeIds:Object.freeze(g.additionalRecipeIds)}));
+const d33=breakfastChanges as Record<string,{recipeIds:string[]}>;
+const full=expanded.map(g=>{const d=d33[g.key];if(!d)return g;return {...g,recipeIds:[...new Set([...g.recipeIds,...d.recipeIds])].sort(),additionalRecipeIds:[...new Set([...g.additionalRecipeIds,...d.recipeIds])].sort()};});
+export const exclusionGroupsV12=full.map(g=>Object.freeze({...g,identities:Object.freeze(g.identities),recipeIds:Object.freeze(g.recipeIds),additionalRecipeIds:Object.freeze(g.additionalRecipeIds)}));
 export type ExclusionsV12={revision:number;keys:string[];blocked:string[]};
 const by=new Map(exclusionGroupsV12.map(g=>[g.key,g]));
 const oldBy=new Map(oldGroups.map(g=>[g.key,g]));
@@ -18,7 +21,7 @@ export function normalizeExclusionsV12(keys:unknown):string[]{
 }
 export function blockedRecipeIdsV12(keys:unknown,catalog?:readonly MultiGoalRecipe[]):string[]{
  const normalized=normalizeExclusionsV12(keys);
- const mapping=catalog?.length===99?oldBy:catalog?.length===104?new Map(groups.map(g=>[g.key,g])):by;
+ const mapping=catalog?.length===99?oldBy:catalog?.length===104?new Map(groups.map(g=>[g.key,g])):catalog?.length===110?new Map(expanded.map(g=>[g.key,g])):by;
  if(normalized.some(k=>!mapping.has(k)))throw Error('V12_CATALOG');
  const ids=[...new Set(normalized.flatMap(k=>mapping.get(k)!.recipeIds))].sort();
  if(catalog&&ids.some(id=>!catalog.some(c=>c.id===id)))throw Error('V12_CATALOG');

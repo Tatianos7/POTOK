@@ -203,6 +203,96 @@ try{
  const args30=[g30,td30,1,1,c30.exclusions.revision],st30=await rpc('staging_personal_fact_status_v25',args30);assert(st30.sourceReady);const req30=crypto.randomUUID();const rec30=await rpc('staging_personal_fact_record_v25',[...args30,1,4,req30]);assert.equal(rec30.status,'RECORDED');assert.deepEqual(rec30.nutrition,st30.preview[0].meals[3].nutrition);assert.deepEqual(await rpc('staging_personal_fact_record_v25',[...args30,1,4,req30]),rec30);assert.equal((await rpc('staging_personal_fact_undo_v25',[rec30.eventId,crypto.randomUUID()])).status,'RETRACTED');
  const ex30=await rpc('staging_personal_calendar_exclusions_v17',[c30.exclusions.revision,['dairy','strawberry']]);const checkedEx30=await decodeExclusionContextV12(ex30);assert(checkedEx30.previousPlanIncompatible);assert(['Q3','Q4','Q5','Q8','Q9','Q11'].every(k=>checkedEx30.exclusions.blocked.includes(k)));
  await db.exec('SET SESSION AUTHORIZATION postgres; RESET ROLE');assert.deepEqual((await db.query<any>("select md5(jsonb_agg(to_jsonb(d) order by id)::text) diary from public.food_diary_entries d")).rows[0],priorDiary);
+
+ if(process.env.POTOK_V33_SQL_MATRIX){
+  const before32=await fingerprint(),calendarFp=async()=> (await db.query<any>("select md5(coalesce(jsonb_agg(to_jsonb(d) order by d.goal_revision,d.version,d.calendar_revision)::text,'')) fp from potok_nutrition.staging_personal_calendar_v17 d")).rows[0],calendarBefore=await calendarFp();
+  const diaryFp=async()=> (await db.query<any>("select md5(coalesce(jsonb_agg(to_jsonb(d) order by id)::text,'')) fp from public.food_diary_entries d")).rows[0],diaryBefore=await diaryFp();
+  const v32=await readFile(new URL('../../docs/premium/drafts/20261229_staging_personal_periods_v32.sql',import.meta.url),'utf8');
+  await assert.rejects(db.exec(v32),/V32_WRONG_CLUSTER/);await db.exec('ROLLBACK');await db.exec(v32.replaceAll(cluster,"'7642734024280108049'"));
+  const v33=await readFile(new URL('../../docs/premium/drafts/20261229_staging_breakfast_catalog_v33.sql',import.meta.url),'utf8');
+  await assert.rejects(db.exec(v33),/V33_WRONG_CLUSTER/);await db.exec('ROLLBACK');await db.exec(v33.replaceAll(cluster,"'7642734024280108049'"));
+  assert.deepEqual(await fingerprint(),before32);assert.deepEqual(await calendarFp(),calendarBefore);assert.deepEqual(await diaryFp(),diaryBefore);
+  const rev33=process.env.POTOK_V33_DIGEST!;
+  const ext33=(await db.query<any>('select potok_nutrition.staging_breakfast_catalog_v33($1) c,potok_nutrition.staging_breakfast_heads_v33($1) h,potok_nutrition.staging_breakfast_payload_v33($1) p',[rev33])).rows[0];
+  assert.equal(ext33.c.length,116);assert.deepEqual(ext33.c.slice(0,110),ext.c);assert.deepEqual(ext33.h,ext.h);
+  for(const id of ['H1','H2','H3','H4','H5','H6'])for(const factor of id==='H6'?[12]:[12,15,18,21,24]){const portion=(await db.query<any>('select potok_nutrition.staging_fact_portion_v25($1,$2,$3,$4,$5,$6) r',[JSON.stringify(ext33.c),JSON.stringify(ext33.p),JSON.stringify(old),JSON.stringify(ext33.h),id,factor])).rows[0].r;assert.equal(portion.referenceId,id);}
+  console.log('V33 PASS six breakfast recipes, all 26 portions, unchanged 95 reviewed source pins');
+  const matrix33=JSON.parse(await readFile(process.env.POTOK_V33_SQL_MATRIX,'utf8'));assert.equal(matrix33.length,108);
+  let exactDays=0;
+  for(const row of matrix33){
+   const blocked=row.mode==='cut'?row.blocked:[...row.blocked,'REFERENCE_SINGLE_WALNUT_30G'];
+   const valid=(await db.query<any>('select potok_nutrition.staging_personal_goal_validate_v5($1,$2,$3,$4,$5) d',[JSON.stringify(row.week),JSON.stringify(ext33.c),row.mode,blocked,row.values])).rows[0].d;assert.equal(valid.days.length,7);
+   const exact=(await db.query<any>('select potok_nutrition.staging_fact_week_preview_v25($1,$2,$3,$4,$5,$6) p',[JSON.stringify(ext33.c),JSON.stringify(ext33.p),JSON.stringify(old),JSON.stringify(ext33.h),JSON.stringify(row.week),JSON.stringify(row.target)])).rows[0].p;assert.equal(exact.length,7);assert(exact.every(d=>d.meals.length===4));exactDays+=exact.length;
+  }
+  console.log('V33 PASS exact SQL',matrix33.length,'weeks',exactDays,'days',exactDays*4,'meals');
+  await actor(owner,session);
+  let ctx33=await decodeExclusionContextV12(await rpc('staging_personal_calendar_exclusions_v17',[checkedEx30.exclusions.revision,[]]));assert(ctx33.draft);assert.equal(ctx33.draft.catalogDigest,rev30);
+  const oldVersion=ctx33.draft.version,oldGoal=ctx33.target!.snapshot.goalRevision,oldDigest=ctx33.target!.targetDigest,oldCalendar=decodePersonalCalendarV17((await rpc('staging_personal_calendar_read_v17')).calendar,ctx33.draft)!;
+  const oldArgs=[oldGoal,oldDigest,oldVersion,oldCalendar.revision,ctx33.exclusions.revision];
+  const priorStatus=await rpc('staging_personal_fact_status_v25',oldArgs);
+  const freeSlots=['breakfast','lunch','dinner','snack'].map((m,i)=>({m,slot:i+1})).filter(x=>!priorStatus.recorded.some(y=>y.date===today&&y.mealType===x.m));assert(freeSlots.length>=2);
+  const oldRecord=await rpc('staging_personal_fact_record_v25',[...oldArgs,1,freeSlots[0].slot,crypto.randomUUID()]);assert.equal(oldRecord.status,'RECORDED');
+  const oldWeek=weekOfPersonalDraftV5(ctx33.draft),nextStart=shiftNutritionDate(today,7);
+  const {generateVariedPersonalReferenceWeekV31}=await import('../../src/services/stagingMultiGoalVarietyV4');
+  const alt=generateVariedPersonalReferenceWeekV31(ctx33.catalog,ctx33.target!,{startDate:nextStart,baseVersion:oldVersion,previousWeek:oldWeek,unavailable:ctx33.exclusions.blocked});
+  assert.equal(alt.status,'WITNESS');if(alt.status!=='WITNESS')throw Error('missing next week');
+  const nextPayload=[oldGoal,oldDigest,rev33,JSON.stringify(alt.week),ctx33.exclusions.revision,oldVersion,oldCalendar.revision,nextStart,'Europe/Moscow'];
+  await assert.rejects(rpc('staging_personal_next_week_v32',[...nextPayload.slice(0,7),shiftNutritionDate(today,6),'Europe/Moscow']),/V32_NEXT_START/);
+  await assert.rejects(rpc('staging_personal_next_week_v32',[...nextPayload.slice(0,3),JSON.stringify(oldWeek),...nextPayload.slice(4)]),/V32_IDENTICAL_MENU/);
+  const next=await rpc('staging_personal_next_week_v32',nextPayload);assert.equal(next.draft.version,oldVersion+1);assert.equal(next.calendar.startDate,nextStart);
+  await assert.rejects(rpc('staging_personal_next_week_v32',nextPayload),/V32_STALE_PERIOD/);
+  const {decodePeriodsV32}=await import('../../src/services/stagingPersonalPeriodsV32');
+  const periods=await decodePeriodsV32(await rpc('staging_personal_periods_v32',[0]));assert.equal(periods.periods.filter(p=>p.goalRevision===oldGoal).length,2);
+  const savedOld=await rpc('staging_personal_period_history_v32',[oldGoal,oldVersion]);assert.deepEqual(weekOfPersonalDraftV5(await decodePersonalDraftV5(savedOld.draft,ctx33.catalog)),oldWeek);
+  assert.equal(savedOld.calendar.startDate,today);
+  const oldStatus=await rpc('staging_personal_fact_status_v25',oldArgs);assert(oldStatus.sourceReady);assert(oldStatus.recorded.some(x=>x.eventId===oldRecord.eventId));
+  const nextArgs=[oldGoal,oldDigest,oldVersion+1,1,ctx33.exclusions.revision];
+  const nextStatus=await rpc('staging_personal_fact_status_v25',nextArgs);assert(nextStatus.sourceReady);assert.equal(nextStatus.dateLocked,false);assert.equal(nextStatus.recorded.length,0);
+  await assert.rejects(rpc('staging_personal_fact_record_v25',[...nextArgs,1,1,crypto.randomUUID()]),/V25_FUTURE_MEAL/);
+  const oldAfter=await rpc('staging_personal_fact_record_v25',[...oldArgs,1,freeSlots[1].slot,crypto.randomUUID()]);assert.equal(oldAfter.status,'RECORDED');
+  const oldShop=await rpc('staging_personal_exclusion_shopping_v12',[oldGoal,oldVersion,1,7,ctx33.exclusions.revision]);assert.equal(decodePersonalShoppingV6(oldShop,ctx33.draft,ctx33.catalog,{fromDay:1,dayCount:7}).mealCount,28);
+  const nextDraft=await decodePersonalDraftV5(next.draft,ctx33.catalog,ctx33.target!);const newShop=await rpc('staging_personal_exclusion_shopping_v12',[oldGoal,oldVersion+1,1,7,ctx33.exclusions.revision]);assert.equal(decodePersonalShoppingV6(newShop,nextDraft,ctx33.catalog,{fromDay:1,dayCount:7}).mealCount,28);
+  await assert.rejects(rpc('staging_personal_calendar_set_v17',[oldGoal,oldDigest,oldVersion+1,ctx33.exclusions.revision,1,shiftNutritionDate(today,6),'Europe/Moscow']),/V32_PERIOD_OVERLAP/);
+  const moved=await rpc('staging_personal_calendar_set_v17',[oldGoal,oldDigest,oldVersion+1,ctx33.exclusions.revision,1,shiftNutritionDate(today,8),'Europe/Moscow']);assert.equal(moved.revision,2);
+  await assert.rejects(rpc('staging_personal_fact_status_v25',nextArgs),/V25_STALE_PLAN/);
+  const {eligiblePersonalSwapsV5}=await import('../../src/services/stagingPersonalGoalPilotV5');let swappedNew=false;
+  for(let di=0;di<7&&!swappedNew;di++)for(const mi of [1,2]){for(const choice of eligiblePersonalSwapsV5(ctx33.catalog,nextDraft,di,mi)){
+   try{const swapped=await rpc('staging_personal_calendar_swap_v17',[oldGoal,oldDigest,oldVersion+1,di+1,mi+1,choice.id,ctx33.exclusions.revision,2]);assert.equal(swapped.draft.version,oldVersion+2);assert.equal(swapped.calendar.startDate,moved.startDate);swappedNew=true;break;}
+   catch(e){if(!String(e).includes('V25_EXACT_TARGET_BAND'))throw e;}
+  }if(swappedNew)break;}
+  assert(swappedNew);
+  const updatedPeriods=await decodePeriodsV32(await rpc('staging_personal_periods_v32',[0]));assert.equal(updatedPeriods.periods.filter(p=>p.goalRevision===oldGoal).length,2);
+  assert(updatedPeriods.periods.some(p=>p.goalRevision===oldGoal&&p.firstVersion===oldVersion+1&&p.version===oldVersion+2));
+
+  await actor(other,otherSession);await assert.rejects(rpc('staging_personal_period_history_v32',[oldGoal,oldVersion]),/V32_STALE_PERIOD/);
+  assert(!(await decodePeriodsV32(await rpc('staging_personal_periods_v32',[0]))).periods.some(p=>p.goalRevision===oldGoal));
+  await actor(owner,session);
+  if(process.env.POTOK_V33_BROWSER_DIST&&process.env.POTOK_CHROMIUM_MODULE){
+   const {rehearseNextWeekBrowserV32}=await import('./staging-periods-v32-browser.mts');
+   await rehearseNextWeekBrowserV32({owner,dist:process.env.POTOK_V33_BROWSER_DIST,rpc,module:process.env.POTOK_CHROMIUM_MODULE,row:async()=> (await db.query<any>('select * from public.user_goals where user_id=$1',[owner])).rows[0]});
+  }
+  assert.equal((await rpc('staging_personal_fact_undo_v25',[oldRecord.eventId,crypto.randomUUID()])).status,'RETRACTED');
+  assert.equal((await rpc('staging_personal_fact_undo_v25',[oldAfter.eventId,crypto.randomUUID()])).status,'RETRACTED');
+  await db.exec('SET SESSION AUTHORIZATION postgres; RESET ROLE');assert.deepEqual(await diaryFp(),diaryBefore);
+  console.log('V32/V33 PASS atomic next week, no goal change, archive, old and new shopping, old active FACT after next, future block, undo, overlap, stale and foreign denial; diary unchanged after undo');
+  // New goal still supports the normal initial-generation entry point.
+  await db.query("update public.user_goals set goal_type='gain',calories=3254,protein=158,fat=74,carbs=489,gender='male',current_weight=80,height=180 where user_id=$1",[owner]);
+  await actor(owner,session);
+  let gain=await decodeExclusionContextV12(await rpc('staging_personal_calendar_read_v17'));
+  assert(gain.target);assert.equal(gain.draft,null);assert.equal(gain.target.snapshot.goal,'gain');
+  const gweek=generateVariedPersonalReferenceWeekV31(gain.catalog,gain.target,{startDate:today,baseVersion:0,unavailable:gain.exclusions.blocked});
+  assert.equal(gweek.status,'WITNESS');if(gweek.status!=='WITNESS')throw Error('new goal no week');
+  assert(new Set(gweek.week.map(d=>d[0][0].id)).size>=4);assert(gweek.week.some(d=>d[0][0].id.startsWith('H')));
+  const gg=gain.target.snapshot.goalRevision,gt=gain.target.targetDigest;
+  await rpc('staging_personal_calendar_save_v17',[gg,gt,rev33,JSON.stringify(gweek.week),gain.exclusions.revision,0,today,'Europe/Moscow']);
+  gain=await decodeExclusionContextV12(await rpc('staging_personal_calendar_read_v17'));assert(gain.draft);assert.equal(gain.draft.catalogDigest,rev33);assert.deepEqual(weekOfPersonalDraftV5(gain.draft),gweek.week);
+  const gs=await rpc('staging_personal_fact_status_v25',[gg,gt,1,1,gain.exclusions.revision]);assert(gs.sourceReady);assert.equal(gs.preview.length,7);
+  const gp=await rpc('staging_personal_exclusion_shopping_v12',[gg,1,1,7,gain.exclusions.revision]);assert.equal(decodePersonalShoppingV6(gp,gain.draft,gain.catalog,{fromDay:1,dayCount:7}).mealCount,28);
+  assert((await rpc('staging_personal_periods_v32',[0])).total>=3);
+  await db.exec('SET SESSION AUTHORIZATION postgres; RESET ROLE');assert.deepEqual(await diaryFp(),diaryBefore);
+  console.log('V33 PASS first new gain week, four or more different breakfasts, source-ready and shopping, older history and diary preserved');
+
+ }
  await db.query("insert into potok_food_evidence.exact_events_v2 values('INVALIDATION',$1)",[v30heads[0].revision]);await assert.rejects(db.query('select potok_nutrition.staging_snack_heads_v30($1)',[rev30]),/V30_SOURCE_CHANGED/);assert.equal((await db.query<any>('select jsonb_array_length(potok_nutrition.staging_snack_heads_v30($1)) n',[rev])).rows[0].n,90);
  console.log('V30 PASS 99/104 historical plan, 110 catalog, shopping periods, journal explicitly recorded/replayed/undone, exclusions, source invalidation isolation');
  await db.query("insert into potok_food_evidence.exact_events_v2 values('INVALIDATION',$1)",[more[0].revision]);await assert.rejects(db.query('select potok_nutrition.staging_snack_heads_v28($1)',[rev]),/V28_SOURCE_CHANGED/);assert.equal((await db.query<any>('select jsonb_array_length(potok_nutrition.staging_fact_heads_v25()) n')).rows[0].n,86);

@@ -8,7 +8,7 @@ export function localCalendarTodayV17(zone:string,now=new Date()):string{
 }
 export function rollingCalendarDatesV17(start:string){parseNutritionDate(start);return Array.from({length:7},(_,i)=>shiftNutritionDate(start,i));}
 export function validateFutureCalendarStartV17(start:string,today:string){parseNutritionDate(today);parseNutritionDate(start);if(start<today||start>shiftNutritionDate(today,365))throw Error('V17_START_DATE');return start;}
-export function decodePersonalCalendarV17(raw:unknown,draft:PersonalDraftV5|null):PersonalCalendarV17|null{
+export function decodePersonalCalendarV17(raw:unknown,draft:Pick<PersonalDraftV5,'target'|'version'>|null):PersonalCalendarV17|null{
  if(raw===null)return null;
  if(!raw||typeof raw!=='object'||Array.isArray(raw)||!draft)throw Error('V17_CALENDAR');
  const r=raw as Record<string,unknown>,keys=['contract','goalRevision','version','revision','startDate','timeZone','dates','today','mayActivate','createsDiaryFact'];
