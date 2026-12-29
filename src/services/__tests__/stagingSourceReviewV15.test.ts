@@ -16,3 +16,11 @@ test('review route is disabled in production, without opt-in or without exact St
  const env={MODE:'staging-preview',VITE_POTOK_STAGING_PREVIEW:'true',VITE_SUPABASE_URL:'https://ozidryfvhkcbtpnulakq.supabase.co',VITE_POTOK_STAGING_SOURCE_REVIEW:'true'};
  assert.equal(isStagingSourceReviewEnabledV15(env),true);assert.equal(isStagingSourceReviewEnabledV15({...env,MODE:'production'}),false);assert.equal(isStagingSourceReviewEnabledV15({...env,VITE_POTOK_STAGING_SOURCE_REVIEW:'false'}),false);assert.equal(isStagingSourceReviewEnabledV15({...env,VITE_SUPABASE_URL:'https://dtsdnhbcwpbfrhcazqkb.supabase.co'}),false);
 });
+test('snack-source review uses its own exact count and never accepts prior review receipt',()=>{
+ const eight=items.slice(0,8),p={...good,contract:'potok-staging-source-review-v27',total:8,items:eight,identityPending:eight.map(x=>x.key)};
+ assert.equal(decodeSourceReviewV15(p,'v27').total,8);
+ assert.throws(()=>decodeSourceReviewV15(p));
+ assert.throws(()=>decodeSourceReviewV15(good,'v27'));
+ assert.throws(()=>decodeSourceReviewV15({...p,nutrition:1},'v27'));
+ assert.throws(()=>decodeSourceReviewV15({...p,items:eight.slice(1)},'v27'));
+});
