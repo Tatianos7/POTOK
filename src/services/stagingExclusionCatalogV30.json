@@ -1,0 +1,116 @@
+{
+  "existing": {
+    "dairy": {
+      "recipeIds": [
+        "Q3",
+        "Q4",
+        "Q5",
+        "Q8",
+        "Q9",
+        "Q11"
+      ],
+      "identities": [
+        "canonical:4199898b-47af-5240-bcb2-cff4a1ec5c1e",
+        "canonical:5473c32a-940e-5c47-8510-a439234589c2",
+        "reference:01289",
+        "reference:43274"
+      ]
+    },
+    "egg": {
+      "recipeIds": [
+        "Q4",
+        "Q11"
+      ]
+    },
+    "oats": {
+      "recipeIds": [
+        "Q4"
+      ]
+    },
+    "apple": {
+      "recipeIds": [
+        "Q5"
+      ]
+    },
+    "cucumber": {
+      "recipeIds": [
+        "Q11"
+      ]
+    },
+    "rye": {
+      "recipeIds": [
+        "Q11"
+      ]
+    },
+    "crispbread": {
+      "recipeIds": [
+        "Q11"
+      ]
+    }
+  },
+  "newGroups": [
+    {
+      "key": "curd",
+      "label": "Творог",
+      "identities": [
+        "canonical:4199898b-47af-5240-bcb2-cff4a1ec5c1e",
+        "canonical:5473c32a-940e-5c47-8510-a439234589c2"
+      ],
+      "recipeIds": [
+        "Q3",
+        "Q4",
+        "Q5",
+        "Q8"
+      ],
+      "additionalRecipeIds": [
+        "Q3",
+        "Q4",
+        "Q5",
+        "Q8"
+      ]
+    },
+    {
+      "key": "kefir",
+      "label": "Кефир",
+      "identities": [
+        "reference:01289"
+      ],
+      "recipeIds": [
+        "Q9"
+      ],
+      "additionalRecipeIds": [
+        "Q9"
+      ]
+    },
+    {
+      "key": "cream_cheese",
+      "label": "Творожный сыр",
+      "identities": [
+        "reference:43274"
+      ],
+      "recipeIds": [
+        "Q11"
+      ],
+      "additionalRecipeIds": [
+        "Q11"
+      ]
+    },
+    {
+      "key": "strawberry",
+      "label": "Клубника",
+      "identities": [
+        "reference:09316"
+      ],
+      "recipeIds": [
+        "Q3",
+        "Q8",
+        "Q9"
+      ],
+      "additionalRecipeIds": [
+        "Q3",
+        "Q8",
+        "Q9"
+      ]
+    }
+  ]
+}

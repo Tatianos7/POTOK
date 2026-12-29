@@ -14,7 +14,7 @@ const obj=(x:unknown)=>{if(!x||typeof x!=='object'||Array.isArray(x))throw Error
 const compare=(a:string,b:string)=>a<b?-1:a>b?1:0;
 const stable=(v:unknown):string=>v===null||typeof v!=='object'?JSON.stringify(v):Array.isArray(v)?'['+v.map(stable).join(',')+']':'{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+stable((v as Record<string,unknown>)[k])).join(',')+'}';
 export function decodeShoppingFactsV6(raw:unknown,catalog:readonly MultiGoalRecipe[]):ShoppingFactV6[]{
- if(!Array.isArray(raw)||raw.length!==catalog.length||![99,104].includes(catalog.length))throw Error('V6_FACTS');
+ if(!Array.isArray(raw)||raw.length!==catalog.length||![99,104,110].includes(catalog.length))throw Error('V6_FACTS');
  const map=new Map(catalog.map(c=>[c.id,c])); const ids=new Set<string>();
  return raw.map(x=>{const f=obj(x),c=typeof f.id==='string'&&map.get(f.id);if(!c||ids.has(c.id)||!Array.isArray(f.ingredients)||f.ingredients.length!==c.ingredients.length)throw Error('V6_FACTS');ids.add(c.id);
  return {id:c.id,ingredients:f.ingredients.map((v,j)=>{const a=obj(v),i=c.ingredients[j];if(typeof a.identity!=='string'||!identity.test(a.identity)||!['food','water'].includes(String(a.kind))||a.kind==='water'&&!a.identity.startsWith('water:')||a.kind==='food'&&a.identity.startsWith('water:')||a.name!==i.name||a.state!==i.state||!states.includes(String(a.state))||a.unit!==i.unit||!['g','ml','piece'].includes(String(a.unit))||!Number.isSafeInteger(a.milli)||Number(a.milli)<=0||a.milli!==Math.round(Number(i.amount)*1000))throw Error('V6_FACT_INGREDIENT');return {identity:a.identity,name:i.name,kind:a.kind as Ingredient['kind'],state:i.state,unit:i.unit,milli:a.milli as number};})};});

@@ -31,3 +31,7 @@ test('no rounding at recipe level, tiny values never zero, kg display, no duplic
 test('dry ingredients use exact purchase labels, not names of cooked dishes',()=>{
  const x=l('reference:20009','dry',60,['D01']);const old=JSON.stringify(x);assert.equal(shoppingPurchaseName(x),'Гречка обжаренная, сухая');assert.equal(JSON.stringify(x),old);assert.equal(shoppingPurchaseName(l('reference:20009','cooked',60,['other'])),'одинаковое имя');assert.equal(shoppingPurchaseName(l('reference:99999','dry',60,['other'])),'одинаковое имя');
 });
+test('new snack hard-boiled egg shares existing egg purchase line with raw syrniki egg',()=>{
+ const p=deriveShoppingProcurement([l(rawEgg,'raw',25,['Q4']),l('reference:01129','cooked',50,['Q11'])]);
+ assert.equal(p.estimates.length,1);assert.equal(p.estimates[0].primary,'≈ 2 шт.');assert.equal(p.estimates[0].estimatedRawGrams,75);assert.deepEqual(p.estimates[0].recipeIds,['Q11','Q4']);assert.equal(p.held.length,0);assert.equal(p.direct.length,0);
+});
