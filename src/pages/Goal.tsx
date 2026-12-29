@@ -111,7 +111,7 @@ const Goal = () => {
   const [scopeStatus,setScopeStatus]=useState<'loading'|'ready'|'denied'|'failed'>(guided?'loading':'denied');
   const [scopeRetry,setScopeRetry]=useState(0);
   const autoOpened=useRef(false);
-  const [preferencesBlocked,setPreferencesBlocked]=useState(guided);
+  const handledFoodHash=useRef<string|null>(null);
   const [preferencesUncommitted,setPreferencesUncommitted]=useState(false);
   const [goalData, setGoalData] = useState<GoalData>(EMPTY_GOAL_DATA);
   const [recordedWeight, setRecordedWeight] = useState<number | null>(null);
@@ -196,6 +196,13 @@ const Goal = () => {
     if(!guided||readyStep||autoOpened.current||runtimeStatus!=='empty'||!scopeSettled)return;
     autoOpened.current=true;setIsCreateGoalModalOpen(true);
   },[guided,readyStep,runtimeStatus,scopeSettled]);
+  // The menu links to the sole editable food section, inside the goal form.
+  useEffect(()=>{
+    if(location.hash!=='#food-preferences'){handledFoodHash.current=null;return;}
+    if(!guided||!premiumScope||!canStartGuided||readyStep||handledFoodHash.current===location.key)return;
+    handledFoodHash.current=location.key;
+    setIsCreateGoalModalOpen(true);
+  },[guided,premiumScope,canStartGuided,readyStep,location.hash,location.key]);
   // The result route only displays a confirmed persisted goal. Never manufacture a successful result.
   useEffect(()=>{if(readyStep&&runtimeStatus==='empty')navigate('/goal',{replace:true});},[readyStep,runtimeStatus,navigate]);
 
@@ -276,6 +283,11 @@ const Goal = () => {
   const handleSetGoal = () => {
     if(guided&&(!canStartGuided||preferencesUncommitted))return;
     setIsCreateGoalModalOpen(true);
+  };
+
+  const handleCloseGoalForm=()=>{
+    setIsCreateGoalModalOpen(false);
+    if(guided&&location.hash==='#food-preferences')navigate(location.pathname+location.search,{replace:true});
   };
 
   const handleCalculate = (formData: GoalFormData) => {
@@ -382,11 +394,11 @@ const Goal = () => {
 
   const fieldClasses = 'w-full max-w-full px-2 min-[376px]:px-4 py-2 min-[376px]:py-3 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-white placeholder:text-gray-500 dark:placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-500';
 
-  const preferencesInGoalForm=!!premiumScope&&isCreateGoalModalOpen;
-  const preferenceEditor=isStagingGoalPreferencesEnabledV18()&&authStatus==='authenticated'&&user?.id&&(!guided||!!premiumScope&&(preferencesInGoalForm&&(runtimeStatus==='active'||runtimeStatus==='empty')||hasGoal&&runtimeStatus==='active'))
-    ? <Suspense fallback={<p role="status">Загружаем предпочтения…</p>}><StagingGoalFoodPreferencesV18 key={user.id} accountId={user.id} hideMenuLink={guided||preferencesInGoalForm} embedded={preferencesInGoalForm} onPendingChange={guided?setPreferencesBlocked:undefined} onUncommittedChange={guided?setPreferencesUncommitted:undefined}/></Suspense>:null;
+  const preferencesInGoalForm=!!premiumScope&&isCreateGoalModalOpen&&scopeSettled;
+  const preferenceEditor=isStagingGoalPreferencesEnabledV18()&&authStatus==='authenticated'&&user?.id&&(!guided||preferencesInGoalForm&&(runtimeStatus==='active'||runtimeStatus==='empty'))
+    ? <Suspense fallback={<p role="status">Загружаем предпочтения…</p>}><StagingGoalFoodPreferencesV18 key={user.id} accountId={user.id} hideMenuLink={guided||preferencesInGoalForm} embedded={preferencesInGoalForm} onUncommittedChange={guided?setPreferencesUncommitted:undefined}/></Suspense>:null;
   const primaryAction=guided&&hasGoal&&runtimeStatus==='active'&&scopeSettled
-    ? <button type="button" disabled={!!premiumScope&&preferencesBlocked} onClick={()=>navigate(premiumScope?'/staging-nutrition-personal-goal':'/nutrition',{replace:readyStep})} className="mb-4 min-h-12 w-full rounded-xl bg-emerald-700 px-4 py-3 text-base font-semibold text-white disabled:opacity-50">{premiumScope?(readyStep?'Перейти к меню':'Открыть меню'):'Открыть дневник питания'}</button>:null;
+    ? <button type="button" disabled={preferencesInGoalForm} onClick={()=>navigate(premiumScope?'/staging-nutrition-personal-goal':'/nutrition',{replace:readyStep})} className="mb-4 min-h-12 w-full rounded-xl bg-emerald-700 px-4 py-3 text-base font-semibold text-white disabled:opacity-50">{premiumScope?(readyStep?'Перейти к меню':'Открыть меню'):'Открыть дневник питания'}</button>:null;
 
   return (
     <div className={guided?"flex flex-col min-h-screen bg-white dark:bg-gray-900 w-full max-w-full":"flex flex-col h-screen bg-white dark:bg-gray-900 overflow-hidden w-full min-w-[320px] max-w-full"}>
@@ -411,7 +423,7 @@ const Goal = () => {
         <main className={guided?"flex-1 px-4 py-4 pb-8 w-full max-w-full":"flex-1 overflow-y-auto min-h-0 px-2 min-[376px]:px-4 py-4 min-[376px]:py-6 w-full max-w-full overflow-hidden"}>
           {guided&&scopeStatus==='loading'&&<p role="status" className="text-sm text-gray-500 mb-3">Проверяем доступ…</p>}
           {guided&&(scopeStatus==='failed'||scopeStatus==='denied'&&!!specialGoal)&&<div role="alert" className="rounded-xl bg-amber-50 p-3 mb-3 text-sm text-amber-900">Не удалось подтвердить доступ к целям. <button className="underline min-h-11" onClick={()=>setScopeRetry(x=>x+1)}>Повторить</button></div>}
-          {readyStep&&runtimeStatus==='active'&&hasGoal&&scopeSettled&&<div className="mb-4 rounded-xl bg-emerald-50 p-4 text-emerald-900"><p className="text-xs font-medium">{premiumScope?'Шаг 2 из 3':'Шаг 2 из 2'}</p><p className="mt-1 font-semibold">Цель сохранена</p><p className="mt-1 text-sm">{premiumScope?'Проверь предпочтения и переходи к меню.':'Теперь можно вести дневник питания.'}</p></div>}
+          {readyStep&&runtimeStatus==='active'&&hasGoal&&scopeSettled&&<div className="mb-4 rounded-xl bg-emerald-50 p-4 text-emerald-900"><p className="text-xs font-medium">{premiumScope?'Шаг 2 из 3':'Шаг 2 из 2'}</p><p className="mt-1 font-semibold">Цель сохранена</p><p className="mt-1 text-sm">{premiumScope?'Теперь можно перейти к меню.':'Теперь можно вести дневник питания.'}</p></div>}
 
           {runtimeStatus === 'loading' && (
             <div className="mb-4 rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-700">
@@ -571,7 +583,6 @@ const Goal = () => {
           </div>
           <LowGoalCaloriesWarning calories={caloriesValue} />
           {!readyStep&&primaryAction}
-          {readyStep&&!preferencesInGoalForm&&preferenceEditor}
           {readyStep&&primaryAction}
           {showWhyBlock && !readyStep && (
             <div className="mb-4 w-full max-w-full">
@@ -662,7 +673,7 @@ const Goal = () => {
 
           </>}
 
-          {!readyStep&&!preferencesInGoalForm&&preferenceEditor}
+          {!guided&&!preferencesInGoalForm&&preferenceEditor}
 
           {/* AI Advice Block */}
           {SHOW_GOAL_PDF_RECOMMENDATIONS && <AiAdviceBlock />}
@@ -715,7 +726,7 @@ const Goal = () => {
         key={user?.id}
         isOpen={isCreateGoalModalOpen&&(!guided||scopeSettled)}
         guided={guided}
-        onClose={() => setIsCreateGoalModalOpen(false)}
+        onClose={handleCloseGoalForm}
         onCalculate={handleCalculate}
         initialForm={resumedForm??premiumInitial}
         premiumScope={premiumScope}

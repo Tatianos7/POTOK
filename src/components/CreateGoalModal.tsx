@@ -32,7 +32,7 @@ export interface GoalFormData {
   bodyFat?:string;
 }
 
-function PremiumGoalSection({enabled,title,children}:{enabled:boolean;title:string;children:ReactNode}){return enabled?<section aria-label={title} className="rounded-2xl border p-3 space-y-3"><h2 className="text-base font-semibold">{title}</h2>{children}</section>:<>{children}</>;}
+function PremiumGoalSection({enabled,title,children}:{enabled:boolean;title:string;children:ReactNode}){return enabled?<section aria-label={title} className="rounded-2xl border p-3 space-y-3 scroll-mt-24"><h2 className="text-base font-semibold">{title}</h2>{children}</section>:<>{children}</>;}
 
 const CreateGoalModal = ({ isOpen, onClose, onCalculate, initialForm,premiumScope,guided=false,foodPreferences,foodPreferencesUncommitted=false,onPremiumPreview,onPremiumSave }: CreateGoalModalProps) => {
   const [openLifestyleHint, setOpenLifestyleHint] = useState<string | null>(null);
@@ -251,7 +251,7 @@ const CreateGoalModal = ({ isOpen, onClose, onCalculate, initialForm,premiumScop
           {guided&&<p className="text-xs font-medium text-emerald-700">{premiumScope?(premiumPreview?'Шаг 2 из 3':'Шаг 1 из 3'):'Шаг 1 из 2'}</p>}
           {guided&&premiumPreview?<section aria-label="Результат расчёта" className="space-y-4">
             <h2 className="text-lg font-semibold">{formData.goal==='cut'?'Сушка':'Рекомпозиция тела'}</h2>
-            <p className="text-sm text-gray-600 dark:text-gray-300">Ваша расчётная суточная норма. Сохраните цель, затем проверьте предпочтения перед меню.</p>
+            <p className="text-sm text-gray-600 dark:text-gray-300">Ваша расчётная суточная норма. Сохраните цель и переходите к меню.</p>
             <div className="grid grid-cols-2 gap-3">
               {([['Калории',premiumPreview.preview.calories,'ккал'],['Белки',premiumPreview.preview.protein,'г'],['Жиры',premiumPreview.preview.fat,'г'],['Углеводы',premiumPreview.preview.carbs,'г']] as const).map(([label,value,unit])=><div key={label} className="rounded-xl border p-3"><p className="text-xs text-gray-500">{label}</p><p className="font-semibold">{value} {unit}</p></div>)}
             </div>
@@ -736,7 +736,7 @@ const CreateGoalModal = ({ isOpen, onClose, onCalculate, initialForm,premiumScop
           </details>}
           </PremiumGoalSection>
           {premiumScope&&<PremiumGoalSection enabled title="Питание">
-            {foodPreferences?<div onKeyDown={event=>{if(event.key==='Enter'&&event.target instanceof HTMLInputElement){event.preventDefault();}}}>{foodPreferences}</div>:<p className="text-sm text-gray-600 dark:text-gray-400">Настройки питания доступны после подтверждения доступа. Перед переходом к меню их можно будет проверить.</p>}
+            {foodPreferences?<div onKeyDown={event=>{if(event.key==='Enter'&&event.target instanceof HTMLInputElement){event.preventDefault();}}}>{foodPreferences}</div>:<p className="text-sm text-gray-600 dark:text-gray-400">Настройки питания появятся после подтверждения доступа.</p>}
             {foodPreferencesUncommitted&&<p role="status" className="text-xs text-stone-600">Сохраните или отмените изменения в питании перед расчётом цели.</p>}
           </PremiumGoalSection>}
           </>}

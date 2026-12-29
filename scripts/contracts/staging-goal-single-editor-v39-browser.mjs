@@ -1,0 +1,55 @@
+import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';import {resolve,extname,sep} from 'node:path';import {createHash} from 'node:crypto';
+import {installGoalWeightFixture} from '../android/goal-weight-fixture.mjs';
+import {chromium} from 'playwright';
+// Usage: node scripts/contracts/staging-goal-single-editor-v39-browser.mjs <dist> <catalog-json> [chromium-module]
+// The catalog fixture is a verified V35 read-only response; all accounts, RPCs and writes below are synthetic and intercepted.
+const [distPath,catalogPath,binaryModule]=process.argv.slice(2);if(!distPath||!catalogPath)throw Error('dist and catalog fixture required');
+const binary=binaryModule?(await import(binaryModule)).default:null;
+const origin='https://potok-v39.test',dist=resolve(distPath),mime={'.js':'application/javascript','.css':'text/css','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.html':'text/html'};
+const catalog=JSON.parse(await readFile(catalogPath)).catalog,owner='0bdf0804-0bdf-4080-a0bf-08040bdf0804';
+const snapshot={contract:'potok-staging-personal-goal-target-v5',goalRevision:'a1111111-1111-4111-8111-111111111111',goal:'loss',targetPolicyRevision:'55b89e33-34dc-5ba9-a356-939de8f1b120',calories:'1760',protein:'120',fat:'56',carbs:'194'};
+const canonical=x=>typeof x==='object'&&x!==null?'{'+Object.keys(x).sort().map(k=>JSON.stringify(k)+':'+canonical(x[k])).join(',')+'}':JSON.stringify(x);
+const target={snapshot,targetDigest:createHash('sha256').update(canonical({domain:snapshot.contract,payload:snapshot})).digest('hex')};
+const blocked=["4f8589d5-eee9-539f-8f0b-700cc3c8c980","6ad719f0-be77-5501-b22b-0be3bcfd1a02","G10","G17","S02","S03","V35_P01","V35_USAL09","V35_USAL09C","V35_USAL11","V35_USAL11C","V35_USAL12","V35_USAL12C","V35_USAL15C"];
+const browser=await chromium.launch({...(binary?{executablePath:await binary.executablePath()}:{}),args:['--no-sandbox','--disable-dev-shm-usage']});
+try {
+for(const first of [false,true]){
+ const page=await browser.newPage({viewport:{width:first?320:390,height:844},serviceWorkers:'block'});const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.route('**/*',async route=>{const url=new URL(route.request().url());if(url.origin!==origin)return route.abort();const file=resolve(dist,route.request().isNavigationRequest()?'index.html':url.pathname.replace(/^\//,''));if(!file.startsWith(dist+sep))return route.abort();try{await route.fulfill({body:await readFile(file),contentType:mime[extname(file)]??'application/octet-stream'});}catch{await route.fulfill({status:404});}});
+ let preferences={contract:'potok-staging-menu-preferences-v36',revision:0,excludeSoup:false,excludeSmoothie:false,breakfastDrinkId:first?null:'V35_BD05'},exclusions={revision:0,keys:[],blocked:[]},prefWrites=0,exWrites=0,prefReads=0,calReads=0;
+ const row={user_id:owner,goal_type:'Похудение',current_weight:80,target_weight:70,start_date:'2026-01-01',bmr:1550,tdee:2100,calories:1760,protein:120,fat:56,carbs:194,gender:'female',age:35,height:170,lifestyle:'light',training_place:'gym',intensity:'15'};
+ const ctx=()=>({contract:'potok-staging-personal-goal-pilot-v5',catalogDigest:'63767d8000003bdd0946554cc2cc114e2631540a9321f9594d25e834dfca4c63',status:first?'NO_GOAL':'CONFIRMED',target:first?null:target,draft:null,history:[],catalog,exclusions,baseVersion:0,previousPlanIncompatible:false,calendar:null});
+ await page.exposeFunction('goalFixtureV39',async(name,p)=>{
+  if(name==='row')return first?null:row;
+  if(name==='staging_premium_goal_scope_v19')return {revision:null,goal:null,trainingKind:first?null:'strength',bodyFat:null};
+  if(name==='staging_personal_calendar_read_v17'){calReads++;return ctx();}
+  if(name==='staging_personal_periods_v32')return {contract:'potok-staging-periods-v32',periods:[],total:0,offset:0};
+  if(name==='staging_menu_preferences_read_v36'){prefReads++;return preferences;}
+  if(name==='staging_menu_preferences_set_v36'){assert.equal(p.p_revision,preferences.revision);prefWrites++;preferences={...preferences,revision:preferences.revision+1,excludeSoup:p.p_exclude_soup,excludeSmoothie:p.p_exclude_smoothie,breakfastDrinkId:p.p_breakfast_drink_id};return preferences;}
+  if(name==='staging_personal_calendar_exclusions_v17'){assert.deepEqual(p.p_keys,['cabbage']);assert.equal(p.p_revision,0);exWrites++;exclusions={revision:1,keys:['cabbage'],blocked};return ctx();}
+  throw Error('unexpected '+name);
+ });
+ await page.addInitScript({content:'('+installGoalWeightFixture.toString()+')("ozidryfvhkcbtpnulakq.supabase.co",'+JSON.stringify(owner)+');const fallback=window.fetch.bind(window);window.fetch=async (input,init)=>{const req=new Request(input,init),url=new URL(req.url);if(url.hostname==="ozidryfvhkcbtpnulakq.supabase.co"){let name=url.pathname.split("/").at(-1);if(url.pathname.endsWith("/user_goals")&&req.method==="GET")name="row";if(name==="row"||/^(staging_premium_goal_scope_v19|staging_personal_calendar_(read|exclusions)_v17|staging_personal_periods_v32|staging_menu_preferences_(read|set)_v36)$/.test(name)){try{let data=await window.goalFixtureV39(name,req.method==="GET"?{}:await req.json());if(name==="row"&&!req.headers.get("accept")?.includes("vnd.pgrst.object"))data=data?[data]:[];return new Response(JSON.stringify(data),{status:200,headers:{"content-type":"application/json"}});}catch(e){return new Response(JSON.stringify({message:String(e)}),{status:400,headers:{"content-type":"application/json"}});}}}return fallback(input,init);};'});
+ await page.goto(origin+'/goal');
+ const editor=page.locator('#food-preferences'),dialog=page.getByRole('dialog');
+ if(!first){const open=page.getByRole('button',{name:'Открыть меню',exact:true});await open.waitFor({timeout:30000});assert(await open.isEnabled());assert.equal(await editor.count(),0);assert.equal(prefReads,0);assert.equal(calReads,0);await page.getByRole('button',{name:'Изменить цель',exact:true}).click();}
+ await dialog.waitFor({timeout:30000});await editor.getByRole('radio',{name:'Без напитка',exact:true}).waitFor({timeout:30000});assert.equal(await editor.count(),1);assert.equal(await dialog.locator('#food-preferences').count(),1);
+ assert.equal(await editor.getByRole('radio').count(),7);assert.equal(await editor.locator('input[type=radio]:checked').count(),1);
+ await editor.getByText('Кофе',{exact:true}).click();await editor.getByText('Включать супы',{exact:true}).click();assert.equal(await dialog.getByRole('button',{name:'РАССЧИТАТЬ',exact:true}).isEnabled(),false);
+ await editor.getByRole('button',{name:'Сохранить',exact:true}).click();await editor.getByText('Настройки питания сохранены для следующих недель. Прежнее меню не изменилось.').waitFor();
+ assert.equal(preferences.breakfastDrinkId,'V35_BD02');assert.equal(preferences.excludeSoup,true);assert.equal(prefWrites,1);
+ await editor.getByRole('button',{name:'Не ем продукты'}).click();await editor.getByRole('textbox',{name:'Поиск продуктов'}).fill('капуста');await editor.getByRole('checkbox',{name:'Белокочанная капуста',exact:true}).check();await editor.getByRole('button',{name:'Применить'}).click();await editor.getByRole('button',{name:'Не ем продукты (1)'}).waitFor();assert.equal(exWrites,1);
+ await dialog.getByRole('button',{name:'Закрыть'}).click();assert.equal(await editor.count(),0);
+ if(!first){
+  await page.getByRole('button',{name:'Открыть меню',exact:true}).click();const link=page.getByRole('link',{name:'Настройки питания',exact:true});await link.waitFor({timeout:30000});await link.click();
+  await dialog.waitFor({timeout:30000});await editor.getByRole('radio',{name:'Кофе',exact:true}).waitFor();assert.equal(await editor.getByRole('radio',{name:'Кофе',exact:true}).isChecked(),true);assert.equal(await editor.getByRole('button',{name:'Не ем продукты (1)'}).count(),1);
+  assert.match(page.url(),/#food-preferences$/);
+  const position=await dialog.getByRole('region',{name:'Питание',exact:true}).boundingBox();assert(position&&position.y>=0&&position.y<350,'Food section scrolls into view: '+JSON.stringify(position));
+  await dialog.getByRole('button',{name:'Закрыть'}).click();await page.waitForURL(origin+'/goal');assert.equal(await editor.count(),0);assert.equal(await dialog.count(),0);
+  const reads=prefReads;await page.goto(origin+'/goal/ready');const ready=page.getByRole('button',{name:'Перейти к меню',exact:true});await ready.waitFor();assert(await ready.isEnabled());assert.equal(await editor.count(),0);assert.equal(prefReads,reads);
+  await ready.click();await page.getByRole('heading',{name:'Твой план питания'}).waitFor();assert.equal(await editor.count(),0);
+ }
+ assert.equal(await page.evaluate(()=>window.__potokAndroidGoalFixture.goalWrites),0);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);assert.deepEqual(errors,[]);
+ console.log('PASS',first?'new user 320px':'existing user 390px','single editor, preferences persisted, dashboard/ready without duplicate, menu link opens form, zero goal writes');await page.close();
+}
+}finally{await browser.close();}

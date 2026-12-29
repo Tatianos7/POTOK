@@ -54,7 +54,7 @@ export default function StagingGoalFoodPreferencesV18({accountId,hideMenuLink=fa
   });
   return()=>{live.current=false;++epoch.current;working.current=false;subscription?.data.subscription.unsubscribe();};
  },[accountId]);
- useEffect(()=>{if(status==='ready'&&!didScroll.current&&window.location.hash==='#food-preferences'){didScroll.current=true;section.current?.scrollIntoView({block:'start'});}},[status]);
+ useEffect(()=>{if(status==='ready'&&!didScroll.current&&window.location.hash==='#food-preferences'){didScroll.current=true;(embedded?section.current?.closest('section[aria-label="Питание"]')??section.current:section.current)?.scrollIntoView({block:'start'});}},[status,embedded]);
  async function save(keys:string[]){
   if(working.current||status!=='ready'||!preferences)return;
   working.current=true;const job=++epoch.current;
