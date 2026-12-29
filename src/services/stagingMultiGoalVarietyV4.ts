@@ -110,7 +110,10 @@ function validDay(c:Context,day:readonly (readonly PortionV4[])[]){
  * Main base <=2, main family <=3; exactly same plate <=2, no duplicate day.
  */
 function verifyCore(catalog:readonly RefRecipeV4[],request:RequestV4,week:WeekV4,confirmedValues?:GoalValuesV5){
- const c=context(catalog,request,confirmedValues);if(!Array.isArray(week)||week.length!==7)throw Error('V4_WEEK');
+ return verifyWeekContext(context(catalog,request,confirmedValues),week);
+}
+function verifyWeekContext(c:Context,week:WeekV4){
+ if(!Array.isArray(week)||week.length!==7)throw Error('V4_WEEK');
  const counts=new Map<string,number>();
  const bump=(key:string,cap:number)=>{const n=(counts.get(key)??0)+1;if(n>cap)throw Error('V4_WEEK_REPEAT');counts.set(key,n);};
  const totals=week.map(day=>{
@@ -304,4 +307,58 @@ export function optionalMealReplacementsV36(catalog:readonly RefRecipeV4[],targe
   if(out.length>=5)break;
  }
  return out;
+}
+
+export type MealSwapOptionV41={id:string;name:string;plate:PortionV4[];group:'Приём пищи'|'Суп / без супа'|'Смузи / без смузи'};
+type MealSwapPreferencesV41={excludeSoup:boolean;excludeSmoothie:boolean;breakfastDrinkId:string|null};
+
+/** All four one-slot alternatives for the current saved week, using the
+ * generator's admitted pools and hard day/week verifier. Saved other slots
+ * are copied unchanged; changed tastes are prospective for the new plate.
+ * No alternatives is a valid result, never permission to relax any bounds. */
+export function mealReplacementsV41(catalog:readonly RefRecipeV4[],target:PersonalGoalTargetV5,week:WeekV4,day:number,unavailable:readonly string[],prefs:MealSwapPreferencesV41):MealSwapOptionV41[][]{
+ if(!Number.isInteger(day)||day<0||day>6||catalog.length>173||typeof prefs.excludeSoup!=='boolean'||typeof prefs.excludeSmoothie!=='boolean'||prefs.breakfastDrinkId!==null&&typeof prefs.breakfastDrinkId!=='string')throw Error('V41_SCOPE');
+ const request=personalRequest(target,{unavailable});
+ const c=context(catalog,request,target.values);
+ verifyWeekContext(c,week);
+ const selected=prefs.breakfastDrinkId===null?undefined:c.map.get(prefs.breakfastDrinkId);
+ if(prefs.breakfastDrinkId!==null&&(!selected||selected.role!=='BEVERAGE'))throw Error('V41_DRINK');
+ const allowedDrink=selected&&c.eligible(selected)?selected.id:null;
+ const replacementContext=context(catalog,{...request,breakfastDrinkId:allowedDrink,includeSoup:!prefs.excludeSoup,includeSmoothies:!prefs.excludeSmoothie},target.values);
+ const classify=(plate:readonly PortionV4[],j:number)=>plate.some(p=>(j===1?isOptionalSoupV35:isOptionalSmoothieV35)(c.map.get(p.id)!));
+ const meals=pools(replacementContext);
+ return meals.map((candidates,j)=>{
+  const current=week[day][j],currentSignature=sign(current,c.map),oldN=slot(c,current,j);
+  const rest=week[day].reduce((n,p,i)=>i===j?n:add(n,slot(c,p,i)),empty());
+  const optionalSlot=j===1||j===3,oldOptional=optionalSlot&&classify(current,j);
+  // Reserve the generator's exact source-recalculation margin: never offer a
+  // new plate if rounded ingredient totals may push its day out of bounds.
+  const allowed=candidates.filter(m=>m.signature!==currentSignature&&c.low.every((v,i)=>rest[i]+m.n[i]>=v+1800&&rest[i]+m.n[i]<=c.high[i]-1800));
+  const score=(m:Meal)=>m.n.slice(0,4).reduce((s:number,v:number,i:number)=>s+Math.abs(v-oldN[i])/(c.target[i]*units||1),0);
+  allowed.sort((a,b)=>score(a)-score(b)||a.signature.localeCompare(b.signature)||JSON.stringify(a.p).localeCompare(JSON.stringify(b.p)));
+  const seen=new Set<string>(),ordinary:MealSwapOptionV41[]=[],category:MealSwapOptionV41[]=[];
+  // Prefer visibly different main dishes/snacks before using variants of the
+  // same main. Keep separately-bounded category transitions so existing
+  // soup/smoothie replacement affordances are not hidden by normal results.
+  const mainsSeen=[new Set<string>(),new Set<string>()];
+  const tested=new Set<string>();
+  for(const distinctMain of [true,false]){
+   for(const m of allowed){
+    if(ordinary.length>=5&&(!optionalSlot||category.length>=5))break;
+    const transition=optionalSlot&&classify(m.p,j)!==oldOptional,groupIndex=transition?1:0;
+    const out=transition?category:ordinary;
+    if(out.length>=5||seen.has(m.signature)||distinctMain&&(m.p[0].id===current[0].id||mainsSeen[groupIndex].has(m.p[0].id)))continue;
+    // Exhaust the finite pinned generation pool when options run out;
+    // an empty result is not a sampling-limit artifact. Exact plate variants
+    // may share a recipe signature, so remember rejected portions separately.
+    const exact=JSON.stringify(m.p);if(tested.has(exact))continue;tested.add(exact);
+    const next=week.map((d,i)=>i===day?d.map((p,k)=>k===j?m.p:p):d);
+    try{verifyWeekContext(c,next);}catch{continue;}
+    seen.add(m.signature);mainsSeen[groupIndex].add(m.p[0].id);
+    const group=transition?(j===1?'Суп / без супа':'Смузи / без смузи'):'Приём пищи';
+    out.push({id:exact,name:m.p.map(p=>c.map.get(p.id)!.name).join(' + ')+' · '+Math.round(m.n[0]/units)+' ккал',plate:m.p.map(p=>({...p})),group});
+   }
+  }
+  return [...ordinary,...category];
+ });
 }

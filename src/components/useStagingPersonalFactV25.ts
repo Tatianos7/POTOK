@@ -13,7 +13,7 @@ export function useStagingPersonalFactV25(owner:string,draft:PersonalDraftV5|nul
  async function refresh(){
   if(!scope||!calendar||!draft||working.current)return;
   working.current=true;const job=++sequence.current;setPending(true);setNotice('');
-  try{const x=await readFactStatusV25(owner,scope,calendar.dates,draft);if(sequence.current===job&&current.current===key)setData({key,status:x});}
+  try{const x=await readFactStatusV25(owner,scope,calendar.dates,draft,()=>sequence.current===job&&current.current===key);if(sequence.current===job&&current.current===key)setData({key,status:x});}
   catch{if(sequence.current===job&&current.current===key){setData(null);setNotice('Не удалось проверить записи дневника. Обнови статус.');}}
   finally{if(sequence.current===job){working.current=false;setPending(false);}}
  }
@@ -30,7 +30,7 @@ export function useStagingPersonalFactV25(owner:string,draft:PersonalDraftV5|nul
    if(undo&&old)await undoFactV25(owner,old.eventId,date,meal,request);
    else await recordFactV25(owner,scope,calendar,day,slot,request);
    if(sequence.current!==job||current.current!==key)return;
-   const next=await readFactStatusV25(owner,scope,calendar.dates,draft);
+   const next=await readFactStatusV25(owner,scope,calendar.dates,draft,()=>sequence.current===job&&current.current===key);
    if(sequence.current!==job||current.current!==key)return;
    const recorded=next.recorded.some(r=>r.date===date&&r.mealType===meal);
    if(recorded===undo)throw Error('V25_UNCONFIRMED');

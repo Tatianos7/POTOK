@@ -42,8 +42,28 @@ export function decodeFactReceiptV25(raw:unknown,date:string,meal:FactMealV25,un
  return r;
 }
 async function ownerClient(owner:string){if(!isStagingPersonalFactEnabledV25()||!supabase)throw Error('V25_DISABLED');const s=await supabase.auth.getSession();if(s.error||s.data.session?.user.id!==owner)throw Error('V25_SESSION');return {c:supabase,token:s.data.session.access_token};}
-async function invoke(owner:string,name:string,args:Record<string,unknown>){const {c,token}=await ownerClient(owner);const r=await c.rpc(name,args);if((await ownerClient(owner)).token!==token)throw Error('V25_SESSION_CHANGED');if(r.error)throw Error('V25_UNCONFIRMED');return r.data;}
-export async function readFactStatusV25(owner:string,scope:FactScopeV25,dates:string[],draft:PersonalDraftV5){return decodeFactStatusV25(await invoke(owner,'staging_personal_fact_status_v25',scope),scope,dates,draft);}
+// The diary status RPC is a read. A mobile transport can lose its response
+// even when the server completed it; one short retry is safe for this RPC.
+// Never retry mutation RPCs, decoded-contract failures or a changed session.
+export function isTransientFactStatusTransportV41(status:number|undefined,error:unknown){
+ if(status!==undefined)return [0,408,502,503,504].includes(status);
+ return error instanceof TypeError||error instanceof Error&&error.name==='NetworkError';
+}
+async function invoke(owner:string,name:string,args:Record<string,unknown>,readCurrent?:()=>boolean){
+ const {c,token}=await ownerClient(owner);
+ const check=async()=>{if(readCurrent&&!readCurrent())throw Error('V25_SCOPE_CHANGED');if((await ownerClient(owner)).token!==token)throw Error('V25_SESSION_CHANGED');if(readCurrent&&!readCurrent())throw Error('V25_SCOPE_CHANGED');};
+ for(let attempt=0;;attempt++){
+  await check();
+  let r;
+  try{r=await c.rpc(name,args);}
+  catch(e){await check();if(!readCurrent||attempt!==0||!isTransientFactStatusTransportV41(undefined,e))throw e;await new Promise(resolve=>setTimeout(resolve,500));continue;}
+  await check();
+  if(!r.error)return r.data;
+  if(!readCurrent||attempt!==0||!isTransientFactStatusTransportV41(r.status,r.error))throw Error('V25_UNCONFIRMED');
+  await new Promise(resolve=>setTimeout(resolve,500));
+ }
+}
+export async function readFactStatusV25(owner:string,scope:FactScopeV25,dates:string[],draft:PersonalDraftV5,current:()=>boolean=()=>true){return decodeFactStatusV25(await invoke(owner,'staging_personal_fact_status_v25',scope,current),scope,dates,draft);}
 export async function recordFactV25(owner:string,scope:FactScopeV25,calendar:PersonalCalendarV17,day:number,slot:number,request:string){
  if(!Number.isInteger(day)||day<1||day>7||!Number.isInteger(slot)||slot<1||slot>4||!uuid.test(request))throw Error('V25_REQUEST');
  return decodeFactReceiptV25(await invoke(owner,'staging_personal_fact_record_v25',{...scope,p_day:day,p_slot:slot,p_request:request}),calendar.dates[day-1],mealTypes[slot-1]);

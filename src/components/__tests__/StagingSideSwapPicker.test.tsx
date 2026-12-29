@@ -12,3 +12,7 @@ test('no button without eligible swaps; pending replacement disables the trigger
  assert.equal(renderToStaticMarkup(<StagingSideSwapPicker options={[]} currentName="Рис" disabled={false} onSelect={()=>{}}/>),'');
  const html=renderToStaticMarkup(<StagingSideSwapPicker options={options} currentName="Рис" disabled onSelect={()=>{}}/>);assert.match(html,/disabled=""/);
 });
+test('all meal slots retain a compact honest disabled control when no valid swap exists',()=>{
+ const html=renderToStaticMarkup(<StagingSideSwapPicker options={[]} currentName="Омлет" disabled={false} titleText="Заменить · Завтрак" showUnavailable explanation="Нет подходящей замены с сохранением КБЖУ." onSelect={()=>{}}/>);
+ assert.match(html,/disabled=""/);assert.match(html,/Заменить · Завтрак/);assert.match(html,/Нет подходящей замены/);assert.doesNotMatch(html,/<dialog/);
+});

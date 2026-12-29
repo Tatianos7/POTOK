@@ -7,7 +7,7 @@ import {installGoalWeightFixture} from '../android/goal-weight-fixture.mjs';
 import {decodePersonalCatalogV28,personalCatalogDigestV35} from '../../src/services/stagingMultiGoalPilotV4';
 import {decodePersonalGoalTargetV5,personalGoalContractV5,personalGoalPolicyRevisionV5} from '../../src/services/stagingPersonalGoalTargetV5';
 import {canonicalJsonV1} from '../../src/utils/adaptiveNutritionWireV1';
-import {generateVariedPersonalReferenceWeekV31,swapPersonalReferenceSideV5,verifyPersonalReferenceWeekV5,type WeekV4} from '../../src/services/stagingMultiGoalVarietyV4';
+import {generateVariedPersonalReferenceWeekV31,swapPersonalReferenceSideV5,verifyPersonalReferenceWeekV5,mealReplacementsV41,type WeekV4} from '../../src/services/stagingMultiGoalVarietyV4';
 import {derivePersonalShoppingV6,type ShoppingFactV6,type ShoppingPeriodV6} from '../../src/services/stagingPersonalShoppingV6';
 import {localCalendarTodayV17,rollingCalendarDatesV17} from '../../src/services/stagingPersonalCalendarV17';
 import {decodePersonalDraftV5,eligiblePersonalSwapsV5} from '../../src/services/stagingPersonalGoalPilotV5';
@@ -19,7 +19,7 @@ const snapshot={contract:personalGoalContractV5,goalRevision:'a1111111-1111-4111
 const targetWire={snapshot,targetDigest:createHash('sha256').update(canonicalJsonV1({domain:personalGoalContractV5,payload:snapshot})).digest('hex')};const target=await decodePersonalGoalTargetV5(targetWire);
 const owner='0bdf0804-0bdf-4080-a0bf-08040bdf0804',zone='Europe/Moscow',today=localCalendarTodayV17(zone),dates=rollingCalendarDatesV17(today),by=new Map(catalog.map(x=>[x.id,x])),axes=['calories','protein','fat','carbs','fiber'] as const,slots=['breakfast','lunch','dinner','snack'] as const;
 const gen=generateVariedPersonalReferenceWeekV31(catalog,target,{startDate:today,baseVersion:0,includeSoup:false,includeSmoothies:false});assert.equal(gen.status,'WITNESS');if(gen.status!=='WITNESS')throw Error('fixture week');
-let week=gen.week,version=1,startDate=today,nextWeekCalls=0,shoppingCalls:{version:number;period:ShoppingPeriodV6}[]=[],swapCalls=0,recordCalls=0,undoCalls=0,recorded:{date:string;mealType:typeof slots[number];eventId:string;sameGoal:boolean}[]=[];
+let week=gen.week,version=1,startDate=today,nextWeekCalls=0,shoppingCalls:{version:number;period:ShoppingPeriodV6}[]=[],swapCalls=0,fullSwapCalls=0,recordCalls=0,undoCalls=0,recorded:{date:string;mealType:typeof slots[number];eventId:string;sameGoal:boolean}[]=[];
 const nutrition=(plate:WeekV4[number][number])=>Object.fromEntries(axes.map(k=>[k,plate.reduce((s,p)=>s+Math.round(Number(by.get(p.id)!.nutrition[k])*1000)*p.twelfths,0)/12000]));
 const makeDraft=(w:WeekV4,v:number)=>({contract:'potok-staging-personal-goal-draft-v5',catalogDigest:personalCatalogDigestV35,target:targetWire,goal:'loss',status:'REFERENCE_ONLY',mayActivate:false,createsDiaryFact:false,createsCookEvent:false,claimsPreparedBatch:false,version:v,createdAt:'2026-12-29T00:00:00Z',days:w.map((d,i)=>({day:i+1,totals:verifyPersonalReferenceWeekV5(catalog,target,w).totals[i],meals:d.map((m,j)=>({mealType:slots[j],portions:m,nutrition:nutrition(m)}))}))});
 let draft=makeDraft(week,version);const calendar=()=>({contract:'potok-staging-calendar-v17',goalRevision:snapshot.goalRevision,version,revision:1,startDate,timeZone:zone,dates:rollingCalendarDatesV17(startDate),today,mayActivate:false,createsDiaryFact:false});
@@ -47,6 +47,7 @@ try{
   if(name==='staging_personal_fact_undo_v25'){assert.equal(recorded[0].eventId,p.p_event);undoCalls++;recorded=[];return {contract:'potok-staging-fact-receipt-v25',status:'RETRACTED',date:today,mealType:'breakfast',eventId:p.p_event};}
   if(name==='staging_personal_exclusion_shopping_v12'){const show=shown(p.p_version);assert.ok(show);const period={fromDay:p.p_from_day,dayCount:p.p_day_count} as ShoppingPeriodV6;shoppingCalls.push({version:p.p_version,period});if(p.p_version>1)await new Promise(r=>setTimeout(r,500));return {contract:'potok-staging-personal-shopping-v6',catalogDigest:personalCatalogDigestV35,goalRevision:snapshot.goalRevision,version:p.p_version,targetDigest:target.targetDigest,facts,...derivePersonalShoppingV6(await decodePersonalDraftV5(show.draft,catalog,target),catalog,facts,period)};}
   if(name==='staging_personal_calendar_swap_v17'){assert.equal(p.p_version,version);assert.equal(p.p_day,swap.day+1);assert.equal(p.p_slot,swap.slot+1);assert.equal(p.p_new_side,swap.id);swapCalls++;week=swapPersonalReferenceSideV5(catalog,target,week,swap.day,swap.slot,swap.id).week;version++;draft=makeDraft(week,version);return {draft,calendar:calendar()};}
+  if(name==='staging_menu_replace_v41'){assert.equal(p.p_version,version);assert.equal(p.p_calendar_revision,1);assert.equal(p.p_preference_revision,1);const dia=p.p_day-1,slot=p.p_slot-1;assert.ok(slot>=0&&slot<4);const choices=mealReplacementsV41(catalog,target,week,dia,[],{excludeSoup:true,excludeSmoothie:true,breakfastDrinkId:null})[slot];assert.ok(choices.some(x=>JSON.stringify(x.plate)===JSON.stringify(p.p_plate)));const old=structuredClone(week);week=structuredClone(week);week[dia][slot]=p.p_plate;verifyPersonalReferenceWeekV5(catalog,target,week);for(let d=0;d<7;d++)for(let s=0;s<4;s++)if(d!==dia||s!==slot)assert.deepEqual(week[d][s],old[d][s]);fullSwapCalls++;version++;draft=makeDraft(week,version);return {draft,calendar:calendar()};}
   if(name==='staging_menu_next_week_v36'){assert.equal(p.p_base_version,version);assert.equal(p.p_calendar_revision,1);assert.equal(p.p_preference_revision,1);assert.equal(p.p_start_date,rollingCalendarDatesV17(dates[6])[1]);assert.equal(p.p_time_zone,zone);assert.notDeepEqual(p.p_week,week);verifyPersonalReferenceWeekV5(catalog,target,p.p_week);archived=structuredClone({draft,calendar:calendar()});nextWeekCalls++;week=p.p_week;version++;startDate=p.p_start_date;draft=makeDraft(week,version);return {draft,calendar:calendar()};}
   if(name==='staging_personal_period_history_v32'){assert.equal(p.p_goal_revision,snapshot.goalRevision);assert.ok(archived&&archived.draft.version===p.p_version);return archived;}
   throw Error('unexpected RPC '+name);
@@ -54,17 +55,51 @@ try{
  await page.addInitScript({content:'('+installGoalWeightFixture.toString()+')("ozidryfvhkcbtpnulakq.supabase.co",'+JSON.stringify(owner)+');const fallback=window.fetch.bind(window);window.fetch=async (input,init)=>{const req=new Request(input,init),url=new URL(req.url);if(url.hostname==="ozidryfvhkcbtpnulakq.supabase.co"){let name=url.pathname.split("/").at(-1);if(/^staging_(personal|menu)_/.test(name)){try{return new Response(JSON.stringify(await window.rpcV40(name,await req.json())),{status:200,headers:{"content-type":"application/json"}});}catch(e){return new Response(JSON.stringify({message:String(e)}),{status:400,headers:{"content-type":"application/json"}});}}}return fallback(input,init)};'});
  await page.goto(origin+'/staging-nutrition-personal-goal');
  const shop=page.getByRole('region',{name:'Покупки'});await shop.waitFor({timeout:30000});
+ // The compact section is a real keyboard-accessible disclosure. Closing it before
+ // calculation must not trigger an RPC; reopening shows the original controls.
+ const collapse=shop.getByRole('button',{name:'Свернуть покупки',exact:true});const expand=shop.getByRole('button',{name:'Развернуть покупки',exact:true});
+ const calc=shop.getByRole('button',{name:'Рассчитать продукты',exact:true});const purchaseList=shop.getByRole('list',{name:'Список покупок',exact:true});
+ assert.equal(await collapse.getAttribute('aria-expanded'),'true');await collapse.click();assert.equal(await expand.getAttribute('aria-expanded'),'false');assert.equal(await calc.isVisible(),false);assert.equal(shoppingCalls.length,0);await expand.click();await calc.waitFor();assert.equal(shoppingCalls.length,0);
  // Diary: explicit record/undo, no writes on mount, and future date disabled.
  const eaten=page.getByRole('button',{name:'Поел',exact:true});await eaten.first().waitFor({timeout:30000});assert.equal(recordCalls,0);await eaten.first().click();await page.getByText('Приём пищи записан в дневник.').waitFor({timeout:30000});assert.equal(recordCalls,1);await page.getByRole('button',{name:'Отменить запись',exact:true}).first().click();await page.getByText('Запись из меню отменена.').waitFor();assert.equal(undoCalls,1);
  await page.getByRole('group',{name:'Дни меню'}).getByRole('button').nth(1).click();await page.getByRole('button',{name:'Будущий приём пищи'}).first().waitFor();assert.equal(await page.getByRole('button',{name:'Будущий приём пищи'}).first().isDisabled(),true);
  // Choose a 2-day list; the selected range and calculation must remain after a replacement.
  await shop.getByRole('button',{name:'2 дня'}).click();await shop.getByRole('button',{name:'Рассчитать продукты'}).click();await shop.getByText('Проверено: 8 приёмов пищи.',{exact:true}).waitFor();assert.deepEqual(shoppingCalls,[{version:1,period:{fromDay:1,dayCount:2}}]);
+ // Collapse from the bottom after calculating: the complete list disappears,
+ // focus returns to its header, and the same confirmed result can be reopened
+ // without recalculation or changed day-range.
+ await purchaseList.waitFor();const beforeCollapse=await purchaseList.innerText(),fullHeight=(await shop.boundingBox())!.height;
+ await shop.getByRole('button',{name:'Свернуть список покупок',exact:true}).click();
+ await expand.waitFor();assert.equal(await expand.getAttribute('aria-expanded'),'false');assert.equal(await purchaseList.isVisible(),false);
+ assert.equal(await expand.evaluate(el=>document.activeElement===el),true);
+ assert.ok((await shop.boundingBox())!.height<fullHeight/3,'collapsed shopping section should be genuinely compact');
+ assert.equal(shoppingCalls.length,1);await expand.click();await purchaseList.waitFor();
+ assert.equal(await purchaseList.innerText(),beforeCollapse);assert.equal(await shop.getByRole('button',{name:'2 дня'}).getAttribute('aria-pressed'),'true');assert.equal(shoppingCalls.length,1);
+ // A replacement while shopping is collapsed must refresh the existing result
+ // for the new version without reopening it or requesting manual calculation.
+ await collapse.click();await expand.waitFor();
  await page.getByRole('group',{name:'Дни меню'}).getByRole('button').nth(swap.day).click();
  const meal=page.locator('article').nth(swap.slot);await meal.getByRole('button',{name:/Заменить/}).click();await page.getByRole('dialog').getByRole('button',{name:swap.name,exact:true}).click();await page.getByText('Гарнир заменён. Остальные блюда не изменились.').waitFor({timeout:30000});assert.equal(swapCalls,1);
- await shop.getByText('Проверено: 8 приёмов пищи.',{exact:true}).waitFor({timeout:10000});assert.deepEqual(shoppingCalls,[{version:1,period:{fromDay:1,dayCount:2}},{version:2,period:{fromDay:1,dayCount:2}}]);assert.equal(await shop.getByRole('button',{name:'2 дня'}).getAttribute('aria-pressed'),'true');
+ await shop.getByText('Список рассчитан: 8 приёмов пищи.',{exact:true}).waitFor({timeout:10000});assert.deepEqual(shoppingCalls,[{version:1,period:{fromDay:1,dayCount:2}},{version:2,period:{fromDay:1,dayCount:2}}]);
+ assert.equal(await expand.getAttribute('aria-expanded'),'false');assert.equal(await purchaseList.isVisible(),false);assert.equal(await calc.isVisible(),false);
+ await expand.click();await shop.getByText('Проверено: 8 приёмов пищи.',{exact:true}).waitFor();await purchaseList.waitFor();assert.equal(await shop.getByRole('button',{name:'2 дня'}).getAttribute('aria-pressed'),'true');assert.equal(shoppingCalls.length,2);
+ console.log('PASS shopping disclosure: compact header, bottom collapse and focus, same result on reopen, collapsed version refresh retains selected days');
  assert.deepEqual(errors,[]);assert.equal(recordCalls,1);assert.equal(undoCalls,1);console.log('PASS mobile route: no auto diary write, explicit record/undo, future disabled; replacement keeps shopping range and re-fetches exactly one new revision');
- const afterSwap=structuredClone(draft);await page.getByRole('button',{name:/Следующая неделя/}).click();await page.getByText('Следующая неделя сохранена. Предыдущая доступна в истории.',{exact:true}).waitFor({timeout:90000});assert.equal(nextWeekCalls,1);assert.equal(version,3);assert.deepEqual(archived!.draft,afterSwap);
- await shop.getByText('Проверено: 8 приёмов пищи.',{exact:true}).waitFor();assert.equal(shoppingCalls.at(-1)?.version,3);
- await page.getByRole('button',{name:'Открыть меню на сегодня'}).click();await page.getByText('Предыдущая неделя этой цели.',{exact:true}).waitFor();await shop.getByText('Проверено: 8 приёмов пищи.',{exact:true}).waitFor();assert.equal(shoppingCalls.at(-1)?.version,2);assert.deepEqual(archived!.draft,afterSwap);
+ // The actual V41 worker supplies a distinct replacement for each slot.
+ // Verify all four controls on a real mobile UI, using the new versions after each save.
+ for(let slot=0;slot<4;slot++){
+  let selected:{day:number;name:string}|undefined;for(let day=0;day<7&&!selected;day++){const options=mealReplacementsV41(catalog,target,week,day,[],{excludeSoup:true,excludeSmoothie:true,breakfastDrinkId:null})[slot];if(options.length)selected={day,name:options[0].name};}assert.ok(selected);
+  await page.getByRole('group',{name:'Дни меню'}).getByRole('button').nth(selected.day).click();
+  assert.equal(await page.locator('article').getByRole('button',{name:/Заменить/}).count(),4);
+  const control=page.locator('article').nth(slot).getByRole('button',{name:/Заменить/});
+  await control.click({timeout:30000});await page.getByRole('dialog').getByRole('button',{name:selected.name,exact:true}).click({timeout:30000});
+  await page.getByText('Приём пищи заменён. КБЖУ и покупки пересчитаны. Остальные приёмы не изменились.',{exact:true}).waitFor({timeout:30000});
+  assert.equal(fullSwapCalls,slot+1);assert.equal(version,3+slot);
+  await shop.getByText('Проверено: 8 приёмов пищи.',{exact:true}).waitFor({timeout:30000});assert.equal(shoppingCalls.at(-1)?.version,version);
+ }
+ console.log('PASS all four mobile meal replacements, exactly one slot changed, purchases revalidated each time');
+ const afterSwap=structuredClone(draft),previousVersion=version;await page.getByRole('button',{name:/Следующая неделя/}).click();await page.getByText('Следующая неделя сохранена. Предыдущая доступна в истории.',{exact:true}).waitFor({timeout:90000});assert.equal(nextWeekCalls,1);assert.equal(version,previousVersion+1);assert.deepEqual(archived!.draft,afterSwap);
+ await shop.getByText('Проверено: 8 приёмов пищи.',{exact:true}).waitFor();assert.equal(shoppingCalls.at(-1)?.version,previousVersion+1);
+ await page.getByRole('button',{name:'Открыть меню на сегодня'}).click();await page.getByText('Предыдущая неделя этой цели.',{exact:true}).waitFor();await shop.getByText('Проверено: 8 приёмов пищи.',{exact:true}).waitFor();assert.equal(shoppingCalls.at(-1)?.version,previousVersion);assert.deepEqual(archived!.draft,afterSwap);
  await page.getByRole('button',{name:'Вернуться к последней неделе'}).click();await page.getByRole('button',{name:/Следующая неделя/}).waitFor();assert.equal(nextWeekCalls,1);assert.equal(recordCalls,1);assert.equal(undoCalls,1);assert.deepEqual(errors,[]);console.log('PASS actual worker next-week save + archived prior week remains unchanged + archive shopping');
 }finally{await browser.close();}

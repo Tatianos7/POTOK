@@ -17,11 +17,12 @@ function SwapDialog({options,currentName,titleText,onClose,onSelect}:{options:re
 }
 
 /** Presentation only: the parent supplies already validated, goal-compatible recipes. */
-export default function StagingSideSwapPicker({options,currentName,disabled,onSelect,titleText="Заменить гарнир"}:{options:readonly Option[];currentName:string;disabled:boolean;titleText?:string;onSelect:(id:string)=>void}){
+export default function StagingSideSwapPicker({options,currentName,disabled,onSelect,titleText="Заменить гарнир",showUnavailable=false,explanation}:{options:readonly Option[];currentName:string;disabled:boolean;titleText?:string;showUnavailable?:boolean;explanation?:string;onSelect:(id:string)=>void}){
  const [open,setOpen]=useState(false),trigger=useRef<HTMLButtonElement>(null);
  useEffect(()=>{if(disabled||!options.length)setOpen(false);},[disabled,options.length]);
- if(!options.length)return null;
+ if(!options.length&&!showUnavailable)return null;
  function close(){setOpen(false);requestAnimationFrame(()=>trigger.current?.focus());}
- return <><button ref={trigger} type="button" disabled={disabled} aria-haspopup="dialog" aria-expanded={open} aria-label={titleText} className="mt-3 min-h-11 w-full rounded-lg border border-emerald-700 px-3 text-sm text-emerald-700" onClick={()=>setOpen(true)}>Заменить</button>
+ return <><button ref={trigger} type="button" disabled={disabled||!options.length} aria-haspopup="dialog" aria-expanded={open} aria-label={titleText} className="mt-3 min-h-11 w-full rounded-lg border border-emerald-700 px-3 text-sm text-emerald-700 disabled:opacity-50" onClick={()=>setOpen(true)}>Заменить</button>
+ {explanation&&<p role="status" className="mt-1 text-xs text-stone-600">{explanation}</p>}
  {open&&!disabled&&<SwapDialog options={options} currentName={currentName} titleText={titleText} onClose={close} onSelect={id=>{setOpen(false);onSelect(id);}}/>}</>;
 }
