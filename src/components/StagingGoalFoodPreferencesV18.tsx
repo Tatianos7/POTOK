@@ -1,5 +1,6 @@
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {Link} from 'react-router-dom';
+import {Check} from 'lucide-react';
 import {supabase} from '../lib/supabaseClient';
 import {decodeExclusionContextV12,normalizeExclusionsV12,type ExclusionsV12} from '../services/stagingPersonalExclusionsV12';
 import {isStagingGoalPreferencesEnabledV18} from '../services/stagingGoalPreferencesV18';
@@ -93,21 +94,41 @@ export default function StagingGoalFoodPreferencesV18({accountId,hideMenuLink=fa
  if(!isStagingGoalPreferencesEnabledV18()||status==='denied'&&!hideMenuLink)return null;
  return <section ref={section} id="food-preferences" className={embedded?"w-full max-w-full":"mb-4 w-full max-w-full rounded-2xl border p-3"} aria-label="Предпочтения питания">
   {status==='loading'&&<p role="status" className="text-sm text-gray-500">Загружаем предпочтения питания…</p>}
-  {preferences&&<>{!embedded&&<h2 className="mb-2 text-base font-semibold text-gray-900 dark:text-white">Питание</h2>}<StagingFoodExclusionsV12 key={accountId+':'+preferences.revision} value={preferences} disabled={status!=='ready'} onSave={save} onEditingChange={setEditing}/>{menuEdit&&<fieldset disabled={status!=='ready'} className="my-3 rounded-xl border p-3 space-y-3">
-      <legend className="px-1 text-sm font-medium">Предпочтения к меню</legend>
-      <label className="block text-sm" htmlFor="goal-breakfast-drink">Напиток на завтрак</label>
-      <select id="goal-breakfast-drink" value={menuEdit.breakfastDrinkId??''} onChange={e=>setMenuEdit({...menuEdit,breakfastDrinkId:e.target.value||null})} className="min-h-11 w-full rounded-lg border px-3 text-sm dark:bg-gray-800">
-       <option value="">Без напитка</option>{menuEdit.breakfastDrinkId&&!drinks.some(r=>r.id===menuEdit.breakfastDrinkId)&&<option value={menuEdit.breakfastDrinkId}>Прежний напиток (не подходит текущей цели)</option>}{drinks.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}
-      </select>
-      {!hasConfirmedTarget&&<p className="text-xs text-stone-600">Выбранный напиток будет проверен на соответствие цели после расчёта.</p>}
-      <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={!menuEdit.excludeSoup} onChange={e=>setMenuEdit({...menuEdit,excludeSoup:!e.target.checked})}/> Включать супы</label>
-      <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={!menuEdit.excludeSmoothie} onChange={e=>setMenuEdit({...menuEdit,excludeSmoothie:!e.target.checked})}/> Включать смузи</label>
-      <p className="text-xs text-stone-600">Сними галочку, если не хочешь видеть эту категорию в меню. Если включена, блюда подбираются по цели и КБЖУ. Выбор сохраняется для новых недель.</p>
-      {menuDirty&&<div className="flex flex-wrap gap-2"><button type="button" className="min-h-11 flex-1 rounded-xl bg-emerald-700 px-3 text-sm text-white" onClick={()=>void saveMenu()}>Сохранить</button><button type="button" className="min-h-11 rounded-xl border px-3 text-sm" onClick={()=>setMenuEdit(menuPrefs)}>Отменить</button></div>}
-     </fieldset>}{!hideMenuLink&&<Link to="/staging-nutrition-personal-goal" className="block min-h-11 text-sm text-emerald-700 py-2" >К генератору меню</Link>}</>}
+  {preferences&&<>{!embedded&&<h2 className="mb-2 text-base font-semibold text-gray-900 dark:text-white">Питание</h2>}
+    {menuEdit&&<div className="space-y-2 mb-2">
+      <GoalMenuPreferenceChoicesV38 menuEdit={menuEdit} drinks={drinks} disabled={status!=='ready'} hasConfirmedTarget={hasConfirmedTarget} onChange={setMenuEdit}/>
+      {menuDirty&&<div className="flex flex-wrap gap-2"><button type="button" className="min-h-11 flex-1 rounded-xl bg-emerald-700 px-3 text-sm text-white disabled:opacity-50" disabled={status!=='ready'} onClick={()=>void saveMenu()}>Сохранить</button><button type="button" className="min-h-11 rounded-xl border px-3 text-sm" disabled={status==='busy'} onClick={()=>setMenuEdit(menuPrefs)}>Отменить</button></div>}
+    </div>}
+    <StagingFoodExclusionsV12 compact key={accountId+':'+preferences.revision} value={preferences} disabled={status!=='ready'} onSave={save} onEditingChange={setEditing}/>
+    {!hideMenuLink&&<Link to="/staging-nutrition-personal-goal" className="block min-h-11 text-sm text-emerald-700 py-2">К генератору меню</Link>}</>}
   {hideMenuLink&&editing&&<p className="text-xs text-stone-600">Примени выбор или сверни список, чтобы продолжить.</p>}
- {notice&&<p role="status" className="mb-2 rounded-xl bg-stone-100 p-3 text-sm">{notice}</p>}
+ {notice&&<p role="status" className="mt-2 text-xs text-stone-600 dark:text-gray-400">{notice}</p>}
   {status==='denied'&&<p role="alert" className="text-sm text-amber-800">Доступ к предпочтениям не подтверждён.</p>}
   {(status==='failed'||status==='denied')&&<button type="button" className="min-h-11 rounded-xl border px-3 text-sm" onClick={()=>void load()}>Обновить предпочтения питания</button>}
  </section>;
+}
+
+/** Single-choice drinks styled like the goal choices; checkbox categories stay independent. */
+export function GoalMenuPreferenceChoicesV38({menuEdit,drinks,disabled,hasConfirmedTarget,onChange}:{menuEdit:MenuPreferencesV36;drinks:readonly Pick<MultiGoalRecipe,'id'|'name'>[];disabled:boolean;hasConfirmedTarget:boolean;onChange:(next:MenuPreferencesV36)=>void}){
+ const labels:Record<string,string>={V35_BD01:'Чай',V35_BD04:'Чай с молоком',V35_BD02:'Кофе',V35_BD05:'Кофе с молоком',V35_BD03:'Кефир',V35_B07:'Какао с молоком'};
+ const order=Object.keys(labels);
+ const options:{id:string|null;name:string;fullName?:string}[]=[{id:null,name:'Без напитка'},...[...drinks].sort((a,b)=>order.indexOf(a.id)-order.indexOf(b.id)).map(r=>({id:r.id,name:labels[r.id]??r.name,fullName:r.name}))];
+ if(menuEdit.breakfastDrinkId&&!drinks.some(r=>r.id===menuEdit.breakfastDrinkId))options.push({id:menuEdit.breakfastDrinkId,name:'Прежний напиток (не подходит текущей цели)'});
+ const mark=(checked:boolean,round:boolean)=><span aria-hidden="true" className={`w-[18px] h-[18px] flex-shrink-0 border-2 flex items-center justify-center peer-focus-visible:ring-2 peer-focus-visible:ring-green-600 peer-focus-visible:ring-offset-2 ${round?'rounded-full':'rounded-[4px]'} ${checked?'border-green-500 bg-green-500':'border-gray-300 dark:border-gray-600'}`}>{checked&&<Check className="w-3 h-3 text-white" strokeWidth={3}/>}</span>;
+ return <fieldset disabled={disabled} className="min-w-0 border-0 p-0 space-y-2 disabled:opacity-60">
+  <legend className="text-sm font-medium mb-1">Напиток на завтрак</legend>
+  <div className="grid grid-cols-2 gap-x-3 gap-y-1">
+    {options.map(o=>{const checked=menuEdit.breakfastDrinkId===o.id;return <label key={o.id??'none'} title={o.fullName} className={`flex min-h-10 items-center gap-2 cursor-pointer min-w-0 text-xs min-[376px]:text-sm ${o.id===null?'col-span-2':''}`}>
+      <input type="radio" name="goal-breakfast-drink" value={o.id??''} checked={checked} onChange={()=>onChange({...menuEdit,breakfastDrinkId:o.id})} className="peer sr-only"/>
+      {mark(checked,true)}<span className="min-w-0 break-words">{o.name}</span>
+    </label>;})}
+  </div>
+  <p className="text-xs text-stone-600 dark:text-gray-400">Чай, кофе и какао без сахара; молоко 2%.</p>
+  {!hasConfirmedTarget&&<p className="text-xs text-stone-600 dark:text-gray-400">Напиток проверим по цели после расчёта.</p>}
+  <div className="flex flex-wrap gap-x-4 gap-y-1 border-t border-gray-200 pt-1 dark:border-gray-700">
+    <label className="flex min-h-11 items-center gap-2 text-sm cursor-pointer"><input type="checkbox" className="peer sr-only" checked={!menuEdit.excludeSoup} onChange={e=>onChange({...menuEdit,excludeSoup:!e.target.checked})}/>{mark(!menuEdit.excludeSoup,false)}Включать супы</label>
+    <label className="flex min-h-11 items-center gap-2 text-sm cursor-pointer"><input type="checkbox" className="peer sr-only" checked={!menuEdit.excludeSmoothie} onChange={e=>onChange({...menuEdit,excludeSmoothie:!e.target.checked})}/>{mark(!menuEdit.excludeSmoothie,false)}Включать смузи</label>
+  </div>
+  <p className="text-xs text-stone-600 dark:text-gray-400">Для новых недель, с учётом цели и КБЖУ.</p>
+ </fieldset>;
 }
