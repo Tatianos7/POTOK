@@ -1,13 +1,14 @@
+import reviewKeysV58 from './stagingSourceReviewV58Keys.json';
 import reviewKeysV57 from './stagingSourceReviewV57Keys.json';
 export const isStagingSourceReviewEnabledV15=(env:Record<string,string|undefined>=import.meta.env)=>
  env.MODE==='staging-preview'&&env.VITE_POTOK_STAGING_PREVIEW==='true'&&
  env.VITE_SUPABASE_URL==='https://ozidryfvhkcbtpnulakq.supabase.co'&&env.VITE_POTOK_STAGING_SOURCE_REVIEW==='true';
 type SourceItemV15={key:string;name:string;state:string;nutrition:Record<'calories'|'protein'|'fat'|'carbs'|'fiber',string>};
-export type SourceReviewVersion='v15'|'v27'|'v29'|'v57';
-export type SourceReviewV15={items:SourceItemV15[];contract:'potok-staging-source-review-v15'|'potok-staging-source-review-v27'|'potok-staging-source-review-v29'|'potok-staging-source-review-v57';total:number;identities:number;dossiers:number;nutrition:number;identityPending:string[];nutritionPending:string[]};
-export const sourceReviewTotal=(version:SourceReviewVersion)=>version==='v57'?reviewKeysV57.length:version==='v29'?4:version==='v27'?8:57;
+export type SourceReviewVersion='v15'|'v27'|'v29'|'v57'|'v58';
+export type SourceReviewV15={items:SourceItemV15[];contract:'potok-staging-source-review-v15'|'potok-staging-source-review-v27'|'potok-staging-source-review-v29'|'potok-staging-source-review-v57'|'potok-staging-source-review-v58';total:number;identities:number;dossiers:number;nutrition:number;identityPending:string[];nutritionPending:string[]};
+export const sourceReviewTotal=(version:SourceReviewVersion)=>version==='v58'?reviewKeysV58.length:version==='v57'?reviewKeysV57.length:version==='v29'?4:version==='v27'?8:57;
 export function decodeSourceReviewV15(raw:unknown,version:SourceReviewVersion='v15'):SourceReviewV15 {
- const validKey=(key:string)=>version==='v57'?reviewKeysV57.includes(key):version==='v29'?['01289','43274','FDC2129273','RU_MGAU_2030_T1'].includes(key):/^\d{5}$/.test(key);
+ const validKey=(key:string)=>version==='v58'?reviewKeysV58.includes(key):version==='v57'?reviewKeysV57.includes(key):version==='v29'?['01289','43274','FDC2129273','RU_MGAU_2030_T1'].includes(key):/^\d{5}$/.test(key);
  const total=sourceReviewTotal(version);
  if(!raw||typeof raw!=='object'||Array.isArray(raw))throw Error('V15_RESPONSE');
  const r=raw as Record<string,unknown>,i=r.identities,d=r.dossiers,n=r.nutrition;

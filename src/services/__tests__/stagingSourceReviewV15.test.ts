@@ -36,3 +36,6 @@ test('menu package review requires all exact V57 keys and cannot reuse older rec
  const {default:keys}=await import('../stagingSourceReviewV57Keys.json');const rows=keys.map((key,i)=>({...items[i%items.length],key}));const payload={...good,contract:'potok-staging-source-review-v57',total:keys.length,items:rows,identityPending:keys};
  assert.equal(decodeSourceReviewV15(payload,'v57').total,61);assert.throws(()=>decodeSourceReviewV15({...payload,items:rows.slice(1)},'v57'));assert.throws(()=>decodeSourceReviewV15({...payload,items:[{...rows[0],key:'00000'},...rows.slice(1)]},'v57'));assert.throws(()=>decodeSourceReviewV15(payload,'v29'));
 });
+
+import v58Keys from '../stagingSourceReviewV58Keys.json';
+test('V58 uses exact eleven extra keys, never all V57 rows',()=>{const items=v58Keys.map((key,i)=>({...good.items[i],key}));const raw={...good,contract:'potok-staging-source-review-v58',total:11,items,identityPending:v58Keys};assert.equal(decodeSourceReviewV15(raw,'v58').total,11);assert.throws(()=>decodeSourceReviewV15({...raw,identityPending:[...v58Keys.slice(0,10),'09021']},'v58'));assert.throws(()=>decodeSourceReviewV15(raw,'v57'));});
