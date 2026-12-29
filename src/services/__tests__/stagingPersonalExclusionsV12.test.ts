@@ -11,8 +11,8 @@ async function target(goal:PersonalGoalModeV5,n:GoalValuesV5){
  const targetDigest=await adaptiveNutritionSha256HexV1(new TextEncoder().encode(canonicalJsonV1({domain:personalGoalContractV5,payload:snapshot})));return decodePersonalGoalTargetV5({snapshot,targetDigest});
 }
 test('exact product forms, combined ingredients and overlapping groups',()=>{
- assert.equal(exclusionGroupsV12.length,69);
- assert.equal(new Set(exclusionGroupsV12.flatMap(g=>g.identities)).size,86);
+ assert.equal(exclusionGroupsV12.length,74);
+ assert.equal(new Set(exclusionGroupsV12.flatMap(g=>g.identities)).size,90);
  assert.ok(blockedRecipeIdsV12(['avocado']).includes('D34'));
  assert.ok(blockedRecipeIdsV12(['egg']).includes('D18'));
  assert.ok(blockedRecipeIdsV12(['potato']).includes('D06'));
@@ -23,7 +23,8 @@ test('exact product forms, combined ingredients and overlapping groups',()=>{
  assert.ok(blockedRecipeIdsV12(['dairy']).includes('G09'));
  assert.deepEqual(normalizeExclusionsV12(['fish','avocado']),['avocado','fish']);
  assert.throws(()=>normalizeExclusionsV12(['egg','egg']));assert.throws(()=>normalizeExclusionsV12(['unknown']));
- assert.ok(blockedRecipeIdsV12(exclusionGroupsV12.map(g=>g.key)).every(id=>catalog.some(r=>r.id===id)));
+ assert.ok(blockedRecipeIdsV12(exclusionGroupsV12.map(g=>g.key)).every(id=>catalog.some(r=>r.id===id)||['Q1','Q2','Q6','Q7','Q10'].includes(id)));
+ for(const [key,recipe] of [['egg','Q1'],['broccoli','Q2'],['rye','Q6'],['leaf_lettuce','Q6'],['dairy','Q7'],['yogurt','Q7'],['wheat','Q10'],['wholegrain_bread','Q10']])assert.ok(blockedRecipeIdsV12([key]).includes(recipe));
 });
 for(const [goal,nums] of [['loss',[1712,112,60,181]],['maintain',[2098,130,70,237]],['gain',[2399,150,75,281]]] as const)test('excluded avocado: seven days '+goal,async()=>{
  const t=await target(goal,nums),unavailable=blockedRecipeIdsV12(['avocado']);
@@ -34,7 +35,7 @@ for(const [goal,nums] of [['loss',[1712,112,60,181]],['maintain',[2098,130,70,23
  assert.deepEqual(t.values,nums);
 });
 test('impossible preferences produce no alternative or changed goal',async()=>{
- const t=await target('loss',[1712,112,60,181]);const blocked=blockedRecipeIdsV12(exclusionGroupsV12.map(g=>g.key));
+ const t=await target('loss',[1712,112,60,181]);const blocked=blockedRecipeIdsV12(exclusionGroupsV12.map(g=>g.key)).filter(id=>catalog.some(r=>r.id===id));
  const r=generatePersonalReferenceWeekV5(catalog,t,{unavailable:blocked});assert.notEqual(r.status,'WITNESS');assert.deepEqual(t.values,[1712,112,60,181]);
 });
 test('excluded side is rejected even when valid on original plan',async()=>{

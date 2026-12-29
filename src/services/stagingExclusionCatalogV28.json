@@ -1,0 +1,142 @@
+{
+  "existing": {
+    "egg": {
+      "recipeIds": [
+        "Q1",
+        "Q2"
+      ]
+    },
+    "chicken": {
+      "recipeIds": [
+        "Q6"
+      ]
+    },
+    "turkey": {
+      "recipeIds": [
+        "Q10"
+      ]
+    },
+    "dairy": {
+      "identities": [
+        "reference:01287"
+      ],
+      "recipeIds": [
+        "Q7"
+      ]
+    },
+    "oats": {
+      "recipeIds": [
+        "Q1",
+        "Q7"
+      ]
+    },
+    "wheat": {
+      "identities": [
+        "reference:18075"
+      ],
+      "recipeIds": [
+        "Q10"
+      ]
+    },
+    "carrot": {
+      "recipeIds": [
+        "Q2"
+      ]
+    },
+    "tomato": {
+      "recipeIds": [
+        "Q6"
+      ]
+    },
+    "cucumber": {
+      "recipeIds": [
+        "Q10",
+        "Q6"
+      ]
+    },
+    "broccoli": {
+      "recipeIds": [
+        "Q2"
+      ]
+    },
+    "banana": {
+      "recipeIds": [
+        "Q7"
+      ]
+    },
+    "salt": {
+      "recipeIds": [
+        "Q1",
+        "Q2",
+        "Q7"
+      ]
+    }
+  },
+  "newGroups": [
+    {
+      "key": "rye",
+      "label": "Рожь",
+      "identities": [
+        "reference:18226"
+      ],
+      "recipeIds": [
+        "Q6"
+      ],
+      "additionalRecipeIds": [
+        "Q6"
+      ]
+    },
+    {
+      "key": "crispbread",
+      "label": "Ржаные хлебцы",
+      "identities": [
+        "reference:18226"
+      ],
+      "recipeIds": [
+        "Q6"
+      ],
+      "additionalRecipeIds": [
+        "Q6"
+      ]
+    },
+    {
+      "key": "leaf_lettuce",
+      "label": "Листовой салат",
+      "identities": [
+        "reference:11253"
+      ],
+      "recipeIds": [
+        "Q6"
+      ],
+      "additionalRecipeIds": [
+        "Q6"
+      ]
+    },
+    {
+      "key": "yogurt",
+      "label": "Йогурт",
+      "identities": [
+        "reference:01287"
+      ],
+      "recipeIds": [
+        "Q7"
+      ],
+      "additionalRecipeIds": [
+        "Q7"
+      ]
+    },
+    {
+      "key": "wholegrain_bread",
+      "label": "Цельнозерновой хлеб",
+      "identities": [
+        "reference:18075"
+      ],
+      "recipeIds": [
+        "Q10"
+      ],
+      "additionalRecipeIds": [
+        "Q10"
+      ]
+    }
+  ]
+}

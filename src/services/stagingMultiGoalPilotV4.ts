@@ -28,6 +28,24 @@ export async function decodeMultiGoalCatalogV4(raw:unknown){
  if([...new Uint8Array(hash)].map(x=>x.toString(16).padStart(2,'0')).join('')!==multiGoalDigestV4)throw Error('V4_CATALOG_DIGEST');
  return catalog;
 }
+// V28 expands only the personal pilot. The legacy V4 decoder remains strict.
+export const personalCatalogDigestV28='c5f2c3db6176c13ad3203f28292f3bd9a3461dc6cece591b8ded8c05f9cf428f';
+export const personalCatalogRevision=(catalog:readonly MultiGoalRecipe[])=>catalog.length===104?personalCatalogDigestV28:multiGoalDigestV4;
+export const personalCatalogForDraft=(catalog:readonly MultiGoalRecipe[],digest:string)=>{
+ if(digest===multiGoalDigestV4&&(catalog.length===99||catalog.length===104))return catalog.slice(0,99);
+ if(digest===personalCatalogDigestV28&&catalog.length===104)return catalog;
+ throw Error('V28_CATALOG_REVISION');
+};
+export async function decodePersonalCatalogV28(raw:unknown,digest:unknown){
+ if(digest===multiGoalDigestV4)return decodeMultiGoalCatalogV4(raw);
+ if(digest!==personalCatalogDigestV28||!Array.isArray(raw)||raw.length!==104)throw Error('V28_CATALOG');
+ await decodeMultiGoalCatalogV4(raw.slice(0,99));
+ const catalog=raw.map(decodeRecipe);
+ if(new Set(catalog.map(x=>x.id)).size!==104)throw Error('V28_CATALOG');
+ const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(stable({domain:'potok-staging-full-catalog-v28',payload:catalog})));
+ if([...new Uint8Array(hash)].map(x=>x.toString(16).padStart(2,'0')).join('')!==digest)throw Error('V28_CATALOG_DIGEST');
+ return catalog;
+}
 export async function decodeMultiGoalContextV4(raw:unknown,goal:ReferenceGoalV4,noAvocado:boolean){
  const r=obj(raw),unavailable=multiGoalUnavailableV4(goal,noAvocado);
  if(r.contract!==multiGoalContractV4||r.catalogDigest!==multiGoalDigestV4||r.goal!==goal||r.noAvocado!==noAvocado||JSON.stringify(r.unavailable)!==JSON.stringify(unavailable)||!Array.isArray(r.catalog)||r.catalog.length!==99)throw Error('V4_CONTEXT');
