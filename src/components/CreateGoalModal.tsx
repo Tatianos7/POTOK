@@ -12,6 +12,8 @@ interface CreateGoalModalProps {
   initialForm?: GoalFormData;
   premiumScope?: GoalScopeV19|null;
   guided?: boolean;
+  foodPreferences?: ReactNode;
+  foodPreferencesUncommitted?: boolean;
   onPremiumPreview?: (data:PremiumGoalInputV19)=>Promise<GoalPreviewV19>;
   onPremiumSave?: (data:PremiumGoalInputV19,preview:GoalPreviewV19)=>Promise<void>;
 }
@@ -32,7 +34,7 @@ export interface GoalFormData {
 
 function PremiumGoalSection({enabled,title,children}:{enabled:boolean;title:string;children:ReactNode}){return enabled?<section aria-label={title} className="rounded-2xl border p-3 space-y-3"><h2 className="text-base font-semibold">{title}</h2>{children}</section>:<>{children}</>;}
 
-const CreateGoalModal = ({ isOpen, onClose, onCalculate, initialForm,premiumScope,guided=false,onPremiumPreview,onPremiumSave }: CreateGoalModalProps) => {
+const CreateGoalModal = ({ isOpen, onClose, onCalculate, initialForm,premiumScope,guided=false,foodPreferences,foodPreferencesUncommitted=false,onPremiumPreview,onPremiumSave }: CreateGoalModalProps) => {
   const [openLifestyleHint, setOpenLifestyleHint] = useState<string | null>(null);
   const [hintPosition, setHintPosition] = useState<{ top: number; left: number; width: number } | null>(null);
   const lifestyleHintRef = useRef<HTMLDivElement | null>(null);
@@ -190,7 +192,7 @@ const CreateGoalModal = ({ isOpen, onClose, onCalculate, initialForm,premiumScop
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if(premiumBusy)return;
+    if(premiumBusy||!!premiumScope&&foodPreferencesUncommitted)return;
     if(special){
       if(!premiumScope||!onPremiumPreview||!onPremiumSave||!isSpecialGoalV19(formData.goal)||formData.goal==='recomposition'&&!recompAvailable)return;
       if(!formData.trainingKind||!formData.age.trim()||!formData.weight.trim()||!formData.height.trim()){
@@ -237,7 +239,7 @@ const CreateGoalModal = ({ isOpen, onClose, onCalculate, initialForm,premiumScop
               onClick={onClose}
               className={`hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors flex-shrink-0 ${premiumScope||guided?'flex h-11 w-11 items-center justify-center':'p-1.5 min-[376px]:p-2'}`}
               aria-label="Закрыть"
-              disabled={premiumBusy}
+              disabled={premiumBusy||!!premiumScope&&foodPreferencesUncommitted}
             >
               <X className="w-5 h-5 min-[376px]:w-6 min-[376px]:h-6 text-gray-700 dark:text-gray-300" />
             </button>
@@ -519,7 +521,7 @@ const CreateGoalModal = ({ isOpen, onClose, onCalculate, initialForm,premiumScop
           )}
           </PremiumGoalSection>
           {/* Goal */}
-          <PremiumGoalSection enabled={!!premiumScope} title="Питание и цель">
+          <PremiumGoalSection enabled={!!premiumScope} title="Цель">
           <div className="w-full max-w-full overflow-hidden">
             <label className="block text-xs min-[376px]:text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 min-[376px]:mb-3">
               Цель:
@@ -733,11 +735,15 @@ const CreateGoalModal = ({ isOpen, onClose, onCalculate, initialForm,premiumScop
             <p className="mt-1 text-xs">Можно оставить пустым. Сейчас не влияет на расчёт КБЖУ.</p>
           </details>}
           </PremiumGoalSection>
+          {premiumScope&&<PremiumGoalSection enabled title="Питание">
+            {foodPreferences?<div onKeyDown={event=>{if(event.key==='Enter'&&event.target instanceof HTMLInputElement){event.preventDefault();}}}>{foodPreferences}</div>:<p className="text-sm text-gray-600 dark:text-gray-400">Настройки питания доступны после подтверждения доступа. Перед переходом к меню их можно будет проверить.</p>}
+            {foodPreferencesUncommitted&&<p role="status" className="text-xs text-stone-600">Сохраните или отмените изменения в питании перед расчётом цели.</p>}
+          </PremiumGoalSection>}
           </>}
           {/* Calculate Button */}
           <button
             type="submit"
-            disabled={premiumBusy||Boolean(range?.unavailable)||special&&(!premiumScope||formData.goal==='recomposition'&&!recompAvailable)}
+            disabled={premiumBusy||!!premiumScope&&foodPreferencesUncommitted||Boolean(range?.unavailable)||special&&(!premiumScope||formData.goal==='recomposition'&&!recompAvailable)}
             className="disabled:opacity-50 w-full max-w-full py-3 min-[376px]:py-4 rounded-xl font-semibold text-xs min-[376px]:text-base uppercase bg-gray-900 text-white dark:bg-white dark:text-gray-900 hover:bg-gray-800 dark:hover:bg-gray-100 transition-colors"
             style={{ boxSizing: 'border-box' }}
           >

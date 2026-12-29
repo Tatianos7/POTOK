@@ -59,3 +59,23 @@ test('guided first goal uses fullscreen and step count while a scoped Free accou
  assert.match(premium,/Шаг 1 из 3/);
  assert.equal((premium.match(/name="goal"/g)??[]).length,5);
 });
+
+test('goal and food are separate Premium sections and all goal controls remain inside goal',()=>{
+ const food=<div data-fixture-food="true"><label>Включать супы<input type="checkbox" defaultChecked/></label><button type="button">Сохранить питание</button></div>;
+ const html=renderToStaticMarkup(<CreateGoalModal isOpen guided onClose={()=>{}} onCalculate={()=>{}} initialForm={{...form,goal:'weight-loss'}} premiumScope={scope} foodPreferences={food}/>);
+ const blocks=[...html.matchAll(/<section aria-label="(Образ жизни|Тренировки|Цель|Питание)"/g)].map(x=>x[1]);
+ assert.deepEqual(blocks,['Образ жизни','Тренировки','Цель','Питание']);
+ const start=html.indexOf('aria-label="Цель"'),foodStart=html.indexOf('aria-label="Питание"'),end=html.indexOf('type="submit"');
+ assert(start>=0&&foodStart>start&&end>foodStart);
+ assert.match(html.slice(start,foodStart),/Интенсивность похудения/);
+ assert.match(html.slice(start,foodStart),/Дополнительные сведения/);
+ assert.doesNotMatch(html.slice(start,foodStart),/data-fixture-food/);
+ assert.match(html.slice(foodStart,end),/data-fixture-food="true"/);
+ assert.doesNotMatch(html.slice(foodStart,end),/name="goal"/);
+ const blocked=renderToStaticMarkup(<CreateGoalModal isOpen guided onClose={()=>{}} onCalculate={()=>{}} initialForm={form} premiumScope={scope} foodPreferences={food} foodPreferencesUncommitted/>);
+ assert.match(blocked,/<button[^>]*type="submit" disabled=""[^>]*>/);
+ assert.match(blocked,/Сохраните или отмените изменения в питании/);
+ const free=renderToStaticMarkup(<CreateGoalModal isOpen guided onClose={()=>{}} onCalculate={()=>{}} initialForm={form} premiumScope={null} foodPreferences={food} foodPreferencesUncommitted/>);
+ assert.doesNotMatch(free,/aria-label="Питание"|data-fixture-food/);
+ assert.doesNotMatch(free,/<button[^>]*type="submit" disabled=""/);
+});

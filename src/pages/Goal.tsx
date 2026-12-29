@@ -112,6 +112,7 @@ const Goal = () => {
   const [scopeRetry,setScopeRetry]=useState(0);
   const autoOpened=useRef(false);
   const [preferencesBlocked,setPreferencesBlocked]=useState(guided);
+  const [preferencesUncommitted,setPreferencesUncommitted]=useState(false);
   const [goalData, setGoalData] = useState<GoalData>(EMPTY_GOAL_DATA);
   const [recordedWeight, setRecordedWeight] = useState<number | null>(null);
   const loadRequestIdRef = useRef(0);
@@ -273,7 +274,7 @@ const Goal = () => {
   }, [goalData, derived]);
 
   const handleSetGoal = () => {
-    if(guided&&!canStartGuided)return;
+    if(guided&&(!canStartGuided||preferencesUncommitted))return;
     setIsCreateGoalModalOpen(true);
   };
 
@@ -381,8 +382,9 @@ const Goal = () => {
 
   const fieldClasses = 'w-full max-w-full px-2 min-[376px]:px-4 py-2 min-[376px]:py-3 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-white placeholder:text-gray-500 dark:placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-500';
 
-  const preferenceEditor=isStagingGoalPreferencesEnabledV18()&&authStatus==='authenticated'&&user?.id&&(!guided||hasGoal&&runtimeStatus==='active'&&!!premiumScope)
-    ? <Suspense fallback={<p role="status">Загружаем предпочтения…</p>}><StagingGoalFoodPreferencesV18 key={user.id} accountId={user.id} hideMenuLink={guided} onPendingChange={guided?setPreferencesBlocked:undefined}/></Suspense>:null;
+  const preferencesInGoalForm=!!premiumScope&&isCreateGoalModalOpen;
+  const preferenceEditor=isStagingGoalPreferencesEnabledV18()&&authStatus==='authenticated'&&user?.id&&(!guided||!!premiumScope&&(preferencesInGoalForm&&(runtimeStatus==='active'||runtimeStatus==='empty')||hasGoal&&runtimeStatus==='active'))
+    ? <Suspense fallback={<p role="status">Загружаем предпочтения…</p>}><StagingGoalFoodPreferencesV18 key={user.id} accountId={user.id} hideMenuLink={guided||preferencesInGoalForm} embedded={preferencesInGoalForm} onPendingChange={guided?setPreferencesBlocked:undefined} onUncommittedChange={guided?setPreferencesUncommitted:undefined}/></Suspense>:null;
   const primaryAction=guided&&hasGoal&&runtimeStatus==='active'&&scopeSettled
     ? <button type="button" disabled={!!premiumScope&&preferencesBlocked} onClick={()=>navigate(premiumScope?'/staging-nutrition-personal-goal':'/nutrition',{replace:readyStep})} className="mb-4 min-h-12 w-full rounded-xl bg-emerald-700 px-4 py-3 text-base font-semibold text-white disabled:opacity-50">{premiumScope?(readyStep?'Перейти к меню':'Открыть меню'):'Открыть дневник питания'}</button>:null;
 
@@ -524,8 +526,8 @@ const Goal = () => {
           </>}
 
           {guided&&premiumScope&&<div className="mb-4 grid grid-cols-1 gap-3">
-            <section aria-label="Образ жизни" className="rounded-2xl border p-3"><h2 className="text-sm font-semibold">Образ жизни</h2><p className="mt-1 text-sm text-gray-600 dark:text-gray-300">{({sedentary:'Малоподвижный',light:'Лёгкая активность',moderate:'Умеренная активность',high:'Высокая активность','very-high':'Очень высокая активность'} as Record<string,string>)[goalData.lifestyle??'']??'Не указан'}</p><button type="button" className="min-h-11 text-sm text-emerald-700" disabled={!canStartGuided||savingMacros} onClick={handleSetGoal}>Изменить параметры</button></section>
-            <section aria-label="Тренировки" className="rounded-2xl border p-3"><h2 className="text-sm font-semibold">Тренировки</h2><p className="mt-1 text-sm text-gray-600 dark:text-gray-300">{getTrainingPlaceLabel(goalData.trainingPlace)}{premiumScope.trainingKind&&premiumScope.trainingKind!=='none'?' · '+({strength:'Силовые',cardio:'Кардио',mixed:'Силовые и кардио'} as Record<string,string>)[premiumScope.trainingKind]:''}</p><button type="button" className="min-h-11 text-sm text-emerald-700" disabled={!canStartGuided||savingMacros} onClick={handleSetGoal}>Изменить параметры</button></section>
+            <section aria-label="Образ жизни" className="rounded-2xl border p-3"><h2 className="text-sm font-semibold">Образ жизни</h2><p className="mt-1 text-sm text-gray-600 dark:text-gray-300">{({sedentary:'Малоподвижный',light:'Лёгкая активность',moderate:'Умеренная активность',high:'Высокая активность','very-high':'Очень высокая активность'} as Record<string,string>)[goalData.lifestyle??'']??'Не указан'}</p><button type="button" className="min-h-11 text-sm text-emerald-700" disabled={!canStartGuided||savingMacros||preferencesUncommitted} onClick={handleSetGoal}>Изменить параметры</button></section>
+            <section aria-label="Тренировки" className="rounded-2xl border p-3"><h2 className="text-sm font-semibold">Тренировки</h2><p className="mt-1 text-sm text-gray-600 dark:text-gray-300">{getTrainingPlaceLabel(goalData.trainingPlace)}{premiumScope.trainingKind&&premiumScope.trainingKind!=='none'?' · '+({strength:'Силовые',cardio:'Кардио',mixed:'Силовые и кардио'} as Record<string,string>)[premiumScope.trainingKind]:''}</p><button type="button" className="min-h-11 text-sm text-emerald-700" disabled={!canStartGuided||savingMacros||preferencesUncommitted} onClick={handleSetGoal}>Изменить параметры</button></section>
           </div>}
           {/* Daily Calorie and Macronutrient Section */}
           <div className="mb-4 min-[376px]:mb-6 w-full max-w-full overflow-hidden">
@@ -569,7 +571,7 @@ const Goal = () => {
           </div>
           <LowGoalCaloriesWarning calories={caloriesValue} />
           {!readyStep&&primaryAction}
-          {readyStep&&preferenceEditor}
+          {readyStep&&!preferencesInGoalForm&&preferenceEditor}
           {readyStep&&primaryAction}
           {showWhyBlock && !readyStep && (
             <div className="mb-4 w-full max-w-full">
@@ -660,7 +662,7 @@ const Goal = () => {
 
           </>}
 
-          {!readyStep&&preferenceEditor}
+          {!readyStep&&!preferencesInGoalForm&&preferenceEditor}
 
           {/* AI Advice Block */}
           {SHOW_GOAL_PDF_RECOMMENDATIONS && <AiAdviceBlock />}
@@ -690,7 +692,7 @@ const Goal = () => {
                 {saveNotice.text}
               </div>
             )}
-            {!readyStep&&(runtimeStatus === 'active' || runtimeStatus === 'empty') && (!guided||scopeSettled) && <button disabled={guided&&savingMacros}
+            {!readyStep&&(runtimeStatus === 'active' || runtimeStatus === 'empty') && (!guided||scopeSettled) && <button disabled={guided&&(savingMacros||preferencesUncommitted)}
               onClick={handleSetGoal}
               style={{ height: '40px', minHeight: '40px', maxHeight: '40px', boxSizing: 'border-box' }}
               className={guided&&hasGoal?"w-full max-w-full min-[768px]:button-limited px-2 min-[376px]:px-2.5 flex items-center justify-center rounded-xl border-2 border-gray-900 dark:border-gray-300 font-semibold text-xs min-[376px]:text-base uppercase bg-gray-900 text-white dark:bg-white dark:text-gray-900 hover:bg-gray-800 dark:hover:bg-gray-100 transition-colors mb-2 min-[376px]:mb-3 disabled:opacity-50":"w-full max-w-full min-[768px]:button-limited px-2 min-[376px]:px-2.5 flex items-center justify-center rounded-xl font-semibold text-xs min-[376px]:text-base uppercase bg-gray-900 text-white dark:bg-white dark:text-gray-900 hover:bg-gray-800 dark:hover:bg-gray-100 transition-colors mb-2 min-[376px]:mb-3"}
@@ -717,6 +719,8 @@ const Goal = () => {
         onCalculate={handleCalculate}
         initialForm={resumedForm??premiumInitial}
         premiumScope={premiumScope}
+        foodPreferences={preferencesInGoalForm?preferenceEditor:undefined}
+        foodPreferencesUncommitted={preferencesUncommitted}
         onPremiumPreview={user?.id?input=>previewPremiumGoalV19(user.id,input):undefined}
         onPremiumSave={user?.id&&premiumScope?async(input:PremiumGoalInputV19,preview:GoalPreviewV19)=>{const owner=user.id;await savePremiumGoalV19(owner,premiumScope,input,preview);if(ownerRef.current!==owner)return;setIsCreateGoalModalOpen(false);if(guided){navigate('/goal/ready',{replace:true});return;}setSaveNotice({type:'success',text:'Цель сохранена.'});await loadGoalState();const scope=await readPremiumGoalScopeV19(owner);if(ownerRef.current===owner)setPremiumScope(scope);}:undefined}
       />

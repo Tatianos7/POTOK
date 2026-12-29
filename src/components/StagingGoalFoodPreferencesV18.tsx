@@ -7,13 +7,17 @@ import {decodeMenuPreferencesV36,eligibleBreakfastDrinksV36,type MenuPreferences
 import type {MultiGoalRecipe} from '../services/stagingMultiGoalPilotV4';
 import StagingFoodExclusionsV12 from './StagingFoodExclusionsV12';
 
-export default function StagingGoalFoodPreferencesV18({accountId,hideMenuLink=false,onPendingChange}:{accountId:string;hideMenuLink?:boolean;onPendingChange?:(pending:boolean)=>void}){
+export default function StagingGoalFoodPreferencesV18({accountId,hideMenuLink=false,embedded=false,onPendingChange,onUncommittedChange}:{accountId:string;hideMenuLink?:boolean;embedded?:boolean;onPendingChange?:(pending:boolean)=>void;onUncommittedChange?:(pending:boolean)=>void}){
  const [preferences,setPreferences]=useState<ExclusionsV12|null>(null);
  const [menuPrefs,setMenuPrefs]=useState<MenuPreferencesV36|null>(null),[menuEdit,setMenuEdit]=useState<MenuPreferencesV36|null>(null),[drinks,setDrinks]=useState<MultiGoalRecipe[]>([]);
  const [status,setStatus]=useState<'loading'|'ready'|'busy'|'failed'|'denied'>('loading');
  const [notice,setNotice]=useState('');
+ const [hasConfirmedTarget,setHasConfirmedTarget]=useState(false);
+ const selectDrinks=(decoded:Awaited<ReturnType<typeof decodeExclusionContextV12>>)=>decoded.target?eligibleBreakfastDrinksV36(decoded.catalog,decoded.target,decoded.exclusions.blocked):decoded.catalog.filter(r=>r.role==='BEVERAGE'&&!decoded.exclusions.blocked.includes(r.id));
  const [editing,setEditing]=useState(false);
  const menuDirty=!!menuPrefs&&!!menuEdit&&JSON.stringify(menuPrefs)!==JSON.stringify(menuEdit);
+ const uncommitted=status==='busy'||editing||menuDirty;
+ useLayoutEffect(()=>{onUncommittedChange?.(uncommitted);return()=>onUncommittedChange?.(false);},[uncommitted,onUncommittedChange]);
  const pending=status!=='ready'||editing||menuDirty;
  useLayoutEffect(()=>{onPendingChange?.(pending);return()=>onPendingChange?.(false);},[pending,onPendingChange]);
  const live=useRef(false),epoch=useRef(0),working=useRef(false),section=useRef<HTMLElement|null>(null),didScroll=useRef(false);
@@ -38,7 +42,7 @@ export default function StagingGoalFoodPreferencesV18({accountId,hideMenuLink=fa
    const decoded=await decodeExclusionContextV12(r.data);
    await requireOwner();
    if(!live.current||job!==epoch.current)return;
-   const prefResponse=await c.rpc('staging_menu_preferences_read_v36');await requireOwner();if(!live.current||job!==epoch.current)return;if(prefResponse.error)throw Error('V36_PREF_READ');const prefs=decodeMenuPreferencesV36(prefResponse.data);setMenuPrefs(prefs);setMenuEdit(prefs);setDrinks(eligibleBreakfastDrinksV36(decoded.catalog,decoded.target,decoded.exclusions.blocked));setPreferences(decoded.exclusions);setStatus('ready');
+   const prefResponse=await c.rpc('staging_menu_preferences_read_v36');await requireOwner();if(!live.current||job!==epoch.current)return;if(prefResponse.error)throw Error('V36_PREF_READ');const prefs=decodeMenuPreferencesV36(prefResponse.data);setMenuPrefs(prefs);setMenuEdit(prefs);setHasConfirmedTarget(!!decoded.target);setDrinks(selectDrinks(decoded));setPreferences(decoded.exclusions);setStatus('ready');
   }catch{if(live.current&&job===epoch.current){setPreferences(null);setStatus('failed');}}
   finally{if(live.current&&job===epoch.current)working.current=false;}
  }
@@ -69,7 +73,7 @@ export default function StagingGoalFoodPreferencesV18({accountId,hideMenuLink=fa
    if(JSON.stringify(decoded.exclusions.keys)!==JSON.stringify(selected)||decoded.exclusions.revision!==previous.revision+(changed?1:0))throw Error('V18_SAVE_MISMATCH');
    await requireOwner();
    if(!live.current||job!==epoch.current)return;
-   setPreferences(decoded.exclusions);setDrinks(eligibleBreakfastDrinksV36(decoded.catalog,decoded.target,decoded.exclusions.blocked));setStatus('ready');
+   setPreferences(decoded.exclusions);setHasConfirmedTarget(!!decoded.target);setDrinks(selectDrinks(decoded));setStatus('ready');
    setNotice(decoded.previousPlanIncompatible?'Предпочтения сохранены. Прежнее меню не удалено; в генераторе можно подобрать новое.':'Предпочтения сохранены. Цель не изменена.');
   }catch{if(live.current&&job===epoch.current){setPreferences(null);setStatus('failed');setNotice('Сохранение не подтверждено. Обнови список перед повтором.');}}
   finally{if(live.current&&job===epoch.current)working.current=false;}
@@ -87,17 +91,18 @@ export default function StagingGoalFoodPreferencesV18({accountId,hideMenuLink=fa
   finally{if(live.current&&job===epoch.current)working.current=false;}
  }
  if(!isStagingGoalPreferencesEnabledV18()||status==='denied'&&!hideMenuLink)return null;
- return <section ref={section} id="food-preferences" className="mb-4 w-full max-w-full" aria-label="Предпочтения питания">
+ return <section ref={section} id="food-preferences" className={embedded?"w-full max-w-full":"mb-4 w-full max-w-full rounded-2xl border p-3"} aria-label="Предпочтения питания">
   {status==='loading'&&<p role="status" className="text-sm text-gray-500">Загружаем предпочтения питания…</p>}
-  {preferences&&<><h2 className="mb-2 text-base font-semibold text-gray-900 dark:text-white">Питание</h2><StagingFoodExclusionsV12 key={accountId+':'+preferences.revision} value={preferences} disabled={status!=='ready'} onSave={save} onEditingChange={setEditing}/>{menuEdit&&<fieldset disabled={status!=='ready'} className="my-3 rounded-xl border p-3 space-y-3">
+  {preferences&&<>{!embedded&&<h2 className="mb-2 text-base font-semibold text-gray-900 dark:text-white">Питание</h2>}<StagingFoodExclusionsV12 key={accountId+':'+preferences.revision} value={preferences} disabled={status!=='ready'} onSave={save} onEditingChange={setEditing}/>{menuEdit&&<fieldset disabled={status!=='ready'} className="my-3 rounded-xl border p-3 space-y-3">
       <legend className="px-1 text-sm font-medium">Предпочтения к меню</legend>
       <label className="block text-sm" htmlFor="goal-breakfast-drink">Напиток на завтрак</label>
       <select id="goal-breakfast-drink" value={menuEdit.breakfastDrinkId??''} onChange={e=>setMenuEdit({...menuEdit,breakfastDrinkId:e.target.value||null})} className="min-h-11 w-full rounded-lg border px-3 text-sm dark:bg-gray-800">
        <option value="">Без напитка</option>{menuEdit.breakfastDrinkId&&!drinks.some(r=>r.id===menuEdit.breakfastDrinkId)&&<option value={menuEdit.breakfastDrinkId}>Прежний напиток (не подходит текущей цели)</option>}{drinks.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}
       </select>
-      <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={menuEdit.excludeSoup} onChange={e=>setMenuEdit({...menuEdit,excludeSoup:e.target.checked})}/> Не включать супы</label>
-      <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={menuEdit.excludeSmoothie} onChange={e=>setMenuEdit({...menuEdit,excludeSmoothie:e.target.checked})}/> Не включать смузи</label>
-      <p className="text-xs text-stone-600">По умолчанию супы и смузи добавляются, если подходят по цели и КБЖУ. Выбор сохраняется для новых недель.</p>
+      {!hasConfirmedTarget&&<p className="text-xs text-stone-600">Выбранный напиток будет проверен на соответствие цели после расчёта.</p>}
+      <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={!menuEdit.excludeSoup} onChange={e=>setMenuEdit({...menuEdit,excludeSoup:!e.target.checked})}/> Включать супы</label>
+      <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={!menuEdit.excludeSmoothie} onChange={e=>setMenuEdit({...menuEdit,excludeSmoothie:!e.target.checked})}/> Включать смузи</label>
+      <p className="text-xs text-stone-600">Сними галочку, если не хочешь видеть эту категорию в меню. Если включена, блюда подбираются по цели и КБЖУ. Выбор сохраняется для новых недель.</p>
       {menuDirty&&<div className="flex flex-wrap gap-2"><button type="button" className="min-h-11 flex-1 rounded-xl bg-emerald-700 px-3 text-sm text-white" onClick={()=>void saveMenu()}>Сохранить</button><button type="button" className="min-h-11 rounded-xl border px-3 text-sm" onClick={()=>setMenuEdit(menuPrefs)}>Отменить</button></div>}
      </fieldset>}{!hideMenuLink&&<Link to="/staging-nutrition-personal-goal" className="block min-h-11 text-sm text-emerald-700 py-2" >К генератору меню</Link>}</>}
   {hideMenuLink&&editing&&<p className="text-xs text-stone-600">Примени выбор или сверни список, чтобы продолжить.</p>}
