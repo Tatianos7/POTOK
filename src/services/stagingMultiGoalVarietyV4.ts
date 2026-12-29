@@ -124,7 +124,7 @@ function verifyCore(catalog:readonly RefRecipeV4[],request:RequestV4,week:WeekV4
 }
 export function verifyReferenceWeekV4(catalog:readonly RefRecipeV4[],request:RequestV4,week:WeekV4){return verifyCore(catalog,request,week);}
 type Meal={p:PortionV4[];n:Numbers;signature:string;family:string;group:string|null};
-function pools(c:Context){
+function pools(c:Context,onlySlot?:number){
  const rs=[...c.map.values()].filter(c.eligible);
  const variants=(r:RefRecipeV4)=>portionChoices[r.portionKind].map(twelfths=>({id:r.id,twelfths}));
  const bs:PortionV4[][]=[],ms:PortionV4[][]=[],ss:PortionV4[][]=[];
@@ -134,12 +134,12 @@ function pools(c:Context){
  const salads=rs.filter(r=>r.role==='SALAD');
  const smoothies=rs.filter(isSmoothieV35);
  for(const r of rs){
-  if(r.snackEligible)for(const p of variants(r)){if(r.companionRequired!==true)ss.push([p]);for(const salad of salads)if(canPairSnackSaladV35(r,salad))for(const v of variants(salad))ss.push([p,v]);for(const smoothie of smoothies)if(canPairSnackSmoothieV35(r,smoothie))for(const v of variants(smoothie))ss.push([p,v]);}
-  if(r.allowedMealTypes.includes('breakfast')&&r.anchor==='COMPLETE'){
+  if((onlySlot===undefined||onlySlot===3)&&r.snackEligible)for(const p of variants(r)){if(r.companionRequired!==true)ss.push([p]);for(const salad of salads)if(canPairSnackSaladV35(r,salad))for(const v of variants(salad))ss.push([p,v]);for(const smoothie of smoothies)if(canPairSnackSmoothieV35(r,smoothie))for(const v of variants(smoothie))ss.push([p,v]);}
+  if((onlySlot===undefined||onlySlot===0)&&r.allowedMealTypes.includes('breakfast')&&r.anchor==='COMPLETE'){
    if(r.porridge){for(const p of variants(r))for(const e of eggs)bs.push([p,e]);}
    else {const main={id:r.id,twelfths:12};bs.push([main]);for(const salad of salads)if(canPairBreakfastSaladV35(r,salad))for(const v of variants(salad))bs.push([main,v]);}
   }
-  if(r.role==='MAIN_COMPONENT'&&(r.allowedMealTypes.includes('lunch')||r.id===fishFormerSnack)){
+  if((onlySlot===undefined||onlySlot===1||onlySlot===2)&&r.role==='MAIN_COMPONENT'&&(r.allowedMealTypes.includes('lunch')||r.id===fishFormerSnack)){
    if(r.anchor==='COMPLETE')ms.push([{id:r.id,twelfths:12}]);
    if(r.anchor==='PARTIAL')for(const p of variants(r)){
     for(const v of veg)ms.push([p,v]);
@@ -149,7 +149,7 @@ function pools(c:Context){
  }
  const convert=(ps:PortionV4[][],j:number)=>ps.flatMap(p=>{try{const n=slot(c,p,j);const first=c.map.get(p[0].id)!;return [{p,n,signature:sign(p,c.map),family:first.repeatFamily,group:first.proteinGroup}];}catch{return [];}});
  const breakfasts=c.drink?bs.map(p=>[...p,{id:c.drink!.id,twelfths:12}]):bs;
- return [convert(breakfasts,0),convert(ms,1),convert(ms,2),convert(ss,3)] as const;
+ return [onlySlot===undefined||onlySlot===0?convert(breakfasts,0):[],onlySlot===undefined||onlySlot===1?convert(ms,1):[],onlySlot===undefined||onlySlot===2?convert(ms,2):[],onlySlot===undefined||onlySlot===3?convert(ss,3):[]] as const;
 }
 type Day={meals:Meal[];key:string;tokens:number[];softTokens:number[];score:number};
 function rng(seed:number){let state=seed|0;return ()=>{state=(Math.imul(state,1664525)+1013904223)|0;return (state>>>0)/4294967296;};}
@@ -278,4 +278,30 @@ export function verifyPersonalReferenceWeekV5(catalog:readonly RefRecipeV4[],tar
 }
 export function swapPersonalReferenceSideV5(catalog:readonly RefRecipeV4[],target:PersonalGoalTargetV5,week:WeekV4,day:number,meal:number,newId:string,unavailable:readonly string[]=[]){
  return swapCore(catalog,personalRequest(target,{unavailable}),week,day,meal,newId,target.values);
+}
+
+/** One-slot replacements: use the same admissible pools as generation.
+ * Saved plates in other slots remain byte-for-byte unchanged. Persistent
+ * taste preferences apply to the new plate, not retroactively to old meals. */
+export function optionalMealReplacementsV36(catalog:readonly RefRecipeV4[],target:PersonalGoalTargetV5,week:WeekV4,day:number,meal:number,unavailable:readonly string[],prefs:{excludeSoup:boolean;excludeSmoothie:boolean}){
+ if(!Number.isInteger(day)||day<0||day>6||![1,3].includes(meal))return [];
+ const request=personalRequest(target,{unavailable});
+ verifyCore(catalog,request,week,target.values);
+ const c=context(catalog,request,target.values);
+ const classify=(plate:readonly PortionV4[])=>plate.some(p=>(meal===1?isOptionalSoupV35:isOptionalSmoothieV35)(c.map.get(p.id)!));
+ const current=week[day][meal],oldOptional=classify(current),wanted=!oldOptional;
+ if(wanted&&(meal===1?prefs.excludeSoup:prefs.excludeSmoothie))return [];
+ const oldN=slot(c,current,meal),rest=week[day].reduce((n,p,i)=>i===meal?n:add(n,slot(c,p,i)),empty());
+ const candidates:Meal[]=pools(c,meal)[meal].filter(m=>classify(m.p)===wanted&&c.low.every((v,i)=>rest[i]+m.n[i]>=v+1800&&rest[i]+m.n[i]<=c.high[i]-1800));
+ const score=(m:Meal)=>m.n.slice(0,4).reduce((s:number,v:number,i:number)=>s+Math.abs(v-oldN[i])/(c.target[i]*units||1),0);
+ candidates.sort((a,b)=>score(a)-score(b)||a.signature.localeCompare(b.signature));
+ const seen=new Set<string>(),out:{id:string;name:string;plate:PortionV4[]}[]=[];
+ for(const m of candidates){
+  if(seen.has(m.signature))continue;
+  const next=week.map((d,i)=>i===day?d.map((p,j)=>j===meal?m.p:p):d);
+  try{verifyCore(catalog,request,next,target.values);}catch{continue;}
+  seen.add(m.signature);out.push({id:JSON.stringify(m.p),name:m.p.map(p=>c.map.get(p.id)!.name).join(' + ')+ ' · '+Math.round(m.n[0]/units)+' ккал',plate:m.p});
+  if(out.length>=5)break;
+ }
+ return out;
 }

@@ -523,6 +523,10 @@ const Goal = () => {
 
           </>}
 
+          {guided&&premiumScope&&<div className="mb-4 grid grid-cols-1 gap-3">
+            <section aria-label="Образ жизни" className="rounded-2xl border p-3"><h2 className="text-sm font-semibold">Образ жизни</h2><p className="mt-1 text-sm text-gray-600 dark:text-gray-300">{({sedentary:'Малоподвижный',light:'Лёгкая активность',moderate:'Умеренная активность',high:'Высокая активность','very-high':'Очень высокая активность'} as Record<string,string>)[goalData.lifestyle??'']??'Не указан'}</p><button type="button" className="min-h-11 text-sm text-emerald-700" disabled={!canStartGuided||savingMacros} onClick={handleSetGoal}>Изменить параметры</button></section>
+            <section aria-label="Тренировки" className="rounded-2xl border p-3"><h2 className="text-sm font-semibold">Тренировки</h2><p className="mt-1 text-sm text-gray-600 dark:text-gray-300">{getTrainingPlaceLabel(goalData.trainingPlace)}{premiumScope.trainingKind&&premiumScope.trainingKind!=='none'?' · '+({strength:'Силовые',cardio:'Кардио',mixed:'Силовые и кардио'} as Record<string,string>)[premiumScope.trainingKind]:''}</p><button type="button" className="min-h-11 text-sm text-emerald-700" disabled={!canStartGuided||savingMacros} onClick={handleSetGoal}>Изменить параметры</button></section>
+          </div>}
           {/* Daily Calorie and Macronutrient Section */}
           <div className="mb-4 min-[376px]:mb-6 w-full max-w-full overflow-hidden">
             <h2 className="text-xs min-[376px]:text-sm text-gray-600 dark:text-gray-400 mb-3 min-[376px]:mb-4 break-words overflow-wrap-anywhere">

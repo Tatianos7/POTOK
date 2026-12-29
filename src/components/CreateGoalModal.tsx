@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, type ReactNode } from 'react';
 import { X, Check } from 'lucide-react';
 import { ACTIVITY_HINTS } from '../constants/activityHints';
 import {isSpecialGoalV19,strengthSelectedV19,type GoalScopeV19,type GoalPreviewV19,type PremiumGoalInputV19,type TrainingKindV19} from '../services/stagingPremiumGoalV19';
@@ -29,6 +29,8 @@ export interface GoalFormData {
   trainingKind?:TrainingKindV19;
   bodyFat?:string;
 }
+
+function PremiumGoalSection({enabled,title,children}:{enabled:boolean;title:string;children:ReactNode}){return enabled?<section aria-label={title} className="rounded-2xl border p-3 space-y-3"><h2 className="text-base font-semibold">{title}</h2>{children}</section>:<>{children}</>;}
 
 const CreateGoalModal = ({ isOpen, onClose, onCalculate, initialForm,premiumScope,guided=false,onPremiumPreview,onPremiumSave }: CreateGoalModalProps) => {
   const [openLifestyleHint, setOpenLifestyleHint] = useState<string | null>(null);
@@ -359,9 +361,10 @@ const CreateGoalModal = ({ isOpen, onClose, onCalculate, initialForm,premiumScop
           </div>
 
           {/* Lifestyle */}
+          <PremiumGoalSection enabled={!!premiumScope} title="Образ жизни">
           <div className="w-full max-w-full overflow-hidden">
             <label className="block text-xs min-[376px]:text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 min-[376px]:mb-3">
-              Образ жизни:
+              {premiumScope?'Повседневная активность:':'Образ жизни:'}
             </label>
             <div className="space-y-2 min-[376px]:space-y-2">
               {ACTIVITY_HINTS.map((option) => {
@@ -454,10 +457,12 @@ const CreateGoalModal = ({ isOpen, onClose, onCalculate, initialForm,premiumScop
             </div>
           )}
 
-          {/* Goal */}
+          </PremiumGoalSection>
+          {/* Training */}
+          <PremiumGoalSection enabled={!!premiumScope} title="Тренировки">
           <div className="w-full max-w-full overflow-hidden">
             <label className="block text-xs min-[376px]:text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 min-[376px]:mb-3">
-              Тренировки:
+              {premiumScope?'Где тренируешься:':'Тренировки:'}
             </label>
             <div className="flex flex-wrap gap-3 min-[376px]:gap-4">
               {[
@@ -512,7 +517,9 @@ const CreateGoalModal = ({ isOpen, onClose, onCalculate, initialForm,premiumScop
               <p className="text-xs text-stone-600 dark:text-gray-400">Уровень активности уже учитывает нагрузку.</p>
             </div>
           )}
+          </PremiumGoalSection>
           {/* Goal */}
+          <PremiumGoalSection enabled={!!premiumScope} title="Питание и цель">
           <div className="w-full max-w-full overflow-hidden">
             <label className="block text-xs min-[376px]:text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 min-[376px]:mb-3">
               Цель:
@@ -725,6 +732,7 @@ const CreateGoalModal = ({ isOpen, onClose, onCalculate, initialForm,premiumScop
             </label>
             <p className="mt-1 text-xs">Можно оставить пустым. Сейчас не влияет на расчёт КБЖУ.</p>
           </details>}
+          </PremiumGoalSection>
           </>}
           {/* Calculate Button */}
           <button
