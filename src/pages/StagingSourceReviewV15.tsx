@@ -1,9 +1,9 @@
 import {useEffect,useRef,useState} from 'react';
 import {supabase} from '../lib/supabaseClient';
-import {decodeSourceReviewV15,isStagingSourceReviewEnabledV15,type SourceReviewV15,type SourceReviewVersion} from '../services/stagingSourceReviewV15';
+import {decodeSourceReviewV15,isStagingSourceReviewEnabledV15,sourceReviewTotal,type SourceReviewV15,type SourceReviewVersion} from '../services/stagingSourceReviewV15';
 
 export default function StagingSourceReviewV15({accountId,version='v15'}:{accountId:string;version?:SourceReviewVersion}){
- const total=version==='v29'?4:version==='v27'?8:57;
+ const total=sourceReviewTotal(version);
  const [state,setState]=useState<SourceReviewV15|null>(null),[busy,setBusy]=useState(false),[notice,setNotice]=useState('Загрузка…');
  const epoch=useRef(0),working=useRef(false),mounted=useRef(false),client=supabase;
  async function requireScope(job:number){

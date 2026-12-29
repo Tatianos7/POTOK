@@ -32,3 +32,7 @@ test('dairy source review requires four exact source identities, including expli
  assert.throws(()=>decodeSourceReviewV15({...p,items:four.map((x,i)=>i===0?{...x,key:'99999'}:x)},'v29'));
  assert.throws(()=>decodeSourceReviewV15({...p,identityPending:['99999',...keys.slice(1)]},'v29'));
 });
+test('menu package review requires all exact V57 keys and cannot reuse older receipts',async()=>{
+ const {default:keys}=await import('../stagingSourceReviewV57Keys.json');const rows=keys.map((key,i)=>({...items[i%items.length],key}));const payload={...good,contract:'potok-staging-source-review-v57',total:keys.length,items:rows,identityPending:keys};
+ assert.equal(decodeSourceReviewV15(payload,'v57').total,61);assert.throws(()=>decodeSourceReviewV15({...payload,items:rows.slice(1)},'v57'));assert.throws(()=>decodeSourceReviewV15({...payload,items:[{...rows[0],key:'00000'},...rows.slice(1)]},'v57'));assert.throws(()=>decodeSourceReviewV15(payload,'v29'));
+});
