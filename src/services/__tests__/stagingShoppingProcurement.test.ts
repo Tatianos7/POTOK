@@ -42,3 +42,18 @@ test('green tea is counted as a prepared drink, not 250 g of dry leaves',()=>{
  const historic=l('reference:14278','cooked',250,['DR_GREEN_TEA']);
  assert.deepEqual(deriveShoppingProcurement([historic]).preparedDrinks,[historic]);
 });
+
+test('Q6 bread crisps with cooked chicken share the same exact purchase estimate as D13 and raw chicken',()=>{
+ const lines=[l('reference:05065','cooked',162,['D13','Q6']),l(rawChicken,'raw',75,['P01'])];
+ const before=JSON.stringify(lines),p=deriveShoppingProcurement(lines);
+ assert.equal(p.held.length,0);assert.equal(p.direct.length,0);assert.equal(p.estimates.length,1);
+ assert.equal(p.estimates[0].estimatedRawGrams,275);assert.equal(p.estimates[0].primary,'≈ 275 г');
+ assert.deepEqual(p.estimates[0].recipeIds,['D13','P01','Q6']);assert.equal(JSON.stringify(lines),before);
+ assert.equal(deriveShoppingProcurement([l('reference:05065','cooked',81,['Q6'])]).estimates[0].estimatedRawGrams,100);
+});
+
+test('exact raw top-round identity is displayed with a clear Russian purchase name',()=>{
+ const line=l('canonical:59fc8866-1444-51b0-a78e-d276f3f60dc5','raw',150,['OLD043']);const original=JSON.stringify(line);
+ assert.equal(shoppingPurchaseName(line),'Говядина, верхняя часть бедра, без видимого жира');assert.equal(JSON.stringify(line),original);
+ assert.equal(shoppingPurchaseName({...line,state:'cooked'}),line.name);
+});

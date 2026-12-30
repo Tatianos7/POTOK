@@ -23,7 +23,10 @@ test('exact product forms, combined ingredients and overlapping groups',()=>{
  assert.ok(blockedRecipeIdsV12(['dairy']).includes('G09'));
  assert.deepEqual(normalizeExclusionsV12(['fish','avocado']),['avocado','fish']);
  assert.throws(()=>normalizeExclusionsV12(['egg','egg']));assert.throws(()=>normalizeExclusionsV12(['unknown']));
- assert.ok(blockedRecipeIdsV12(exclusionGroupsV12.map(g=>g.key)).every(id=>catalog.some(r=>r.id===id)||/^(?:Q(?:[1-9]|10|11)|H[1-6]|V35_[A-Z0-9]+|V46_(?:FIBER_BREAD|BEAN_ROLL|TUNA_TOAST|CHEESE_WAFFLE)|V45_(?:VEG_(?:CARROT|CUCUMBER|CELERY|MIX)|TOAST_GUAC|OMELET_ROLL)|V44_FR_(?:APPLE|PEAR|ORANGE|KIWI|BANANA|STRAWBERRY)|V44_SN_(?:PEAR|KIWI|ORANGE)_CURD)$/.test(id)));
+ // Historical V4 fixture predates the exact V49/V51 drink IDs. Keep this
+ // list explicit; the live V51 audit independently checks membership.
+ const laterDrinks=new Set(['V49_COCOA_WATER','V49_DECAF','V49_DECAF_MILK','V49_CHAMOMILE','V49_RYAZHENKA','V49_YOGURT','V49_TEA_LF','V49_COFFEE_LF','V49_DECAF_LF','V49_COCOA_LF','V49_KEFIR_LF','V49_RYAZHENKA_LF','V49_YOGURT_LF','V51_GREEN_TEA']);
+ assert.ok(blockedRecipeIdsV12(exclusionGroupsV12.map(g=>g.key)).every(id=>catalog.some(r=>r.id===id)||laterDrinks.has(id)||/^(?:Q(?:[1-9]|10|11)|H[1-6]|V35_[A-Z0-9]+|V46_(?:FIBER_BREAD|BEAN_ROLL|TUNA_TOAST|CHEESE_WAFFLE)|V45_(?:VEG_(?:CARROT|CUCUMBER|CELERY|MIX)|TOAST_GUAC|OMELET_ROLL)|V44_FR_(?:APPLE|PEAR|ORANGE|KIWI|BANANA|STRAWBERRY)|V44_SN_(?:PEAR|KIWI|ORANGE)_CURD)$/.test(id)));
  for(const [key,recipe] of [['egg','Q1'],['broccoli','Q2'],['rye','Q6'],['leaf_lettuce','Q6'],['dairy','Q7'],['yogurt','Q7'],['wheat','Q10'],['wholegrain_bread','Q10'],['dairy','Q11'],['curd','Q3'],['curd','Q8'],['strawberry','Q9'],['kefir','Q9'],['cream_cheese','Q11'],['egg','Q4'],['oats','Q4'],['apple','Q5'],['crispbread','Q11'],['rice','H1'],['pumpkin','H1'],['apple','H1'],['millet','H2'],['banana','H2'],['bulgur','H3'],['wheat','H3'],['oats','H4'],['barley','H5'],['egg','H6'],['honey','H6']])assert.ok(blockedRecipeIdsV12([key]).includes(recipe));
 });
 for(const [goal,nums] of [['loss',[1712,112,60,181]],['maintain',[2098,130,70,237]],['gain',[2399,150,75,281]]] as const)test('excluded avocado: seven days '+goal,async()=>{
@@ -68,4 +71,10 @@ test('V45 new vegetables and derived recipes honor existing ingredient exclusion
 });
 test('V46 reference snacks honor food preferences',()=>{
  for(const [key,recipe] of [['wheat','V46_FIBER_BREAD'],['kefir','V46_FIBER_BREAD'],['egg','V46_FIBER_BREAD'],['beans','V46_BEAN_ROLL'],['rye','V46_TUNA_TOAST'],['tuna','V46_TUNA_TOAST'],['dairy','V46_TUNA_TOAST'],['rice','V46_CHEESE_WAFFLE'],['cheese','V46_CHEESE_WAFFLE'],['curd','V46_CHEESE_WAFFLE']])assert.ok(blockedRecipeIdsV12([key]).includes(recipe));
+});
+
+test('V49/V51 drinks are included in exact exclusions and historic catalog stays isolated',()=>{
+ for(const [key,id] of [['tea','V51_GREEN_TEA'],['tea','V49_CHAMOMILE'],['coffee','V49_DECAF'],['coffee','V49_DECAF_LF'],['milk','V49_DECAF_MILK'],['milk','V49_TEA_LF'],['dairy','V49_RYAZHENKA_LF'],['yogurt','V49_YOGURT_LF'],['kefir','V49_KEFIR_LF'],['cocoa','V49_COCOA_WATER']])assert.ok(blockedRecipeIdsV12([key]).includes(id),key+':'+id);
+ for(const key of ['milk','dairy'])assert.ok(blockedRecipeIdsV12([key],catalog).every(id=>catalog.some(r=>r.id===id)));
+ for(const key of ['tea','coffee'])assert.throws(()=>blockedRecipeIdsV12([key],catalog),/V12_CATALOG/);
 });

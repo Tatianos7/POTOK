@@ -19,3 +19,9 @@ test('different identities or preparation forms are not collapsed by display nam
 test('volume and whole egg approximations remain intact',()=>{
  const p=deriveShoppingProcurement([l('reference:01174','as-sold',246,'Молоко',['a']),l('canonical:77e37526-dc52-5699-af3e-9c2e50ad6538','raw',125,'Яйцо',['b'])]);const rows=unifiedShoppingRows(p);assert.deepEqual(rows.map(x=>x.primary),['≈ 240 мл','≈ 3 шт.']);assert.match(rows[1].detail!,/125 г без скорлупы/);
 });
+
+test('chicken crisps Q6 and boiled chicken are listed together as raw purchase estimate',()=>{
+ const p=deriveShoppingProcurement([l('reference:05065','cooked',162,'Грудка куриная, приготовленная в воде',['Q6','D13']),l(rawChicken,'raw',75,'Грудка сырая',['P01'])]);
+ assert.equal(p.held.length,0);const rows=unifiedShoppingRows(p);assert.equal(rows.length,1);assert.equal(rows[0].name,'Куриная грудка, сырое филе без кожи и костей');assert.equal(rows[0].primary,'≈ 275 г');
+ const h=renderToStaticMarkup(<StagingShoppingPurchaseList procurement={p} catalog={[]}/>);assert.match(h,/≈ 275 г/);assert.match(h,/162 г готового по рецептам \+ 75 г/);assert.equal((h.match(/<details class=/g)??[]).length,1);
+});
