@@ -41,15 +41,14 @@ for(const first of [false,true]){
  await editor.getByRole('button',{name:'Не ем продукты'}).click();await editor.getByRole('textbox',{name:'Поиск продуктов'}).fill('капуста');await editor.getByRole('checkbox',{name:'Белокочанная капуста',exact:true}).check();await editor.getByRole('button',{name:'Применить'}).click();await editor.getByRole('button',{name:'Не ем продукты (1)'}).waitFor();assert.equal(exWrites,1);
  await dialog.getByRole('button',{name:'Закрыть'}).click();assert.equal(await editor.count(),0);
  if(!first){
-  await page.getByRole('button',{name:'Открыть меню',exact:true}).click();const link=page.getByRole('link',{name:'Настройки питания',exact:true});await link.waitFor({timeout:30000});await link.click();
+  await page.getByRole('button',{name:'Открыть меню',exact:true}).click();await page.getByRole('heading',{name:'Твой план питания'}).waitFor({timeout:30000});await page.getByRole('button',{name:'Составить меню на неделю'}).waitFor({timeout:30000});assert.equal(await page.getByRole('link',{name:'Настройки питания',exact:true}).count(),0);assert.equal(await page.getByLabel('Начало меню').count(),1);assert.equal(await page.getByRole('button',{name:'Сохранить дату начала'}).count(),0);await page.getByRole('link',{name:'Цель',exact:true}).click();await page.getByRole('button',{name:'Изменить цель',exact:true}).click();
   await dialog.waitFor({timeout:30000});await editor.getByRole('radio',{name:'Кофе',exact:true}).waitFor();assert.equal(await editor.getByRole('radio',{name:'Кофе',exact:true}).isChecked(),true);assert.equal(await editor.getByRole('button',{name:'Не ем продукты (1)'}).count(),1);
-  assert.match(page.url(),/#food-preferences$/);
-  const position=await dialog.getByRole('region',{name:'Питание',exact:true}).boundingBox();assert(position&&position.y>=0&&position.y<350,'Food section scrolls into view: '+JSON.stringify(position));
-  await dialog.getByRole('button',{name:'Закрыть'}).click();await page.waitForURL(origin+'/goal');assert.equal(await editor.count(),0);assert.equal(await dialog.count(),0);
+  assert.match(page.url(),/\/goals?$/);
+  await dialog.getByRole('button',{name:'Закрыть'}).click();await page.waitForURL(/\/goals?$/);assert.equal(await editor.count(),0);assert.equal(await dialog.count(),0);
   const reads=prefReads;await page.goto(origin+'/goal/ready');const ready=page.getByRole('button',{name:'Перейти к меню',exact:true});await ready.waitFor();assert(await ready.isEnabled());assert.equal(await editor.count(),0);assert.equal(prefReads,reads);
   await ready.click();await page.getByRole('heading',{name:'Твой план питания'}).waitFor();assert.equal(await editor.count(),0);
  }
  assert.equal(await page.evaluate(()=>window.__potokAndroidGoalFixture.goalWrites),0);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);assert.deepEqual(errors,[]);
- console.log('PASS',first?'new user 320px':'existing user 390px','single editor, preferences persisted, dashboard/ready without duplicate, menu link opens form, zero goal writes');await page.close();
+ console.log('PASS',first?'new user 320px':'existing user 390px','single editor, preferences persisted, dashboard/ready without duplicate, goal navigation opens form, zero goal writes');await page.close();
 }
 }finally{await browser.close();}
