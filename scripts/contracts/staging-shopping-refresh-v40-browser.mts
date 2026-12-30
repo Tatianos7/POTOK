@@ -78,12 +78,16 @@ try{
   const options=mealReplacementChoicesV44(catalog,target,week,0,blocked,prefs)[0].components.find(c=>c.componentId===old.id)!.options;
   const green=options.find(o=>o.plate.some(p=>p.id==='V51_GREEN_TEA'))!;assert(green);
   const herbal=options.find(o=>o.plate.some(p=>p.id==='V49_CHAMOMILE'))!;assert(herbal);
-  await page.setViewportSize({width:320,height:680});await page.locator('article').nth(0).getByRole('button',{name:/Заменить/}).click();
+  await page.setViewportSize({width:320,height:680});
+  if(old.id==='V49_DECAF')await page.locator('article').nth(0).getByText('Напиток из ранее сохранённого плана не соответствует текущим настройкам. Его можно заменить.').waitFor();
+  await page.locator('article').nth(0).getByRole('button',{name:/Заменить/}).click();
   const dialog=page.getByRole('dialog');await dialog.getByLabel('Что заменить?').selectOption(old.id);
   await dialog.getByRole('button',{name:herbal.name.replace(/Ромашковый чай без сахара/g,'Травяной чай (ромашковый) без сахара'),exact:true}).waitFor();
+  assert.equal(await dialog.getByRole('button',{name:/декофеинизированный|безлактоз/i}).count(),0);
   const button=dialog.getByRole('button',{name:green.name,exact:true});await button.waitFor();assert.equal(await button.getAttribute('aria-expanded'),'false');
   await button.click();assert.equal(fullSwapCalls,0);assert.equal(await dialog.evaluate(el=>el.scrollWidth>el.clientWidth),false);
   await dialog.getByRole('button',{name:'Выбрать',exact:true}).click();await page.getByText('Приём пищи заменён. КБЖУ и покупки пересчитаны. Остальные приёмы не изменились.',{exact:true}).waitFor({timeout:30000});
+  assert.equal(await page.locator('article').nth(0).getByText('Напиток из ранее сохранённого плана не соответствует текущим настройкам. Его можно заменить.').count(),0);
   assert.equal(fullSwapCalls,1);assert.deepEqual(week[0][0],green.plate);assert.deepEqual(week[0].slice(1),original[0].slice(1));assert.deepEqual(week.slice(1),original.slice(1));
   await openShopping();await shop.getByText('Проверено: 8 приёмов пищи.',{exact:true}).waitFor();assert.equal(shoppingCalls.at(-1)?.version,version);await backToMenu();
   assert.equal(recordCalls,0);await page.getByRole('button',{name:'Поел',exact:true}).first().click();await page.getByText('Приём пищи записан в дневник.').waitFor({timeout:30000});assert.equal(recordCalls,1);

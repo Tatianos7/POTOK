@@ -7,6 +7,7 @@ test('broad eligible list replaces singleton; explicit disabled generates no dri
  const ids=allowedDrinkIdsByPolicyV49(all,normal);
  assert(ids.includes('V35_BD02')&&ids.includes('V49_COCOA_WATER')&&ids.includes('V49_RYAZHENKA')&&ids.includes('V49_YOGURT'));
  assert(!ids.includes('V49_RYAZHENKA_LF'));
+ assert(!ids.some(id=>drinkTraitsV49[id].caffeine==='decaf'));
  assert.deepEqual(allowedDrinkIdsByPolicyV49(all,{...normal,enabled:false}),[]);
 });
 test('all eight filter combinations intersect; unknown identities fail closed',()=>{
@@ -14,7 +15,7 @@ test('all eight filter combinations intersect; unknown identities fail closed',(
  const p={...normal,noAddedMilk,avoidCaffeine,lactoseFree};
  const ids=allowedDrinkIdsByPolicyV49([...all,{id:'unknown',role:'BEVERAGE'},{id:'V35_BD02',role:'MAIN_COMPONENT'}],p);
  assert(ids.length>0);assert(!ids.includes('unknown'));
- for(const id of ids){const t=drinkTraitsV49[id];assert(!noAddedMilk||!t.addedMilk);assert(!avoidCaffeine||t.caffeine!=='regular');assert(!t.dairy||t.lactoseFree===lactoseFree);}
+ for(const id of ids){const t=drinkTraitsV49[id];assert(!noAddedMilk||!t.addedMilk);assert(t.caffeine==='none'||t.caffeine===(avoidCaffeine?'decaf':'regular'));assert(!t.dairy||t.lactoseFree===lactoseFree);}
  assert(!drinkAllowedByPolicyV49('toString',p));
  }
 });
@@ -42,5 +43,21 @@ test('green tea is regular caffeine, chamomile remains herbal and both are milk-
   assert(drinkAllowedByPolicyV49('V49_CHAMOMILE',p));
   assert(!drinkAllowedByPolicyV49('V51_GREEN_TEA',{...p,avoidCaffeine:true}));
   assert(drinkAllowedByPolicyV49('V49_CHAMOMILE',{...p,avoidCaffeine:true}));
+ }
+});
+
+test('specialized variants are opt-in independently, including simultaneous selections',()=>{
+ const base={...normal,noAddedMilk:true};
+ assert.deepEqual(allowedDrinkIdsByPolicyV49(all,base),['V35_BD01','V35_BD02','V35_BD03','V49_CHAMOMILE','V49_COCOA_WATER','V49_RYAZHENKA','V49_YOGURT','V51_GREEN_TEA']);
+ for(const avoidCaffeine of [false,true])for(const lactoseFree of [false,true]){
+  const p={...normal,avoidCaffeine,lactoseFree};
+  assert.equal(drinkAllowedByPolicyV49('V49_DECAF',p),avoidCaffeine);
+  assert.equal(drinkAllowedByPolicyV49('V49_DECAF_MILK',p),avoidCaffeine&&!lactoseFree);
+  assert.equal(drinkAllowedByPolicyV49('V49_DECAF_LF',p),avoidCaffeine&&lactoseFree);
+  assert.equal(drinkAllowedByPolicyV49('V49_COFFEE_LF',p),!avoidCaffeine&&lactoseFree);
+  assert.equal(drinkAllowedByPolicyV49('V35_BD05',p),!avoidCaffeine&&!lactoseFree);
+  assert.equal(drinkAllowedByPolicyV49('V49_KEFIR_LF',p),lactoseFree);
+  assert.equal(drinkAllowedByPolicyV49('V35_BD03',p),!lactoseFree);
+  assert(drinkAllowedByPolicyV49('V49_CHAMOMILE',p));
  }
 });

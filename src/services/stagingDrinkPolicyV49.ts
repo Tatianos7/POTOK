@@ -39,7 +39,7 @@ export function decodeDrinkPreferencesV49(raw:unknown):DrinkPreferencesV49 {
 }
 export function drinkAllowedByPolicyV49(id:string,p:DrinkPreferencesV49):boolean {
  const t=Object.prototype.hasOwnProperty.call(drinkTraitsV49,id)?drinkTraitsV49[id]:undefined;
- return !!t&&p.enabled&&(!p.noAddedMilk||!t.addedMilk)&&(!p.avoidCaffeine||t.caffeine!=='regular')&&(!t.dairy||t.lactoseFree===p.lactoseFree);
+ return !!t&&p.enabled&&(!p.noAddedMilk||!t.addedMilk)&&(t.caffeine==='none'||(p.avoidCaffeine?t.caffeine==='decaf':t.caffeine==='regular'))&&(!t.dairy||t.lactoseFree===p.lactoseFree);
 }
 export function allowedDrinkIdsByPolicyV49(catalog:readonly {id:string;role:string}[],policy:DrinkPreferencesV49):string[]{
  return catalog.filter(r=>r.role==='BEVERAGE'&&drinkAllowedByPolicyV49(r.id,policy)).map(r=>r.id).sort();
