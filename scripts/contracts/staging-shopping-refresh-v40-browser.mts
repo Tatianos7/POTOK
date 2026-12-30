@@ -17,13 +17,14 @@ import {allowedDrinkIdsByPolicyV49} from '../../src/services/stagingDrinkPolicyV
 // Usage: node --import tsx scripts/contracts/staging-shopping-refresh-v40-browser.mts <dist> <catalog.json> [chromium executable]
 const [distPath,catalogPath,executablePath]=process.argv.slice(2);if(!distPath||!catalogPath)throw Error('dist and catalog required');
 const rawCatalog=JSON.parse(await readFile(catalogPath,'utf8')).catalog,catalogDigest=rawCatalog.length===205?personalCatalogDigestV49:rawCatalog.length===192?personalCatalogDigestV46:rawCatalog.length===188?personalCatalogDigestV45:rawCatalog.length===182?personalCatalogDigestV44:personalCatalogDigestV35;const catalog=await decodePersonalCatalogV28(rawCatalog,catalogDigest);
-const tight=process.env.POTOK_V47_TIGHT==='1';
+const v50Fixture=process.env.POTOK_V50_FIXTURE;
+const tight=process.env.POTOK_V47_TIGHT==='1'||!!v50Fixture;
 const snapshot={contract:personalGoalContractV5,goalRevision:'a1111111-1111-4111-8111-111111111111',goal:'loss',targetPolicyRevision:personalGoalPolicyRevisionV5,calories:tight?'1698':'1712',protein:tight?'111':'112',fat:tight?'54':'60',carbs:tight?'192':'181'};
 const targetWire={snapshot,targetDigest:createHash('sha256').update(canonicalJsonV1({domain:personalGoalContractV5,payload:snapshot})).digest('hex')};const target=await decodePersonalGoalTargetV5(targetWire);
 const owner='0bdf0804-0bdf-4080-a0bf-08040bdf0804',zone='Europe/Moscow',today=localCalendarTodayV17(zone),dates=rollingCalendarDatesV17(today),by=new Map(catalog.map(x=>[x.id,x])),axes=['calories','protein','fat','carbs','fiber'] as const,slots=['breakfast','lunch','dinner','snack'] as const;
 const gen=generateVariedPersonalReferenceWeekV31(catalog,target,{startDate:today,baseVersion:0,includeSoup:false,includeSmoothies:false});assert.equal(gen.status,'WITNESS');if(gen.status!=='WITNESS')throw Error('fixture week');
-const keys=tight?['avocado','banana','cabbage','eggplant','mushrooms']:[];const blocked=blockedRecipeIdsV12(keys,catalog);const policy={enabled:tight,noAddedMilk:false,avoidCaffeine:false,lactoseFree:false};const isV49=catalogDigest===personalCatalogDigestV49;const selectedIds=isV49?allowedDrinkIdsByPolicyV49(catalog,policy):tight?['V35_BD01','V35_BD02','V35_BD04','V35_BD05']:[];const prefs={excludeSoup:!tight,excludeSmoothie:!tight,breakfastDrinkId:selectedIds[0]??null,breakfastDrinkIds:selectedIds,...(isV49?{drinkPolicy:policy}:{})};
-let week:WeekV4=tight?JSON.parse(await readFile(new URL('./staging-menu-v47-tight-fixture.json',import.meta.url),'utf8')):gen.week,version=1,startDate=today,nextWeekCalls=0,shoppingCalls:{version:number;period:ShoppingPeriodV6}[]=[],swapCalls=0,fullSwapCalls=0,recordCalls=0,undoCalls=0,recorded:{date:string;mealType:typeof slots[number];eventId:string;sameGoal:boolean}[]=[];
+const keys=tight?['avocado','banana','cabbage','eggplant','mushrooms']:[];const blocked=blockedRecipeIdsV12(keys,catalog);const policy={enabled:tight,noAddedMilk:!!v50Fixture,avoidCaffeine:false,lactoseFree:false};const isV49=catalogDigest===personalCatalogDigestV49;const selectedIds=isV49?allowedDrinkIdsByPolicyV49(catalog,policy):tight?['V35_BD01','V35_BD02','V35_BD04','V35_BD05']:[];const prefs={excludeSoup:!tight,excludeSmoothie:!tight,breakfastDrinkId:selectedIds[0]??null,breakfastDrinkIds:selectedIds,...(isV49?{drinkPolicy:policy}:{})};
+let week:WeekV4=v50Fixture?JSON.parse(await readFile(v50Fixture,'utf8')).week:tight?JSON.parse(await readFile(new URL('./staging-menu-v47-tight-fixture.json',import.meta.url),'utf8')):gen.week,version=1,startDate=today,nextWeekCalls=0,shoppingCalls:{version:number;period:ShoppingPeriodV6}[]=[],swapCalls=0,fullSwapCalls=0,recordCalls=0,undoCalls=0,recorded:{date:string;mealType:typeof slots[number];eventId:string;sameGoal:boolean}[]=[];
 const nutrition=(plate:WeekV4[number][number])=>Object.fromEntries(axes.map(k=>[k,plate.reduce((s,p)=>s+Math.round(Number(by.get(p.id)!.nutrition[k])*1000)*p.twelfths,0)/12000]));
 const makeDraft=(w:WeekV4,v:number)=>({contract:'potok-staging-personal-goal-draft-v5',catalogDigest:catalogDigest,target:targetWire,goal:'loss',status:'REFERENCE_ONLY',mayActivate:false,createsDiaryFact:false,createsCookEvent:false,claimsPreparedBatch:false,version:v,createdAt:'2026-12-29T00:00:00Z',days:w.map((d,i)=>({day:i+1,totals:verifyPersonalReferenceWeekV5(catalog,target,w).totals[i],meals:d.map((m,j)=>({mealType:slots[j],portions:m,nutrition:nutrition(m)}))}))});
 let draft=makeDraft(week,version);const calendar=()=>({contract:'potok-staging-calendar-v17',goalRevision:snapshot.goalRevision,version,revision:1,startDate,timeZone:zone,dates:rollingCalendarDatesV17(startDate),today,mayActivate:false,createsDiaryFact:false});
@@ -70,7 +71,29 @@ try{
  const backToMenu=async()=>{await backButton.click();await page.waitForURL(menuPath);await openButton.waitFor();assert.equal(await shop.isVisible(),false);};
  const calc=shop.getByRole('button',{name:'Рассчитать продукты',exact:true});const purchaseList=shop.getByRole('list',{name:'Список покупок',exact:true});
  await openButton.waitFor({timeout:30000});
- if(tight){
+ if(v50Fixture){
+  await openShopping();await shop.getByRole('button',{name:'2 дня'}).click();await calc.click();await shop.getByText('Проверено: 8 приёмов пищи.',{exact:true}).waitFor();await backToMenu();
+  const original=structuredClone(week);
+  const choices=mealReplacementChoicesV44(catalog,target,week,0,blocked,prefs)[0].components.find(c=>c.componentId==='V49_DECAF')!.options;
+  const black=choices.find(o=>o.plate.some(p=>p.id==='V35_BD02'))!;
+  const tea=choices.find(o=>o.plate.some(p=>p.id==='V35_BD01'))!;
+  assert.ok(black&&tea);assert.equal(black.plate.filter(p=>original[0][0].some(q=>q.id===p.id&&q.twelfths!==p.twelfths)).length,2);
+  await page.setViewportSize({width:320,height:680});await page.locator('article').nth(0).getByRole('button',{name:/Заменить/}).click();
+  const dialog=page.getByRole('dialog');await dialog.getByLabel('Что заменить?').selectOption('V49_DECAF');
+  const button=dialog.getByRole('button',{name:black.name,exact:true});
+  await dialog.getByRole('button',{name:tea.name,exact:true}).waitFor();
+  await button.waitFor();assert.equal(await button.getAttribute('aria-expanded'),'false');await button.click();
+  const contents=await dialog.innerText();assert.ok(contents.includes('Изменится порция: Овсяная каша')&&contents.includes('Изменится порция: Яйца')&&contents.includes('→'));
+  assert.equal(await dialog.evaluate(el=>el.scrollWidth>el.clientWidth),false);assert.equal(fullSwapCalls,0);
+  await button.click();assert.equal(await dialog.getByRole('button',{name:'Выбрать',exact:true}).count(),0);
+  await button.click();await dialog.getByRole('button',{name:'Выбрать',exact:true}).click();
+  await page.getByText('Приём пищи заменён. КБЖУ и покупки пересчитаны. Остальные приёмы не изменились.',{exact:true}).waitFor({timeout:30000});
+  assert.equal(fullSwapCalls,1);assert.deepEqual(week[0][0],black.plate);assert.deepEqual(week[0].slice(1),original[0].slice(1));assert.deepEqual(week.slice(1),original.slice(1));
+  await openShopping();await shop.getByText('Проверено: 8 приёмов пищи.',{exact:true}).waitFor();assert.equal(shoppingCalls.at(-1)?.version,version);await backToMenu();
+  assert.equal(recordCalls,0);await page.getByRole('button',{name:'Поел',exact:true}).first().click();await page.getByText('Приём пищи записан в дневник.').waitFor({timeout:30000});assert.equal(recordCalls,1);
+  await page.getByRole('button',{name:'Отменить запись',exact:true}).first().click();await page.getByText('Запись из меню отменена.').waitFor();assert.equal(undoCalls,1);
+  assert.deepEqual(errors,[]);console.log('PASS V50 boundary mobile: regular tea/coffee, both changed portions previewed, exact one-slot update, shopping, explicit fact/undo');
+ }else if(tight){
   await openShopping();await shop.getByRole('button',{name:'2 дня'}).click();await calc.click();await shop.getByText('Проверено: 8 приёмов пищи.',{exact:true}).waitFor();await backToMenu();
   const original=structuredClone(week),choice=mealReplacementChoicesV44(catalog,target,week,0,blocked,prefs)[0].components.find(c=>c.componentId==='B14')!.options.find(o=>o.plate.some(p=>p.id==='V35_USAL06'&&p.twelfths!==12))!;
   assert.ok(choice,'tight breakfast needs a visible adjacent-portion change');

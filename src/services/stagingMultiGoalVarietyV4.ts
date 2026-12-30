@@ -86,7 +86,12 @@ function slot(c:Context,plate:readonly PortionV4[],j:number){
   if(!first.snackEligible||first.id===fishFormerSnack||!first.allowedMealTypes.includes('snack')||!(rs.length===1&&first.companionRequired!==true||rs.length===2&&(canPairSnackSaladV35(first,rs[1])||canPairSnackSmoothieV35(first,rs[1])||canPairSnackFruitV44(first,rs[1])||canPairSnackVegetableV45(first,rs[1]))))throw Error('V4_SNACK');
  }else if(j===0){
   if(!first.allowedMealTypes.includes('breakfast')||first.anchor!=='COMPLETE'||first.role!=='MAIN_COMPONENT')throw Error('V4_BREAKFAST');
-  if(first.porridge){if(rs.length!==2||!rs[1].breakfastCompanion||plate[1].twelfths!==12)throw Error('V4_BREAKFAST_COMPANION');}
+  if(first.porridge){
+   // V50: preserve the qualified companion and its admitted portion bounds.
+   // Legacy catalogues still require the original fixed portion.
+   if(rs.length!==2||!rs[1].breakfastCompanion||
+      (c.catalogSize===205?(plate[1].twelfths<9||plate[1].twelfths>15):plate[1].twelfths!==12))throw Error('V4_BREAKFAST_COMPANION');
+  }
   else if(!(rs.length===1&&first.proteinSource&&first.produceSource||rs.length===2&&canPairBreakfastSaladV35(first,rs[1])))throw Error('V4_BREAKFAST');
  }else if(mainSlot){
   if(first.role!=='MAIN_COMPONENT'||!first.proteinSource||!(first.allowedMealTypes.includes(slotTypes[j])||first.id===fishFormerSnack))throw Error('V4_MAIN');
@@ -424,7 +429,22 @@ function collectMealReplacements(catalog:readonly RefRecipeV4[],target:PersonalG
       const r=c.map.get(base[k].id)!;if(r.role==='BEVERAGE')continue;
       for(const f of admittedPortionsV47(r,c.catalogSize))if(f!==base[k].twelfths&&Math.abs(f-base[k].twelfths)<=3)candidates.push(base.map((p,i)=>i===k?{...p,twelfths:f}:{...p}));
      }
-     candidates.sort((a,b)=>a.reduce((n,p,i)=>n+Math.abs(p.twelfths-base[i].twelfths),0)-b.reduce((n,p,i)=>n+Math.abs(p.twelfths-base[i].twelfths),0));
+     const distance=(plate:PortionV4[])=>plate.reduce((n,p,i)=>n+Math.abs(p.twelfths-base[i].twelfths),0);
+     candidates.sort((a,b)=>distance(a)-distance(b));
+     // When neither keeping portions nor adjusting one works, try a bounded
+     // joint adjustment of the same two non-drink components (no new foods).
+     // Keep the entire earlier search ahead of this additional fallback.
+     if(c.catalogSize===205){
+      const combined:PortionV4[][]=[];
+      const adjustable=base.map((p,i)=>c.map.get(p.id)!.role==='BEVERAGE'?-1:i).filter(i=>i>=0);
+      for(const i of adjustable)for(const k of adjustable.filter(k=>k>i)){
+       const factors=(at:number)=>admittedPortionsV47(c.map.get(base[at].id)!,c.catalogSize)
+        .filter(f=>f!==base[at].twelfths&&Math.abs(f-base[at].twelfths)<=3);
+       for(const f of factors(i))for(const g of factors(k))combined.push(base.map((p,j)=>j===i?{...p,twelfths:f}:j===k?{...p,twelfths:g}:{...p}));
+      }
+      combined.sort((a,b)=>distance(a)-distance(b)||JSON.stringify(a).localeCompare(JSON.stringify(b)));
+      candidates.push(...combined);
+     }
      for(const plate of candidates){
       const n=plate.reduce((acc,p)=>add(acc,nutrient(c.map.get(p.id)!,p)),empty());
       if(!slotRange(n[0],c,j)||!c.low.every((v,i)=>rest[i]+n[i]>=v+margin&&rest[i]+n[i]<=c.high[i]-margin))continue;
