@@ -1,5 +1,4 @@
 import StagingMealPrepV53 from '../components/StagingMealPrepV53';
-import {deriveMealPrepV53} from '../services/stagingMealPrepV53';
 import {recipeMethodV40} from '../services/stagingRecipePresentationV40';
 import {recipeIngredientAmount} from '../services/stagingRecipeDisplayUnits';
 import {decodeMenuPreferencesV36,eligibleBreakfastDrinksV36,effectiveBreakfastDrinkIdsV48,type MenuPreferencesV36} from '../services/stagingMenuPreferencesV36';
@@ -113,7 +112,6 @@ export default function StagingPersonalGoalPilot({accountId}:{accountId:string})
  },[optionalKey]);
  const optionalSwaps=optionalResult?.key===optionalKey?optionalResult.options:[[],[],[],[]];
  const componentSwaps=optionalResult?.key===optionalKey?optionalResult.components:[[],[],[],[]];
- const prepAdvice=prepView&&status==='ready'&&!historical&&draft&&catalog&&calendar&&exclusions?deriveMealPrepV53(draft,catalog,calendar,calendarToday,exclusions.blocked,fact.result):null;
  if(shoppingRequested&&!shoppingEnabled||!subpage&&pathname.replace(/\/$/,'')!==menuRoute)return <Navigate to={menuRoute} replace/>;
  return <><main hidden={!!subpage} className="mx-auto min-h-screen max-w-[560px] px-4 pb-24 pt-6">
  <header className="mb-3 flex items-start justify-between gap-2"><div><div className="text-[11px] font-medium uppercase tracking-wide text-amber-800">Тестовый режим</div><h1 className="mt-1 text-xl font-semibold">Твой план питания</h1></div>{status==='ready'&&draft&&!historical&&<button type="button" aria-label="Обновить меню" title="Обновить меню" disabled={fact.pending} onClick={()=>void load()} className="flex min-h-11 min-w-11 items-center justify-center rounded-full text-stone-600 disabled:opacity-50"><RefreshCw size={18} aria-hidden="true"/></button>}</header>
@@ -168,7 +166,7 @@ export default function StagingPersonalGoalPilot({accountId}:{accountId:string})
  </main>
  {prepView&&<main className="mx-auto min-h-screen max-w-[560px] px-4 pb-24 pt-[calc(72px+env(safe-area-inset-top,0px))]">
   <header className="fixed inset-x-0 top-0 z-30 mx-auto flex max-w-[560px] items-center gap-2 border-b border-stone-200 bg-[var(--color-bg)] px-4 pb-2 pt-[calc(8px+env(safe-area-inset-top,0px))]"><button type="button" aria-label="Вернуться к меню" onClick={returnToMenu} className="flex min-h-11 min-w-11 items-center justify-center rounded-full text-emerald-700"><ArrowLeft size={22} aria-hidden="true"/></button><h1 ref={prepHeading} tabIndex={-1} className="text-xl font-semibold">Заготовки и хранение</h1></header>
-  <StagingMealPrepV53 advice={prepAdvice} personalMessage={status==='loading'?'Загружаем меню…':historical?'Для предыдущего плана показываем только общие советы.':!draft?'Составь меню на неделю, чтобы увидеть персональные подсказки.':'Для этой версии меню персональные подсказки недоступны. Общие советы ниже.'}/>
+  <StagingMealPrepV53/>
  </main>}
  </>;
 }
