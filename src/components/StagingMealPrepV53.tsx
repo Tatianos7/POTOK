@@ -1,31 +1,68 @@
+import {useState} from 'react';
 import {shortCalendarDateV17} from '../services/stagingPersonalCalendarV17';
-import {type PrepAdviceV53} from '../services/stagingMealPrepV53';
+import {type PrepAdviceV53,type PrepCandidateV53} from '../services/stagingMealPrepV53';
+import {shiftNutritionDate} from '../utils/nutritionWeek';
 import {recipeIngredientAmount} from '../services/stagingRecipeDisplayUnits';
 import {Snowflake,Clock,CalendarDays,Leaf} from 'lucide-react';
 
 const labels={breakfast:'завтрак',lunch:'обед',dinner:'ужин',snack:'перекус'};
 const portions=(n:number)=>n===1?'1 порция':n>=2&&n<=4?`${n} порции`:`${n} порций`;
 const stateLabels:Record<string,string>={raw:'взвесить сырым',dry:'взвесить до варки',cooked:'взвесить готовым',frozen:'взвесить замороженным', 'as-sold':'взвесить как есть'};
-const prepActions={protein:'Приготовь мясо или рыбу заранее и раздели на порции.',soup:'Свари суп заранее и разлей по отдельным контейнерам.',grain:'Свари гарнир заранее и раздели на порции.',vegetable:'Приготовь овощи заранее и раздели на порции.',breakfast:'Приготовь заранее и раздели на порции.'};
+const mealSections={breakfast:'Завтраки',lunch:'Обеды',dinner:'Ужины',snack:'Перекусы'};
+const mealTypes=Object.keys(mealSections) as (keyof typeof mealSections)[];
+const prepActions={protein:'Приготовь блюдо по рецепту из меню.',soup:'Свари суп по рецепту из меню.',grain:'Приготовь гарнир по рецепту из меню.',vegetable:'Приготовь овощи по рецепту из меню.',breakfast:'Приготовь блюдо по рецепту из меню.'};
+const weightState=(s:string)=>stateLabels[s]??'вес по рецепту';
+const fmt=(n:number)=>n.toLocaleString('ru-RU',{maximumFractionDigits:2});
+const dateRange=(a:string,b:string)=>`${shortCalendarDateV17(a)}–${shortCalendarDateV17(b)}`;
+const storageFor=(date:string,today:string)=>date===today?'Холодильник до приёма':date===shiftNutritionDate(today,1)?'До 24 ч в холодильнике, иначе заморозить':'Заморозить';
+const occurrenceLabel=(o:PrepCandidateV53['occurrences'][number])=>`${shortCalendarDateV17(o.date)} · ${labels[o.mealType]}`;
 const sourceClass='text-emerald-700 underline underline-offset-2';
 const SectionTitle=({children}:{children:React.ReactNode})=><h2 className="mb-2 text-base font-semibold">{children}</h2>;
+
+function MeasuredPortion({count}:{count:number}){
+ const [weight,setWeight]=useState('');const n=Number(weight);const valid=weight.trim()!==''&&Number.isFinite(n)&&n>0&&n<=100000;
+ return <div className="mt-3 border-t border-stone-200 pt-2"><label className="block text-xs font-medium">Вес всего готового блюда, г (необязательно)
+  <input type="number" min="1" max="100000" step="any" inputMode="decimal" className="mt-1 w-full rounded-lg border border-stone-300 bg-transparent p-2 text-sm" value={weight} onChange={e=>setWeight(e.target.value)} placeholder="Введи после приготовления"/></label>
+  {valid&&<p role="status" className="mt-1 font-medium text-emerald-800">По {fmt(n/count)} г готового блюда на контейнер.</p>}
+  </div>;
+}
+function PrepCard({g,today}:{g:PrepCandidateV53;today:string}){
+ const count=g.occurrences.length,equal=g.occurrences.every(o=>o.twelfths===g.occurrences[0].twelfths),dry=g.mode==='dry';
+ const ingredients=dry?g.recipe.ingredients.filter(i=>i.state==='dry'):g.recipe.ingredients;
+ const single=ingredients.length===1?ingredients[0]:null;
+ const groupedFactors=[...new Set(g.occurrences.map(o=>o.twelfths))];
+ return <article className="rounded-xl border border-stone-200 p-3">
+  <div className="flex items-start justify-between gap-2"><h4 className="min-w-0 break-words font-semibold">{g.recipe.name}</h4><strong className="shrink-0 rounded-lg bg-emerald-50 px-2 py-1 text-xs text-emerald-900">{portions(count)}</strong></div>
+  <p className="mt-1 text-xs font-medium text-emerald-800">{dry?'Отмерить сухие продукты заранее, приготовить в день приёма':'Можно приготовить и заморозить'}</p>
+  <p className="mt-2 text-stone-700">{dry?'Отмерь сухие ингредиенты в отдельные чистые сухие ёмкости. Храни по условиям на упаковке; остальные продукты добавь в день приготовления.':prepActions[g.kind]}</p>
+  <p className="mt-2 font-medium">Порции по меню:</p><ul className="mt-1 divide-y divide-stone-100 text-stone-700">{g.occurrences.map((o,i)=><li key={i} className="py-1.5"><div className="flex flex-wrap justify-between gap-x-2"><span>{occurrenceLabel(o)}</span>{single&&<span className="text-xs self-center">{recipeIngredientAmount(g.recipe,single,o.twelfths)} ({weightState(single.state)})</span>}</div><p className="text-xs text-stone-500">{dry?'Пакет сухих продуктов':storageFor(o.date,today)}</p></li>)}</ul>
+  {single&&<p className="mt-2"><strong>Всего: {recipeIngredientAmount(g.recipe,single,g.totalTwelfths)}</strong> ({weightState(single.state)}).</p>}
+  {!dry&&<p className="mt-2 text-xs text-stone-700">{count===1?'Весь приготовленный объём — одна порция.':equal?`Взвесь всё готовое блюдо и раздели на ${count} равные части — по одной на каждый указанный приём.`:'Порции разного размера. Отмерь продукты по списку на каждый приём, приготовь порции отдельно и взвесь их после приготовления.'} Вес готового блюда зависит от приготовления.</p>}
+  {(!single||!dry&&equal&&count>1)&&<details className="mt-2"><summary className="min-h-8 cursor-pointer font-medium text-emerald-700">{single?'Рассчитать вес готовой порции':'Продукты на 1 порцию и на все порции'}</summary>
+   {!single&&<><p className="mt-1 text-xs text-stone-500">Количество продуктов до приготовления, с учётом указанного состояния.</p>
+   <ul className="mt-1 divide-y divide-stone-100">{ingredients.map((ing,i)=><li key={i} className="py-1.5"><p className="break-words">{ing.name} <span className="text-xs text-stone-500">({weightState(ing.state)})</span></p><div className="flex flex-wrap gap-x-3 text-xs text-stone-700">{equal&&<span>На 1 порцию: <strong>{recipeIngredientAmount(g.recipe,ing,g.occurrences[0].twelfths)}</strong></span>}<span>Всего: <strong>{recipeIngredientAmount(g.recipe,ing,g.totalTwelfths)}</strong></span></div></li>)}</ul>
+   {!equal&&<><p className="mt-2 font-medium">На каждую порцию отдельно:</p>{groupedFactors.map(factor=><div key={factor} className="mt-2 rounded-lg bg-stone-50 p-2"><p className="text-xs font-medium">{g.occurrences.filter(o=>o.twelfths===factor).map(occurrenceLabel).join('; ')}</p><ul className="mt-1 space-y-1">{ingredients.map((ing,k)=><li className="flex justify-between gap-2 text-xs" key={k}><span>{ing.name}</span><span className="shrink-0">{recipeIngredientAmount(g.recipe,ing,factor)}</span></li>)}</ul></div>)}</>}</>}
+   {!dry&&equal&&count>1&&<MeasuredPortion count={count}/>}
+  </details>}
+  {g.recipe.id==='D03'&&!dry&&<p className="mt-2 text-xs font-medium text-amber-900">Рис: охлади в течение часа. В холодильнике — не более 24 часов; на более поздние дни сразу заморозь.</p>}
+ </article>;
+}
 
 export default function StagingMealPrepV53({advice,personalMessage}:{advice:PrepAdviceV53|null;personalMessage:string}){
  return <div className="space-y-6 text-sm leading-relaxed">
   <div className="rounded-xl bg-emerald-50 p-4"><div className="flex items-center gap-2 font-semibold text-emerald-900"><Clock size={19} aria-hidden="true"/> Меньше времени у плиты</div><p className="mt-1 text-stone-700">Один-два вечера или выходных в месяц можно посвятить запасам в морозилке. Начни с 1–2 блюд и выдели пару часов как ориентир. В будни останется добавить свежие продукты, приготовить гарнир или разогреть порцию.</p></div>
   <section aria-label="Заготовки из меню">
-   <SectionTitle><span className="flex items-center gap-2"><CalendarDays size={18} aria-hidden="true"/> Что приготовить заранее по твоему меню</span></SectionTitle>
-   {advice?<><p className="text-stone-700">Эти блюда уже есть в твоём плане питания. Их можно приготовить за один раз, вместо того чтобы готовить заново в каждый из указанных дней.</p>
+   <SectionTitle><span className="flex items-center gap-2"><CalendarDays size={18} aria-hidden="true"/> План заготовок на неделю</span></SectionTitle>
+   {advice?<><p className="mb-1 font-semibold">Неделя: {dateRange(advice.startDate,advice.endDate)}</p><p className="text-stone-700">Это заготовки по оставшимся приёмам твоего меню на всю указанную неделю, а не на один день. Готовить всё сразу необязательно.</p>
     {!advice.todayIncluded&&<p className="mt-1 text-xs text-stone-600">Сегодняшние приёмы не включены, учитываем только будущие дни.</p>}
-    {advice.groups.length?<><p className="mb-3 mt-2 text-stone-600">Выбери удобные заготовки. Порции на ближайшее время убери в холодильник, на более поздние дни заморозь после быстрого охлаждения. Подпиши контейнеры датами из меню.</p>
-     <ul className="space-y-3">{advice.groups.map(g=>{const equal=g.occurrences.every(o=>o.twelfths===g.occurrences[0].twelfths);const single=g.recipe.ingredients.length===1?g.recipe.ingredients[0]:null;return <li key={g.recipe.id} className="rounded-xl border border-stone-200 p-3"><div className="flex items-start justify-between gap-2"><h3 className="min-w-0 font-semibold break-words">{g.recipe.name}</h3><strong className="shrink-0 rounded-lg bg-emerald-50 px-2 py-1 text-xs text-emerald-900">{portions(g.occurrences.length)}</strong></div>
-      <p className="mt-2 text-stone-700">{prepActions[g.kind]}</p>
-      <p className="mt-2 font-medium">Когда использовать:</p><ul className="mt-1 space-y-1 text-stone-700">{g.occurrences.map((o,i)=><li key={i} className="flex flex-wrap justify-between gap-x-2"><span>{shortCalendarDateV17(o.date)} · {labels[o.mealType]}</span>{single&&<span className="text-xs self-center">{recipeIngredientAmount(g.recipe,single,o.twelfths)} ({stateLabels[single.state]??'вес по рецепту'})</span>}</li>)}</ul>
-      {single?<p className="mt-2 text-stone-800"><strong>Всего: {recipeIngredientAmount(g.recipe,single,g.totalTwelfths)}</strong> ({stateLabels[single.state]??'вес по рецепту'}).</p>:<details className="mt-2 text-sm"><summary className="min-h-8 cursor-pointer font-medium text-emerald-700">Сколько продуктов нужно на все порции</summary><ul className="mt-1 space-y-1">{g.recipe.ingredients.map((i,j)=><li className="flex justify-between gap-2" key={j}><span>{i.name}<span className="block text-xs text-stone-500">{stateLabels[i.state]??'вес по рецепту'}</span></span><span className="shrink-0">{recipeIngredientAmount(g.recipe,i,g.totalTwelfths)}</span></li>)}</ul>{!equal&&<><p className="mt-2 font-medium">Размеры порций различаются. Отмерь продукты по дням:</p>{g.occurrences.map((o,j)=><div key={j} className="mt-2"><p className="font-medium">{shortCalendarDateV17(o.date)} · {labels[o.mealType]}</p><ul className="space-y-1">{g.recipe.ingredients.map((i,k)=><li className="flex justify-between gap-2" key={k}><span>{i.name}</span><span className="shrink-0">{recipeIngredientAmount(g.recipe,i,o.twelfths)}</span></li>)}</ul></div>)}</>}</details>}
-      {equal?<p className="mt-1 text-xs text-stone-600">{g.occurrences.length===1?'Убери готовую порцию в отдельный контейнер.':'Разложи готовое блюдо по контейнерам одинаковыми порциями.'}</p>:<p className="mt-1 text-xs text-stone-600">Порции разного размера: отмерь продукты для каждой порции отдельно до приготовления.</p>}
-      {g.recipe.id==='D03'&&<p className="mt-2 text-xs font-medium text-amber-900">Рис: охлади в течение часа. В холодильнике храни не более 24 часов, на остальные дни заморозь сразу.</p>}
-      {['D22','D23','D24','D25','D36','P20'].includes(g.recipe.id)&&<p className="mt-1 text-xs text-stone-600">Разогревай аккуратно: рыба может стать суше.</p>}
-     </li>})}</ul></>:<p className="mt-2 text-stone-600">На оставшиеся дни нет подходящих блюд для заготовок. Используй общие советы ниже.</p>}</>:<p className="text-stone-600">{personalMessage}</p>}
+    <p className="mb-3 mt-2 text-stone-600">Если готовишь сегодня ({shortCalendarDateV17(advice.today)}), ориентируйся на подписи у дат. После приготовления быстро охлади и подпиши контейнеры. Для сухих продуктов заморозка не нужна.</p>
+    {mealTypes.map(meal=>{const own=advice.groups.filter(g=>g.occurrences.every(o=>o.mealType===meal));const shared=advice.groups.filter(g=>g.occurrences.some(o=>o.mealType===meal)&&g.occurrences.some(o=>o.mealType!==meal));const fresh=advice.freshByMeal[meal];return <div className="mt-4" key={meal}><h3 className="mb-2 font-semibold text-base">{mealSections[meal]}</h3><div className="space-y-3">{own.map(g=><PrepCard key={g.recipe.id+JSON.stringify(g.occurrences)} g={g} today={advice.today}/>)}</div>
+    {shared.length>0&&<p className="mt-1 text-xs text-stone-600">Также подойдут общие заготовки ниже: {shared.map(g=>g.recipe.name).join(', ')}.</p>}
+    {fresh.length>0&&<p className="mt-2 text-xs text-stone-600"><strong>Приготовить или добавить свежими:</strong> {fresh.join(', ')}.</p>}
+    {!own.length&&!shared.length&&!fresh.length&&<p className="text-xs text-stone-600">На оставшиеся дни нет отдельных заготовок для этого приёма.</p>}
+    </div>})}
+    {advice.groups.some(g=>new Set(g.occurrences.map(o=>o.mealType)).size>1)&&<div className="mt-4"><h3 className="mb-1 font-semibold text-base">Общие заготовки для разных приёмов</h3><p className="mb-2 text-xs text-stone-600">Готовим один раз, используем в разные дни и приёмы. Эти порции уже учтены в меню, второй раз готовить их не нужно.</p><div className="space-y-3">{advice.groups.filter(g=>new Set(g.occurrences.map(o=>o.mealType)).size>1).map(g=><PrepCard key={g.recipe.id+JSON.stringify(g.occurrences)} g={g} today={advice.today}/>)}</div></div>}
+   </>:<p className="text-stone-600">{personalMessage}</p>}
   </section>
   <section><SectionTitle>Как организовать заготовки</SectionTitle><ol className="list-decimal space-y-2 pl-5 text-stone-700"><li>Посмотри меню и начни с повторяющихся блюд. Проверь место в морозилке, подбери контейнеры и пакеты для пищевых продуктов.</li><li>Например, запеки противень котлет или птицы, одновременно приготовь кастрюлю супа и нарежь овощи для горячих гарниров. Не нужно в один день готовить все блюда недели. Свежие овощи и сырое мясо разделяй, используй разные доски.</li><li>Охлади готовую еду в небольших ёмкостях; порции на ближайшее время убери в холодильник, остальное заморозь сразу.</li><li>Подпиши название, дату приготовления и размер порции. Храни герметично, пакеты с остывшей едой можно уложить плоско. Используй более ранние заготовки первыми.</li><li>Накануне переложи нужную порцию из морозилки в холодильник. Собери блюдо по текущему меню и добавь свежий салат перед подачей.</li></ol></section>
   <section><SectionTitle><span className="flex items-center gap-2"><Snowflake size={18} aria-hidden="true"/> Что удобно замораживать</span></SectionTitle><ul className="space-y-3 text-stone-700"><li><strong>Белковая основа.</strong> Готовые курица, индейка, тушёное мясо, котлеты; порции можно сочетать с разными гарнирами. Сырое мясо или рыбу можно хранить отдельно порционными пакетами и готовить только после безопасного размораживания.</li><li><strong>Супы и соусы.</strong> Чечевичные супы, бульоны и мясная подлива. Оставляй немного места для расширения жидкости. Картофель, сливочные соусы и макароны после заморозки могут менять консистенцию.</li><li><strong>Овощные основы.</strong> Брокколи, цветная капуста, морковь, фасоль, горошек для горячих блюд. Для домашней заморозки сырых овощей обычно нужна предварительная бланшировка; длительность выбирай отдельно для каждого овоща.</li><li><strong>Ягоды и тесто.</strong> Ягоды для каш, смузи и выпечки удобно сначала заморозить россыпью и затем пересыпать в пакеты. Готовые сырники, оладьи и яичные маффины можно разделить на порции и проложить пергаментом; текстура зависит от рецепта.</li></ul></section>

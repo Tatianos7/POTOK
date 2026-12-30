@@ -36,3 +36,18 @@ test('new draft version recomputes quantities, while no remaining days produces 
  assert.equal(a.groups.find(x=>x.recipe.id==='P03')!.totalTwelfths,69);
  assert.deepEqual(deriveMealPrepV53(draft,catalog,calendar,'2027-01-05',[],null)?.groups,[]);
 });
+
+test('includes every eligible single breakfast and cross-meal component without duplicates, plus safe dry breakfast prep',()=>{
+ const next=structuredClone(draft);const c=structuredClone(catalog);
+ const old=c.findIndex(r=>r.id==='other0');c[old]={...makeRecipe('H1'),name:'Каша с яблоком',porridge:true,ingredients:[{name:'Крупа',amount:'50',unit:'g',state:'dry'},{name:'Яблоко',amount:'100',unit:'g',state:'raw'}]};
+ for(const d of next.days)d.meals[0].portions=d.meals[0].portions.filter(p=>p.id!=='Q4');
+ next.days[3].meals[0].portions.push({id:'Q4',twelfths:15},{id:'H1',twelfths:12});
+ next.days[4].meals[3].portions.push({id:'D03',twelfths:9});
+ const advice=deriveMealPrepV53(next,c,calendar,dates[1],[],fact)!;
+ assert.equal(advice.startDate,dates[0]);assert.equal(advice.endDate,dates[6]);assert.equal(advice.today,dates[1]);
+ const single=advice.groups.find(g=>g.recipe.id==='Q4')!;assert.equal(single.mode,'freeze');assert.equal(single.occurrences.length,1);assert.equal(single.totalTwelfths,15);assert.equal(single.occurrences[0].mealType,'breakfast');
+ const porridge=advice.groups.find(g=>g.recipe.id==='H1')!;assert.equal(porridge.mode,'dry');assert.equal(porridge.occurrences.length,1);assert(advice.freshByMeal.breakfast.includes('Каша с яблоком'));
+ const shared=advice.groups.filter(g=>g.recipe.id==='D03');assert.equal(shared.length,1);assert.equal(shared[0].occurrences.filter(o=>o.mealType==='snack').length,1);assert.equal(shared[0].totalTwelfths,69);
+ assert(!advice.groups.some(g=>['S02','D18','V35_SM02','V49_CHAMOMILE'].includes(g.recipe.id)));
+ assert(!deriveMealPrepV53(next,c,calendar,dates[1],['Q4','H1'],fact)!.groups.some(g=>['Q4','H1'].includes(g.recipe.id)));
+});

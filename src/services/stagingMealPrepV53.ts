@@ -16,8 +16,8 @@ const reviewed:Readonly<Record<string,PrepKindV53>>=Object.freeze({
  Q2:'breakfast',Q4:'breakfast',H6:'breakfast',
 });
 export type PrepOccurrenceV53={date:string;mealType:FactMealV25;twelfths:number};
-export type PrepCandidateV53={recipe:MultiGoalRecipe;kind:PrepKindV53;occurrences:PrepOccurrenceV53[];totalTwelfths:number};
-export type PrepAdviceV53={groups:PrepCandidateV53[];todayIncluded:boolean};
+export type PrepCandidateV53={recipe:MultiGoalRecipe;kind:PrepKindV53;mode:'freeze'|'dry';occurrences:PrepOccurrenceV53[];totalTwelfths:number};
+export type PrepAdviceV53={groups:PrepCandidateV53[];todayIncluded:boolean;startDate:string;endDate:string;today:string;freshByMeal:Record<FactMealV25,string[]>};
 
 /** A read-only view over the already validated account-scoped draft. All dates
  * and factors are copied, never estimated. No stock, preparation, or diary fact. */
@@ -27,6 +27,7 @@ export function deriveMealPrepV53(draft:PersonalDraftV5,catalog:readonly MultiGo
  const recorded=new Set(todayIncluded?fact!.recorded.map(r=>`${r.date}:${r.mealType}`):[]);
  const by=new Map(catalog.map(r=>[r.id,r]));if(by.size!==catalog.length)return null;
  const excluded=new Set(blocked),groups=new Map<string,PrepCandidateV53>();
+ const fresh:Record<FactMealV25,Set<string>>={breakfast:new Set(),lunch:new Set(),dinner:new Set(),snack:new Set()};
  for(const day of draft.days){
   const date=calendar.dates[day.day-1];if(!date)return null;
   if(date<today||date===today&&!todayIncluded)continue;
@@ -34,16 +35,21 @@ export function deriveMealPrepV53(draft:PersonalDraftV5,catalog:readonly MultiGo
    if(recorded.has(`${date}:${meal.mealType}`))continue;
    for(const p of meal.portions){
     const recipe=by.get(p.id);if(!recipe||!Number.isSafeInteger(p.twelfths)||p.twelfths<=0)return null;
-    if(excluded.has(p.id)||!Object.prototype.hasOwnProperty.call(reviewed,p.id))continue;
-    const kind=reviewed[p.id];if(recipe.role==='BEVERAGE'||recipe.role==='SALAD')continue;
-    const group=groups.get(p.id)??{recipe,kind,occurrences:[],totalTwelfths:0};
+    if(excluded.has(p.id))continue;
+    const eligible=Object.prototype.hasOwnProperty.call(reviewed,p.id)&&recipe.role!=='BEVERAGE'&&recipe.role!=='SALAD';
+    // Dry grains in an actual planned porridge can be weighed ahead without
+    // making any claim that the cooked dish is suitable for freezing.
+    const dry=!eligible&&recipe.porridge===true&&recipe.role!=='BEVERAGE'&&recipe.role!=='SALAD'&&recipe.ingredients.some(i=>i.state==='dry');
+    if(!eligible&&!dry){if(recipe.role!=='BEVERAGE')fresh[meal.mealType].add(recipe.name);continue;}
+    if(dry)fresh[meal.mealType].add(recipe.name);
+    const kind=eligible?reviewed[p.id]:'breakfast';
+    const group=groups.get(p.id)??{recipe,kind,mode:eligible?'freeze':'dry',occurrences:[],totalTwelfths:0};
     group.occurrences.push({date,mealType:meal.mealType,twelfths:p.twelfths});group.totalTwelfths+=p.twelfths;groups.set(p.id,group);
    }
   }
  }
- // Make repeated components prominent; single planned portions are useful too
- // if nothing repeats. Never suggest quantities for years/weeks not planned.
+ // The whole remaining week, including a single planned breakfast or snack.
+ // Each component is counted once even if used for different meal types.
  const sorted=[...groups.values()].sort((a,b)=>b.occurrences.length-a.occurrences.length||a.occurrences[0].date.localeCompare(b.occurrences[0].date)||a.recipe.id.localeCompare(b.recipe.id));
- const repeated=sorted.filter(g=>g.occurrences.length>1);
- return {groups:repeated.length?repeated:sorted.slice(0,3),todayIncluded};
+ return {groups:sorted,todayIncluded,startDate:calendar.startDate,endDate:calendar.dates[6],today,freshByMeal:{breakfast:[...fresh.breakfast],lunch:[...fresh.lunch],dinner:[...fresh.dinner],snack:[...fresh.snack]}};
 }

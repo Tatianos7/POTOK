@@ -80,18 +80,22 @@ try{
   await page.setViewportSize({width:320,height:680});
   await openShopping();await shop.getByRole('button',{name:'2 дня'}).click();await calc.click();await shop.getByText('Проверено: 8 приёмов пищи.',{exact:true}).waitFor();await backToMenu();
   await page.getByRole('group',{name:'Дни меню'}).getByRole('button').nth(1).click();
-  const openPrep=async()=>{await prepButton.click();await page.waitForURL(prepPath);await prep.waitFor();await prep.getByText(/Подсказки для оставшихся приёмов пищи/).waitFor();assert.equal(await page.getByRole('heading',{name:'Твой план питания'}).isVisible(),false);assert.equal(await shop.isVisible(),false);assert.equal(await page.getByRole('heading',{name:'Заготовки и хранение',exact:true}).evaluate(el=>document.activeElement===el),true);};
+  const openPrep=async()=>{await prepButton.click();await page.waitForURL(prepPath);await prep.waitFor();await prep.getByRole('heading',{name:'План заготовок на неделю',exact:true}).waitFor();assert.equal(await page.getByRole('heading',{name:'Твой план питания'}).isVisible(),false);assert.equal(await shop.isVisible(),false);assert.equal(await page.getByRole('heading',{name:'Заготовки и хранение',exact:true}).evaluate(el=>document.activeElement===el),true);};
   const assertGroups=async()=>{
    const decoded=await decodePersonalDraftV5(draft,catalog,target);
    const fact={goalRevision:snapshot.goalRevision,version,calendarRevision:1,today,recorded:[]} as any;
    const expected=deriveMealPrepV53(decoded,catalog,calendar(),today,blocked,fact)!;
    assert(expected.groups.length>0);
-   assert.deepEqual(await prep.getByRole('heading',{level:3}).allTextContents(),expected.groups.map(g=>g.recipe.name));
+   const expectedNames=expected.groups.map(g=>g.recipe.name).sort();
+   await page.waitForFunction(names=>JSON.stringify([...document.querySelectorAll('section[aria-label="Заготовки из меню"] h4')].map(e=>e.textContent).sort())===JSON.stringify(names)&&!document.querySelector('section[aria-label="Заготовки из меню"]')?.textContent?.includes('Сегодняшние приёмы не включены'),expectedNames,{timeout:30000});
+   assert.deepEqual((await prep.getByRole('heading',{level:4}).allTextContents()).sort(),expectedNames);
+   for(const name of ['Завтраки','Обеды','Ужины','Перекусы'])assert.equal(await prep.getByRole('heading',{name,exact:true}).isVisible(),true);
    assert.equal(await prep.getByRole('button').count(),0);
   };
   const original=JSON.stringify(week);await openPrep();await assertGroups();
   assert.equal(await page.getByText('Безопасное хранение',{exact:true}).isVisible(),true);
-  assert.equal(await page.getByText('Идеи из практики',{exact:true}).isVisible(),true);
+  assert.equal(await page.getByText('Идеи из практики',{exact:true}).count(),0);
+  assert.equal(await prep.getByText('Приготовь мясо или рыбу заранее и раздели на порции.',{exact:true}).count(),0);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   if(process.env.POTOK_UI_SCREENSHOTS)await page.screenshot({path:process.env.POTOK_UI_SCREENSHOTS+'/prep-page.png'});
   if(await prep.locator('summary').count()){await prep.locator('summary').first().click();assert.equal(await prep.locator('details[open]').count(),1);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);}
@@ -105,9 +109,9 @@ try{
   await page.locator('article').nth(swap.slot).getByRole('button',{name:/Заменить/}).click();const dialog=page.getByRole('dialog');await dialog.getByLabel('Что заменить?').selectOption(swap.component!);const choice=dialog.getByRole('button').filter({hasText:swap.name});await choice.waitFor();await choice.click();await dialog.getByRole('button',{name:'Выбрать',exact:true}).click();await page.getByText('Приём пищи заменён. КБЖУ и покупки пересчитаны. Остальные приёмы не изменились.',{exact:true}).waitFor({timeout:30000});
   assert.equal(fullSwapCalls,1);await openPrep();await assertGroups();await backToMenu();
   await openShopping();await shop.getByText('Проверено: 8 приёмов пищи.',{exact:true}).waitFor();assert.equal(shoppingCalls.at(-1)?.version,version);await backToMenu();
-  await page.goto(prepPath);await prep.waitFor();await prep.getByText(/Подсказки для оставшихся приёмов пищи/).waitFor();await assertGroups();await backToMenu();
+  await page.goto(prepPath);await prep.waitFor();await prep.getByRole('heading',{name:'План заготовок на неделю',exact:true}).waitFor();await assertGroups();await backToMenu();
   assert.equal(recordCalls,0);assert.equal(undoCalls,0);assert.equal(fullSwapCalls,1);assert.deepEqual(errors,[]);
-  console.log('PASS V53 mobile prep: 320px, direct route, browser back/forward, fixed return, source content, current exact groups, replacement refresh, shopping preservation, no fact/stock writes');
+  console.log('PASS V55 mobile prep: 320px, direct route, browser back/forward, fixed return, source content, current exact groups, replacement refresh, shopping preservation, no fact/stock writes');
  }else if(v51Fixture){
   await openShopping();await shop.getByRole('button',{name:'2 дня'}).click();await calc.click();await shop.getByText('Проверено: 8 приёмов пищи.',{exact:true}).waitFor();await backToMenu();
   const original=structuredClone(week),old=original[0][0].find(p=>by.get(p.id)?.role==='BEVERAGE')!;
