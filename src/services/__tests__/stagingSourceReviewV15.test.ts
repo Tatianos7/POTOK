@@ -39,3 +39,11 @@ test('menu package review requires all exact V57 keys and cannot reuse older rec
 
 import v58Keys from '../stagingSourceReviewV58Keys.json';
 test('V58 uses exact eleven extra keys, never all V57 rows',()=>{const items=v58Keys.map((key,i)=>({...good.items[i],key}));const raw={...good,contract:'potok-staging-source-review-v58',total:11,items,identityPending:v58Keys};assert.equal(decodeSourceReviewV15(raw,'v58').total,11);assert.throws(()=>decodeSourceReviewV15({...raw,identityPending:[...v58Keys.slice(0,10),'09021']},'v58'));assert.throws(()=>decodeSourceReviewV15(raw,'v57'));});
+import v59Keys from '../stagingSourceReviewV59Keys.json';
+test('V59 review is restricted to the 12 exact snack-source keys',()=>{
+ const items=v59Keys.map(key=>({...good.items[0],key}));
+ const raw={...good,contract:'potok-staging-source-review-v59',total:12,identities:0,dossiers:0,nutrition:0,items,identityPending:v59Keys,nutritionPending:[]};
+ assert.equal(decodeSourceReviewV15(raw,'v59').items.length,12);
+ assert.throws(()=>decodeSourceReviewV15({...raw,identityPending:[...v59Keys.slice(1),'UNREVIEWED']},'v59'));
+ assert.throws(()=>decodeSourceReviewV15(raw,'v58'));
+});

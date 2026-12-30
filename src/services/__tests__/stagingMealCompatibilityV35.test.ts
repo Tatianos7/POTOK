@@ -8,7 +8,7 @@ import {
   canPairLunchSoupV35,
   canPairLunchSoupSideV35,
   canPairSnackSaladV35,
-  canPairSnackSmoothieV35, canPairSnackFruitV44, isFreshFruitV44, fruitCurdSmoothieCompanionIdsV44,
+  canPairSnackSmoothieV35, canPairSnackVegetableV45, isVegetableStickV45, canPairSnackFruitV44, isFreshFruitV44, fruitCurdSmoothieCompanionIdsV44,
   isCompleteLunchSoupV35,
   isLunchSoupV35,
   isLunchSoupSideV35,
@@ -249,4 +249,35 @@ test('fruit and savory smoothie companions are precise V34 allowlists, not arbit
 
 test('V44 fruit combinations are explicitly classified and same fruit duplicates are excluded',()=>{
  const sql=readFileSync(new URL('../../../docs/premium/drafts/20261230_staging_fruit_component_catalog_v44.sql',import.meta.url),'utf8');const added=(JSON.parse(sql.split('$data$')[1]).catalog as MealCompatibilityRecipeV35[]);assert.equal(added.length,9);const fruit=added.find(x=>x.id==='V44_FR_PEAR')!;const apple=added.find(x=>x.id==='V44_FR_APPLE')!;assert.equal(isFreshFruitV44(fruit),true);assert.equal(canPairSnackFruitV44(existing('Q5'),fruit),true);assert.equal(canPairSnackFruitV44(existing('Q5'),apple),false);assert.equal(canPairSnackFruitV44(existing('Q9'),fruit),false);assert.equal(canPairSnackFruitV44(existing('Q5'),{...fruit,id:'UNVERIFIED'}),false);for(const id of fruitCurdSmoothieCompanionIdsV44){const curd=added.find(x=>x.id===id)!;assert.equal(canPairSnackSmoothieV35(curd,smoothie),true);assert.equal(canPairSnackSmoothieV35(curd,savorySmoothie),false);assert.equal(isFreshFruitV44(curd),false);}
+});
+
+test('V45 plain vegetables pair only with reviewed savory snacks without duplicate vegetables',()=>{
+ const sql=readFileSync(new URL('../../../docs/premium/drafts/20261230_staging_snack_vegetable_catalog_v45.sql',import.meta.url),'utf8');
+ const added=JSON.parse(sql.split('$data$')[1]).catalog as MealCompatibilityRecipeV35[];
+ assert.equal(added.length,6);
+ const find=(id:string)=>added.find(x=>x.id===id)!;
+ const carrot=find('V45_VEG_CARROT'), cucumber=find('V45_VEG_CUCUMBER'), celery=find('V45_VEG_CELERY'), mix=find('V45_VEG_MIX');
+ for(const r of [carrot,cucumber,celery,mix]) {assert.equal(isVegetableStickV45(r),true);assert.equal(canPairSnackVegetableV45(existing('D18'),r),true);}
+ for(const [snack,veg,allowed] of [['Q2',carrot,false],['Q2',cucumber,true],['Q6',cucumber,false],['Q6',carrot,true],['Q10',mix,false],['Q3',celery,false],['Q9',celery,false]] as const)assert.equal(canPairSnackVegetableV45(existing(snack),veg),allowed);
+ assert.equal(canPairSnackVegetableV45(find('V45_OMELET_ROLL'),mix),true);
+ assert.equal(canPairSnackVegetableV45(find('V45_TOAST_GUAC'),carrot),false);
+ assert.equal(canPairSnackVegetableV45(existing('D18'),{...carrot,id:'UNKNOWN'}),false);
+ assert.equal(canPairSnackVegetableV45(existing('D18'),{...carrot,allowedMealTypes:['snack','lunch']}),false);
+ assert.equal(canPairSnackVegetableV45(carrot,celery),false);
+});
+test('V46 adds exactly four source-bound snacks to the six V45 positions and blocks odd combinations',()=>{
+ const sql=readFileSync(new URL('../../../docs/premium/drafts/20261230_staging_snack_catalog_v46.sql',import.meta.url),'utf8');
+ const catalog=JSON.parse(sql.split('$data$')[1]).catalog as MealCompatibilityRecipeV35[];
+ assert.equal(catalog.length,10);
+ const find=(id:string)=>catalog.find(r=>r.id===id)!;
+ const bread=find('V46_FIBER_BREAD'),bean=find('V46_BEAN_ROLL'),tuna=find('V46_TUNA_TOAST'),waffle=find('V46_CHEESE_WAFFLE');
+ const fruitSql=readFileSync(new URL('../../../docs/premium/drafts/20261230_staging_fruit_component_catalog_v44.sql',import.meta.url),'utf8');
+ const apple=JSON.parse(fruitSql.split('$data$')[1]).catalog.find((r:MealCompatibilityRecipeV35)=>r.id==='V44_FR_APPLE');
+ assert.equal(canPairSnackFruitV44(bread,apple),true);
+ assert.equal(canPairSnackFruitV44(tuna,apple),false);
+ assert.equal(canPairSnackVegetableV45(bean,find('V45_VEG_CELERY')),true);
+ assert.equal(canPairSnackVegetableV45(bean,find('V45_VEG_MIX')),false);
+ assert.equal(canPairSnackVegetableV45(tuna,find('V45_VEG_CARROT')),false);
+ assert.equal(canPairSnackVegetableV45(waffle,find('V45_VEG_CELERY')),false);
+ assert.equal(waffle.produceSource,false);
 });

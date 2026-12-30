@@ -16,7 +16,7 @@ import {useEffect,useRef,useState,useMemo,useLayoutEffect} from 'react';
 import {Link,Navigate,useNavigate,useLocation} from 'react-router-dom';
 import {RefreshCw,ArrowLeft,ShoppingCart,ChevronRight} from 'lucide-react';
 import {supabase} from '../lib/supabaseClient';
-import {personalCatalogRevision,personalCatalogForDraft,personalCatalogDigestV35,personalCatalogDigestV44,multiGoalLabelsV4,type MultiGoalRecipe} from '../services/stagingMultiGoalPilotV4';
+import {personalCatalogRevision,personalCatalogForDraft,personalCatalogDigestV35,personalCatalogDigestV44,personalCatalogDigestV45,personalCatalogDigestV46,multiGoalLabelsV4,type MultiGoalRecipe} from '../services/stagingMultiGoalPilotV4';
 import {type PersonalGoalTargetV5} from '../services/stagingPersonalGoalTargetV5';
 import {swapPersonalReferenceSideV5,type PortionV4,type WeekV4,type MealComponentSwapV44,type MealSwapOptionV41} from '../services/stagingMultiGoalVarietyV4';
 import {personalPilotContractV5,decodePersonalDraftV5,isStagingPersonalGoalPilotEnabled,eligiblePersonalSwapsV5,weekOfPersonalDraftV5,type PersonalDraftV5,type PersonalHistoryV5} from '../services/stagingPersonalGoalPilotV5';
@@ -80,10 +80,10 @@ export default function StagingPersonalGoalPilot({accountId}:{accountId:string})
   try{
    const expected=weekOfPersonalDraftV5(draft).map((d,i)=>i===day-1?d.map((m,j)=>j===slot-1?plate:m):d);
    const c=await requireOwner();if(!active())return;
-   const r=await c.rpc(personalCatalogRevision(catalog)===personalCatalogDigestV44?'staging_menu_replace_v44':'staging_menu_replace_v41',{p_goal_revision:target.snapshot.goalRevision,p_target_digest:target.targetDigest,p_version:draft.version,p_day:day,p_slot:slot,p_plate:plate,p_exclusion_revision:exclusions.revision,p_calendar_revision:calendar.revision,p_preference_revision:menuPreferences.revision});
+   const r=await c.rpc(personalCatalogRevision(catalog)===personalCatalogDigestV46?'staging_menu_replace_v46':personalCatalogRevision(catalog)===personalCatalogDigestV45?'staging_menu_replace_v45':personalCatalogRevision(catalog)===personalCatalogDigestV44?'staging_menu_replace_v44':'staging_menu_replace_v41',{p_goal_revision:target.snapshot.goalRevision,p_target_digest:target.targetDigest,p_version:draft.version,p_day:day,p_slot:slot,p_plate:plate,p_exclusion_revision:exclusions.revision,p_calendar_revision:calendar.revision,p_preference_revision:menuPreferences.revision});
    await requireOwner();if(!active())return;if(r.error)throw Error(r.error.message);
    const next=await decodePersonalDraftV5(r.data.draft,catalog,target);requireExcludedFreeV12(next,exclusions);
-   if(next.version!==draft.version+1||next.catalogDigest!==(personalCatalogRevision(catalog)===personalCatalogDigestV44?personalCatalogDigestV44:draft.catalogDigest)||JSON.stringify(weekOfPersonalDraftV5(next))!==JSON.stringify(expected))throw Error('V41_SWAP_MISMATCH');
+   if(next.version!==draft.version+1||next.catalogDigest!==(personalCatalogRevision(catalog)===personalCatalogDigestV46?personalCatalogDigestV46:personalCatalogRevision(catalog)===personalCatalogDigestV45?personalCatalogDigestV45:personalCatalogRevision(catalog)===personalCatalogDigestV44?personalCatalogDigestV44:draft.catalogDigest)||JSON.stringify(weekOfPersonalDraftV5(next))!==JSON.stringify(expected))throw Error('V41_SWAP_MISMATCH');
    const cal=decodePersonalCalendarV17(r.data.calendar,next);if(!cal||cal.startDate!==calendar.startDate||cal.timeZone!==calendar.timeZone)throw Error('V41_SWAP_CALENDAR');
    const periods=await readPeriods(c);if(!active())return;setPeriodHistory(periods);setCalendar(cal);setDraft(next);setBaseVersion(next.version);setStatus('ready');setNotice('Приём пищи заменён. КБЖУ и покупки пересчитаны. Остальные приёмы не изменились.');
   }catch{if(active()){setStatus('failed');setNotice('Замена не подтверждена. Обнови меню; прежний вариант сохранён.');}}finally{if(active())cancel();}
@@ -96,7 +96,7 @@ export default function StagingPersonalGoalPilot({accountId}:{accountId:string})
  const effectiveDrinkId=menuPreferences?effectiveBreakfastDrinkV36(menuPreferences,drinkOptions):null;
  const previewDay=fact.result?.preview?.[selected-1];const day=draft?.days.find(x=>x.day===selected),by=useMemo(()=>new Map(catalog?.map(x=>[x.id,x])??[]),[catalog]),swaps=useMemo(()=>draft&&catalog&&!historical?[1,2].map(j=>eligiblePersonalSwapsV5(catalog,draft,selected-1,j).filter(r=>!exclusions?.blocked.includes(r.id))):[[],[]],[catalog,draft,selected,historical,exclusions]),shown=historical?draft?.target:target;
  const [optionalResult,setOptionalResult]=useState<{key:string;options:MealSwapOptionV41[][];components:MealComponentSwapV44[][];failed?:boolean}|null>(null);
- const optionalKey=draft&&catalog&&target&&menuPreferences&&!historical&&[personalCatalogDigestV35,personalCatalogDigestV44].includes(draft.catalogDigest)&&exclusions?accountId+':'+draft.target.targetDigest+':'+draft.version+':'+selected+':'+exclusions.revision+':'+menuPreferences.revision:null;
+ const optionalKey=draft&&catalog&&target&&menuPreferences&&!historical&&[personalCatalogDigestV35,personalCatalogDigestV44,personalCatalogDigestV45,personalCatalogDigestV46].includes(draft.catalogDigest)&&exclusions?accountId+':'+draft.target.targetDigest+':'+draft.version+':'+selected+':'+exclusions.revision+':'+menuPreferences.revision:null;
  useEffect(()=>{
   if(!optionalKey||!draft||!catalog||!target||!menuPreferences||!exclusions)return;
   let active=true;const w=new Worker(new URL('../services/stagingMenuReplacementWorkerV41.ts',import.meta.url),{type:'module'});

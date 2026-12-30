@@ -36,18 +36,40 @@ export const personalCatalogDigestV35='63767d8000003bdd0946554cc2cc114e2631540a9
 export const personalCatalogCountV35=173;
 export const personalCatalogDigestV44='dde193f9cdf57a9a66a566984171d89968691275319c874fdda515135a28431a';
 export const personalCatalogCountV44=182;
-export const personalCatalogRevision=(catalog:readonly MultiGoalRecipe[])=>catalog.length===personalCatalogCountV44?personalCatalogDigestV44:catalog.length===personalCatalogCountV35?personalCatalogDigestV35:catalog.length===116?personalCatalogDigestV33:catalog.length===110?personalCatalogDigestV30:catalog.length===104?personalCatalogDigestV28:multiGoalDigestV4;
+export const personalCatalogDigestV45='ec18fafcf546e3291f679ac9aa56f3599dc6c35f8d51f6c8cbb48e952c9f8e60';
+export const personalCatalogCountV45=188;
+export const personalCatalogDigestV46='ce744f4ad510c8c4f25733a4efe4e7cd3d337d194066c1a2fe62cbe568d9d797';
+export const personalCatalogCountV46=192;
+export const personalCatalogRevision=(catalog:readonly MultiGoalRecipe[])=>catalog.length===personalCatalogCountV46?personalCatalogDigestV46:catalog.length===personalCatalogCountV45?personalCatalogDigestV45:catalog.length===personalCatalogCountV44?personalCatalogDigestV44:catalog.length===personalCatalogCountV35?personalCatalogDigestV35:catalog.length===116?personalCatalogDigestV33:catalog.length===110?personalCatalogDigestV30:catalog.length===104?personalCatalogDigestV28:multiGoalDigestV4;
 export const personalCatalogForDraft=(catalog:readonly MultiGoalRecipe[],digest:string)=>{
- if(digest===multiGoalDigestV4&&[99,104,110,116,personalCatalogCountV35,personalCatalogCountV44].includes(catalog.length))return catalog.slice(0,99);
- if(digest===personalCatalogDigestV28&&[104,110,116,personalCatalogCountV35,personalCatalogCountV44].includes(catalog.length))return catalog.slice(0,104);
- if(digest===personalCatalogDigestV30&&[110,116,personalCatalogCountV35,personalCatalogCountV44].includes(catalog.length))return catalog.slice(0,110);
- if(digest===personalCatalogDigestV44&&catalog.length===personalCatalogCountV44)return catalog;
- if(digest===personalCatalogDigestV35&&[personalCatalogCountV35,personalCatalogCountV44].includes(catalog.length))return catalog.slice(0,personalCatalogCountV35);
- if(digest===personalCatalogDigestV33&&[116,personalCatalogCountV35,personalCatalogCountV44].includes(catalog.length))return catalog.slice(0,116);
+ if(digest===multiGoalDigestV4&&[99,104,110,116,personalCatalogCountV35,personalCatalogCountV44,personalCatalogCountV45,personalCatalogCountV46].includes(catalog.length))return catalog.slice(0,99);
+ if(digest===personalCatalogDigestV28&&[104,110,116,personalCatalogCountV35,personalCatalogCountV44,personalCatalogCountV45,personalCatalogCountV46].includes(catalog.length))return catalog.slice(0,104);
+ if(digest===personalCatalogDigestV30&&[110,116,personalCatalogCountV35,personalCatalogCountV44,personalCatalogCountV45,personalCatalogCountV46].includes(catalog.length))return catalog.slice(0,110);
+ if(digest===personalCatalogDigestV46&&catalog.length===personalCatalogCountV46)return catalog;
+ if(digest===personalCatalogDigestV45&&[personalCatalogCountV45,personalCatalogCountV46].includes(catalog.length))return catalog.slice(0,personalCatalogCountV45);
+ if(digest===personalCatalogDigestV44&&[personalCatalogCountV44,personalCatalogCountV45,personalCatalogCountV46].includes(catalog.length))return catalog.slice(0,personalCatalogCountV44);
+ if(digest===personalCatalogDigestV35&&[personalCatalogCountV35,personalCatalogCountV44,personalCatalogCountV45,personalCatalogCountV46].includes(catalog.length))return catalog.slice(0,personalCatalogCountV35);
+ if(digest===personalCatalogDigestV33&&[116,personalCatalogCountV35,personalCatalogCountV44,personalCatalogCountV45,personalCatalogCountV46].includes(catalog.length))return catalog.slice(0,116);
  throw Error('V28_CATALOG_REVISION');
 };
 export async function decodePersonalCatalogV28(raw:unknown,digest:unknown){
  if(digest===multiGoalDigestV4)return decodeMultiGoalCatalogV4(raw);
+ if(digest===personalCatalogDigestV46){
+  if(!Array.isArray(raw)||raw.length!==personalCatalogCountV46)throw Error('V46_CATALOG');
+  await decodePersonalCatalogV28(raw.slice(0,personalCatalogCountV45),personalCatalogDigestV45);
+  const c=raw.map(decodeRecipe);if(new Set(c.map(r=>r.id)).size!==personalCatalogCountV46)throw Error('V46_CATALOG');
+  const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(stable({domain:'potok-staging-full-catalog-v46',payload:c})));
+  if([...new Uint8Array(hash)].map(x=>x.toString(16).padStart(2,'0')).join('')!==digest)throw Error('V46_CATALOG_DIGEST');
+  return c;
+ }
+ if(digest===personalCatalogDigestV45){
+  if(!Array.isArray(raw)||raw.length!==personalCatalogCountV45)throw Error('V45_CATALOG');
+  await decodePersonalCatalogV28(raw.slice(0,personalCatalogCountV44),personalCatalogDigestV44);
+  const c=raw.map(decodeRecipe);if(new Set(c.map(r=>r.id)).size!==personalCatalogCountV45)throw Error('V45_CATALOG');
+  const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(stable({domain:'potok-staging-full-catalog-v45',payload:c})));
+  if([...new Uint8Array(hash)].map(x=>x.toString(16).padStart(2,'0')).join('')!==digest)throw Error('V45_CATALOG_DIGEST');
+  return c;
+ }
  if(digest===personalCatalogDigestV44){
   if(!Array.isArray(raw)||raw.length!==personalCatalogCountV44)throw Error('V44_CATALOG');
   await decodePersonalCatalogV28(raw.slice(0,personalCatalogCountV35),personalCatalogDigestV35);

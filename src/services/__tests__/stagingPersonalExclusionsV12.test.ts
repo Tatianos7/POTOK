@@ -23,7 +23,7 @@ test('exact product forms, combined ingredients and overlapping groups',()=>{
  assert.ok(blockedRecipeIdsV12(['dairy']).includes('G09'));
  assert.deepEqual(normalizeExclusionsV12(['fish','avocado']),['avocado','fish']);
  assert.throws(()=>normalizeExclusionsV12(['egg','egg']));assert.throws(()=>normalizeExclusionsV12(['unknown']));
- assert.ok(blockedRecipeIdsV12(exclusionGroupsV12.map(g=>g.key)).every(id=>catalog.some(r=>r.id===id)||/^(?:Q(?:[1-9]|10|11)|H[1-6]|V35_[A-Z0-9]+|V44_FR_(?:APPLE|PEAR|ORANGE|KIWI|BANANA|STRAWBERRY)|V44_SN_(?:PEAR|KIWI|ORANGE)_CURD)$/.test(id)));
+ assert.ok(blockedRecipeIdsV12(exclusionGroupsV12.map(g=>g.key)).every(id=>catalog.some(r=>r.id===id)||/^(?:Q(?:[1-9]|10|11)|H[1-6]|V35_[A-Z0-9]+|V46_(?:FIBER_BREAD|BEAN_ROLL|TUNA_TOAST|CHEESE_WAFFLE)|V45_(?:VEG_(?:CARROT|CUCUMBER|CELERY|MIX)|TOAST_GUAC|OMELET_ROLL)|V44_FR_(?:APPLE|PEAR|ORANGE|KIWI|BANANA|STRAWBERRY)|V44_SN_(?:PEAR|KIWI|ORANGE)_CURD)$/.test(id)));
  for(const [key,recipe] of [['egg','Q1'],['broccoli','Q2'],['rye','Q6'],['leaf_lettuce','Q6'],['dairy','Q7'],['yogurt','Q7'],['wheat','Q10'],['wholegrain_bread','Q10'],['dairy','Q11'],['curd','Q3'],['curd','Q8'],['strawberry','Q9'],['kefir','Q9'],['cream_cheese','Q11'],['egg','Q4'],['oats','Q4'],['apple','Q5'],['crispbread','Q11'],['rice','H1'],['pumpkin','H1'],['apple','H1'],['millet','H2'],['banana','H2'],['bulgur','H3'],['wheat','H3'],['oats','H4'],['barley','H5'],['egg','H6'],['honey','H6']])assert.ok(blockedRecipeIdsV12([key]).includes(recipe));
 });
 for(const [goal,nums] of [['loss',[1712,112,60,181]],['maintain',[2098,130,70,237]],['gain',[2399,150,75,281]]] as const)test('excluded avocado: seven days '+goal,async()=>{
@@ -61,4 +61,11 @@ test('new ingredient groups cover alternate forms; legacy catalogs keep their ex
 
 test('V44 fruit and curd exclusions include every new composite, with historic catalog isolated',()=>{
  assert.ok(blockedRecipeIdsV12(['pear']).includes('V44_FR_PEAR'));assert.ok(blockedRecipeIdsV12(['pear']).includes('V44_SN_PEAR_CURD'));assert.ok(blockedRecipeIdsV12(['dairy']).includes('V44_SN_KIWI_CURD'));assert.ok(blockedRecipeIdsV12(['curd']).includes('V44_SN_ORANGE_CURD'));assert.ok(blockedRecipeIdsV12(['banana']).includes('V44_FR_BANANA'));
+});
+
+test('V45 new vegetables and derived recipes honor existing ingredient exclusions',()=>{
+ for(const [key,recipe] of [['carrot','V45_VEG_MIX'],['cucumber','V45_TOAST_GUAC'],['celery','V45_VEG_CELERY'],['celery','V45_VEG_MIX'],['avocado','V45_OMELET_ROLL'],['dairy','V45_OMELET_ROLL'],['wholegrain_bread','V45_TOAST_GUAC'],['coriander','V45_TOAST_GUAC']])assert.ok(blockedRecipeIdsV12([key]).includes(recipe));
+});
+test('V46 reference snacks honor food preferences',()=>{
+ for(const [key,recipe] of [['wheat','V46_FIBER_BREAD'],['kefir','V46_FIBER_BREAD'],['egg','V46_FIBER_BREAD'],['beans','V46_BEAN_ROLL'],['rye','V46_TUNA_TOAST'],['tuna','V46_TUNA_TOAST'],['dairy','V46_TUNA_TOAST'],['rice','V46_CHEESE_WAFFLE'],['cheese','V46_CHEESE_WAFFLE'],['curd','V46_CHEESE_WAFFLE']])assert.ok(blockedRecipeIdsV12([key]).includes(recipe));
 });
