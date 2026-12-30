@@ -8,7 +8,7 @@ import {
   canPairLunchSoupV35,
   canPairLunchSoupSideV35,
   canPairSnackSaladV35,
-  canPairSnackSmoothieV35,
+  canPairSnackSmoothieV35, canPairSnackFruitV44, isFreshFruitV44, fruitCurdSmoothieCompanionIdsV44,
   isCompleteLunchSoupV35,
   isLunchSoupV35,
   isLunchSoupSideV35,
@@ -245,4 +245,8 @@ test('fruit and savory smoothie companions are precise V34 allowlists, not arbit
   assert.equal(canPairSnackSmoothieV35(existing('Q3'),{...smoothie,id:'Q3'}),false);
   assert.equal(canPairSnackSmoothieV35(existing('Q3'),existing('Q9')),false);
   assert.equal(canPairSnackSmoothieV35(existing('Q3'),{...smoothie,companionRequired:undefined}),false);
+});
+
+test('V44 fruit combinations are explicitly classified and same fruit duplicates are excluded',()=>{
+ const sql=readFileSync(new URL('../../../docs/premium/drafts/20261230_staging_fruit_component_catalog_v44.sql',import.meta.url),'utf8');const added=(JSON.parse(sql.split('$data$')[1]).catalog as MealCompatibilityRecipeV35[]);assert.equal(added.length,9);const fruit=added.find(x=>x.id==='V44_FR_PEAR')!;const apple=added.find(x=>x.id==='V44_FR_APPLE')!;assert.equal(isFreshFruitV44(fruit),true);assert.equal(canPairSnackFruitV44(existing('Q5'),fruit),true);assert.equal(canPairSnackFruitV44(existing('Q5'),apple),false);assert.equal(canPairSnackFruitV44(existing('Q9'),fruit),false);assert.equal(canPairSnackFruitV44(existing('Q5'),{...fruit,id:'UNVERIFIED'}),false);for(const id of fruitCurdSmoothieCompanionIdsV44){const curd=added.find(x=>x.id===id)!;assert.equal(canPairSnackSmoothieV35(curd,smoothie),true);assert.equal(canPairSnackSmoothieV35(curd,savorySmoothie),false);assert.equal(isFreshFruitV44(curd),false);}
 });

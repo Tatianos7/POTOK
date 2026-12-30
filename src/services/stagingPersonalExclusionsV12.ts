@@ -13,7 +13,9 @@ const d33=breakfastChanges as Record<string,{recipeIds:string[]}>;
 const full=expanded.map(g=>{const d=d33[g.key];if(!d)return g;return {...g,recipeIds:[...new Set([...g.recipeIds,...d.recipeIds])].sort(),additionalRecipeIds:[...new Set([...g.additionalRecipeIds,...d.recipeIds])].sort()};});
 const d35=menuChanges.existing as Record<string,{identities:string[];recipeIds:string[]}>;
 const menuExpanded=[...full.map(g=>{const d=d35[g.key];if(!d)return g;return {...g,identities:[...new Set([...g.identities,...d.identities])].sort(),recipeIds:[...new Set([...g.recipeIds,...d.recipeIds])].sort(),additionalRecipeIds:[...new Set([...g.additionalRecipeIds,...d.recipeIds])].sort()};}),...menuChanges.newGroups];
-export const exclusionGroupsV12=menuExpanded.map(g=>Object.freeze({...g,identities:Object.freeze(g.identities),recipeIds:Object.freeze(g.recipeIds),additionalRecipeIds:Object.freeze(g.additionalRecipeIds)}));
+const fruitIds:Record<string,string[]>={"apple":["V44_FR_APPLE"],"pear":["V44_FR_PEAR","V44_SN_PEAR_CURD"],"orange":["V44_FR_ORANGE","V44_SN_ORANGE_CURD"],"kiwi":["V44_FR_KIWI","V44_SN_KIWI_CURD"],"banana":["V44_FR_BANANA"],"strawberry":["V44_FR_STRAWBERRY"],"curd":["V44_SN_PEAR_CURD","V44_SN_KIWI_CURD","V44_SN_ORANGE_CURD"],"dairy":["V44_SN_PEAR_CURD","V44_SN_KIWI_CURD","V44_SN_ORANGE_CURD"]};
+const fruitExpanded=menuExpanded.map(g=>fruitIds[g.key]?{...g,recipeIds:[...g.recipeIds,...fruitIds[g.key]].sort(),additionalRecipeIds:[...g.additionalRecipeIds,...fruitIds[g.key]].sort()}:g);
+export const exclusionGroupsV12=fruitExpanded.map(g=>Object.freeze({...g,identities:Object.freeze(g.identities),recipeIds:Object.freeze(g.recipeIds),additionalRecipeIds:Object.freeze(g.additionalRecipeIds)}));
 export type ExclusionsV12={revision:number;keys:string[];blocked:string[]};
 const by=new Map(exclusionGroupsV12.map(g=>[g.key,g]));
 const oldBy=new Map(oldGroups.map(g=>[g.key,g]));
@@ -23,7 +25,7 @@ export function normalizeExclusionsV12(keys:unknown):string[]{
 }
 export function blockedRecipeIdsV12(keys:unknown,catalog?:readonly {id:string}[]):string[]{
  const normalized=normalizeExclusionsV12(keys);
- const mapping=catalog?.length===99?oldBy:catalog?.length===104?new Map(groups.map(g=>[g.key,g])):catalog?.length===110?new Map(expanded.map(g=>[g.key,g])):catalog?.length===116?new Map(full.map(g=>[g.key,g])):by;
+ const mapping=catalog?.length===99?oldBy:catalog?.length===104?new Map(groups.map(g=>[g.key,g])):catalog?.length===110?new Map(expanded.map(g=>[g.key,g])):catalog?.length===116?new Map(full.map(g=>[g.key,g])):catalog?.length===173?new Map(menuExpanded.map(g=>[g.key,g])):by;
  if(normalized.some(k=>!mapping.has(k)))throw Error('V12_CATALOG');
  const ids=[...new Set(normalized.flatMap(k=>mapping.get(k)!.recipeIds))].sort();
  if(catalog&&ids.some(id=>!catalog.some(c=>c.id===id)))throw Error('V12_CATALOG');

@@ -2,7 +2,7 @@
  * actual replacement worker; verify every one-slot alternative independently. */
 import assert from 'node:assert/strict';
 import {readFileSync,writeFileSync} from 'node:fs';
-import {decodePersonalCatalogV28,personalCatalogDigestV35} from '../../src/services/stagingMultiGoalPilotV4';
+import {decodePersonalCatalogV28,personalCatalogDigestV35,personalCatalogDigestV44} from '../../src/services/stagingMultiGoalPilotV4';
 import {decodePersonalGoalTargetV5,personalGoalContractV5,personalGoalPolicyRevisionV5,type GoalValuesV5,type PersonalGoalModeV5} from '../../src/services/stagingPersonalGoalTargetV5';
 import {premiumGoalPolicyV19,isSpecialGoalV19} from '../../src/services/stagingPremiumGoalV19';
 import {canonicalJsonV1,adaptiveNutritionSha256HexV1} from '../../src/utils/adaptiveNutritionWireV1';
@@ -12,7 +12,7 @@ import {blockedRecipeIdsV12} from '../../src/services/stagingPersonalExclusionsV
 import {isOptionalSoupV35,isOptionalSmoothieV35} from '../../src/services/stagingMealCompatibilityV35';
 const [file,output='/tmp/potok-v41-swap-matrix.json']=process.argv.slice(2);
 if(!file)throw Error('Usage: catalog.json [output.json]');
-const catalog=await decodePersonalCatalogV28(JSON.parse(readFileSync(file,'utf8')).catalog,personalCatalogDigestV35);
+const raw=JSON.parse(readFileSync(file,'utf8')).catalog,catalog=await decodePersonalCatalogV28(raw,raw.length===182?personalCatalogDigestV44:personalCatalogDigestV35);
 const map=new Map(catalog.map(r=>[r.id,r]));
 let received:any;
 const worker:any={postMessage:(x:any)=>{received=x}};
@@ -22,7 +22,7 @@ const values:[PersonalGoalModeV5,GoalValuesV5][]=[['loss',[1712,112,60,181]],['m
 const axes=['calories','protein','fat','carbs'] as const;
 const sign=(p:WeekV4[number][number])=>JSON.stringify(p.filter(x=>map.get(x.id)!.role!=='BEVERAGE').map(x=>x.id).sort());
 const reports:any[]=[];
-let allOptions=0,allSlotsWithAlternatives=0,allSlots=0,optionalTransitions=0;
+let allOptions=0,allSlotsWithAlternatives=0,allSlots=0,optionalTransitions=0,componentOptions=0;
 for(const [goal,nums] of values){
  const snapshot={contract:personalGoalContractV5,goalRevision:'a1111111-1111-4111-8111-111111111111',goal,targetPolicyRevision:isSpecialGoalV19(goal)?premiumGoalPolicyV19:personalGoalPolicyRevisionV5,calories:String(nums[0]),protein:String(nums[1]),fat:String(nums[2]),carbs:String(nums[3])};
  const targetDigest=await adaptiveNutritionSha256HexV1(new TextEncoder().encode(canonicalJsonV1({domain:personalGoalContractV5,payload:snapshot})));const target=await decodePersonalGoalTargetV5({snapshot,targetDigest});
@@ -38,7 +38,11 @@ for(const [goal,nums] of values){
   const start=Date.now(); received=undefined;
   await worker.onmessage({data:{catalog,target,week:res.week,day,unavailable,prefs}});
   assert.equal(received?.kind,'ready');const options=received.options as MealSwapOptionV41[][];
-  assert.equal(options.length,4);
+  assert.equal(options.length,4);assert.equal(received.components.length,4);
+  for(let slot=0;slot<4;slot++){
+   const current=res.week[day][slot],choices=received.components[slot];assert.deepEqual(choices.map((x:any)=>x.componentId),current.map(p=>p.id));
+   for(const comp of choices){const keep=current.filter(p=>p.id!==comp.componentId);for(const candidate of comp.options){assert(!candidate.plate.some((p:any)=>p.id===comp.componentId));assert(keep.every(p=>candidate.plate.some((q:any)=>p.id===q.id&&p.twelfths===q.twelfths)));assert(candidate.plate.length>=keep.length&&candidate.plate.length<=keep.length+1);const next=structuredClone(res.week);next[day][slot]=candidate.plate;verifyPersonalReferenceWeekV5(catalog,target,next,unavailable);componentOptions++;}}
+  }
   for(let slot=0;slot<4;slot++){
    const rows=options[slot];
    allSlots++;if(rows.length){allSlotsWithAlternatives++;withAlternatives[slot]++;witnesses.push({day,slot,plate:rows[0].plate});}
@@ -92,4 +96,4 @@ for(const invalid of [{...request,catalog:tampered},{...request,target:{...fixtu
  await worker.onmessage({data:invalid});assert.equal(received.kind,'failed');
 }
 assert.ok(optionalTransitions>0);
-console.log('PASS',reports.length,'goals',allOptions,'validated replacements',allSlotsWithAlternatives+'/'+allSlots,'slots with honest options',optionalTransitions,'soup/smoothie transitions');
+console.log('Component replacements verified:',componentOptions);console.log('PASS',reports.length,'goals',allOptions,'validated replacements',allSlotsWithAlternatives+'/'+allSlots,'slots with honest options',optionalTransitions,'soup/smoothie transitions');

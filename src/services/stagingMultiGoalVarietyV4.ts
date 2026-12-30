@@ -1,4 +1,4 @@
-import {canPairBreakfastSaladV35,canPairSnackSaladV35,canPairLunchSoupV35,isLunchSoupV35,isLunchSoupSideV35,canPairLunchSoupSideV35,isOptionalSoupV35,isOptionalSmoothieV35,isSmoothieV35,canPairSnackSmoothieV35} from './stagingMealCompatibilityV35';
+import {canPairBreakfastSaladV35,canPairSnackSaladV35,canPairLunchSoupV35,isLunchSoupV35,isLunchSoupSideV35,canPairLunchSoupSideV35,isOptionalSoupV35,isOptionalSmoothieV35,isSmoothieV35,canPairSnackSmoothieV35,isFreshFruitV44,canPairSnackFruitV44} from './stagingMealCompatibilityV35';
 import {parseNutritionDate} from '../utils/nutritionWeek';
 import {premiumGoalPolicyV19,isSpecialGoalV19} from './stagingPremiumGoalV19';
 import {assertPersonalGoalValuesV5,type PersonalGoalTargetV5,type GoalValuesV5} from './stagingPersonalGoalTargetV5';
@@ -74,7 +74,7 @@ function slot(c:Context,plate:readonly PortionV4[],j:number){
  if((c.includeSoup!==undefined||c.expandedCatalog)&&j!==1&&all.some(isOptionalSoupV35))throw Error('V35_SOUP_SLOT');
  const rs=drinks.length?all.slice(0,-1):all;const first=rs[0];if(!first)throw Error('V35_DRINK_ALONE');const mainSlot=j===1||j===2;
  if(j===3){
-  if(!first.snackEligible||first.id===fishFormerSnack||!first.allowedMealTypes.includes('snack')||!(rs.length===1&&first.companionRequired!==true||rs.length===2&&(canPairSnackSaladV35(first,rs[1])||canPairSnackSmoothieV35(first,rs[1]))))throw Error('V4_SNACK');
+  if(!first.snackEligible||first.id===fishFormerSnack||!first.allowedMealTypes.includes('snack')||!(rs.length===1&&first.companionRequired!==true||rs.length===2&&(canPairSnackSaladV35(first,rs[1])||canPairSnackSmoothieV35(first,rs[1])||canPairSnackFruitV44(first,rs[1]))))throw Error('V4_SNACK');
  }else if(j===0){
   if(!first.allowedMealTypes.includes('breakfast')||first.anchor!=='COMPLETE'||first.role!=='MAIN_COMPONENT')throw Error('V4_BREAKFAST');
   if(first.porridge){if(rs.length!==2||!rs[1].breakfastCompanion||plate[1].twelfths!==12)throw Error('V4_BREAKFAST_COMPANION');}
@@ -135,9 +135,9 @@ function pools(c:Context,onlySlot?:number){
  const carbs=rs.filter(r=>r.role==='CARB_SIDE').flatMap(variants);
  const veg=rs.filter(r=>['VEGETABLE_SIDE','SALAD'].includes(r.role)).flatMap(variants);
  const salads=rs.filter(r=>r.role==='SALAD');
- const smoothies=rs.filter(isSmoothieV35);
+ const smoothies=rs.filter(isSmoothieV35),fruits=rs.filter(isFreshFruitV44);
  for(const r of rs){
-  if((onlySlot===undefined||onlySlot===3)&&r.snackEligible)for(const p of variants(r)){if(r.companionRequired!==true)ss.push([p]);for(const salad of salads)if(canPairSnackSaladV35(r,salad))for(const v of variants(salad))ss.push([p,v]);for(const smoothie of smoothies)if(canPairSnackSmoothieV35(r,smoothie))for(const v of variants(smoothie))ss.push([p,v]);}
+  if((onlySlot===undefined||onlySlot===3)&&r.snackEligible)for(const p of variants(r)){if(r.companionRequired!==true)ss.push([p]);for(const salad of salads)if(canPairSnackSaladV35(r,salad))for(const v of variants(salad))ss.push([p,v]);for(const smoothie of smoothies)if(canPairSnackSmoothieV35(r,smoothie))for(const v of variants(smoothie))ss.push([p,v]);for(const fruit of fruits)if(canPairSnackFruitV44(r,fruit))for(const v of variants(fruit))ss.push([p,v]);}
   if((onlySlot===undefined||onlySlot===0)&&r.allowedMealTypes.includes('breakfast')&&r.anchor==='COMPLETE'){
    if(r.porridge){for(const p of variants(r))for(const e of eggs)bs.push([p,e]);}
    else {const main={id:r.id,twelfths:12};bs.push([main]);for(const salad of salads)if(canPairBreakfastSaladV35(r,salad))for(const v of variants(salad))bs.push([main,v]);}
@@ -310,14 +310,16 @@ export function optionalMealReplacementsV36(catalog:readonly RefRecipeV4[],targe
 }
 
 export type MealSwapOptionV41={id:string;name:string;plate:PortionV4[];group:'Приём пищи'|'Суп / без супа'|'Смузи / без смузи'};
+export type MealComponentSwapV44={componentId:string;options:MealSwapOptionV41[]};
+export type MealReplacementChoicesV44={whole:MealSwapOptionV41[];components:MealComponentSwapV44[]};
 type MealSwapPreferencesV41={excludeSoup:boolean;excludeSmoothie:boolean;breakfastDrinkId:string|null};
 
 /** All four one-slot alternatives for the current saved week, using the
  * generator's admitted pools and hard day/week verifier. Saved other slots
  * are copied unchanged; changed tastes are prospective for the new plate.
  * No alternatives is a valid result, never permission to relax any bounds. */
-export function mealReplacementsV41(catalog:readonly RefRecipeV4[],target:PersonalGoalTargetV5,week:WeekV4,day:number,unavailable:readonly string[],prefs:MealSwapPreferencesV41):MealSwapOptionV41[][]{
- if(!Number.isInteger(day)||day<0||day>6||catalog.length>173||typeof prefs.excludeSoup!=='boolean'||typeof prefs.excludeSmoothie!=='boolean'||prefs.breakfastDrinkId!==null&&typeof prefs.breakfastDrinkId!=='string')throw Error('V41_SCOPE');
+function collectMealReplacements(catalog:readonly RefRecipeV4[],target:PersonalGoalTargetV5,week:WeekV4,day:number,unavailable:readonly string[],prefs:MealSwapPreferencesV41,withComponents:boolean):MealReplacementChoicesV44[]{
+ if(!Number.isInteger(day)||day<0||day>6||catalog.length>182||typeof prefs.excludeSoup!=='boolean'||typeof prefs.excludeSmoothie!=='boolean'||prefs.breakfastDrinkId!==null&&typeof prefs.breakfastDrinkId!=='string')throw Error('V41_SCOPE');
  const request=personalRequest(target,{unavailable});
  const c=context(catalog,request,target.values);
  verifyWeekContext(c,week);
@@ -341,7 +343,9 @@ export function mealReplacementsV41(catalog:readonly RefRecipeV4[],target:Person
   // same main. Keep separately-bounded category transitions so existing
   // soup/smoothie replacement affordances are not hidden by normal results.
   const mainsSeen=[new Set<string>(),new Set<string>()];
-  const tested=new Set<string>();
+  const tested=new Set<string>(),verified=new Map<string,boolean>();
+  const valid=(m:Meal)=>{const exact=JSON.stringify(m.p);const cached=verified.get(exact);if(cached!==undefined)return cached;const next=week.map((d,i)=>i===day?d.map((p,k)=>k===j?m.p:p):d);try{verifyWeekContext(c,next);verified.set(exact,true);return true;}catch{verified.set(exact,false);return false;}};
+  const groupOf=(m:Meal):MealSwapOptionV41['group']=>optionalSlot&&classify(m.p,j)!==oldOptional?(j===1?'Суп / без супа':'Смузи / без смузи'):'Приём пищи';
   for(const distinctMain of [true,false]){
    for(const m of allowed){
     if(ordinary.length>=5&&(!optionalSlot||category.length>=5))break;
@@ -352,13 +356,33 @@ export function mealReplacementsV41(catalog:readonly RefRecipeV4[],target:Person
     // an empty result is not a sampling-limit artifact. Exact plate variants
     // may share a recipe signature, so remember rejected portions separately.
     const exact=JSON.stringify(m.p);if(tested.has(exact))continue;tested.add(exact);
-    const next=week.map((d,i)=>i===day?d.map((p,k)=>k===j?m.p:p):d);
-    try{verifyWeekContext(c,next);}catch{continue;}
+    if(!valid(m))continue;
     seen.add(m.signature);mainsSeen[groupIndex].add(m.p[0].id);
-    const group=transition?(j===1?'Суп / без супа':'Смузи / без смузи'):'Приём пищи';
+    const group=groupOf(m);
     out.push({id:exact,name:m.p.map(p=>c.map.get(p.id)!.name).join(' + ')+' · '+Math.round(m.n[0]/units)+' ккал',plate:m.p.map(p=>({...p})),group});
    }
   }
-  return [...ordinary,...category];
+  const whole=[...ordinary,...category];
+  // Component options are independently enumerated, never truncated by the
+  // whole-meal cap. Other components retain their exact ids and twelfths,
+  // and all other slots remain unchanged by the verified candidate.
+  const components:MealComponentSwapV44[]=withComponents?current.map(component=>{
+   const keep=current.filter(p=>p.id!==component.id),same=(a:PortionV4,b:PortionV4)=>a.id===b.id&&a.twelfths===b.twelfths;
+   const opts:MealSwapOptionV41[]=[],seenNames=new Set<string>();
+   if(c.map.get(component.id)?.role==='BEVERAGE')return {componentId:component.id,options:opts};
+   for(const m of allowed){
+    if(m.p.some(p=>p.id===component.id)||!keep.every(p=>m.p.some(q=>same(p,q)))||m.p.length<keep.length||m.p.length>keep.length+1)continue;
+    const replacement=m.p.find(p=>!keep.some(q=>same(p,q)));const key=replacement?.id??'removed';if(seenNames.has(key))continue;
+    if(!valid(m))continue;
+    const name=replacement?c.map.get(replacement.id)!.name+' · '+Math.round(nutrient(c.map.get(replacement.id)!,replacement)[0]/units)+' ккал':'Убрать '+c.map.get(component.id)!.name;
+    opts.push({id:JSON.stringify(m.p),name,plate:m.p.map(p=>({...p})),group:groupOf(m)});seenNames.add(key);
+   }
+   // Category-changing alternatives are independent of same-category limits.
+   const changed=opts.filter(x=>x.group!=='Приём пищи').slice(0,5),sameCategory=opts.filter(x=>x.group==='Приём пищи').slice(0,5);
+   return {componentId:component.id,options:[...changed,...sameCategory]};
+  }):[];
+  return {whole,components};
  });
 }
+export function mealReplacementsV41(catalog:readonly RefRecipeV4[],target:PersonalGoalTargetV5,week:WeekV4,day:number,unavailable:readonly string[],prefs:MealSwapPreferencesV41){return collectMealReplacements(catalog,target,week,day,unavailable,prefs,false).map(x=>x.whole);}
+export function mealReplacementChoicesV44(catalog:readonly RefRecipeV4[],target:PersonalGoalTargetV5,week:WeekV4,day:number,unavailable:readonly string[],prefs:MealSwapPreferencesV41){return collectMealReplacements(catalog,target,week,day,unavailable,prefs,true);}

@@ -65,7 +65,8 @@ export const savorySmoothieCompanionIdsV35 = Object.freeze([
 
 const savoryBreakfasts = new Set<string>(savoryBreakfastIdsV35);
 const savorySnacks = new Set<string>(savorySnackIdsV35);
-const fruitSmoothieCompanions = new Set<string>(fruitSmoothieCompanionIdsV35);
+export const fruitCurdSmoothieCompanionIdsV44=Object.freeze(['V44_SN_PEAR_CURD','V44_SN_KIWI_CURD','V44_SN_ORANGE_CURD'] as const);
+const fruitSmoothieCompanions = new Set<string>([...fruitSmoothieCompanionIdsV35,...fruitCurdSmoothieCompanionIdsV44]);
 const savorySmoothieCompanions = new Set<string>(savorySmoothieCompanionIdsV35);
 
 const allowed = (recipe: MealCompatibilityRecipeV35, meal: 'breakfast' | 'lunch' | 'snack') =>
@@ -252,3 +253,11 @@ export function canPairLunchSoupV35(
     && carbs.length + salads.length === sides.length
     && (soup.produceSource === true || sides.some(side => side.produceSource === true));
 }
+
+/** V44: simple weighed fresh fruits from the pinned catalogue; never classify
+ * a smoothie or arbitrary source name as a fruit component. */
+export const freshFruitIdsV44=Object.freeze(['V44_FR_APPLE','V44_FR_PEAR','V44_FR_ORANGE','V44_FR_KIWI','V44_FR_BANANA','V44_FR_STRAWBERRY'] as const);
+export const fruitSnackCompanionIdsV44=Object.freeze(['Q1','Q2','Q3','Q4','Q5','Q6','Q7','Q8','Q10','Q11','D18','B14','OLD122','5bcd8e31-53f4-5f25-a81e-8d1b87c5336b'] as const);
+const freshFruitIds=new Set<string>(freshFruitIdsV44),fruitSnackCompanions=new Set<string>(fruitSnackCompanionIdsV44);
+export function isFreshFruitV44(r:MealCompatibilityRecipeV35){return freshFruitIds.has(r.id)&&r.role==='EXTRA'&&r.anchor==='NONE'&&r.produceSource===true&&r.proteinSource===false&&r.snackEligible===true&&only(r,'snack')&&!r.porridge&&!isOptionalSmoothieV35(r)&&!isOptionalSoupV35(r);}
+export function canPairSnackFruitV44(snack:MealCompatibilityRecipeV35,fruit:MealCompatibilityRecipeV35){return snack.id!==fruit.id&&fruitSnackCompanions.has(snack.id)&&allowed(snack,'snack')&&snack.snackEligible===true&&snack.porridge===false&&!isOptionalSoupV35(snack)&&!isOptionalSmoothieV35(snack)&&(snack.role==='EXTRA'&&snack.anchor==='NONE'||snack.role==='MAIN_COMPONENT'&&snack.anchor==='COMPLETE')&&isFreshFruitV44(fruit)&&!(snack.id==='Q5'&&fruit.id==='V44_FR_APPLE'||['Q3','Q8'].includes(snack.id)&&fruit.id==='V44_FR_STRAWBERRY'||snack.id==='Q7'&&fruit.id==='V44_FR_BANANA');}
