@@ -10,7 +10,7 @@ BEGIN
  OR (SELECT system_identifier::text FROM pg_control_system())<>'7642734024280108049'
  THEN RAISE EXCEPTION 'V59_WRONG_CLUSTER'; END IF;
  p:=potok_nutrition.staging_source_review_payload_v59();
- IF potok_food_evidence.digest_v1('potok-staging-source-review-v59',p)<>'9d50217b3adcd9d4a2969f38225ff5dd6ff5a30c850cfd6d235ed01df2394284' OR jsonb_array_length(p->'newSources')<>12 OR p->>'stageOnly'<>'true' OR p->>'mayPublish'<>'false' THEN RAISE EXCEPTION 'V59_SOURCE_CATALOG';END IF;
+ IF potok_food_evidence.digest_v1('potok-staging-source-review-v59',p)<>'7975ef65df3cc458f7d638c71fb5b8daf02c85a87d42f6a1f5dc847ef14d786c' OR jsonb_array_length(p->'newSources')<>12 OR p->>'stageOnly'<>'true' OR p->>'mayPublish'<>'false' THEN RAISE EXCEPTION 'V59_SOURCE_CATALOG';END IF;
  FOR s IN SELECT value FROM jsonb_array_elements(p->'newSources') LOOP
   item:=potok_nutrition.staging_menu_source_v59(p,s->>'key'); -- retained bytes, five mapped values and pins
   proposal:=s->'proposal'; ident:=proposal->'identitySnapshot'; n:=item->'values';

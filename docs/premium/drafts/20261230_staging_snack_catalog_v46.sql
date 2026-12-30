@@ -36,7 +36,7 @@ LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=pg_catalog AS $fn$
 DECLARE p jsonb;h jsonb;
 BEGIN
  p:=potok_nutrition.staging_source_review_payload_v59();
- IF potok_food_evidence.digest_v1('potok-staging-source-review-v59',p)<>'9d50217b3adcd9d4a2969f38225ff5dd6ff5a30c850cfd6d235ed01df2394284' OR (potok_nutrition.staging_source_review_status_v59(p)->>'nutrition')::int<>12 THEN RAISE EXCEPTION 'V46_SOURCE_REVIEW_REQUIRED';END IF;
+ IF potok_food_evidence.digest_v1('potok-staging-source-review-v59',p)<>'7975ef65df3cc458f7d638c71fb5b8daf02c85a87d42f6a1f5dc847ef14d786c' OR (potok_nutrition.staging_source_review_status_v59(p)->>'nutrition')::int<>12 THEN RAISE EXCEPTION 'V46_SOURCE_REVIEW_REQUIRED';END IF;
  WITH ids AS (SELECT s,(s#>>'{proposal,canonicalFoodId}')::uuid id,s#>>'{proposal,foodState}' state FROM jsonb_array_elements(p->'newSources') s)
  SELECT jsonb_agg(jsonb_build_object('id',i.id,'state',i.state,'revision',e.revision_id,'digest',e.digest,'sourceDigest',e.source_digest,'canonicalRevision',c.revision_id,'canonicalDigest',c.digest,'per100',e.snapshot#>'{sourceProposal,numericInput,mappedDecimalText}') ORDER BY i.id,i.state)
  INTO h FROM ids i JOIN potok_food_evidence.exact_heads_v2 q ON q.canonical_food_id=i.id AND q.food_state=i.state
