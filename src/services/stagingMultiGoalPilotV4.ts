@@ -42,21 +42,32 @@ export const personalCatalogDigestV46='ce744f4ad510c8c4f25733a4efe4e7cd3d337d194
 export const personalCatalogCountV46=192;
 export const personalCatalogDigestV49='63d2eb0d9fc605ad36282d024782256a4844e00b40211e9e6b49ae8db785940d';
 export const personalCatalogCountV49=205;
-export const personalCatalogRevision=(catalog:readonly MultiGoalRecipe[])=>catalog.length===personalCatalogCountV49?personalCatalogDigestV49:catalog.length===personalCatalogCountV46?personalCatalogDigestV46:catalog.length===personalCatalogCountV45?personalCatalogDigestV45:catalog.length===personalCatalogCountV44?personalCatalogDigestV44:catalog.length===personalCatalogCountV35?personalCatalogDigestV35:catalog.length===116?personalCatalogDigestV33:catalog.length===110?personalCatalogDigestV30:catalog.length===104?personalCatalogDigestV28:multiGoalDigestV4;
+export const personalCatalogDigestV51='3d3862e71a444d7428b7a17f40afc0a98a75b85780df808195cbccfb773bb78e';
+export const personalCatalogCountV51=206;
+export const personalCatalogRevision=(catalog:readonly MultiGoalRecipe[])=>catalog.length===personalCatalogCountV51?personalCatalogDigestV51:catalog.length===personalCatalogCountV49?personalCatalogDigestV49:catalog.length===personalCatalogCountV46?personalCatalogDigestV46:catalog.length===personalCatalogCountV45?personalCatalogDigestV45:catalog.length===personalCatalogCountV44?personalCatalogDigestV44:catalog.length===personalCatalogCountV35?personalCatalogDigestV35:catalog.length===116?personalCatalogDigestV33:catalog.length===110?personalCatalogDigestV30:catalog.length===104?personalCatalogDigestV28:multiGoalDigestV4;
 export const personalCatalogForDraft=(catalog:readonly MultiGoalRecipe[],digest:string)=>{
- if(digest===multiGoalDigestV4&&[99,104,110,116,personalCatalogCountV35,personalCatalogCountV44,personalCatalogCountV45,personalCatalogCountV46,personalCatalogCountV49].includes(catalog.length))return catalog.slice(0,99);
- if(digest===personalCatalogDigestV28&&[104,110,116,personalCatalogCountV35,personalCatalogCountV44,personalCatalogCountV45,personalCatalogCountV46,personalCatalogCountV49].includes(catalog.length))return catalog.slice(0,104);
- if(digest===personalCatalogDigestV30&&[110,116,personalCatalogCountV35,personalCatalogCountV44,personalCatalogCountV45,personalCatalogCountV46,personalCatalogCountV49].includes(catalog.length))return catalog.slice(0,110);
- if(digest===personalCatalogDigestV49&&catalog.length===personalCatalogCountV49)return catalog;
- if(digest===personalCatalogDigestV46&&[personalCatalogCountV46,personalCatalogCountV49].includes(catalog.length))return catalog.slice(0,personalCatalogCountV46);
- if(digest===personalCatalogDigestV45&&[personalCatalogCountV45,personalCatalogCountV46,personalCatalogCountV49].includes(catalog.length))return catalog.slice(0,personalCatalogCountV45);
- if(digest===personalCatalogDigestV44&&[personalCatalogCountV44,personalCatalogCountV45,personalCatalogCountV46,personalCatalogCountV49].includes(catalog.length))return catalog.slice(0,personalCatalogCountV44);
- if(digest===personalCatalogDigestV35&&[personalCatalogCountV35,personalCatalogCountV44,personalCatalogCountV45,personalCatalogCountV46,personalCatalogCountV49].includes(catalog.length))return catalog.slice(0,personalCatalogCountV35);
- if(digest===personalCatalogDigestV33&&[116,personalCatalogCountV35,personalCatalogCountV44,personalCatalogCountV45,personalCatalogCountV46,personalCatalogCountV49].includes(catalog.length))return catalog.slice(0,116);
+ if(digest===multiGoalDigestV4&&[99,104,110,116,personalCatalogCountV35,personalCatalogCountV44,personalCatalogCountV45,personalCatalogCountV46,personalCatalogCountV49,personalCatalogCountV51].includes(catalog.length))return catalog.slice(0,99);
+ if(digest===personalCatalogDigestV28&&[104,110,116,personalCatalogCountV35,personalCatalogCountV44,personalCatalogCountV45,personalCatalogCountV46,personalCatalogCountV49,personalCatalogCountV51].includes(catalog.length))return catalog.slice(0,104);
+ if(digest===personalCatalogDigestV30&&[110,116,personalCatalogCountV35,personalCatalogCountV44,personalCatalogCountV45,personalCatalogCountV46,personalCatalogCountV49,personalCatalogCountV51].includes(catalog.length))return catalog.slice(0,110);
+ if(digest===personalCatalogDigestV51&&catalog.length===personalCatalogCountV51)return catalog;
+ if(digest===personalCatalogDigestV49&&[personalCatalogCountV49,personalCatalogCountV51].includes(catalog.length))return catalog.slice(0,personalCatalogCountV49);
+ if(digest===personalCatalogDigestV46&&[personalCatalogCountV46,personalCatalogCountV49,personalCatalogCountV51].includes(catalog.length))return catalog.slice(0,personalCatalogCountV46);
+ if(digest===personalCatalogDigestV45&&[personalCatalogCountV45,personalCatalogCountV46,personalCatalogCountV49,personalCatalogCountV51].includes(catalog.length))return catalog.slice(0,personalCatalogCountV45);
+ if(digest===personalCatalogDigestV44&&[personalCatalogCountV44,personalCatalogCountV45,personalCatalogCountV46,personalCatalogCountV49,personalCatalogCountV51].includes(catalog.length))return catalog.slice(0,personalCatalogCountV44);
+ if(digest===personalCatalogDigestV35&&[personalCatalogCountV35,personalCatalogCountV44,personalCatalogCountV45,personalCatalogCountV46,personalCatalogCountV49,personalCatalogCountV51].includes(catalog.length))return catalog.slice(0,personalCatalogCountV35);
+ if(digest===personalCatalogDigestV33&&[116,personalCatalogCountV35,personalCatalogCountV44,personalCatalogCountV45,personalCatalogCountV46,personalCatalogCountV49,personalCatalogCountV51].includes(catalog.length))return catalog.slice(0,116);
  throw Error('V28_CATALOG_REVISION');
 };
 export async function decodePersonalCatalogV28(raw:unknown,digest:unknown){
  if(digest===multiGoalDigestV4)return decodeMultiGoalCatalogV4(raw);
+ if(digest===personalCatalogDigestV51){
+  if(!Array.isArray(raw)||raw.length!==personalCatalogCountV51)throw Error('V51_CATALOG');
+  await decodePersonalCatalogV28(raw.slice(0,personalCatalogCountV49),personalCatalogDigestV49);
+  const c=raw.map(decodeRecipe);if(new Set(c.map(r=>r.id)).size!==personalCatalogCountV51)throw Error('V51_CATALOG');
+  const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(stable({domain:'potok-staging-full-catalog-v51',payload:c})));
+  if([...new Uint8Array(hash)].map(x=>x.toString(16).padStart(2,'0')).join('')!==digest)throw Error('V51_CATALOG_DIGEST');
+  return c;
+ }
  if(digest===personalCatalogDigestV49){
   if(!Array.isArray(raw)||raw.length!==personalCatalogCountV49)throw Error('V49_CATALOG');
   await decodePersonalCatalogV28(raw.slice(0,personalCatalogCountV46),personalCatalogDigestV46);

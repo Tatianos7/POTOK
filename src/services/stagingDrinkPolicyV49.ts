@@ -19,6 +19,7 @@ export const drinkTraitsV49:Readonly<Record<string,DrinkTraits>> = Object.freeze
   V49_DECAF:traits('decaf'),
   V49_DECAF_MILK:traits('decaf',true),
   V49_CHAMOMILE:traits('none'),
+  V51_GREEN_TEA:traits('regular'),
   V49_RYAZHENKA:traits('none',false,true),
   V49_YOGURT:traits('none',false,true),
   V49_TEA_LF:traits('regular',true,true,true),

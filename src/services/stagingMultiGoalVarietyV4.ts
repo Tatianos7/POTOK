@@ -24,7 +24,7 @@ const portionChoices={fixed:[12],grain:[12,15,18,21,24],fruit:[12,15,18],cookedP
 const rangeV47=(lo:number,hi:number)=>Array.from({length:hi-lo+1},(_,i)=>lo+i);
 const flexibleChoicesV47={fixed:rangeV47(6,18),grain:rangeV47(6,24),fruit:rangeV47(6,18),cookedProtein:rangeV47(8,18)};
 export function admittedPortionsV47(r:Pick<RefRecipeV4,'role'|'portionKind'>,catalogSize:number):readonly number[]{
- return r.role==='BEVERAGE'?[12]:[192,205].includes(catalogSize)?flexibleChoicesV47[r.portionKind]:portionChoices[r.portionKind];
+ return r.role==='BEVERAGE'?[12]:[192,205,206].includes(catalogSize)?flexibleChoicesV47[r.portionKind]:portionChoices[r.portionKind];
 }
 export type RefRecipeV4={
  id:string;name:string;allowedMealTypes:readonly string[];role:'MAIN_COMPONENT'|'CARB_SIDE'|'VEGETABLE_SIDE'|'SALAD'|'EXTRA'|'BEVERAGE';
@@ -90,7 +90,7 @@ function slot(c:Context,plate:readonly PortionV4[],j:number){
    // V50: preserve the qualified companion and its admitted portion bounds.
    // Legacy catalogues still require the original fixed portion.
    if(rs.length!==2||!rs[1].breakfastCompanion||
-      (c.catalogSize===205?(plate[1].twelfths<9||plate[1].twelfths>15):plate[1].twelfths!==12))throw Error('V4_BREAKFAST_COMPANION');
+      ([205,206].includes(c.catalogSize)?(plate[1].twelfths<9||plate[1].twelfths>15):plate[1].twelfths!==12))throw Error('V4_BREAKFAST_COMPANION');
   }
   else if(!(rs.length===1&&first.proteinSource&&first.produceSource||rs.length===2&&canPairBreakfastSaladV35(first,rs[1])))throw Error('V4_BREAKFAST');
  }else if(mainSlot){
@@ -333,7 +333,7 @@ type MealSwapPreferencesV41={excludeSoup:boolean;excludeSmoothie:boolean;breakfa
  * are copied unchanged; changed tastes are prospective for the new plate.
  * No alternatives is a valid result, never permission to relax any bounds. */
 function collectMealReplacements(catalog:readonly RefRecipeV4[],target:PersonalGoalTargetV5,week:WeekV4,day:number,unavailable:readonly string[],prefs:MealSwapPreferencesV41,withComponents:boolean):MealReplacementChoicesV44[]{
- if(!Number.isInteger(day)||day<0||day>6||catalog.length>205||typeof prefs.excludeSoup!=='boolean'||typeof prefs.excludeSmoothie!=='boolean'||prefs.breakfastDrinkId!==null&&typeof prefs.breakfastDrinkId!=='string')throw Error('V41_SCOPE');
+ if(!Number.isInteger(day)||day<0||day>6||catalog.length>206||typeof prefs.excludeSoup!=='boolean'||typeof prefs.excludeSmoothie!=='boolean'||prefs.breakfastDrinkId!==null&&typeof prefs.breakfastDrinkId!=='string')throw Error('V41_SCOPE');
  const request=personalRequest(target,{unavailable});
  const c=context(catalog,request,target.values);
  verifyWeekContext(c,week);
@@ -352,7 +352,7 @@ function collectMealReplacements(catalog:readonly RefRecipeV4[],target:PersonalG
   const optionalSlot=j===1||j===3,oldOptional=optionalSlot&&classify(current,j);
   // Reserve the generator's exact source-recalculation margin: never offer a
   // new plate if rounded ingredient totals may push its day out of bounds.
-  const margin=[192,205].includes(c.catalogSize)?2160:1800; // 0.18 protects up to 12 rounded exact portions
+  const margin=[192,205,206].includes(c.catalogSize)?2160:1800; // 0.18 protects up to 12 rounded exact portions
   const allowed=candidates.filter(m=>m.signature!==currentSignature&&c.low.every((v,i)=>rest[i]+m.n[i]>=v+margin&&rest[i]+m.n[i]<=c.high[i]-margin));
   const score=(m:Meal)=>m.n.slice(0,4).reduce((s:number,v:number,i:number)=>s+Math.abs(v-oldN[i])/(c.target[i]*units||1),0);
   allowed.sort((a,b)=>score(a)-score(b)||a.signature.localeCompare(b.signature)||JSON.stringify(a.p).localeCompare(JSON.stringify(b.p)));
@@ -387,7 +387,7 @@ function collectMealReplacements(catalog:readonly RefRecipeV4[],target:PersonalG
   // remain enforced by slot(). No other meal/day is ever a search variable.
   const fineFor=(component:PortionV4,seenNames:Set<string>)=>{
    const at=current.findIndex(p=>p.id===component.id),oldRecipe=c.map.get(component.id)!;
-   if(![192,205].includes(c.catalogSize)||oldRecipe.role==='BEVERAGE')return [];
+   if(![192,205,206].includes(c.catalogSize)||oldRecipe.role==='BEVERAGE')return [];
    const best=new Map<string,{option:MealSwapOptionV41;changed:number;delta:number;distance:number;portionDistance:number}>();
    const alternatives=[...replacementContext.map.values()].filter(r=>replacementContext.eligible(r)&&r.role!=='BEVERAGE'&&r.id!==component.id&&!current.some(p=>p.id===r.id)&&r.allowedMealTypes.includes(slotTypes[j])&&
     (j===3||(oldRecipe.role==='MAIN_COMPONENT'?r.role==='MAIN_COMPONENT':oldRecipe.role==='CARB_SIDE'?r.role==='CARB_SIDE':(r.role==='SALAD'||r.role==='VEGETABLE_SIDE'||r.role==='EXTRA'))));
@@ -420,7 +420,7 @@ function collectMealReplacements(catalog:readonly RefRecipeV4[],target:PersonalG
   };
   const beverageChoices=(oldDrinkId:string|null):MealSwapOptionV41[]=>{
    const opts:MealSwapOptionV41[]=[];
-   if(j!==0||![192,205].includes(c.catalogSize)||prefs.breakfastDrinkIds===undefined)return opts;
+   if(j!==0||![192,205,206].includes(c.catalogSize)||prefs.breakfastDrinkIds===undefined)return opts;
    const consider=(id:string|null)=>{
      const base=id?[...current.filter(p=>p.id!==oldDrinkId).map(p=>({...p})),{id,twelfths:12}]:current.filter(p=>p.id!==oldDrinkId).map(p=>({...p}));
      const candidates=[base];
@@ -434,7 +434,7 @@ function collectMealReplacements(catalog:readonly RefRecipeV4[],target:PersonalG
      // When neither keeping portions nor adjusting one works, try a bounded
      // joint adjustment of the same two non-drink components (no new foods).
      // Keep the entire earlier search ahead of this additional fallback.
-     if(c.catalogSize===205){
+     if([205,206].includes(c.catalogSize)){
       const combined:PortionV4[][]=[];
       const adjustable=base.map((p,i)=>c.map.get(p.id)!.role==='BEVERAGE'?-1:i).filter(i=>i>=0);
       for(const i of adjustable)for(const k of adjustable.filter(k=>k>i)){
@@ -474,7 +474,7 @@ function collectMealReplacements(catalog:readonly RefRecipeV4[],target:PersonalG
    }
    // Exact choices remain first. Fill the missing distinct recipes with
    // finer portions. Do not remove any existing category-transition choice.
-   if([192,205].includes(c.catalogSize)&&(opts.length<5||optionalSlot&&!opts.some(x=>x.group!=='Приём пищи'))){
+   if([192,205,206].includes(c.catalogSize)&&(opts.length<5||optionalSlot&&!opts.some(x=>x.group!=='Приём пищи'))){
     opts.push(...fineFor(component,seenNames));
    }
    // Category-changing alternatives are independent of same-category limits.
@@ -484,7 +484,7 @@ function collectMealReplacements(catalog:readonly RefRecipeV4[],target:PersonalG
   if(withComponents&&j===0&&!current.some(p=>c.map.get(p.id)?.role==='BEVERAGE')&&prefs.breakfastDrinkIds!==undefined){const options=beverageChoices(null);if(options.length)components.push({componentId:'V48_ADD_DRINK',options});}
   // A breakfast with no whole-plate candidate can now offer the complete
   // verified replacement plate from component search, rather than a dead end.
-  if([192,205].includes(c.catalogSize)&&whole.length<5){
+  if([192,205,206].includes(c.catalogSize)&&whole.length<5){
    const seenPlates=new Set(whole.map(x=>sign(x.plate,c.map)));
    for(const component of components)for(const alt of component.options){
     const signature=sign(alt.plate,c.map);if(signature===currentSignature||seenPlates.has(signature))continue;
@@ -496,7 +496,7 @@ function collectMealReplacements(catalog:readonly RefRecipeV4[],target:PersonalG
   // plate from the existing generation pool, rather than changing another
   // meal. This is bounded to two non-beverage components and only runs when
   // exact and component-based whole-plate alternatives are absent.
-  if([192,205].includes(c.catalogSize)&&whole.length===0){
+  if([192,205,206].includes(c.catalogSize)&&whole.length===0){
    const bestWhole=new Map<string,{option:MealSwapOptionV41;distance:number;delta:number}>();
    const unique=new Map(candidates.map(m=>[m.signature,m]));
    for(const base of unique.values()){

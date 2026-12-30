@@ -35,3 +35,10 @@ test('new snack hard-boiled egg shares existing egg purchase line with raw syrni
  const p=deriveShoppingProcurement([l(rawEgg,'raw',25,['Q4']),l('reference:01129','cooked',50,['Q11'])]);
  assert.equal(p.estimates.length,1);assert.equal(p.estimates[0].primary,'≈ 2 шт.');assert.equal(p.estimates[0].estimatedRawGrams,75);assert.deepEqual(p.estimates[0].recipeIds,['Q11','Q4']);assert.equal(p.held.length,0);assert.equal(p.direct.length,0);
 });
+test('green tea is counted as a prepared drink, not 250 g of dry leaves',()=>{
+ const line=l('canonical:29e7a924-074b-5c30-94a1-4af3c6b4e5ec','cooked',250,['V51_GREEN_TEA']);
+ const p=deriveShoppingProcurement([line]);
+ assert.deepEqual(p.preparedDrinks,[line]);assert.equal(p.direct.length,0);assert.equal(p.held.length,0);assert.equal(p.estimates.length,0);
+ const historic=l('reference:14278','cooked',250,['DR_GREEN_TEA']);
+ assert.deepEqual(deriveShoppingProcurement([historic]).preparedDrinks,[historic]);
+});

@@ -35,3 +35,12 @@ test('old choices provide a non-mutating proposal; malformed flags rejected',()=
  assert.throws(()=>decodeDrinkPreferencesV49({...normal,enabled:'yes'}));
  assert.throws(()=>decodeDrinkPreferencesV49({...normal,extra:true}));
 });
+test('green tea is regular caffeine, chamomile remains herbal and both are milk-free',()=>{
+ for(const lactoseFree of [false,true]){
+  const p={...normal,noAddedMilk:true,lactoseFree};
+  assert(drinkAllowedByPolicyV49('V51_GREEN_TEA',p));
+  assert(drinkAllowedByPolicyV49('V49_CHAMOMILE',p));
+  assert(!drinkAllowedByPolicyV49('V51_GREEN_TEA',{...p,avoidCaffeine:true}));
+  assert(drinkAllowedByPolicyV49('V49_CHAMOMILE',{...p,avoidCaffeine:true}));
+ }
+});
