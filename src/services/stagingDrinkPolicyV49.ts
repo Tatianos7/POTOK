@@ -45,7 +45,6 @@ export function allowedDrinkIdsByPolicyV49(catalog:readonly {id:string;role:stri
 }
 /** For legacy preferences, derive a display proposal only; saving is explicit. */
 export function proposedDrinkPreferencesV49(legacyIds:readonly string[]):DrinkPreferencesV49 {
- const admitted=legacyIds.map(id=>Object.prototype.hasOwnProperty.call(drinkTraitsV49,id)?drinkTraitsV49[id]:undefined).filter((t):t is DrinkTraits=>!!t);
- return {enabled:legacyIds.length>0,noAddedMilk:admitted.length>0&&admitted.every(t=>!t.addedMilk),
- avoidCaffeine:admitted.length>0&&admitted.every(t=>t.caffeine!=='regular'),lactoseFree:admitted.some(t=>t.dairy&&t.lactoseFree)&&!admitted.some(t=>t.dairy&&!t.lactoseFree)};
+ // A previous individual choice is not evidence of caffeine or lactose intolerance.
+ return {enabled:legacyIds.length>0,noAddedMilk:false,avoidCaffeine:false,lactoseFree:false};
 }

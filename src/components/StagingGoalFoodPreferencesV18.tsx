@@ -7,6 +7,8 @@ import {isStagingGoalPreferencesEnabledV18} from '../services/stagingGoalPrefere
 import {decodeMenuPreferencesV36,eligibleBreakfastDrinksV36,selectedBreakfastDrinksV48,type MenuPreferencesV36} from '../services/stagingMenuPreferencesV36';
 import type {MultiGoalRecipe} from '../services/stagingMultiGoalPilotV4';
 import StagingFoodExclusionsV12 from './StagingFoodExclusionsV12';
+import StagingDrinkPreferencesV49 from './StagingDrinkPreferencesV49';
+import {drinkPreferenceKeysV49,drinkAllowedByPolicyV49} from '../services/stagingDrinkPolicyV49';
 
 export default function StagingGoalFoodPreferencesV18({accountId,hideMenuLink=false,embedded=false,onPendingChange,onUncommittedChange}:{accountId:string;hideMenuLink?:boolean;embedded?:boolean;onPendingChange?:(pending:boolean)=>void;onUncommittedChange?:(pending:boolean)=>void}){
  const [preferences,setPreferences]=useState<ExclusionsV12|null>(null);
@@ -84,9 +86,13 @@ export default function StagingGoalFoodPreferencesV18({accountId,hideMenuLink=fa
   working.current=true;const job=++epoch.current;setStatus('busy');setNotice('');
   try{
    const c=await requireOwner();if(!live.current||job!==epoch.current)return;
-   const r=await c.rpc('staging_menu_preferences_set_v48',{p_revision:menuPrefs.revision,p_exclude_soup:menuEdit.excludeSoup,p_exclude_smoothie:menuEdit.excludeSmoothie,p_breakfast_drink_ids:selectedBreakfastDrinksV48(menuEdit)});
+   const r=menuEdit.drinkPolicy?await c.rpc('staging_menu_preferences_set_v49',{p_revision:menuPrefs.revision,p_exclude_soup:menuEdit.excludeSoup,p_exclude_smoothie:menuEdit.excludeSmoothie,p_drink_policy:menuEdit.drinkPolicy}):await c.rpc('staging_menu_preferences_set_v48',{p_revision:menuPrefs.revision,p_exclude_soup:menuEdit.excludeSoup,p_exclude_smoothie:menuEdit.excludeSmoothie,p_breakfast_drink_ids:selectedBreakfastDrinksV48(menuEdit)});
    await requireOwner();if(!live.current||job!==epoch.current)return;if(r.error)throw Error('V36_PREF_SAVE');
-   const next=decodeMenuPreferencesV36(r.data);if(JSON.stringify(next)!==JSON.stringify({...menuEdit,revision:menuPrefs.revision+1,breakfastDrinkIds:selectedBreakfastDrinksV48(menuEdit)}))throw Error('V36_PREF_MISMATCH');
+   const next=decodeMenuPreferencesV36(r.data);
+   if(menuEdit.drinkPolicy){
+    const p=menuEdit.drinkPolicy;
+    if(next.revision!==menuPrefs.revision+1||next.excludeSoup!==menuEdit.excludeSoup||next.excludeSmoothie!==menuEdit.excludeSmoothie||!next.drinkPolicy||drinkPreferenceKeysV49.some(k=>next.drinkPolicy![k]!==p[k])||drinks.some(d=>selectedBreakfastDrinksV48(next).includes(d.id)!==drinkAllowedByPolicyV49(d.id,p)))throw Error('V49_PREF_MISMATCH');
+   }else if(JSON.stringify(next)!==JSON.stringify({...menuEdit,revision:menuPrefs.revision+1,breakfastDrinkIds:selectedBreakfastDrinksV48(menuEdit)}))throw Error('V36_PREF_MISMATCH');
    setMenuEdit(next);setMenuPrefs(next);setStatus('ready');setNotice('Настройки питания сохранены для следующих недель. Прежнее меню не изменилось.');
   }catch{if(live.current&&job===epoch.current){setStatus('failed');setNotice('Не удалось подтвердить настройки. Обнови их перед повтором.');}}
   finally{if(live.current&&job===epoch.current)working.current=false;}
@@ -110,7 +116,7 @@ export default function StagingGoalFoodPreferencesV18({accountId,hideMenuLink=fa
 
 /** Multiple allowed drinks; an empty selection disables beverages. */
 export function GoalMenuPreferenceChoicesV38({menuEdit,drinks,disabled,hasConfirmedTarget,onChange}:{menuEdit:MenuPreferencesV36;drinks:readonly Pick<MultiGoalRecipe,'id'|'name'>[];disabled:boolean;hasConfirmedTarget:boolean;onChange:(next:MenuPreferencesV36)=>void}){
- const labels:Record<string,string>={V35_BD01:'Чай',V35_BD04:'Чай с молоком',V35_BD02:'Кофе',V35_BD05:'Кофе с молоком',V35_BD03:'Кефир',V35_B07:'Какао с молоком'};
+ const labels:Record<string,string>={V35_BD01:'Чай',V35_BD04:'Чай с молоком',V35_BD02:'Кофе без молока',V35_BD05:'Кофе с молоком',V35_BD03:'Кефир',V35_B07:'Какао с молоком'};
  const order=Object.keys(labels);
  const options:{id:string|null;name:string;fullName?:string}[]=[{id:null,name:'Без напитка'},...[...drinks].sort((a,b)=>order.indexOf(a.id)-order.indexOf(b.id)).map(r=>({id:r.id,name:labels[r.id]??r.name,fullName:r.name}))];
  const selected=selectedBreakfastDrinksV48(menuEdit);
@@ -118,6 +124,7 @@ export function GoalMenuPreferenceChoicesV38({menuEdit,drinks,disabled,hasConfir
  const toggle=(id:string|null)=>{const ids=id===null?[]:selected.includes(id)?selected.filter(x=>x!==id):[...selected,id].sort();onChange({...menuEdit,breakfastDrinkId:ids[0]??null,breakfastDrinkIds:ids});};
  const mark=(checked:boolean,round:boolean)=><span aria-hidden="true" className={`w-[18px] h-[18px] flex-shrink-0 border-2 flex items-center justify-center peer-focus-visible:ring-2 peer-focus-visible:ring-green-600 peer-focus-visible:ring-offset-2 ${round?'rounded-full':'rounded-[4px]'} ${checked?'border-green-500 bg-green-500':'border-gray-300 dark:border-gray-600'}`}>{checked&&<Check className="w-3 h-3 text-white" strokeWidth={3}/>}</span>;
  return <fieldset disabled={disabled} className="min-w-0 border-0 p-0 space-y-2 disabled:opacity-60">
+  {menuEdit.drinkPolicy?<StagingDrinkPreferencesV49 value={menuEdit.drinkPolicy} disabled={disabled} onChange={drinkPolicy=>onChange({...menuEdit,drinkPolicy})}/>:<>
   <legend className="text-sm font-medium mb-1">Напитки на завтрак</legend>
   <div className="grid grid-cols-2 gap-x-3 gap-y-1">
     {options.map(o=>{const checked=o.id===null?selected.length===0:selected.includes(o.id);return <label key={o.id??'none'} title={o.fullName} className={`flex min-h-10 items-center gap-2 cursor-pointer min-w-0 text-xs min-[376px]:text-sm ${o.id===null?'col-span-2':''}`}>
@@ -126,6 +133,7 @@ export function GoalMenuPreferenceChoicesV38({menuEdit,drinks,disabled,hasConfir
     </label>;})}
   </div>
   <p className="text-xs text-stone-600 dark:text-gray-400">Отметь напитки, которые можно предлагать. Чай, кофе и какао без сахара; молоко 2%.</p>
+  </>}
   {!hasConfirmedTarget&&<p className="text-xs text-stone-600 dark:text-gray-400">Напиток проверим по цели после расчёта.</p>}
   <div className="flex flex-wrap gap-x-4 gap-y-1 border-t border-gray-200 pt-1 dark:border-gray-700">
     <label className="flex min-h-11 items-center gap-2 text-sm cursor-pointer"><input type="checkbox" className="peer sr-only" checked={!menuEdit.excludeSoup} onChange={e=>onChange({...menuEdit,excludeSoup:!e.target.checked})}/>{mark(!menuEdit.excludeSoup,false)}Включать супы</label>
