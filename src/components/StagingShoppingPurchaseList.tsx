@@ -18,7 +18,7 @@ export function unifiedShoppingRows(procurement:Procurement):PurchaseRow[]{
 export default function StagingShoppingPurchaseList({procurement,catalog}:{procurement:Procurement;catalog:readonly MultiGoalRecipe[]}){
  const rows=unifiedShoppingRows(procurement);const seen=new Map<string,number>();for(const row of rows)seen.set(row.name,(seen.get(row.name)??0)+1);
  return <>
-  <h3 className="my-3 font-semibold">Список покупок</h3>
+  <h2 className="my-3 font-semibold">Продукты</h2>
   <p className="mb-2 text-xs text-stone-600">≈ означает примерное количество. Нажми на продукт, чтобы увидеть расчёт.</p>
   {rows.length?<ul aria-label="Список покупок" className="divide-y divide-stone-200">{rows.map(row=><li key={row.key} className="text-sm">
    <details className="group">

@@ -11,7 +11,7 @@ const base=stage?'/':'/POTOK/';
 const origin='https://potok-free-isolation.test';
 const host=stage?'ozidryfvhkcbtpnulakq.supabase.co':'dtsdnhbcwpbfrhcazqkb.supabase.co';
 const mime={'.js':'application/javascript','.css':'text/css','.html':'text/html','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp'};
-const routes=['goal/ready','staging-nutrition-variety','staging-nutrition-goals','staging-source-review','staging-snack-source-review','staging-dairy-source-review','staging-menu-source-review','staging-smoothie-source-review','staging-nutrition-personal-goal','staging-nutrition-components','staging-nutrition-pilot'];
+const routes=['goal/ready','staging-nutrition-variety','staging-nutrition-goals','staging-source-review','staging-snack-source-review','staging-dairy-source-review','staging-menu-source-review','staging-smoothie-source-review','staging-nutrition-personal-goal','staging-nutrition-personal-goal/shopping','staging-nutrition-components','staging-nutrition-pilot'];
 const runtime=process.env.POTOK_CHROMIUM_MODULE?(await import(process.env.POTOK_CHROMIUM_MODULE)).default:null;
 const browser=await chromium.launch({executablePath:runtime?await runtime.executablePath():process.env.POTOK_CHROMIUM || undefined,args:runtime?.args??['--no-sandbox','--disable-dev-shm-usage']});
 try {
@@ -41,7 +41,7 @@ try {
   await page.goto(origin+base+'staging-nutrition-personal-goal');await page.getByText('Тест недоступен. Проверьте вход или обновите страницу.',{exact:true}).waitFor();
   assert.equal(await page.getByRole('button',{name:/Сгенерировать/i}).count(),0);
   assert(premiumReads.includes('staging_premium_goal_scope_v19'));assert(premiumReads.includes('staging_personal_calendar_read_v17'));
-  assert(!premiumReads.includes('staging_menu_preferences_read_v36')); // denied calendar means no subsequent preference read
+  await page.goto(origin+base+'staging-nutrition-personal-goal/shopping');await page.getByText('Не удалось подтвердить меню. Обнови данные.',{exact:true}).waitFor();assert.equal(await page.getByRole('button',{name:'Рассчитать продукты'}).count(),0);assert(!premiumReads.includes('staging_menu_preferences_read_v36'));assert(!premiumReads.some(n=>n.includes('shopping'))); // denied context cannot fetch shopping
  }else{
   for(const path of routes){await page.goto(origin+base+path);await page.waitForURL(u=>u.pathname===base,{timeout:15000});}
   assert.deepEqual(premiumReads,[]);
