@@ -47,3 +47,10 @@ test('V59 review is restricted to the 12 exact snack-source keys',()=>{
  assert.throws(()=>decodeSourceReviewV15({...raw,identityPending:[...v59Keys.slice(1),'UNREVIEWED']},'v59'));
  assert.throws(()=>decodeSourceReviewV15(raw,'v58'));
 });
+test('V60 beverage source review is exact to the seven prepared identities',()=>{
+ const keys=['FDC171889','FDC174156','FDC2441892','FDC2473905','FDC2705391','RU_LF_RYAZHENKA','RU_LF_YOGURT'];
+ const payload={contract:'potok-staging-source-review-v60',total:7,identities:0,dossiers:0,nutrition:0,identityPending:keys,nutritionPending:[],items:keys.map(key=>({key,name:'[ТЕСТ POTOK] '+key,state:key==='FDC171889'||key==='FDC174156'?'cooked':'as-sold',nutrition:{calories:'0.000',protein:'0.000',fat:'0.000',carbs:'0.000',fiber:'0.000'}}))};
+ assert.equal(decodeSourceReviewV15(payload,'v60').total,7);
+ assert.throws(()=>decodeSourceReviewV15(payload,'v59'));
+ assert.throws(()=>decodeSourceReviewV15({...payload,identityPending:['FDC777',...keys.slice(1)]},'v60'));
+});
