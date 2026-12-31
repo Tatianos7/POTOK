@@ -64,10 +64,11 @@ export const savorySmoothieCompanionIdsV35 = Object.freeze([
 ] as const);
 
 const savoryBreakfasts = new Set<string>(savoryBreakfastIdsV35);
-const savorySnacks = new Set<string>(savorySnackIdsV35);
+const savoryV59=['V59_WHITE_OMELET','V59_EGG_WHITE','V59_TUNA_CRISP','V59_OAT_WHITE'];
+const savorySnacks = new Set<string>([...savorySnackIdsV35,...savoryV59]);
 export const fruitCurdSmoothieCompanionIdsV44=Object.freeze(['V44_SN_PEAR_CURD','V44_SN_KIWI_CURD','V44_SN_ORANGE_CURD'] as const);
-const fruitSmoothieCompanions = new Set<string>([...fruitSmoothieCompanionIdsV35,...fruitCurdSmoothieCompanionIdsV44]);
-const savorySmoothieCompanions = new Set<string>(savorySmoothieCompanionIdsV35);
+const fruitSmoothieCompanions = new Set<string>([...fruitSmoothieCompanionIdsV35,...fruitCurdSmoothieCompanionIdsV44,'V59_EGG_WHITE','V59_WHITE_OMELET','V59_CURD_APPLE','V59_DUMPLINGS_CURD']);
+const savorySmoothieCompanions = new Set<string>([...savorySmoothieCompanionIdsV35,...savoryV59]);
 
 const allowed = (recipe: MealCompatibilityRecipeV35, meal: 'breakfast' | 'lunch' | 'snack') =>
   Array.isArray(recipe.allowedMealTypes) && recipe.allowedMealTypes.includes(meal);
@@ -258,13 +259,13 @@ export function canPairLunchSoupV35(
  * a smoothie or arbitrary source name as a fruit component. */
 export const freshFruitIdsV44=Object.freeze(['V44_FR_APPLE','V44_FR_PEAR','V44_FR_ORANGE','V44_FR_KIWI','V44_FR_BANANA','V44_FR_STRAWBERRY'] as const);
 export const fruitSnackCompanionIdsV44=Object.freeze(['Q1','Q2','Q3','Q4','Q5','Q6','Q7','Q8','Q10','Q11','D18','B14','OLD122','5bcd8e31-53f4-5f25-a81e-8d1b87c5336b'] as const);
-const freshFruitIds=new Set<string>(freshFruitIdsV44),fruitSnackCompanions=new Set<string>([...fruitSnackCompanionIdsV44,'V46_FIBER_BREAD']);
+const freshFruitIds=new Set<string>(freshFruitIdsV44),fruitSnackCompanions=new Set<string>([...fruitSnackCompanionIdsV44,'V46_FIBER_BREAD','V59_WHITE_OMELET','V59_EGG_WHITE','V59_CURD_APPLE','V59_DUMPLINGS_CURD']);
 export function isFreshFruitV44(r:MealCompatibilityRecipeV35){return freshFruitIds.has(r.id)&&r.role==='EXTRA'&&r.anchor==='NONE'&&r.produceSource===true&&r.proteinSource===false&&r.snackEligible===true&&only(r,'snack')&&!r.porridge&&!isOptionalSmoothieV35(r)&&!isOptionalSoupV35(r);}
 export function canPairSnackFruitV44(snack:MealCompatibilityRecipeV35,fruit:MealCompatibilityRecipeV35){return snack.id!==fruit.id&&fruitSnackCompanions.has(snack.id)&&allowed(snack,'snack')&&snack.snackEligible===true&&snack.porridge===false&&!isOptionalSoupV35(snack)&&!isOptionalSmoothieV35(snack)&&(snack.role==='EXTRA'&&snack.anchor==='NONE'||snack.role==='MAIN_COMPONENT'&&snack.anchor==='COMPLETE')&&isFreshFruitV44(fruit)&&!(snack.id==='Q5'&&fruit.id==='V44_FR_APPLE'||['Q3','Q8'].includes(snack.id)&&fruit.id==='V44_FR_STRAWBERRY'||snack.id==='Q7'&&fruit.id==='V44_FR_BANANA');}
 
 /** V45 plain vegetables: explicit savory protein companions, not another drink or full meat main. */
 export const vegetableStickIdsV45=Object.freeze(["V45_VEG_CARROT","V45_VEG_CUCUMBER","V45_VEG_CELERY","V45_VEG_MIX"] as const);
 const vegetableSticksV45=new Set<string>(vegetableStickIdsV45);
-const vegetableSnackCompanionsV45=new Set<string>(["D18","Q1","Q2","Q6","Q10","Q11","OLD122","B14","5bcd8e31-53f4-5f25-a81e-8d1b87c5336b","2625d36f-2671-5f16-b50e-333f87a6b4fb","V45_OMELET_ROLL","V46_TUNA_TOAST","V46_BEAN_ROLL","V46_FIBER_BREAD"]);
+const vegetableSnackCompanionsV45=new Set<string>(["D18","Q1","Q2","Q6","Q10","Q11","OLD122","B14","5bcd8e31-53f4-5f25-a81e-8d1b87c5336b","2625d36f-2671-5f16-b50e-333f87a6b4fb","V45_OMELET_ROLL","V46_TUNA_TOAST","V46_BEAN_ROLL","V46_FIBER_BREAD","V59_WHITE_OMELET","V59_EGG_WHITE","V59_OAT_WHITE","V59_TUNA_CRISP"]);
 export function isVegetableStickV45(r:MealCompatibilityRecipeV35){return vegetableSticksV45.has(r.id)&&r.role==='EXTRA'&&r.anchor==='NONE'&&r.produceSource===true&&r.proteinSource===false&&r.snackEligible===true&&only(r,'snack')&&r.porridge===false&&!isOptionalSmoothieV35(r)&&!isOptionalSoupV35(r);}
 export function canPairSnackVegetableV45(snack:MealCompatibilityRecipeV35,veg:MealCompatibilityRecipeV35){return vegetableSnackCompanionsV45.has(snack.id)&&snack.id!==veg.id&&allowed(snack,'snack')&&snack.snackEligible===true&&snack.porridge===false&&!isOptionalSoupV35(snack)&&!isOptionalSmoothieV35(snack)&&(snack.role==='EXTRA'&&snack.anchor==='NONE'||snack.role==='MAIN_COMPONENT'&&snack.anchor==='COMPLETE')&&isVegetableStickV45(veg)&&!((["Q2","V46_TUNA_TOAST","V46_BEAN_ROLL"].includes(snack.id)&&['V45_VEG_CARROT','V45_VEG_MIX'].includes(veg.id))||(["Q6","Q10","Q11","OLD122","5bcd8e31-53f4-5f25-a81e-8d1b87c5336b","2625d36f-2671-5f16-b50e-333f87a6b4fb","V46_TUNA_TOAST","V46_BEAN_ROLL"].includes(snack.id)&&['V45_VEG_CUCUMBER','V45_VEG_MIX'].includes(veg.id)));}

@@ -26,5 +26,7 @@ export function recipeIngredientAmount(recipe:Pick<MultiGoalRecipe,'id'|'referen
     !ingredient.sourceKey&&!recipe.referenceOnly&&legacyWholeEggRecipes.has(recipe.id)&&
       ingredient.name==='Яйцо куриное, целое, без скорлупы'&&ingredient.state==='raw'
   );
+  const eggWhite=['V59_WHITE_OMELET','V59_EGG_WHITE','V59_OAT_WHITE','V59_CHICKEN_OAT'].includes(recipe.id)&&ingredient.sourceKey==='01124'&&ingredient.state==='raw'&&ingredient.unit==='g';
+  if(eggWhite)return '≈ '+fmt(a/33)+' белк. ('+fmt(a)+' г)';
   return wholeEgg?'≈ '+fmt(a/50)+' шт. ('+fmt(a)+' г)':fmt(a)+' '+units[ingredient.unit];
 }

@@ -25,7 +25,7 @@ test('same direct identity in wrong state/unit stays separate; frozen beans merg
  const p=deriveShoppingProcurement([l('reference:11061','cooked',88,['D09']),l('reference:11060','frozen',20,['G13']),l('reference:11060','raw',20,['other']),l('reference:11060','frozen',20,['other'],'ml')]);assert.equal(p.estimates[0].estimatedRawGrams,120);assert.equal(p.direct.length,2);
 });
 test('no rounding at recipe level, tiny values never zero, kg display, no duplicate rule ids',()=>{
- const p=deriveShoppingProcurement([l('reference:15016','cooked',700,['D23']),l('canonical:57244e3d-045e-5495-a2bb-632f8ec3cd4f','raw',0.001,['other'])]);assert.equal(p.estimates[0].primary,'≈ 1,001 кг');assert.equal(deriveShoppingProcurement([l('reference:15016','cooked',1/12000,['D23'])]).estimates[0].primary,'≈ 1 г');assert.equal(new Set(procurementRuleIds).size,19);
+ const p=deriveShoppingProcurement([l('reference:15016','cooked',700,['D23']),l('canonical:57244e3d-045e-5495-a2bb-632f8ec3cd4f','raw',0.001,['other'])]);assert.equal(p.estimates[0].primary,'≈ 1,001 кг');assert.equal(deriveShoppingProcurement([l('reference:15016','cooked',1/12000,['D23'])]).estimates[0].primary,'≈ 1 г');assert.equal(new Set(procurementRuleIds).size,21);
 });
 
 test('dry ingredients use exact purchase labels, not names of cooked dishes',()=>{
@@ -56,4 +56,14 @@ test('exact raw top-round identity is displayed with a clear Russian purchase na
  const line=l('canonical:59fc8866-1444-51b0-a78e-d276f3f60dc5','raw',150,['OLD043']);const original=JSON.stringify(line);
  assert.equal(shoppingPurchaseName(line),'Говядина, верхняя часть бедра, без видимого жира');assert.equal(JSON.stringify(line),original);
  assert.equal(shoppingPurchaseName({...line,state:'cooked'}),line.name);
+});
+
+test('boiled and roasted chicken share one purchase with separate verified yields',()=>{
+ const lines=[l('reference:05064','cooked',150,['V59_CHICKEN_ROAST']),l('reference:05065','cooked',150,['D13']),l(rawChicken,'raw',75,['V59_CHICKEN_OAT'])];
+ const result=deriveShoppingProcurement(lines);assert.equal(result.estimates.length,1);assert.equal(result.direct.length,0);assert.equal(result.held.length,0);
+ assert.equal(result.estimates[0].estimatedRawGrams,Math.ceil(150/.73+150/.81+75));assert.deepEqual(result.estimates[0].recipeIds,['D13','V59_CHICKEN_OAT','V59_CHICKEN_ROAST']);
+});
+test('new white bean and lentil purchase quantities account for absorption',()=>{
+ const x=deriveShoppingProcurement([l('reference:16050','cooked',238,['V59_TUNA_BEAN']),l('canonical:bac0fbf6-9be4-5020-8239-230656b2c180','cooked',261,['9a15ba0f-d03a-5a1a-a60f-eb837adc85bb']),l('canonical:cdbc008d-e78a-5140-b939-3ec843ca9306','dry',60,['V59_LENTILS'])]);
+ assert.deepEqual(x.estimates.map(y=>y.estimatedRawGrams),[100,160]);assert.equal(x.held.length,0);assert.equal(x.direct.length,0);
 });

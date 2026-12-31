@@ -1,0 +1,330 @@
+{
+  "existing": {
+    "avocado": {
+      "identities": [],
+      "recipeIds": [
+        "V59_TUNA_AVOCADO"
+      ]
+    },
+    "egg": {
+      "identities": [],
+      "recipeIds": [
+        "V59_CHICKEN_OAT",
+        "V59_CURD_APPLE",
+        "V59_CURD_APPLE_RICE",
+        "V59_CURD_RICE",
+        "V59_DUMPLINGS_CURD",
+        "V59_EGG_WHITE",
+        "V59_FRIED_EGG",
+        "V59_OAT_WHITE",
+        "V59_P03_CUT",
+        "V59_SYRNIKI_APPLE",
+        "V59_TUNA_EGG",
+        "V59_WHITE_OMELET"
+      ]
+    },
+    "chicken": {
+      "identities": [
+        "reference:05064"
+      ],
+      "recipeIds": [
+        "V59_CHICKEN_OAT",
+        "V59_CHICKEN_ROAST",
+        "V59_P03_CUT"
+      ]
+    },
+    "fish": {
+      "identities": [],
+      "recipeIds": [
+        "V59_TUNA_AVOCADO",
+        "V59_TUNA_BEAN",
+        "V59_TUNA_CABBAGE",
+        "V59_TUNA_CORN",
+        "V59_TUNA_CRISP",
+        "V59_TUNA_EGG",
+        "V59_TUNA_FETA"
+      ]
+    },
+    "tuna": {
+      "identities": [],
+      "recipeIds": [
+        "V59_TUNA_AVOCADO",
+        "V59_TUNA_BEAN",
+        "V59_TUNA_CABBAGE",
+        "V59_TUNA_CORN",
+        "V59_TUNA_CRISP",
+        "V59_TUNA_EGG",
+        "V59_TUNA_FETA"
+      ]
+    },
+    "dairy": {
+      "identities": [],
+      "recipeIds": [
+        "V59_CURD_APPLE",
+        "V59_CURD_APPLE_RICE",
+        "V59_CURD_RICE",
+        "V59_DUMPLINGS_CURD",
+        "V59_SYRNIKI_APPLE",
+        "V59_TUNA_FETA"
+      ]
+    },
+    "oats": {
+      "identities": [],
+      "recipeIds": [
+        "V59_CHICKEN_OAT",
+        "V59_OAT_WHITE",
+        "V59_SYRNIKI_APPLE"
+      ]
+    },
+    "rice": {
+      "identities": [
+        "reference:20061"
+      ],
+      "recipeIds": [
+        "V59_CURD_APPLE_RICE",
+        "V59_CURD_RICE",
+        "V59_DUMPLINGS_CURD"
+      ]
+    },
+    "pasta": {
+      "identities": [
+        "reference:20124"
+      ],
+      "recipeIds": [
+        "V59_WHOLE_PASTA"
+      ]
+    },
+    "wheat": {
+      "identities": [
+        "reference:20124"
+      ],
+      "recipeIds": [
+        "V59_WHOLE_PASTA"
+      ]
+    },
+    "flour": {
+      "identities": [
+        "reference:20061"
+      ],
+      "recipeIds": [
+        "V59_CURD_APPLE_RICE",
+        "V59_CURD_RICE",
+        "V59_DUMPLINGS_CURD"
+      ]
+    },
+    "lentils": {
+      "identities": [],
+      "recipeIds": [
+        "V59_LENTILS"
+      ]
+    },
+    "beans": {
+      "identities": [
+        "reference:16050"
+      ],
+      "recipeIds": [
+        "V59_TUNA_BEAN"
+      ]
+    },
+    "tomato": {
+      "identities": [],
+      "recipeIds": [
+        "V59_OAT_WHITE",
+        "V59_TUNA_AVOCADO",
+        "V59_TUNA_BEAN",
+        "V59_TUNA_FETA"
+      ]
+    },
+    "cucumber": {
+      "identities": [],
+      "recipeIds": [
+        "V59_TUNA_CABBAGE",
+        "V59_TUNA_CRISP",
+        "V59_TUNA_EGG"
+      ]
+    },
+    "onion": {
+      "identities": [],
+      "recipeIds": [
+        "V59_CHICKEN_OAT",
+        "V59_P03_CUT",
+        "V59_TUNA_BEAN",
+        "V59_TUNA_CORN",
+        "V59_TUNA_EGG",
+        "V59_TUNA_FETA"
+      ]
+    },
+    "sweet_pepper": {
+      "identities": [],
+      "recipeIds": [
+        "V59_CHICKEN_OAT",
+        "V59_TUNA_CABBAGE"
+      ]
+    },
+    "apple": {
+      "identities": [],
+      "recipeIds": [
+        "V59_CURD_APPLE",
+        "V59_CURD_APPLE_RICE",
+        "V59_SYRNIKI_APPLE"
+      ]
+    },
+    "lemon": {
+      "identities": [],
+      "recipeIds": [
+        "V59_TUNA_AVOCADO",
+        "V59_TUNA_BEAN",
+        "V59_TUNA_CABBAGE",
+        "V59_TUNA_CORN",
+        "V59_TUNA_CRISP",
+        "V59_TUNA_EGG"
+      ]
+    },
+    "honey": {
+      "identities": [],
+      "recipeIds": [
+        "V59_CURD_APPLE_RICE",
+        "V59_CURD_RICE"
+      ]
+    },
+    "olive_oil": {
+      "identities": [],
+      "recipeIds": [
+        "V59_TUNA_AVOCADO",
+        "V59_TUNA_FETA"
+      ]
+    },
+    "salt": {
+      "identities": [],
+      "recipeIds": [
+        "V59_CHICKEN_OAT",
+        "V59_P03_CUT",
+        "V59_WHITE_OMELET"
+      ]
+    },
+    "cinnamon": {
+      "identities": [],
+      "recipeIds": [
+        "V59_CURD_APPLE",
+        "V59_CURD_APPLE_RICE"
+      ]
+    },
+    "oregano": {
+      "identities": [],
+      "recipeIds": [
+        "V59_TUNA_FETA"
+      ]
+    },
+    "black_pepper": {
+      "identities": [],
+      "recipeIds": [
+        "V59_P03_CUT"
+      ]
+    },
+    "rye": {
+      "identities": [],
+      "recipeIds": [
+        "V59_TUNA_CRISP"
+      ]
+    },
+    "crispbread": {
+      "identities": [],
+      "recipeIds": [
+        "V59_TUNA_CRISP"
+      ]
+    },
+    "leaf_lettuce": {
+      "identities": [],
+      "recipeIds": [
+        "V59_TUNA_AVOCADO"
+      ]
+    },
+    "yogurt": {
+      "identities": [],
+      "recipeIds": [
+        "V59_CURD_RICE"
+      ]
+    },
+    "curd": {
+      "identities": [],
+      "recipeIds": [
+        "V59_CURD_APPLE",
+        "V59_CURD_APPLE_RICE",
+        "V59_CURD_RICE",
+        "V59_DUMPLINGS_CURD",
+        "V59_SYRNIKI_APPLE"
+      ]
+    },
+    "kefir": {
+      "identities": [],
+      "recipeIds": [
+        "V59_CURD_APPLE_RICE"
+      ]
+    },
+    "strawberry": {
+      "identities": [],
+      "recipeIds": [
+        "V59_CURD_RICE",
+        "V59_DUMPLINGS_CURD"
+      ]
+    },
+    "cheese": {
+      "identities": [],
+      "recipeIds": [
+        "V59_TUNA_FETA"
+      ]
+    },
+    "napa_cabbage": {
+      "identities": [],
+      "recipeIds": [
+        "V59_TUNA_CABBAGE"
+      ]
+    },
+    "corn": {
+      "identities": [],
+      "recipeIds": [
+        "V59_TUNA_CORN"
+      ]
+    },
+    "celery": {
+      "identities": [],
+      "recipeIds": [
+        "V59_TUNA_CORN"
+      ]
+    },
+    "spinach": {
+      "identities": [],
+      "recipeIds": [
+        "V59_TUNA_AVOCADO"
+      ]
+    }
+  },
+  "newGroups": [
+    {
+      "key": "quinoa",
+      "label": "Киноа",
+      "identities": [
+        "reference:20035"
+      ],
+      "recipeIds": [
+        "V59_QUINOA"
+      ],
+      "additionalRecipeIds": [
+        "V59_QUINOA"
+      ]
+    },
+    {
+      "key": "olives",
+      "label": "Маслины",
+      "identities": [
+        "reference:09193"
+      ],
+      "recipeIds": [
+        "V59_TUNA_FETA"
+      ],
+      "additionalRecipeIds": [
+        "V59_TUNA_FETA"
+      ]
+    }
+  ]
+}

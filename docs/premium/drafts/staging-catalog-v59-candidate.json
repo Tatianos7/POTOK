@@ -1,0 +1,2988 @@
+{
+  "status": "LOCAL_PROPOSAL_NOT_PUBLISHED",
+  "currentCatalogDigest": "3d3862e71a444d7428b7a17f40afc0a98a75b85780df808195cbccfb773bb78e",
+  "newSources": [
+    {
+      "key": "20035",
+      "state": "dry",
+      "name": "Киноа сухая",
+      "values": {
+        "calories": "368.000",
+        "protein": "14.120",
+        "fat": "6.070",
+        "carbs": "57.160",
+        "fiber": "7.000"
+      },
+      "description": "QUINOA,UNCKD",
+      "retainedBytesBase64": "fjIwMDM1fl5+UVVJTk9BLFVOQ0tEfl4xMy4yOF4zNjheMTQuMTJeNi4wN14yLjM4XjY0LjE2XjcuMF5eNDdeNC41N14xOTdeNDU3XjU2M141XjMuMTBeMC41OTBeMi4wMzNeOC41Xl4wLjM2MF4wLjMxOF4xLjUyMF4wLjc3Ml4wLjQ4N14xODReMF4xODReMTg0XjcwLjJeMC4wMF4xNF4xXjBeMF44XjFeMF4xNjNeMi40NF4wLjBeMF4wLjBeMC43MDZeMS42MTNeMy4yOTJeMF4xNzBefjEgY3Vwfl5efn5eMA==",
+      "retainedBytesSha256": "c2b817dda60109986efbe9b2e4b4a8df2970444a11e4898be9531f00a4481f04",
+      "archiveSha256": "39df5c0516a7d343ffb043bb5542ab8c29f2c9998c93608e7fd3feca82ce1cef",
+      "sourceUrl": "https://fdc.nal.usda.gov/fdc-datasets/SR-Legacy-Archive/sr28abbr.zip",
+      "status": "PROPOSED_STAGE_ONLY"
+    },
+    {
+      "key": "20124",
+      "state": "dry",
+      "name": "Макароны цельнозерновые пшеничные сухие",
+      "values": {
+        "calories": "352.000",
+        "protein": "13.870",
+        "fat": "2.930",
+        "carbs": "64.170",
+        "fiber": "9.200"
+      },
+      "description": "PASTA,WHOLE-WHEAT,DRY",
+      "retainedBytesBase64": "fjIwMTI0fl5+UEFTVEEsV0hPTEUtV0hFQVQsRFJZfl44LjIxXjM1Ml4xMy44N14yLjkzXjEuNjJeNzMuMzdeOS4yXjIuNzReMjleMy42Ml4xMjheMzQzXjQzNF42XjIuOTdeMC40OTdeMi45ODNeNzcuNl5eMC40MDdeMC4yMTheOC42OTFeMC44NzBeMC4yODNeNjleMF42OV42OV5eMC4wMF5eXjBeXl5eXl4wLjQ2XjAuMF4wXjEuNF4wLjQyOF4wLjM2MV4xLjEzNl4wXjkxXn4xIGN1cCwgc3BhZ2hldHRpfl4xMjJefjEgY3VwLCBlbGJvd3N+XjA=",
+      "retainedBytesSha256": "04fa893c9807e04e8d0aa875906a6b36afde290b05ca83c62a7c9a1728d80057",
+      "archiveSha256": "39df5c0516a7d343ffb043bb5542ab8c29f2c9998c93608e7fd3feca82ce1cef",
+      "sourceUrl": "https://fdc.nal.usda.gov/fdc-datasets/SR-Legacy-Archive/sr28abbr.zip",
+      "status": "PROPOSED_STAGE_ONLY"
+    },
+    {
+      "key": "05064",
+      "state": "cooked",
+      "name": "Куриная грудка, только мясо, запечённая без кожи",
+      "values": {
+        "calories": "165.000",
+        "protein": "31.020",
+        "fat": "3.570",
+        "carbs": "0.000",
+        "fiber": "0.000"
+      },
+      "description": "CHICKEN,BROILERS OR FRYERS,BREAST,MEAT ONLY,CKD,RSTD",
+      "retainedBytesBase64": "fjA1MDY0fl5+Q0hJQ0tFTixCUk9JTEVSUyBPUiBGUllFUlMsQlJFQVNULE1FQVQgT05MWSxDS0QsUlNURH5eNjUuMjZeMTY1XjMxLjAyXjMuNTdeMS4wNl4wLjAwXjAuMF4wLjAwXjE1XjEuMDReMjleMjI4XjI1Nl43NF4xLjAwXjAuMDQ5XjAuMDE3XjI3LjZeMC4wXjAuMDcwXjAuMTE0XjEzLjcxMl4wLjk2NV4wLjYwMF40XjBeNF40Xjg1LjNeMC4zNF4yMV42XjZeMF4wXjBeMF4wXjAuMjdeMC4xXjVeMC4zXjEuMDEwXjEuMjQwXjAuNzcwXjg1XjE0MF5+MSBjdXAsIGNob3BwZWQgb3IgZGljZWR+XjUyXn4xIHVuaXQsICAoeWllbGQgZnJvbSAxIGxiIHJlYWR5LXRvLWNvb2sgY2hpY2tlbil+XjI4",
+      "retainedBytesSha256": "196fd4e78fe68ec26b9a86f0346e3e712fe5da39fa1d88d3cffbfe6912af6d4f",
+      "archiveSha256": "39df5c0516a7d343ffb043bb5542ab8c29f2c9998c93608e7fd3feca82ce1cef",
+      "sourceUrl": "https://fdc.nal.usda.gov/fdc-datasets/SR-Legacy-Archive/sr28abbr.zip",
+      "status": "PROPOSED_STAGE_ONLY"
+    },
+    {
+      "key": "16050",
+      "state": "cooked",
+      "name": "Фасоль белая отварная без соли, без отвара",
+      "values": {
+        "calories": "139.000",
+        "protein": "9.730",
+        "fat": "0.350",
+        "carbs": "18.790",
+        "fiber": "6.300"
+      },
+      "description": "BEANS,WHITE,MATURE SEEDS,CKD,BLD,WO/SALT",
+      "retainedBytesBase64": "fjE2MDUwfl5+QkVBTlMsV0hJVEUsTUFUVVJFIFNFRURTLENLRCxCTEQsV08vU0FMVH5eNjMuMDheMTM5XjkuNzNeMC4zNV4xLjc1XjI1LjA5XjYuM14wLjM0XjkwXjMuNzBeNjNeMTEzXjU2MV42XjEuMzheMC4yODdeMC42MzZeMS4zXjAuMF4wLjExOF4wLjA0Nl4wLjE0MF4wLjIyOV4wLjA5M144MV4wXjgxXjgxXjM1LjFeMC4wMF4wXjBeMF4wXjBeMF4wXjBeMC45NF4wLjBeMF4zLjVeMC4wOTFeMC4wMzFeMC4xNTJeMF4xNzlefjEgY3Vwfl4xMS4yXn4xIHRic3B+XjA=",
+      "retainedBytesSha256": "97377733f2dab64746b9c85dabb995be0228e1422265ad3337b3e1d0ff7d8014",
+      "archiveSha256": "39df5c0516a7d343ffb043bb5542ab8c29f2c9998c93608e7fd3feca82ce1cef",
+      "sourceUrl": "https://fdc.nal.usda.gov/fdc-datasets/SR-Legacy-Archive/sr28abbr.zip",
+      "status": "PROPOSED_STAGE_ONLY"
+    },
+    {
+      "key": "09193",
+      "state": "as-sold",
+      "name": "Маслины спелые консервированные без косточек, съедобная мякоть",
+      "values": {
+        "calories": "115.000",
+        "protein": "0.840",
+        "fat": "10.680",
+        "carbs": "3.060",
+        "fiber": "3.200"
+      },
+      "description": "OLIVES,RIPE,CND (SMALL-EXTRA LRG)",
+      "retainedBytesBase64": "fjA5MTkzfl5+T0xJVkVTLFJJUEUsQ05EIChTTUFMTC1FWFRSQSBMUkcpfl43OS45OV4xMTVeMC44NF4xMC42OF4yLjIzXjYuMjZeMy4yXjAuMDBeODheMy4zMF40XjNeOF43MzVeMC4yMl4wLjI1MV4wLjAyMF4wLjleMC45XjAuMDAzXjAuMDAwXjAuMDM3XjAuMDE1XjAuMDA5XjBeMF4wXjBeMTAuM14wLjAwXjQwM14yMF4wXjBeMjM3XjleMF41MTBeMS42NV4wLjBeMF4xLjReMS40MTVeNy44ODheMC45MTFeMF44LjRefjEgdGJzcH5eNC40Xn4xIGxhcmdlfl4w",
+      "retainedBytesSha256": "3a39e80ae8bf1ae859ebfafb20077cab8de005f11e12c4e75a3d4c839d4929a3",
+      "archiveSha256": "39df5c0516a7d343ffb043bb5542ab8c29f2c9998c93608e7fd3feca82ce1cef",
+      "sourceUrl": "https://fdc.nal.usda.gov/fdc-datasets/SR-Legacy-Archive/sr28abbr.zip",
+      "status": "PROPOSED_STAGE_ONLY"
+    }
+  ],
+  "recipes": [
+    {
+      "id": "V59_SYRNIKI_APPLE",
+      "status": "REFERENCE_REVIEW_ONLY",
+      "testEnabled": true,
+      "name": "Сырники из обезжиренного творога с яблоком",
+      "sourceUrl": null,
+      "notes": "Используется действующий Q4, две базовые порции и яблоко; не выдаётся за исходный рецепт.",
+      "method": "Измельчите хлопья, смешайте с творогом и яйцом. Сформируйте сырники, запеките на пергаменте при 180 °C до полной готовности. Яблоко нарежьте и подайте отдельно.",
+      "role": "MAIN_COMPONENT",
+      "anchor": "COMPLETE",
+      "proteinSource": true,
+      "produceSource": true,
+      "nutrition": {
+        "calories": "479.400",
+        "protein": "44.407",
+        "fat": "8.219",
+        "carbs": "49.092",
+        "fiber": "7.930"
+      },
+      "ingredients": [
+        {
+          "name": "Творог обезжиренный",
+          "grams": "200.000",
+          "state": "as-sold",
+          "sourceKey": "FDC2129273"
+        },
+        {
+          "name": "Яйцо сырое без скорлупы",
+          "grams": "50.000",
+          "state": "raw",
+          "sourceKey": "01123"
+        },
+        {
+          "name": "Овсяные хлопья",
+          "grams": "50.000",
+          "state": "dry",
+          "sourceKey": "08120"
+        },
+        {
+          "name": "Яблоко без сердцевины",
+          "grams": "120.000",
+          "state": "raw",
+          "sourceKey": "09003"
+        }
+      ],
+      "baseServings": "1.000",
+      "allowedMealTypes": [
+        "breakfast"
+      ],
+      "allowedGoals": [
+        "loss",
+        "maintain",
+        "gain",
+        "cut",
+        "recomposition"
+      ],
+      "cutEligible": true,
+      "repeatFamily": "snack_q4",
+      "dominantFamily": "snack_q4",
+      "proteinGroup": null
+    },
+    {
+      "id": "V59_CURD_APPLE",
+      "status": "REFERENCE_REVIEW_ONLY",
+      "testEnabled": true,
+      "name": "Творожная запеканка с яблоком без сахара",
+      "sourceUrl": "https://www.edimdoma.ru/retsepty/54369-tvorozhnaya-zapekanka-layt-pochti-iz-topora",
+      "notes": "Адаптация Лайт: граммы заданы для тестовой формулы, не пересчитаны из пяти ложек; яблоко учитывается один раз, корица вместо ванили.",
+      "method": "Разотрите творог, добавьте желток и тёртое яблоко с корицей. Взбейте белок, осторожно соедините с массой. Выпекайте в силиконовой форме без масла при 180 °C до схватывания и полной готовности.",
+      "role": "MAIN_COMPONENT",
+      "anchor": "COMPLETE",
+      "proteinSource": true,
+      "produceSource": true,
+      "nutrition": {
+        "calories": "292.370",
+        "protein": "37.872",
+        "fat": "4.971",
+        "carbs": "20.567",
+        "fiber": "3.411"
+      },
+      "ingredients": [
+        {
+          "name": "Творог обезжиренный",
+          "grams": "200.000",
+          "state": "as-sold",
+          "sourceKey": "FDC2129273"
+        },
+        {
+          "name": "Яйцо сырое без скорлупы",
+          "grams": "50.000",
+          "state": "raw",
+          "sourceKey": "01123"
+        },
+        {
+          "name": "Яблоко без сердцевины",
+          "grams": "120.000",
+          "state": "raw",
+          "sourceKey": "09003"
+        },
+        {
+          "name": "Корица",
+          "grams": "1.000",
+          "state": "as-sold",
+          "sourceKey": "02010"
+        }
+      ],
+      "baseServings": "1.000",
+      "allowedMealTypes": [
+        "breakfast",
+        "snack"
+      ],
+      "allowedGoals": [
+        "loss",
+        "maintain",
+        "gain",
+        "cut",
+        "recomposition"
+      ],
+      "cutEligible": true,
+      "repeatFamily": "v59_curd_bake",
+      "dominantFamily": "v59_curd_bake",
+      "proteinGroup": null
+    },
+    {
+      "id": "V59_CURD_RICE",
+      "status": "REFERENCE_REVIEW_ONLY",
+      "testEnabled": true,
+      "name": "Творожная запеканка на рисовой муке",
+      "sourceUrl": "https://www.edimdoma.ru/retsepty/153493-tvorozhnaya-pp-zapekanka-s-risovoy-mukoy",
+      "notes": "Адаптация: половина указанных граммов основы; исключены разрыхлитель и ванилин с неопределенной массой; добавлены ягоды. Не строгая сушка.",
+      "method": "Смешайте творог, яйцо, йогурт, мёд и рисовую муку. Выпекайте в силиконовой форме до готовности. Ягоды прогрейте и подайте с запеканкой.",
+      "role": "MAIN_COMPONENT",
+      "anchor": "COMPLETE",
+      "proteinSource": true,
+      "produceSource": true,
+      "nutrition": {
+        "calories": "298.775",
+        "protein": "32.622",
+        "fat": "5.845",
+        "carbs": "26.110",
+        "fiber": "1.990"
+      },
+      "ingredients": [
+        {
+          "name": "Творог обезжиренный",
+          "grams": "150.000",
+          "state": "as-sold",
+          "sourceKey": "FDC2129273"
+        },
+        {
+          "name": "Яйцо сырое без скорлупы",
+          "grams": "55.000",
+          "state": "raw",
+          "sourceKey": "01123"
+        },
+        {
+          "name": "Рисовая мука",
+          "grams": "12.500",
+          "state": "dry",
+          "sourceKey": "20061"
+        },
+        {
+          "name": "Йогурт натуральный пониженной жирности",
+          "grams": "22.500",
+          "state": "as-sold",
+          "sourceKey": "01117"
+        },
+        {
+          "name": "Мёд",
+          "grams": "5.000",
+          "state": "as-sold",
+          "sourceKey": "19296"
+        },
+        {
+          "name": "Клубника замороженная без сахара",
+          "grams": "80.000",
+          "state": "frozen",
+          "sourceKey": "09318"
+        }
+      ],
+      "baseServings": "1.000",
+      "allowedMealTypes": [
+        "breakfast",
+        "snack"
+      ],
+      "allowedGoals": [
+        "loss",
+        "maintain",
+        "gain",
+        "recomposition"
+      ],
+      "cutEligible": false,
+      "repeatFamily": "v59_curd_bake",
+      "dominantFamily": "v59_curd_bake",
+      "proteinGroup": null
+    },
+    {
+      "id": "V59_CURD_APPLE_RICE",
+      "status": "REFERENCE_REVIEW_ONLY",
+      "testEnabled": true,
+      "name": "Творожная запеканка с яблоком и рисовой мукой",
+      "sourceUrl": "https://www.edimdoma.ru/retsepty/153496-tvorozhnaya-pp-zapekanka-s-yablokom",
+      "notes": "Адаптация: мед вместо сиропа (разрешено источником), кефир 0.93% вместо 0%, 30 г вместо 30 мл не объявляются эквивалентом; тестовая формула; без разрыхлителя.",
+      "method": "Смешайте творог, яйцо, кефир, мёд и муку, добавьте нарезанное яблоко и корицу. Запекайте в силиконовой форме при 180 °C до готовности.",
+      "role": "MAIN_COMPONENT",
+      "anchor": "COMPLETE",
+      "proteinSource": true,
+      "produceSource": true,
+      "nutrition": {
+        "calories": "337.805",
+        "protein": "28.919",
+        "fat": "5.874",
+        "carbs": "40.580",
+        "fiber": "2.222"
+      },
+      "ingredients": [
+        {
+          "name": "Творог обезжиренный",
+          "grams": "125.000",
+          "state": "as-sold",
+          "sourceKey": "FDC2129273"
+        },
+        {
+          "name": "Яйцо сырое без скорлупы",
+          "grams": "55.000",
+          "state": "raw",
+          "sourceKey": "01123"
+        },
+        {
+          "name": "Рисовая мука",
+          "grams": "17.500",
+          "state": "dry",
+          "sourceKey": "20061"
+        },
+        {
+          "name": "Яблоко очищенное",
+          "grams": "75.000",
+          "state": "raw",
+          "sourceKey": "09004"
+        },
+        {
+          "name": "Кефир натуральный пониженной жирности",
+          "grams": "30.000",
+          "state": "as-sold",
+          "sourceKey": "01289"
+        },
+        {
+          "name": "Мёд",
+          "grams": "15.000",
+          "state": "as-sold",
+          "sourceKey": "19296"
+        },
+        {
+          "name": "Корица",
+          "grams": "1.500",
+          "state": "as-sold",
+          "sourceKey": "02010"
+        }
+      ],
+      "baseServings": "1.000",
+      "allowedMealTypes": [
+        "breakfast",
+        "snack"
+      ],
+      "allowedGoals": [
+        "loss",
+        "maintain",
+        "gain",
+        "recomposition"
+      ],
+      "cutEligible": false,
+      "repeatFamily": "v59_curd_bake",
+      "dominantFamily": "v59_curd_bake",
+      "proteinGroup": null
+    },
+    {
+      "id": "V59_WHITE_OMELET",
+      "status": "REFERENCE_REVIEW_ONLY",
+      "testEnabled": true,
+      "name": "Паровой омлет из яичных белков на воде",
+      "sourceUrl": "https://www.edimdoma.ru/retsepty/28806-belkovyy-parovoy-omlet.amp",
+      "notes": "Адаптация: полностью исключено сливочное масло; в исходнике были белки, вода и масло. Масса белков до приготовления.",
+      "method": "Взбейте белки с водой, добавьте соль. Перелейте в несмазанную силиконовую форму и готовьте на пару до полного схватывания.",
+      "role": "EXTRA",
+      "anchor": "NONE",
+      "proteinSource": true,
+      "produceSource": false,
+      "nutrition": {
+        "calories": "85.800",
+        "protein": "17.985",
+        "fat": "0.281",
+        "carbs": "1.205",
+        "fiber": "0.000"
+      },
+      "ingredients": [
+        {
+          "name": "Белки яиц сырые",
+          "grams": "165.000",
+          "state": "raw",
+          "sourceKey": "01124"
+        },
+        {
+          "name": "Вода",
+          "grams": "30.000",
+          "state": "as-sold",
+          "sourceKey": "14411"
+        },
+        {
+          "name": "Соль",
+          "grams": "0.500",
+          "state": "as-sold",
+          "sourceKey": "02047"
+        }
+      ],
+      "baseServings": "1.000",
+      "allowedMealTypes": [
+        "breakfast",
+        "snack"
+      ],
+      "allowedGoals": [
+        "loss",
+        "maintain",
+        "gain",
+        "cut",
+        "recomposition"
+      ],
+      "cutEligible": true,
+      "repeatFamily": "egg_omelet",
+      "dominantFamily": "egg_omelet",
+      "proteinGroup": null
+    },
+    {
+      "id": "V59_EGG_WHITE",
+      "status": "REFERENCE_REVIEW_ONLY",
+      "testEnabled": true,
+      "name": "Яичные белки, отварные",
+      "sourceUrl": "https://fdc.nal.usda.gov/fdc-datasets/SR-Legacy-Archive/sr28abbr.zip",
+      "notes": "Отдельная основа, 132 г сырого белка (ориентир 4 крупных белка по 33 г). Не взвешивание приготовленного белка.",
+      "method": "Отделите белки от желтков, взвесьте белки. Поместите в жаростойкую форму и готовьте в водяной бане до полной готовности. Готовый вес может отличаться.",
+      "role": "EXTRA",
+      "anchor": "NONE",
+      "proteinSource": true,
+      "produceSource": false,
+      "nutrition": {
+        "calories": "68.640",
+        "protein": "14.388",
+        "fat": "0.224",
+        "carbs": "0.964",
+        "fiber": "0.000"
+      },
+      "ingredients": [
+        {
+          "name": "Яичные белки сырые",
+          "grams": "132.000",
+          "state": "raw",
+          "sourceKey": "01124"
+        }
+      ],
+      "baseServings": "1.000",
+      "allowedMealTypes": [
+        "breakfast",
+        "snack"
+      ],
+      "allowedGoals": [
+        "loss",
+        "maintain",
+        "gain",
+        "cut",
+        "recomposition"
+      ],
+      "cutEligible": true,
+      "repeatFamily": "egg_white",
+      "dominantFamily": "egg_white",
+      "proteinGroup": null
+    },
+    {
+      "id": "V59_FRIED_EGG",
+      "status": "REFERENCE_REVIEW_ONLY",
+      "testEnabled": true,
+      "name": "Яичница-глазунья без масла",
+      "sourceUrl": "https://fdc.nal.usda.gov/fdc-datasets/SR-Legacy-Archive/sr28abbr.zip",
+      "notes": "Тестовая основа: масса яиц до приготовления, без масла.",
+      "method": "Разбейте яйца на антипригарную сковороду. Готовьте на слабом огне под крышкой до готовности белка и желтка.",
+      "role": "EXTRA",
+      "anchor": "NONE",
+      "proteinSource": true,
+      "produceSource": false,
+      "nutrition": {
+        "calories": "143.000",
+        "protein": "12.560",
+        "fat": "9.510",
+        "carbs": "0.720",
+        "fiber": "0.000"
+      },
+      "ingredients": [
+        {
+          "name": "Яйцо сырое без скорлупы",
+          "grams": "100.000",
+          "state": "raw",
+          "sourceKey": "01123"
+        }
+      ],
+      "baseServings": "1.000",
+      "allowedMealTypes": [
+        "breakfast"
+      ],
+      "allowedGoals": [
+        "loss",
+        "maintain",
+        "gain",
+        "cut",
+        "recomposition"
+      ],
+      "cutEligible": true,
+      "repeatFamily": "egg_omelet",
+      "dominantFamily": "egg_omelet",
+      "proteinGroup": null
+    },
+    {
+      "id": "V59_OAT_WHITE",
+      "status": "REFERENCE_REVIEW_ONLY",
+      "testEnabled": true,
+      "name": "Овсяноблин из яичных белков с томатом",
+      "sourceUrl": null,
+      "notes": "Адаптация действующего Q1, яичные белки вместо целого яйца и овощ отдельно.",
+      "method": "Смешайте хлопья, белки и воду, дайте набухнуть. Испеките на антипригарной сковороде без масла до готовности. Подавайте с нарезанным томатом.",
+      "role": "MAIN_COMPONENT",
+      "anchor": "COMPLETE",
+      "proteinSource": true,
+      "produceSource": true,
+      "nutrition": {
+        "calories": "334.800",
+        "protein": "26.931",
+        "fat": "4.433",
+        "carbs": "38.993",
+        "fiber": "7.500"
+      },
+      "ingredients": [
+        {
+          "name": "Овсяные хлопья",
+          "grams": "60.000",
+          "state": "dry",
+          "sourceKey": "08120"
+        },
+        {
+          "name": "Белки яиц сырые",
+          "grams": "165.000",
+          "state": "raw",
+          "sourceKey": "01124"
+        },
+        {
+          "name": "Помидор сырой",
+          "grams": "120.000",
+          "state": "raw",
+          "sourceKey": "11529"
+        },
+        {
+          "name": "Вода",
+          "grams": "30.000",
+          "state": "as-sold",
+          "sourceKey": "14411"
+        }
+      ],
+      "baseServings": "1.000",
+      "allowedMealTypes": [
+        "breakfast",
+        "snack"
+      ],
+      "allowedGoals": [
+        "loss",
+        "maintain",
+        "gain",
+        "cut",
+        "recomposition"
+      ],
+      "cutEligible": true,
+      "repeatFamily": "snack_q1",
+      "dominantFamily": "snack_q1",
+      "proteinGroup": null
+    },
+    {
+      "id": "V59_P03_CUT",
+      "status": "REFERENCE_REVIEW_ONLY",
+      "testEnabled": true,
+      "name": "Запечённые куриные котлеты без масла",
+      "sourceUrl": null,
+      "notes": "Ровно действующая карточка P03 и прежняя граммовка; вариант сушки, для остальных целей остаётся P03.",
+      "method": "1. Смешайте фарш, измельчённый лук, яйца и приправы. 2. Сформируйте котлеты и разложите на противне. 3. Запекайте примерно 40 мин до полной готовности. Время зависит от размера котлет и духовки.",
+      "role": "MAIN_COMPONENT",
+      "anchor": "PARTIAL",
+      "proteinSource": true,
+      "produceSource": false,
+      "nutrition": {
+        "calories": "176.189",
+        "protein": "29.928",
+        "fat": "4.488",
+        "carbs": "1.666",
+        "fiber": "0.372"
+      },
+      "ingredients": [
+        {
+          "name": "Куриная грудка без кожи и костей, сырая",
+          "grams": "125.000",
+          "state": "raw",
+          "sourceKey": "05062"
+        },
+        {
+          "name": "Лук сырой",
+          "grams": "20.000",
+          "state": "raw",
+          "sourceKey": "11282"
+        },
+        {
+          "name": "Яйца сырые без скорлупы",
+          "grams": "12.500",
+          "state": "raw",
+          "sourceKey": "01123"
+        },
+        {
+          "name": "Соль",
+          "grams": "0.750",
+          "state": "as-sold",
+          "sourceKey": "02047"
+        },
+        {
+          "name": "Перец чёрный",
+          "grams": "0.125",
+          "state": "as-sold",
+          "sourceKey": "02030"
+        }
+      ],
+      "baseServings": "1.000",
+      "allowedMealTypes": [
+        "lunch",
+        "dinner"
+      ],
+      "allowedGoals": [
+        "cut"
+      ],
+      "cutEligible": true,
+      "repeatFamily": "chicken_patties",
+      "dominantFamily": "poultry",
+      "proteinGroup": "poultry"
+    },
+    {
+      "id": "V59_CHICKEN_OAT",
+      "status": "REFERENCE_REVIEW_ONLY",
+      "testEnabled": true,
+      "name": "Куриные котлеты с овсяными хлопьями",
+      "sourceUrl": "https://1000.menu/cooking/70840-kotlety-pp-iz-kurinogo-farsha-v-duxovke",
+      "notes": "Адаптация на 1 порцию, взвешенные количества вместо ложек/штук. Без масла.",
+      "method": "Измельчите курицу и лук, добавьте белок и измельчённые хлопья, специи. Сформируйте котлеты и запекайте на пергаменте до 74 °C внутри.",
+      "role": "MAIN_COMPONENT",
+      "anchor": "PARTIAL",
+      "proteinSource": true,
+      "produceSource": false,
+      "nutrition": {
+        "calories": "277.300",
+        "protein": "43.125",
+        "fat": "5.439",
+        "carbs": "9.509",
+        "fiber": "2.124"
+      },
+      "ingredients": [
+        {
+          "name": "Куриная грудка сырая без кожи",
+          "grams": "175.000",
+          "state": "raw",
+          "sourceKey": "05062"
+        },
+        {
+          "name": "Лук репчатый",
+          "grams": "45.000",
+          "state": "raw",
+          "sourceKey": "11282"
+        },
+        {
+          "name": "Белок сырого яйца",
+          "grams": "16.500",
+          "state": "raw",
+          "sourceKey": "01124"
+        },
+        {
+          "name": "Овсяные хлопья",
+          "grams": "10.000",
+          "state": "dry",
+          "sourceKey": "08120"
+        },
+        {
+          "name": "Паприка",
+          "grams": "1.000",
+          "state": "as-sold",
+          "sourceKey": "02028"
+        },
+        {
+          "name": "Соль",
+          "grams": "1.000",
+          "state": "as-sold",
+          "sourceKey": "02047"
+        }
+      ],
+      "baseServings": "1.000",
+      "allowedMealTypes": [
+        "lunch",
+        "dinner"
+      ],
+      "allowedGoals": [
+        "loss",
+        "maintain",
+        "gain",
+        "cut",
+        "recomposition"
+      ],
+      "cutEligible": true,
+      "repeatFamily": "chicken_patties",
+      "dominantFamily": "poultry",
+      "proteinGroup": "poultry"
+    },
+    {
+      "id": "V59_CHICKEN_ROAST",
+      "status": "REFERENCE_REVIEW_ONLY",
+      "testEnabled": true,
+      "name": "Куриная грудка запечённая без масла",
+      "sourceUrl": "https://fdc.nal.usda.gov/fdc-datasets/SR-Legacy-Archive/sr28abbr.zip",
+      "notes": "Готовая масса; точный NDB 05064, ожидает утверждения источника.",
+      "method": "Запеките филе без кожи в фольге до 74 °C в центре. Отвесьте готовое мясо после приготовления.",
+      "role": "MAIN_COMPONENT",
+      "anchor": "PARTIAL",
+      "proteinSource": true,
+      "produceSource": false,
+      "nutrition": {
+        "calories": "247.500",
+        "protein": "46.530",
+        "fat": "5.355",
+        "carbs": "0.000",
+        "fiber": "0.000"
+      },
+      "ingredients": [
+        {
+          "name": "Куриная грудка, запечённое мясо без кожи",
+          "grams": "150.000",
+          "state": "cooked",
+          "sourceKey": "05064"
+        }
+      ],
+      "baseServings": "1.000",
+      "allowedMealTypes": [
+        "lunch",
+        "dinner"
+      ],
+      "allowedGoals": [
+        "loss",
+        "maintain",
+        "gain",
+        "cut",
+        "recomposition"
+      ],
+      "cutEligible": true,
+      "repeatFamily": "chicken_breast",
+      "dominantFamily": "poultry",
+      "proteinGroup": "poultry"
+    },
+    {
+      "id": "V59_QUINOA",
+      "status": "REFERENCE_REVIEW_ONLY",
+      "testEnabled": true,
+      "name": "Киноа на воде",
+      "sourceUrl": "https://fdc.nal.usda.gov/fdc-datasets/SR-Legacy-Archive/sr28abbr.zip",
+      "notes": "Сухая исходная масса. Нет расчёта готового выхода.",
+      "method": "Отвесьте сухой продукт. Промойте крупу или чечевицу, варите в воде по инструкции на упаковке до готовности. Для макарон используйте кипящую воду. Масло не добавляйте. Вес готовой порции может отличаться.",
+      "role": "CARB_SIDE",
+      "anchor": "NONE",
+      "proteinSource": false,
+      "produceSource": false,
+      "nutrition": {
+        "calories": "220.800",
+        "protein": "8.472",
+        "fat": "3.642",
+        "carbs": "34.296",
+        "fiber": "4.200"
+      },
+      "ingredients": [
+        {
+          "name": "Киноа сухая",
+          "grams": "60.000",
+          "state": "dry",
+          "sourceKey": "20035"
+        }
+      ],
+      "baseServings": "1.000",
+      "allowedMealTypes": [
+        "lunch",
+        "dinner"
+      ],
+      "allowedGoals": [
+        "loss",
+        "maintain",
+        "gain",
+        "cut",
+        "recomposition"
+      ],
+      "cutEligible": true,
+      "repeatFamily": "v59_quinoa",
+      "dominantFamily": "v59_quinoa",
+      "proteinGroup": null
+    },
+    {
+      "id": "V59_WHOLE_PASTA",
+      "status": "REFERENCE_REVIEW_ONLY",
+      "testEnabled": true,
+      "name": "Макароны цельнозерновые без масла",
+      "sourceUrl": "https://fdc.nal.usda.gov/fdc-datasets/SR-Legacy-Archive/sr28abbr.zip",
+      "notes": "Сухая исходная масса. Нет расчёта готового выхода.",
+      "method": "Отвесьте сухой продукт. Промойте крупу или чечевицу, варите в воде по инструкции на упаковке до готовности. Для макарон используйте кипящую воду. Масло не добавляйте. Вес готовой порции может отличаться.",
+      "role": "CARB_SIDE",
+      "anchor": "NONE",
+      "proteinSource": false,
+      "produceSource": false,
+      "nutrition": {
+        "calories": "211.200",
+        "protein": "8.322",
+        "fat": "1.758",
+        "carbs": "38.502",
+        "fiber": "5.520"
+      },
+      "ingredients": [
+        {
+          "name": "Цельнозерновые макароны сухие",
+          "grams": "60.000",
+          "state": "dry",
+          "sourceKey": "20124"
+        }
+      ],
+      "baseServings": "1.000",
+      "allowedMealTypes": [
+        "lunch",
+        "dinner"
+      ],
+      "allowedGoals": [
+        "loss",
+        "maintain",
+        "gain",
+        "cut",
+        "recomposition"
+      ],
+      "cutEligible": true,
+      "repeatFamily": "v59_whole_pasta",
+      "dominantFamily": "v59_whole_pasta",
+      "proteinGroup": null
+    },
+    {
+      "id": "V59_LENTILS",
+      "status": "REFERENCE_REVIEW_ONLY",
+      "testEnabled": true,
+      "name": "Чечевица на воде",
+      "sourceUrl": "https://fdc.nal.usda.gov/fdc-datasets/SR-Legacy-Archive/sr28abbr.zip",
+      "notes": "Сухая исходная масса. Нет расчёта готового выхода.",
+      "method": "Отвесьте сухой продукт. Промойте крупу или чечевицу, варите в воде по инструкции на упаковке до готовности. Для макарон используйте кипящую воду. Масло не добавляйте. Вес готовой порции может отличаться.",
+      "role": "CARB_SIDE",
+      "anchor": "NONE",
+      "proteinSource": false,
+      "produceSource": false,
+      "nutrition": {
+        "calories": "211.200",
+        "protein": "14.778",
+        "fat": "0.636",
+        "carbs": "31.590",
+        "fiber": "6.420"
+      },
+      "ingredients": [
+        {
+          "name": "Чечевица сухая",
+          "grams": "60.000",
+          "state": "dry",
+          "sourceKey": "16069"
+        }
+      ],
+      "baseServings": "1.000",
+      "allowedMealTypes": [
+        "lunch",
+        "dinner"
+      ],
+      "allowedGoals": [
+        "loss",
+        "maintain",
+        "gain",
+        "cut",
+        "recomposition"
+      ],
+      "cutEligible": true,
+      "repeatFamily": "v59_lentils",
+      "dominantFamily": "v59_lentils",
+      "proteinGroup": null
+    },
+    {
+      "id": "V59_TUNA_EGG",
+      "status": "REFERENCE_REVIEW_ONLY",
+      "testEnabled": true,
+      "name": "Салат с тунцом, яйцом и огурцом",
+      "sourceUrl": "https://stockmann.ru/fashion-blog/salat-s-tuncom-10-receptov/?ysclid=myajdfw2mq120538336",
+      "notes": "Порция адаптирована по составу статьи (в ней общий диапазон 3–5 порций, не точная масса каждого салата). Для четвёрки сушки — лимон вместо масла/майонеза; фасоль отварная вместо консервированной; маслины — справочный образец 09193, съедобная мякоть.",
+      "method": "Слейте жидкость с тунца, взвесьте рыбу. Подготовьте остальные ингредиенты по списку, нарежьте овощи, соедините с рыбой и заправкой. Если в составе фасоль, заранее отварите её до полной готовности; яйца сварите вкрутую.",
+      "role": "MAIN_COMPONENT",
+      "anchor": "COMPLETE",
+      "proteinSource": true,
+      "produceSource": true,
+      "nutrition": {
+        "calories": "323.200",
+        "protein": "44.403",
+        "fat": "11.814",
+        "carbs": "7.279",
+        "fiber": "1.055"
+      },
+      "ingredients": [
+        {
+          "name": "Тунец в воде, слитый",
+          "grams": "120.000",
+          "state": "as-sold",
+          "sourceKey": "15184"
+        },
+        {
+          "name": "Яйцо вкрутую без скорлупы",
+          "grams": "100.000",
+          "state": "cooked",
+          "sourceKey": "01129"
+        },
+        {
+          "name": "Огурец",
+          "grams": "150.000",
+          "state": "raw",
+          "sourceKey": "11205"
+        },
+        {
+          "name": "Зелёный лук",
+          "grams": "10.000",
+          "state": "raw",
+          "sourceKey": "11291"
+        },
+        {
+          "name": "Лимонный сок",
+          "grams": "15.000",
+          "state": "raw",
+          "sourceKey": "09152"
+        }
+      ],
+      "baseServings": "1.000",
+      "allowedMealTypes": [
+        "lunch",
+        "dinner"
+      ],
+      "allowedGoals": [
+        "loss",
+        "maintain",
+        "gain",
+        "cut",
+        "recomposition"
+      ],
+      "cutEligible": true,
+      "repeatFamily": "v59_tuna_salad",
+      "dominantFamily": "fish",
+      "proteinGroup": "fish"
+    },
+    {
+      "id": "V59_TUNA_CABBAGE",
+      "status": "REFERENCE_REVIEW_ONLY",
+      "testEnabled": true,
+      "name": "Салат с тунцом, пекинской капустой и сладким перцем",
+      "sourceUrl": "https://stockmann.ru/fashion-blog/salat-s-tuncom-10-receptov/?ysclid=myajdfw2mq120538336",
+      "notes": "Порция адаптирована по составу статьи (в ней общий диапазон 3–5 порций, не точная масса каждого салата). Для четвёрки сушки — лимон вместо масла/майонеза; фасоль отварная вместо консервированной; маслины — справочный образец 09193, съедобная мякоть.",
+      "method": "Слейте жидкость с тунца, взвесьте рыбу. Подготовьте остальные ингредиенты по списку, нарежьте овощи, соедините с рыбой и заправкой. Если в составе фасоль, заранее отварите её до полной готовности; яйца сварите вкрутую.",
+      "role": "MAIN_COMPONENT",
+      "anchor": "COMPLETE",
+      "proteinSource": true,
+      "produceSource": true,
+      "nutrition": {
+        "calories": "236.300",
+        "protein": "41.628",
+        "fat": "1.846",
+        "carbs": "10.105",
+        "fiber": "4.045"
+      },
+      "ingredients": [
+        {
+          "name": "Тунец в воде, слитый",
+          "grams": "150.000",
+          "state": "as-sold",
+          "sourceKey": "15184"
+        },
+        {
+          "name": "Пекинская капуста",
+          "grams": "150.000",
+          "state": "raw",
+          "sourceKey": "11119"
+        },
+        {
+          "name": "Огурец",
+          "grams": "100.000",
+          "state": "raw",
+          "sourceKey": "11205"
+        },
+        {
+          "name": "Сладкий зелёный перец",
+          "grams": "100.000",
+          "state": "raw",
+          "sourceKey": "11333"
+        },
+        {
+          "name": "Лимонный сок",
+          "grams": "15.000",
+          "state": "raw",
+          "sourceKey": "09152"
+        }
+      ],
+      "baseServings": "1.000",
+      "allowedMealTypes": [
+        "lunch",
+        "dinner"
+      ],
+      "allowedGoals": [
+        "loss",
+        "maintain",
+        "gain",
+        "cut",
+        "recomposition"
+      ],
+      "cutEligible": true,
+      "repeatFamily": "v59_tuna_salad",
+      "dominantFamily": "fish",
+      "proteinGroup": "fish"
+    },
+    {
+      "id": "V59_TUNA_BEAN",
+      "status": "REFERENCE_REVIEW_ONLY",
+      "testEnabled": true,
+      "name": "Салат с тунцом, белой фасолью и томатами",
+      "sourceUrl": "https://stockmann.ru/fashion-blog/salat-s-tuncom-10-receptov/?ysclid=myajdfw2mq120538336",
+      "notes": "Порция адаптирована по составу статьи (в ней общий диапазон 3–5 порций, не точная масса каждого салата). Для четвёрки сушки — лимон вместо масла/майонеза; фасоль отварная вместо консервированной; маслины — справочный образец 09193, съедобная мякоть.",
+      "method": "Слейте жидкость с тунца, взвесьте рыбу. Подготовьте остальные ингредиенты по списку, нарежьте овощи, соедините с рыбой и заправкой. Если в составе фасоль, заранее отварите её до полной готовности; яйца сварите вкрутую.",
+      "role": "MAIN_COMPONENT",
+      "anchor": "COMPLETE",
+      "proteinSource": true,
+      "produceSource": true,
+      "nutrition": {
+        "calories": "377.000",
+        "protein": "46.360",
+        "fat": "1.765",
+        "carbs": "33.393",
+        "fiber": "11.035"
+      },
+      "ingredients": [
+        {
+          "name": "Тунец в воде, слитый",
+          "grams": "120.000",
+          "state": "as-sold",
+          "sourceKey": "15184"
+        },
+        {
+          "name": "Фасоль белая, отварная без соли",
+          "grams": "150.000",
+          "state": "cooked",
+          "sourceKey": "16050"
+        },
+        {
+          "name": "Помидор",
+          "grams": "100.000",
+          "state": "raw",
+          "sourceKey": "11529"
+        },
+        {
+          "name": "Лук репчатый",
+          "grams": "20.000",
+          "state": "raw",
+          "sourceKey": "11282"
+        },
+        {
+          "name": "Лимонный сок",
+          "grams": "15.000",
+          "state": "raw",
+          "sourceKey": "09152"
+        }
+      ],
+      "baseServings": "1.000",
+      "allowedMealTypes": [
+        "lunch",
+        "dinner"
+      ],
+      "allowedGoals": [
+        "loss",
+        "maintain",
+        "gain",
+        "cut",
+        "recomposition"
+      ],
+      "cutEligible": true,
+      "repeatFamily": "v59_tuna_salad",
+      "dominantFamily": "fish",
+      "proteinGroup": "fish"
+    },
+    {
+      "id": "V59_TUNA_CORN",
+      "status": "REFERENCE_REVIEW_ONLY",
+      "testEnabled": true,
+      "name": "Салат с тунцом, кукурузой и сельдереем",
+      "sourceUrl": "https://stockmann.ru/fashion-blog/salat-s-tuncom-10-receptov/?ysclid=myajdfw2mq120538336",
+      "notes": "Порция адаптирована по составу статьи (в ней общий диапазон 3–5 порций, не точная масса каждого салата). Для четвёрки сушки — лимон вместо масла/майонеза; фасоль отварная вместо консервированной; маслины — справочный образец 09193, съедобная мякоть.",
+      "method": "Слейте жидкость с тунца, взвесьте рыбу. Подготовьте остальные ингредиенты по списку, нарежьте овощи, соедините с рыбой и заправкой. Если в составе фасоль, заранее отварите её до полной готовности; яйца сварите вкрутую.",
+      "role": "MAIN_COMPONENT",
+      "anchor": "COMPLETE",
+      "proteinSource": true,
+      "produceSource": true,
+      "nutrition": {
+        "calories": "233.500",
+        "protein": "33.865",
+        "fat": "2.430",
+        "carbs": "16.228",
+        "fiber": "3.985"
+      },
+      "ingredients": [
+        {
+          "name": "Тунец в воде, слитый",
+          "grams": "120.000",
+          "state": "as-sold",
+          "sourceKey": "15184"
+        },
+        {
+          "name": "Кукуруза консервированная, слитые зёрна",
+          "grams": "100.000",
+          "state": "as-sold",
+          "sourceKey": "11172"
+        },
+        {
+          "name": "Сельдерей стеблевой",
+          "grams": "100.000",
+          "state": "raw",
+          "sourceKey": "11143"
+        },
+        {
+          "name": "Лук репчатый",
+          "grams": "20.000",
+          "state": "raw",
+          "sourceKey": "11282"
+        },
+        {
+          "name": "Лимонный сок",
+          "grams": "15.000",
+          "state": "raw",
+          "sourceKey": "09152"
+        }
+      ],
+      "baseServings": "1.000",
+      "allowedMealTypes": [
+        "lunch",
+        "dinner"
+      ],
+      "allowedGoals": [
+        "loss",
+        "maintain",
+        "gain",
+        "cut",
+        "recomposition"
+      ],
+      "cutEligible": true,
+      "repeatFamily": "v59_tuna_salad",
+      "dominantFamily": "fish",
+      "proteinGroup": "fish"
+    },
+    {
+      "id": "V59_TUNA_AVOCADO",
+      "status": "REFERENCE_REVIEW_ONLY",
+      "testEnabled": true,
+      "name": "Салат с тунцом, авокадо и томатами",
+      "sourceUrl": "https://stockmann.ru/fashion-blog/salat-s-tuncom-10-receptov/?ysclid=myajdfw2mq120538336",
+      "notes": "Порция адаптирована по составу статьи (в ней общий диапазон 3–5 порций, не точная масса каждого салата). Для четвёрки сушки — лимон вместо масла/майонеза; фасоль отварная вместо консервированной; маслины — справочный образец 09193, съедобная мякоть.",
+      "method": "Слейте жидкость с тунца, взвесьте рыбу. Подготовьте остальные ингредиенты по списку, нарежьте овощи, соедините с рыбой и заправкой. Если в составе фасоль, заранее отварите её до полной готовности; яйца сварите вкрутую.",
+      "role": "MAIN_COMPONENT",
+      "anchor": "COMPLETE",
+      "proteinSource": true,
+      "produceSource": true,
+      "nutrition": {
+        "calories": "373.300",
+        "protein": "35.459",
+        "fat": "20.070",
+        "carbs": "7.741",
+        "fiber": "8.490"
+      },
+      "ingredients": [
+        {
+          "name": "Тунец в воде, слитый",
+          "grams": "120.000",
+          "state": "as-sold",
+          "sourceKey": "15184"
+        },
+        {
+          "name": "Авокадо, мякоть",
+          "grams": "75.000",
+          "state": "raw",
+          "sourceKey": "09037"
+        },
+        {
+          "name": "Томаты",
+          "grams": "150.000",
+          "state": "raw",
+          "sourceKey": "11529"
+        },
+        {
+          "name": "Шпинат",
+          "grams": "50.000",
+          "state": "raw",
+          "sourceKey": "11457"
+        },
+        {
+          "name": "Салат листовой",
+          "grams": "40.000",
+          "state": "raw",
+          "sourceKey": "11253"
+        },
+        {
+          "name": "Оливковое масло",
+          "grams": "7.500",
+          "state": "as-sold",
+          "sourceKey": "04053"
+        },
+        {
+          "name": "Лимонный сок",
+          "grams": "15.000",
+          "state": "raw",
+          "sourceKey": "09152"
+        }
+      ],
+      "baseServings": "1.000",
+      "allowedMealTypes": [
+        "lunch",
+        "dinner"
+      ],
+      "allowedGoals": [
+        "maintain",
+        "gain"
+      ],
+      "cutEligible": false,
+      "repeatFamily": "v59_tuna_salad",
+      "dominantFamily": "fish",
+      "proteinGroup": "fish"
+    },
+    {
+      "id": "V59_TUNA_FETA",
+      "status": "REFERENCE_REVIEW_ONLY",
+      "testEnabled": true,
+      "name": "Салат с тунцом, томатами и фетой",
+      "sourceUrl": "https://stockmann.ru/fashion-blog/salat-s-tuncom-10-receptov/?ysclid=myajdfw2mq120538336",
+      "notes": "Порция адаптирована по составу статьи (в ней общий диапазон 3–5 порций, не точная масса каждого салата). Для четвёрки сушки — лимон вместо масла/майонеза; фасоль отварная вместо консервированной; маслины — справочный образец 09193, съедобная мякоть.",
+      "method": "Слейте жидкость с тунца, взвесьте рыбу. Подготовьте остальные ингредиенты по списку, нарежьте овощи, соедините с рыбой и заправкой. Если в составе фасоль, заранее отварите её до полной готовности; яйца сварите вкрутую.",
+      "role": "MAIN_COMPONENT",
+      "anchor": "COMPLETE",
+      "proteinSource": true,
+      "produceSource": true,
+      "nutrition": {
+        "calories": "428.975",
+        "protein": "40.933",
+        "fat": "24.263",
+        "carbs": "8.914",
+        "fiber": "3.153"
+      },
+      "ingredients": [
+        {
+          "name": "Тунец в воде, слитый",
+          "grams": "120.000",
+          "state": "as-sold",
+          "sourceKey": "15184"
+        },
+        {
+          "name": "Томаты",
+          "grams": "150.000",
+          "state": "raw",
+          "sourceKey": "11529"
+        },
+        {
+          "name": "Фета",
+          "grams": "60.000",
+          "state": "as-sold",
+          "sourceKey": "01019"
+        },
+        {
+          "name": "Маслины консервированные, без косточки",
+          "grams": "25.000",
+          "state": "as-sold",
+          "sourceKey": "09193"
+        },
+        {
+          "name": "Лук репчатый",
+          "grams": "20.000",
+          "state": "raw",
+          "sourceKey": "11282"
+        },
+        {
+          "name": "Оливковое масло",
+          "grams": "7.500",
+          "state": "as-sold",
+          "sourceKey": "04053"
+        },
+        {
+          "name": "Орегано",
+          "grams": "0.500",
+          "state": "as-sold",
+          "sourceKey": "02027"
+        }
+      ],
+      "baseServings": "1.000",
+      "allowedMealTypes": [
+        "lunch",
+        "dinner"
+      ],
+      "allowedGoals": [
+        "maintain",
+        "gain"
+      ],
+      "cutEligible": false,
+      "repeatFamily": "v59_tuna_salad",
+      "dominantFamily": "fish",
+      "proteinGroup": "fish"
+    },
+    {
+      "id": "V59_TUNA_CRISP",
+      "status": "REFERENCE_REVIEW_ONLY",
+      "testEnabled": true,
+      "name": "Хлебцы с тунцом и огурцом",
+      "sourceUrl": null,
+      "notes": "Адаптация сочетания из V46_TUNA_TOAST и Q6; нет майонеза и молочки.",
+      "method": "Слейте жидкость с тунца, разомните вилкой с лимонным соком. Выложите на хлебцы и добавьте огурец.",
+      "role": "EXTRA",
+      "anchor": "NONE",
+      "proteinSource": true,
+      "produceSource": true,
+      "nutrition": {
+        "calories": "226.900",
+        "protein": "24.453",
+        "fat": "1.105",
+        "carbs": "23.915",
+        "fiber": "8.545"
+      },
+      "ingredients": [
+        {
+          "name": "Тунец в воде, слитый",
+          "grams": "80.000",
+          "state": "as-sold",
+          "sourceKey": "15184"
+        },
+        {
+          "name": "Хлебцы ржаные простые",
+          "grams": "35.000",
+          "state": "as-sold",
+          "sourceKey": "18226"
+        },
+        {
+          "name": "Огурец",
+          "grams": "100.000",
+          "state": "raw",
+          "sourceKey": "11205"
+        },
+        {
+          "name": "Лимонный сок",
+          "grams": "10.000",
+          "state": "raw",
+          "sourceKey": "09152"
+        }
+      ],
+      "baseServings": "1.000",
+      "allowedMealTypes": [
+        "snack"
+      ],
+      "allowedGoals": [
+        "loss",
+        "maintain",
+        "gain",
+        "cut",
+        "recomposition"
+      ],
+      "cutEligible": true,
+      "repeatFamily": "v59_tuna_crisp",
+      "dominantFamily": "v59_tuna_crisp",
+      "proteinGroup": null
+    },
+    {
+      "id": "V59_DUMPLINGS_CURD",
+      "status": "REFERENCE_REVIEW_ONLY",
+      "testEnabled": true,
+      "name": "Ленивые ПП-вареники с клубничным соусом",
+      "sourceUrl": "https://www.gastronom.ru/recipe/62088/lenivye-vareniki-iz-tvoroga-pp",
+      "notes": "Адаптация: 0% вместо 8%, более плотная порция творога, соус без сахара. Текстура требует кулинарной проверки.",
+      "method": "Протрите творог, вмешайте яйцо и муку, сформируйте небольшие вареники. Варите в слабо кипящей воде до готовности. Прогрейте измельчённую клубнику до кипения, подайте с варениками.",
+      "role": "MAIN_COMPONENT",
+      "anchor": "COMPLETE",
+      "proteinSource": true,
+      "produceSource": true,
+      "nutrition": {
+        "calories": "334.150",
+        "protein": "29.380",
+        "fat": "3.056",
+        "carbs": "42.982",
+        "fiber": "3.060"
+      },
+      "ingredients": [
+        {
+          "name": "Творог обезжиренный",
+          "grams": "150.000",
+          "state": "as-sold",
+          "sourceKey": "FDC2129273"
+        },
+        {
+          "name": "Мука рисовая",
+          "grams": "40.000",
+          "state": "dry",
+          "sourceKey": "20061"
+        },
+        {
+          "name": "Яйцо сырое без скорлупы",
+          "grams": "25.000",
+          "state": "raw",
+          "sourceKey": "01123"
+        },
+        {
+          "name": "Клубника замороженная",
+          "grams": "100.000",
+          "state": "frozen",
+          "sourceKey": "09318"
+        }
+      ],
+      "baseServings": "1.000",
+      "allowedMealTypes": [
+        "breakfast",
+        "snack"
+      ],
+      "allowedGoals": [
+        "loss",
+        "maintain",
+        "gain",
+        "cut",
+        "recomposition"
+      ],
+      "cutEligible": true,
+      "repeatFamily": "v59_dumplings",
+      "dominantFamily": "v59_dumplings",
+      "proteinGroup": null
+    }
+  ],
+  "catalog": [
+    {
+      "id": "V59_SYRNIKI_APPLE",
+      "name": "Сырники из обезжиренного творога с яблоком",
+      "role": "MAIN_COMPONENT",
+      "anchor": "COMPLETE",
+      "method": "Измельчите хлопья, смешайте с творогом и яйцом. Сформируйте сырники, запеките на пергаменте при 180 °C до полной готовности. Яблоко нарежьте и подайте отдельно.",
+      "porridge": false,
+      "reusable": false,
+      "expensive": false,
+      "nutrition": {
+        "calories": "479.400",
+        "protein": "44.407",
+        "fat": "8.219",
+        "carbs": "49.092",
+        "fiber": "7.930"
+      },
+      "specialty": false,
+      "cutEligible": true,
+      "ingredients": [
+        {
+          "name": "Творог обезжиренный",
+          "amount": "200.000",
+          "state": "as-sold",
+          "unit": "g",
+          "sourceKey": "FDC2129273"
+        },
+        {
+          "name": "Яйцо сырое без скорлупы",
+          "amount": "50.000",
+          "state": "raw",
+          "unit": "g",
+          "sourceKey": "01123"
+        },
+        {
+          "name": "Овсяные хлопья",
+          "amount": "50.000",
+          "state": "dry",
+          "unit": "g",
+          "sourceKey": "08120"
+        },
+        {
+          "name": "Яблоко без сердцевины",
+          "amount": "120.000",
+          "state": "raw",
+          "unit": "g",
+          "sourceKey": "09003"
+        }
+      ],
+      "portionKind": "fixed",
+      "baseServings": "1.000",
+      "allowedGoals": [
+        "loss",
+        "maintain",
+        "gain",
+        "cut",
+        "recomposition"
+      ],
+      "proteinGroup": null,
+      "repeatFamily": "snack_q4",
+      "produceSource": true,
+      "proteinSource": true,
+      "referenceOnly": true,
+      "snackEligible": false,
+      "dominantFamily": "snack_q4",
+      "allowedMealTypes": [
+        "breakfast"
+      ],
+      "breakfastCompanion": false
+    },
+    {
+      "id": "V59_CURD_APPLE",
+      "name": "Творожная запеканка с яблоком без сахара",
+      "role": "MAIN_COMPONENT",
+      "anchor": "COMPLETE",
+      "method": "Разотрите творог, добавьте желток и тёртое яблоко с корицей. Взбейте белок, осторожно соедините с массой. Выпекайте в силиконовой форме без масла при 180 °C до схватывания и полной готовности.",
+      "porridge": false,
+      "reusable": false,
+      "expensive": false,
+      "nutrition": {
+        "calories": "292.370",
+        "protein": "37.872",
+        "fat": "4.971",
+        "carbs": "20.567",
+        "fiber": "3.411"
+      },
+      "specialty": false,
+      "cutEligible": true,
+      "ingredients": [
+        {
+          "name": "Творог обезжиренный",
+          "amount": "200.000",
+          "state": "as-sold",
+          "unit": "g",
+          "sourceKey": "FDC2129273"
+        },
+        {
+          "name": "Яйцо сырое без скорлупы",
+          "amount": "50.000",
+          "state": "raw",
+          "unit": "g",
+          "sourceKey": "01123"
+        },
+        {
+          "name": "Яблоко без сердцевины",
+          "amount": "120.000",
+          "state": "raw",
+          "unit": "g",
+          "sourceKey": "09003"
+        },
+        {
+          "name": "Корица",
+          "amount": "1.000",
+          "state": "as-sold",
+          "unit": "g",
+          "sourceKey": "02010"
+        }
+      ],
+      "portionKind": "fixed",
+      "baseServings": "1.000",
+      "allowedGoals": [
+        "loss",
+        "maintain",
+        "gain",
+        "cut",
+        "recomposition"
+      ],
+      "proteinGroup": null,
+      "repeatFamily": "v59_curd_bake",
+      "produceSource": true,
+      "proteinSource": true,
+      "referenceOnly": true,
+      "snackEligible": true,
+      "dominantFamily": "v59_curd_bake",
+      "allowedMealTypes": [
+        "breakfast",
+        "snack"
+      ],
+      "breakfastCompanion": false
+    },
+    {
+      "id": "V59_CURD_RICE",
+      "name": "Творожная запеканка на рисовой муке",
+      "role": "MAIN_COMPONENT",
+      "anchor": "COMPLETE",
+      "method": "Смешайте творог, яйцо, йогурт, мёд и рисовую муку. Выпекайте в силиконовой форме до готовности. Ягоды прогрейте и подайте с запеканкой.",
+      "porridge": false,
+      "reusable": false,
+      "expensive": false,
+      "nutrition": {
+        "calories": "298.775",
+        "protein": "32.622",
+        "fat": "5.845",
+        "carbs": "26.110",
+        "fiber": "1.990"
+      },
+      "specialty": false,
+      "cutEligible": false,
+      "ingredients": [
+        {
+          "name": "Творог обезжиренный",
+          "amount": "150.000",
+          "state": "as-sold",
+          "unit": "g",
+          "sourceKey": "FDC2129273"
+        },
+        {
+          "name": "Яйцо сырое без скорлупы",
+          "amount": "55.000",
+          "state": "raw",
+          "unit": "g",
+          "sourceKey": "01123"
+        },
+        {
+          "name": "Рисовая мука",
+          "amount": "12.500",
+          "state": "dry",
+          "unit": "g",
+          "sourceKey": "20061"
+        },
+        {
+          "name": "Йогурт натуральный пониженной жирности",
+          "amount": "22.500",
+          "state": "as-sold",
+          "unit": "g",
+          "sourceKey": "01117"
+        },
+        {
+          "name": "Мёд",
+          "amount": "5.000",
+          "state": "as-sold",
+          "unit": "g",
+          "sourceKey": "19296"
+        },
+        {
+          "name": "Клубника замороженная без сахара",
+          "amount": "80.000",
+          "state": "frozen",
+          "unit": "g",
+          "sourceKey": "09318"
+        }
+      ],
+      "portionKind": "fixed",
+      "baseServings": "1.000",
+      "allowedGoals": [
+        "loss",
+        "maintain",
+        "gain",
+        "recomposition"
+      ],
+      "proteinGroup": null,
+      "repeatFamily": "v59_curd_bake",
+      "produceSource": true,
+      "proteinSource": true,
+      "referenceOnly": true,
+      "snackEligible": true,
+      "dominantFamily": "v59_curd_bake",
+      "allowedMealTypes": [
+        "breakfast",
+        "snack"
+      ],
+      "breakfastCompanion": false
+    },
+    {
+      "id": "V59_CURD_APPLE_RICE",
+      "name": "Творожная запеканка с яблоком и рисовой мукой",
+      "role": "MAIN_COMPONENT",
+      "anchor": "COMPLETE",
+      "method": "Смешайте творог, яйцо, кефир, мёд и муку, добавьте нарезанное яблоко и корицу. Запекайте в силиконовой форме при 180 °C до готовности.",
+      "porridge": false,
+      "reusable": false,
+      "expensive": false,
+      "nutrition": {
+        "calories": "337.805",
+        "protein": "28.919",
+        "fat": "5.874",
+        "carbs": "40.580",
+        "fiber": "2.222"
+      },
+      "specialty": false,
+      "cutEligible": false,
+      "ingredients": [
+        {
+          "name": "Творог обезжиренный",
+          "amount": "125.000",
+          "state": "as-sold",
+          "unit": "g",
+          "sourceKey": "FDC2129273"
+        },
+        {
+          "name": "Яйцо сырое без скорлупы",
+          "amount": "55.000",
+          "state": "raw",
+          "unit": "g",
+          "sourceKey": "01123"
+        },
+        {
+          "name": "Рисовая мука",
+          "amount": "17.500",
+          "state": "dry",
+          "unit": "g",
+          "sourceKey": "20061"
+        },
+        {
+          "name": "Яблоко очищенное",
+          "amount": "75.000",
+          "state": "raw",
+          "unit": "g",
+          "sourceKey": "09004"
+        },
+        {
+          "name": "Кефир натуральный пониженной жирности",
+          "amount": "30.000",
+          "state": "as-sold",
+          "unit": "g",
+          "sourceKey": "01289"
+        },
+        {
+          "name": "Мёд",
+          "amount": "15.000",
+          "state": "as-sold",
+          "unit": "g",
+          "sourceKey": "19296"
+        },
+        {
+          "name": "Корица",
+          "amount": "1.500",
+          "state": "as-sold",
+          "unit": "g",
+          "sourceKey": "02010"
+        }
+      ],
+      "portionKind": "fixed",
+      "baseServings": "1.000",
+      "allowedGoals": [
+        "loss",
+        "maintain",
+        "gain",
+        "recomposition"
+      ],
+      "proteinGroup": null,
+      "repeatFamily": "v59_curd_bake",
+      "produceSource": true,
+      "proteinSource": true,
+      "referenceOnly": true,
+      "snackEligible": true,
+      "dominantFamily": "v59_curd_bake",
+      "allowedMealTypes": [
+        "breakfast",
+        "snack"
+      ],
+      "breakfastCompanion": false
+    },
+    {
+      "id": "V59_WHITE_OMELET",
+      "name": "Паровой омлет из яичных белков на воде",
+      "role": "EXTRA",
+      "anchor": "NONE",
+      "method": "Взбейте белки с водой, добавьте соль. Перелейте в несмазанную силиконовую форму и готовьте на пару до полного схватывания.",
+      "porridge": false,
+      "reusable": true,
+      "expensive": false,
+      "nutrition": {
+        "calories": "85.800",
+        "protein": "17.985",
+        "fat": "0.281",
+        "carbs": "1.205",
+        "fiber": "0.000"
+      },
+      "specialty": false,
+      "cutEligible": true,
+      "ingredients": [
+        {
+          "name": "Белки яиц сырые",
+          "amount": "165.000",
+          "state": "raw",
+          "unit": "g",
+          "sourceKey": "01124"
+        },
+        {
+          "name": "Вода",
+          "amount": "30.000",
+          "state": "as-sold",
+          "unit": "g",
+          "sourceKey": "14411"
+        },
+        {
+          "name": "Соль",
+          "amount": "0.500",
+          "state": "as-sold",
+          "unit": "g",
+          "sourceKey": "02047"
+        }
+      ],
+      "portionKind": "fixed",
+      "baseServings": "1.000",
+      "allowedGoals": [
+        "loss",
+        "maintain",
+        "gain",
+        "cut",
+        "recomposition"
+      ],
+      "proteinGroup": null,
+      "repeatFamily": "egg_omelet",
+      "produceSource": false,
+      "proteinSource": true,
+      "referenceOnly": true,
+      "snackEligible": true,
+      "dominantFamily": "egg_omelet",
+      "allowedMealTypes": [
+        "breakfast",
+        "snack"
+      ],
+      "breakfastCompanion": true
+    },
+    {
+      "id": "V59_EGG_WHITE",
+      "name": "Яичные белки, отварные",
+      "role": "EXTRA",
+      "anchor": "NONE",
+      "method": "Отделите белки от желтков, взвесьте белки. Поместите в жаростойкую форму и готовьте в водяной бане до полной готовности. Готовый вес может отличаться.",
+      "porridge": false,
+      "reusable": true,
+      "expensive": false,
+      "nutrition": {
+        "calories": "68.640",
+        "protein": "14.388",
+        "fat": "0.224",
+        "carbs": "0.964",
+        "fiber": "0.000"
+      },
+      "specialty": false,
+      "cutEligible": true,
+      "ingredients": [
+        {
+          "name": "Яичные белки сырые",
+          "amount": "132.000",
+          "state": "raw",
+          "unit": "g",
+          "sourceKey": "01124"
+        }
+      ],
+      "portionKind": "fixed",
+      "baseServings": "1.000",
+      "allowedGoals": [
+        "loss",
+        "maintain",
+        "gain",
+        "cut",
+        "recomposition"
+      ],
+      "proteinGroup": null,
+      "repeatFamily": "egg_white",
+      "produceSource": false,
+      "proteinSource": true,
+      "referenceOnly": true,
+      "snackEligible": true,
+      "dominantFamily": "egg_white",
+      "allowedMealTypes": [
+        "breakfast",
+        "snack"
+      ],
+      "breakfastCompanion": true
+    },
+    {
+      "id": "V59_FRIED_EGG",
+      "name": "Яичница-глазунья без масла",
+      "role": "EXTRA",
+      "anchor": "NONE",
+      "method": "Разбейте яйца на антипригарную сковороду. Готовьте на слабом огне под крышкой до готовности белка и желтка.",
+      "porridge": false,
+      "reusable": true,
+      "expensive": false,
+      "nutrition": {
+        "calories": "143.000",
+        "protein": "12.560",
+        "fat": "9.510",
+        "carbs": "0.720",
+        "fiber": "0.000"
+      },
+      "specialty": false,
+      "cutEligible": true,
+      "ingredients": [
+        {
+          "name": "Яйцо сырое без скорлупы",
+          "amount": "100.000",
+          "state": "raw",
+          "unit": "g",
+          "sourceKey": "01123"
+        }
+      ],
+      "portionKind": "fixed",
+      "baseServings": "1.000",
+      "allowedGoals": [
+        "loss",
+        "maintain",
+        "gain",
+        "cut",
+        "recomposition"
+      ],
+      "proteinGroup": null,
+      "repeatFamily": "egg_omelet",
+      "produceSource": false,
+      "proteinSource": true,
+      "referenceOnly": true,
+      "snackEligible": false,
+      "dominantFamily": "egg_omelet",
+      "allowedMealTypes": [
+        "breakfast"
+      ],
+      "breakfastCompanion": true
+    },
+    {
+      "id": "V59_OAT_WHITE",
+      "name": "Овсяноблин из яичных белков с томатом",
+      "role": "MAIN_COMPONENT",
+      "anchor": "COMPLETE",
+      "method": "Смешайте хлопья, белки и воду, дайте набухнуть. Испеките на антипригарной сковороде без масла до готовности. Подавайте с нарезанным томатом.",
+      "porridge": false,
+      "reusable": false,
+      "expensive": false,
+      "nutrition": {
+        "calories": "334.800",
+        "protein": "26.931",
+        "fat": "4.433",
+        "carbs": "38.993",
+        "fiber": "7.500"
+      },
+      "specialty": false,
+      "cutEligible": true,
+      "ingredients": [
+        {
+          "name": "Овсяные хлопья",
+          "amount": "60.000",
+          "state": "dry",
+          "unit": "g",
+          "sourceKey": "08120"
+        },
+        {
+          "name": "Белки яиц сырые",
+          "amount": "165.000",
+          "state": "raw",
+          "unit": "g",
+          "sourceKey": "01124"
+        },
+        {
+          "name": "Помидор сырой",
+          "amount": "120.000",
+          "state": "raw",
+          "unit": "g",
+          "sourceKey": "11529"
+        },
+        {
+          "name": "Вода",
+          "amount": "30.000",
+          "state": "as-sold",
+          "unit": "g",
+          "sourceKey": "14411"
+        }
+      ],
+      "portionKind": "fixed",
+      "baseServings": "1.000",
+      "allowedGoals": [
+        "loss",
+        "maintain",
+        "gain",
+        "cut",
+        "recomposition"
+      ],
+      "proteinGroup": null,
+      "repeatFamily": "snack_q1",
+      "produceSource": true,
+      "proteinSource": true,
+      "referenceOnly": true,
+      "snackEligible": true,
+      "dominantFamily": "snack_q1",
+      "allowedMealTypes": [
+        "breakfast",
+        "snack"
+      ],
+      "breakfastCompanion": false,
+      "savoryBreakfast": true
+    },
+    {
+      "id": "V59_P03_CUT",
+      "name": "Запечённые куриные котлеты без масла",
+      "role": "MAIN_COMPONENT",
+      "anchor": "PARTIAL",
+      "method": "1. Смешайте фарш, измельчённый лук, яйца и приправы. 2. Сформируйте котлеты и разложите на противне. 3. Запекайте примерно 40 мин до полной готовности. Время зависит от размера котлет и духовки.",
+      "porridge": false,
+      "reusable": true,
+      "expensive": false,
+      "nutrition": {
+        "calories": "176.189",
+        "protein": "29.928",
+        "fat": "4.488",
+        "carbs": "1.666",
+        "fiber": "0.372"
+      },
+      "specialty": false,
+      "cutEligible": true,
+      "ingredients": [
+        {
+          "name": "Куриная грудка без кожи и костей, сырая",
+          "amount": "125.000",
+          "state": "raw",
+          "unit": "g",
+          "sourceKey": "05062"
+        },
+        {
+          "name": "Лук сырой",
+          "amount": "20.000",
+          "state": "raw",
+          "unit": "g",
+          "sourceKey": "11282"
+        },
+        {
+          "name": "Яйца сырые без скорлупы",
+          "amount": "12.500",
+          "state": "raw",
+          "unit": "g",
+          "sourceKey": "01123"
+        },
+        {
+          "name": "Соль",
+          "amount": "0.750",
+          "state": "as-sold",
+          "unit": "g",
+          "sourceKey": "02047"
+        },
+        {
+          "name": "Перец чёрный",
+          "amount": "0.125",
+          "state": "as-sold",
+          "unit": "g",
+          "sourceKey": "02030"
+        }
+      ],
+      "portionKind": "fixed",
+      "baseServings": "1.000",
+      "allowedGoals": [
+        "cut"
+      ],
+      "proteinGroup": "poultry",
+      "repeatFamily": "chicken_patties",
+      "produceSource": false,
+      "proteinSource": true,
+      "referenceOnly": true,
+      "snackEligible": false,
+      "dominantFamily": "poultry",
+      "allowedMealTypes": [
+        "lunch",
+        "dinner"
+      ],
+      "breakfastCompanion": false
+    },
+    {
+      "id": "V59_CHICKEN_OAT",
+      "name": "Куриные котлеты с овсяными хлопьями",
+      "role": "MAIN_COMPONENT",
+      "anchor": "PARTIAL",
+      "method": "Измельчите курицу и лук, добавьте белок и измельчённые хлопья, специи. Сформируйте котлеты и запекайте на пергаменте до 74 °C внутри.",
+      "porridge": false,
+      "reusable": true,
+      "expensive": false,
+      "nutrition": {
+        "calories": "277.300",
+        "protein": "43.125",
+        "fat": "5.439",
+        "carbs": "9.509",
+        "fiber": "2.124"
+      },
+      "specialty": false,
+      "cutEligible": true,
+      "ingredients": [
+        {
+          "name": "Куриная грудка сырая без кожи",
+          "amount": "175.000",
+          "state": "raw",
+          "unit": "g",
+          "sourceKey": "05062"
+        },
+        {
+          "name": "Лук репчатый",
+          "amount": "45.000",
+          "state": "raw",
+          "unit": "g",
+          "sourceKey": "11282"
+        },
+        {
+          "name": "Белок сырого яйца",
+          "amount": "16.500",
+          "state": "raw",
+          "unit": "g",
+          "sourceKey": "01124"
+        },
+        {
+          "name": "Овсяные хлопья",
+          "amount": "10.000",
+          "state": "dry",
+          "unit": "g",
+          "sourceKey": "08120"
+        },
+        {
+          "name": "Паприка",
+          "amount": "1.000",
+          "state": "as-sold",
+          "unit": "g",
+          "sourceKey": "02028"
+        },
+        {
+          "name": "Соль",
+          "amount": "1.000",
+          "state": "as-sold",
+          "unit": "g",
+          "sourceKey": "02047"
+        }
+      ],
+      "portionKind": "fixed",
+      "baseServings": "1.000",
+      "allowedGoals": [
+        "loss",
+        "maintain",
+        "gain",
+        "cut",
+        "recomposition"
+      ],
+      "proteinGroup": "poultry",
+      "repeatFamily": "chicken_patties",
+      "produceSource": false,
+      "proteinSource": true,
+      "referenceOnly": true,
+      "snackEligible": false,
+      "dominantFamily": "poultry",
+      "allowedMealTypes": [
+        "lunch",
+        "dinner"
+      ],
+      "breakfastCompanion": false
+    },
+    {
+      "id": "V59_CHICKEN_ROAST",
+      "name": "Куриная грудка запечённая без масла",
+      "role": "MAIN_COMPONENT",
+      "anchor": "PARTIAL",
+      "method": "Запеките филе без кожи в фольге до 74 °C в центре. Отвесьте готовое мясо после приготовления.",
+      "porridge": false,
+      "reusable": true,
+      "expensive": false,
+      "nutrition": {
+        "calories": "247.500",
+        "protein": "46.530",
+        "fat": "5.355",
+        "carbs": "0.000",
+        "fiber": "0.000"
+      },
+      "specialty": false,
+      "cutEligible": true,
+      "ingredients": [
+        {
+          "name": "Куриная грудка, запечённое мясо без кожи",
+          "amount": "150.000",
+          "state": "cooked",
+          "unit": "g",
+          "sourceKey": "05064"
+        }
+      ],
+      "portionKind": "cookedProtein",
+      "baseServings": "1.000",
+      "allowedGoals": [
+        "loss",
+        "maintain",
+        "gain",
+        "cut",
+        "recomposition"
+      ],
+      "proteinGroup": "poultry",
+      "repeatFamily": "chicken_breast",
+      "produceSource": false,
+      "proteinSource": true,
+      "referenceOnly": true,
+      "snackEligible": false,
+      "dominantFamily": "poultry",
+      "allowedMealTypes": [
+        "lunch",
+        "dinner"
+      ],
+      "breakfastCompanion": false
+    },
+    {
+      "id": "V59_QUINOA",
+      "name": "Киноа на воде",
+      "role": "CARB_SIDE",
+      "anchor": "NONE",
+      "method": "Отвесьте сухой продукт. Промойте крупу или чечевицу, варите в воде по инструкции на упаковке до готовности. Для макарон используйте кипящую воду. Масло не добавляйте. Вес готовой порции может отличаться.",
+      "porridge": false,
+      "reusable": true,
+      "expensive": false,
+      "nutrition": {
+        "calories": "220.800",
+        "protein": "8.472",
+        "fat": "3.642",
+        "carbs": "34.296",
+        "fiber": "4.200"
+      },
+      "specialty": false,
+      "cutEligible": true,
+      "ingredients": [
+        {
+          "name": "Киноа сухая",
+          "amount": "60.000",
+          "state": "dry",
+          "unit": "g",
+          "sourceKey": "20035"
+        }
+      ],
+      "portionKind": "grain",
+      "baseServings": "1.000",
+      "allowedGoals": [
+        "loss",
+        "maintain",
+        "gain",
+        "cut",
+        "recomposition"
+      ],
+      "proteinGroup": null,
+      "repeatFamily": "v59_quinoa",
+      "produceSource": false,
+      "proteinSource": false,
+      "referenceOnly": true,
+      "snackEligible": false,
+      "dominantFamily": "v59_quinoa",
+      "allowedMealTypes": [
+        "lunch",
+        "dinner"
+      ],
+      "breakfastCompanion": false
+    },
+    {
+      "id": "V59_WHOLE_PASTA",
+      "name": "Макароны цельнозерновые без масла",
+      "role": "CARB_SIDE",
+      "anchor": "NONE",
+      "method": "Отвесьте сухой продукт. Промойте крупу или чечевицу, варите в воде по инструкции на упаковке до готовности. Для макарон используйте кипящую воду. Масло не добавляйте. Вес готовой порции может отличаться.",
+      "porridge": false,
+      "reusable": true,
+      "expensive": false,
+      "nutrition": {
+        "calories": "211.200",
+        "protein": "8.322",
+        "fat": "1.758",
+        "carbs": "38.502",
+        "fiber": "5.520"
+      },
+      "specialty": false,
+      "cutEligible": true,
+      "ingredients": [
+        {
+          "name": "Цельнозерновые макароны сухие",
+          "amount": "60.000",
+          "state": "dry",
+          "unit": "g",
+          "sourceKey": "20124"
+        }
+      ],
+      "portionKind": "grain",
+      "baseServings": "1.000",
+      "allowedGoals": [
+        "loss",
+        "maintain",
+        "gain",
+        "cut",
+        "recomposition"
+      ],
+      "proteinGroup": null,
+      "repeatFamily": "v59_whole_pasta",
+      "produceSource": false,
+      "proteinSource": false,
+      "referenceOnly": true,
+      "snackEligible": false,
+      "dominantFamily": "v59_whole_pasta",
+      "allowedMealTypes": [
+        "lunch",
+        "dinner"
+      ],
+      "breakfastCompanion": false
+    },
+    {
+      "id": "V59_LENTILS",
+      "name": "Чечевица на воде",
+      "role": "CARB_SIDE",
+      "anchor": "NONE",
+      "method": "Отвесьте сухой продукт. Промойте крупу или чечевицу, варите в воде по инструкции на упаковке до готовности. Для макарон используйте кипящую воду. Масло не добавляйте. Вес готовой порции может отличаться.",
+      "porridge": false,
+      "reusable": true,
+      "expensive": false,
+      "nutrition": {
+        "calories": "211.200",
+        "protein": "14.778",
+        "fat": "0.636",
+        "carbs": "31.590",
+        "fiber": "6.420"
+      },
+      "specialty": false,
+      "cutEligible": true,
+      "ingredients": [
+        {
+          "name": "Чечевица сухая",
+          "amount": "60.000",
+          "state": "dry",
+          "unit": "g",
+          "sourceKey": "16069"
+        }
+      ],
+      "portionKind": "grain",
+      "baseServings": "1.000",
+      "allowedGoals": [
+        "loss",
+        "maintain",
+        "gain",
+        "cut",
+        "recomposition"
+      ],
+      "proteinGroup": null,
+      "repeatFamily": "v59_lentils",
+      "produceSource": false,
+      "proteinSource": false,
+      "referenceOnly": true,
+      "snackEligible": false,
+      "dominantFamily": "v59_lentils",
+      "allowedMealTypes": [
+        "lunch",
+        "dinner"
+      ],
+      "breakfastCompanion": false
+    },
+    {
+      "id": "V59_TUNA_EGG",
+      "name": "Салат с тунцом, яйцом и огурцом",
+      "role": "MAIN_COMPONENT",
+      "anchor": "COMPLETE",
+      "method": "Слейте жидкость с тунца, взвесьте рыбу. Подготовьте остальные ингредиенты по списку, нарежьте овощи, соедините с рыбой и заправкой. Если в составе фасоль, заранее отварите её до полной готовности; яйца сварите вкрутую.",
+      "porridge": false,
+      "reusable": false,
+      "expensive": false,
+      "nutrition": {
+        "calories": "323.200",
+        "protein": "44.403",
+        "fat": "11.814",
+        "carbs": "7.279",
+        "fiber": "1.055"
+      },
+      "specialty": false,
+      "cutEligible": true,
+      "ingredients": [
+        {
+          "name": "Тунец в воде, слитый",
+          "amount": "120.000",
+          "state": "as-sold",
+          "unit": "g",
+          "sourceKey": "15184"
+        },
+        {
+          "name": "Яйцо вкрутую без скорлупы",
+          "amount": "100.000",
+          "state": "cooked",
+          "unit": "g",
+          "sourceKey": "01129"
+        },
+        {
+          "name": "Огурец",
+          "amount": "150.000",
+          "state": "raw",
+          "unit": "g",
+          "sourceKey": "11205"
+        },
+        {
+          "name": "Зелёный лук",
+          "amount": "10.000",
+          "state": "raw",
+          "unit": "g",
+          "sourceKey": "11291"
+        },
+        {
+          "name": "Лимонный сок",
+          "amount": "15.000",
+          "state": "raw",
+          "unit": "g",
+          "sourceKey": "09152"
+        }
+      ],
+      "portionKind": "fixed",
+      "baseServings": "1.000",
+      "allowedGoals": [
+        "loss",
+        "maintain",
+        "gain",
+        "cut",
+        "recomposition"
+      ],
+      "proteinGroup": "fish",
+      "repeatFamily": "v59_tuna_salad",
+      "produceSource": true,
+      "proteinSource": true,
+      "referenceOnly": true,
+      "snackEligible": false,
+      "dominantFamily": "fish",
+      "allowedMealTypes": [
+        "lunch",
+        "dinner"
+      ],
+      "breakfastCompanion": false
+    },
+    {
+      "id": "V59_TUNA_CABBAGE",
+      "name": "Салат с тунцом, пекинской капустой и сладким перцем",
+      "role": "MAIN_COMPONENT",
+      "anchor": "COMPLETE",
+      "method": "Слейте жидкость с тунца, взвесьте рыбу. Подготовьте остальные ингредиенты по списку, нарежьте овощи, соедините с рыбой и заправкой. Если в составе фасоль, заранее отварите её до полной готовности; яйца сварите вкрутую.",
+      "porridge": false,
+      "reusable": false,
+      "expensive": false,
+      "nutrition": {
+        "calories": "236.300",
+        "protein": "41.628",
+        "fat": "1.846",
+        "carbs": "10.105",
+        "fiber": "4.045"
+      },
+      "specialty": false,
+      "cutEligible": true,
+      "ingredients": [
+        {
+          "name": "Тунец в воде, слитый",
+          "amount": "150.000",
+          "state": "as-sold",
+          "unit": "g",
+          "sourceKey": "15184"
+        },
+        {
+          "name": "Пекинская капуста",
+          "amount": "150.000",
+          "state": "raw",
+          "unit": "g",
+          "sourceKey": "11119"
+        },
+        {
+          "name": "Огурец",
+          "amount": "100.000",
+          "state": "raw",
+          "unit": "g",
+          "sourceKey": "11205"
+        },
+        {
+          "name": "Сладкий зелёный перец",
+          "amount": "100.000",
+          "state": "raw",
+          "unit": "g",
+          "sourceKey": "11333"
+        },
+        {
+          "name": "Лимонный сок",
+          "amount": "15.000",
+          "state": "raw",
+          "unit": "g",
+          "sourceKey": "09152"
+        }
+      ],
+      "portionKind": "fixed",
+      "baseServings": "1.000",
+      "allowedGoals": [
+        "loss",
+        "maintain",
+        "gain",
+        "cut",
+        "recomposition"
+      ],
+      "proteinGroup": "fish",
+      "repeatFamily": "v59_tuna_salad",
+      "produceSource": true,
+      "proteinSource": true,
+      "referenceOnly": true,
+      "snackEligible": false,
+      "dominantFamily": "fish",
+      "allowedMealTypes": [
+        "lunch",
+        "dinner"
+      ],
+      "breakfastCompanion": false
+    },
+    {
+      "id": "V59_TUNA_BEAN",
+      "name": "Салат с тунцом, белой фасолью и томатами",
+      "role": "MAIN_COMPONENT",
+      "anchor": "COMPLETE",
+      "method": "Слейте жидкость с тунца, взвесьте рыбу. Подготовьте остальные ингредиенты по списку, нарежьте овощи, соедините с рыбой и заправкой. Если в составе фасоль, заранее отварите её до полной готовности; яйца сварите вкрутую.",
+      "porridge": false,
+      "reusable": false,
+      "expensive": false,
+      "nutrition": {
+        "calories": "377.000",
+        "protein": "46.360",
+        "fat": "1.765",
+        "carbs": "33.393",
+        "fiber": "11.035"
+      },
+      "specialty": false,
+      "cutEligible": true,
+      "ingredients": [
+        {
+          "name": "Тунец в воде, слитый",
+          "amount": "120.000",
+          "state": "as-sold",
+          "unit": "g",
+          "sourceKey": "15184"
+        },
+        {
+          "name": "Фасоль белая, отварная без соли",
+          "amount": "150.000",
+          "state": "cooked",
+          "unit": "g",
+          "sourceKey": "16050"
+        },
+        {
+          "name": "Помидор",
+          "amount": "100.000",
+          "state": "raw",
+          "unit": "g",
+          "sourceKey": "11529"
+        },
+        {
+          "name": "Лук репчатый",
+          "amount": "20.000",
+          "state": "raw",
+          "unit": "g",
+          "sourceKey": "11282"
+        },
+        {
+          "name": "Лимонный сок",
+          "amount": "15.000",
+          "state": "raw",
+          "unit": "g",
+          "sourceKey": "09152"
+        }
+      ],
+      "portionKind": "fixed",
+      "baseServings": "1.000",
+      "allowedGoals": [
+        "loss",
+        "maintain",
+        "gain",
+        "cut",
+        "recomposition"
+      ],
+      "proteinGroup": "fish",
+      "repeatFamily": "v59_tuna_salad",
+      "produceSource": true,
+      "proteinSource": true,
+      "referenceOnly": true,
+      "snackEligible": false,
+      "dominantFamily": "fish",
+      "allowedMealTypes": [
+        "lunch",
+        "dinner"
+      ],
+      "breakfastCompanion": false
+    },
+    {
+      "id": "V59_TUNA_CORN",
+      "name": "Салат с тунцом, кукурузой и сельдереем",
+      "role": "MAIN_COMPONENT",
+      "anchor": "COMPLETE",
+      "method": "Слейте жидкость с тунца, взвесьте рыбу. Подготовьте остальные ингредиенты по списку, нарежьте овощи, соедините с рыбой и заправкой. Если в составе фасоль, заранее отварите её до полной готовности; яйца сварите вкрутую.",
+      "porridge": false,
+      "reusable": false,
+      "expensive": false,
+      "nutrition": {
+        "calories": "233.500",
+        "protein": "33.865",
+        "fat": "2.430",
+        "carbs": "16.228",
+        "fiber": "3.985"
+      },
+      "specialty": false,
+      "cutEligible": true,
+      "ingredients": [
+        {
+          "name": "Тунец в воде, слитый",
+          "amount": "120.000",
+          "state": "as-sold",
+          "unit": "g",
+          "sourceKey": "15184"
+        },
+        {
+          "name": "Кукуруза консервированная, слитые зёрна",
+          "amount": "100.000",
+          "state": "as-sold",
+          "unit": "g",
+          "sourceKey": "11172"
+        },
+        {
+          "name": "Сельдерей стеблевой",
+          "amount": "100.000",
+          "state": "raw",
+          "unit": "g",
+          "sourceKey": "11143"
+        },
+        {
+          "name": "Лук репчатый",
+          "amount": "20.000",
+          "state": "raw",
+          "unit": "g",
+          "sourceKey": "11282"
+        },
+        {
+          "name": "Лимонный сок",
+          "amount": "15.000",
+          "state": "raw",
+          "unit": "g",
+          "sourceKey": "09152"
+        }
+      ],
+      "portionKind": "fixed",
+      "baseServings": "1.000",
+      "allowedGoals": [
+        "loss",
+        "maintain",
+        "gain",
+        "cut",
+        "recomposition"
+      ],
+      "proteinGroup": "fish",
+      "repeatFamily": "v59_tuna_salad",
+      "produceSource": true,
+      "proteinSource": true,
+      "referenceOnly": true,
+      "snackEligible": false,
+      "dominantFamily": "fish",
+      "allowedMealTypes": [
+        "lunch",
+        "dinner"
+      ],
+      "breakfastCompanion": false
+    },
+    {
+      "id": "V59_TUNA_AVOCADO",
+      "name": "Салат с тунцом, авокадо и томатами",
+      "role": "MAIN_COMPONENT",
+      "anchor": "COMPLETE",
+      "method": "Слейте жидкость с тунца, взвесьте рыбу. Подготовьте остальные ингредиенты по списку, нарежьте овощи, соедините с рыбой и заправкой. Если в составе фасоль, заранее отварите её до полной готовности; яйца сварите вкрутую.",
+      "porridge": false,
+      "reusable": false,
+      "expensive": false,
+      "nutrition": {
+        "calories": "373.300",
+        "protein": "35.459",
+        "fat": "20.070",
+        "carbs": "7.741",
+        "fiber": "8.490"
+      },
+      "specialty": false,
+      "cutEligible": false,
+      "ingredients": [
+        {
+          "name": "Тунец в воде, слитый",
+          "amount": "120.000",
+          "state": "as-sold",
+          "unit": "g",
+          "sourceKey": "15184"
+        },
+        {
+          "name": "Авокадо, мякоть",
+          "amount": "75.000",
+          "state": "raw",
+          "unit": "g",
+          "sourceKey": "09037"
+        },
+        {
+          "name": "Томаты",
+          "amount": "150.000",
+          "state": "raw",
+          "unit": "g",
+          "sourceKey": "11529"
+        },
+        {
+          "name": "Шпинат",
+          "amount": "50.000",
+          "state": "raw",
+          "unit": "g",
+          "sourceKey": "11457"
+        },
+        {
+          "name": "Салат листовой",
+          "amount": "40.000",
+          "state": "raw",
+          "unit": "g",
+          "sourceKey": "11253"
+        },
+        {
+          "name": "Оливковое масло",
+          "amount": "7.500",
+          "state": "as-sold",
+          "unit": "g",
+          "sourceKey": "04053"
+        },
+        {
+          "name": "Лимонный сок",
+          "amount": "15.000",
+          "state": "raw",
+          "unit": "g",
+          "sourceKey": "09152"
+        }
+      ],
+      "portionKind": "fixed",
+      "baseServings": "1.000",
+      "allowedGoals": [
+        "maintain",
+        "gain"
+      ],
+      "proteinGroup": "fish",
+      "repeatFamily": "v59_tuna_salad",
+      "produceSource": true,
+      "proteinSource": true,
+      "referenceOnly": true,
+      "snackEligible": false,
+      "dominantFamily": "fish",
+      "allowedMealTypes": [
+        "lunch",
+        "dinner"
+      ],
+      "breakfastCompanion": false
+    },
+    {
+      "id": "V59_TUNA_FETA",
+      "name": "Салат с тунцом, томатами и фетой",
+      "role": "MAIN_COMPONENT",
+      "anchor": "COMPLETE",
+      "method": "Слейте жидкость с тунца, взвесьте рыбу. Подготовьте остальные ингредиенты по списку, нарежьте овощи, соедините с рыбой и заправкой. Если в составе фасоль, заранее отварите её до полной готовности; яйца сварите вкрутую.",
+      "porridge": false,
+      "reusable": false,
+      "expensive": false,
+      "nutrition": {
+        "calories": "428.975",
+        "protein": "40.933",
+        "fat": "24.263",
+        "carbs": "8.914",
+        "fiber": "3.153"
+      },
+      "specialty": false,
+      "cutEligible": false,
+      "ingredients": [
+        {
+          "name": "Тунец в воде, слитый",
+          "amount": "120.000",
+          "state": "as-sold",
+          "unit": "g",
+          "sourceKey": "15184"
+        },
+        {
+          "name": "Томаты",
+          "amount": "150.000",
+          "state": "raw",
+          "unit": "g",
+          "sourceKey": "11529"
+        },
+        {
+          "name": "Фета",
+          "amount": "60.000",
+          "state": "as-sold",
+          "unit": "g",
+          "sourceKey": "01019"
+        },
+        {
+          "name": "Маслины консервированные, без косточки",
+          "amount": "25.000",
+          "state": "as-sold",
+          "unit": "g",
+          "sourceKey": "09193"
+        },
+        {
+          "name": "Лук репчатый",
+          "amount": "20.000",
+          "state": "raw",
+          "unit": "g",
+          "sourceKey": "11282"
+        },
+        {
+          "name": "Оливковое масло",
+          "amount": "7.500",
+          "state": "as-sold",
+          "unit": "g",
+          "sourceKey": "04053"
+        },
+        {
+          "name": "Орегано",
+          "amount": "0.500",
+          "state": "as-sold",
+          "unit": "g",
+          "sourceKey": "02027"
+        }
+      ],
+      "portionKind": "fixed",
+      "baseServings": "1.000",
+      "allowedGoals": [
+        "maintain",
+        "gain"
+      ],
+      "proteinGroup": "fish",
+      "repeatFamily": "v59_tuna_salad",
+      "produceSource": true,
+      "proteinSource": true,
+      "referenceOnly": true,
+      "snackEligible": false,
+      "dominantFamily": "fish",
+      "allowedMealTypes": [
+        "lunch",
+        "dinner"
+      ],
+      "breakfastCompanion": false
+    },
+    {
+      "id": "V59_TUNA_CRISP",
+      "name": "Хлебцы с тунцом и огурцом",
+      "role": "EXTRA",
+      "anchor": "NONE",
+      "method": "Слейте жидкость с тунца, разомните вилкой с лимонным соком. Выложите на хлебцы и добавьте огурец.",
+      "porridge": false,
+      "reusable": true,
+      "expensive": false,
+      "nutrition": {
+        "calories": "226.900",
+        "protein": "24.453",
+        "fat": "1.105",
+        "carbs": "23.915",
+        "fiber": "8.545"
+      },
+      "specialty": false,
+      "cutEligible": true,
+      "ingredients": [
+        {
+          "name": "Тунец в воде, слитый",
+          "amount": "80.000",
+          "state": "as-sold",
+          "unit": "g",
+          "sourceKey": "15184"
+        },
+        {
+          "name": "Хлебцы ржаные простые",
+          "amount": "35.000",
+          "state": "as-sold",
+          "unit": "g",
+          "sourceKey": "18226"
+        },
+        {
+          "name": "Огурец",
+          "amount": "100.000",
+          "state": "raw",
+          "unit": "g",
+          "sourceKey": "11205"
+        },
+        {
+          "name": "Лимонный сок",
+          "amount": "10.000",
+          "state": "raw",
+          "unit": "g",
+          "sourceKey": "09152"
+        }
+      ],
+      "portionKind": "fixed",
+      "baseServings": "1.000",
+      "allowedGoals": [
+        "loss",
+        "maintain",
+        "gain",
+        "cut",
+        "recomposition"
+      ],
+      "proteinGroup": null,
+      "repeatFamily": "v59_tuna_crisp",
+      "produceSource": true,
+      "proteinSource": true,
+      "referenceOnly": true,
+      "snackEligible": true,
+      "dominantFamily": "v59_tuna_crisp",
+      "allowedMealTypes": [
+        "snack"
+      ],
+      "breakfastCompanion": false
+    },
+    {
+      "id": "V59_DUMPLINGS_CURD",
+      "name": "Ленивые ПП-вареники с клубничным соусом",
+      "role": "MAIN_COMPONENT",
+      "anchor": "COMPLETE",
+      "method": "Протрите творог, вмешайте яйцо и муку, сформируйте небольшие вареники. Варите в слабо кипящей воде до готовности. Прогрейте измельчённую клубнику до кипения, подайте с варениками.",
+      "porridge": false,
+      "reusable": false,
+      "expensive": false,
+      "nutrition": {
+        "calories": "334.150",
+        "protein": "29.380",
+        "fat": "3.056",
+        "carbs": "42.982",
+        "fiber": "3.060"
+      },
+      "specialty": false,
+      "cutEligible": true,
+      "ingredients": [
+        {
+          "name": "Творог обезжиренный",
+          "amount": "150.000",
+          "state": "as-sold",
+          "unit": "g",
+          "sourceKey": "FDC2129273"
+        },
+        {
+          "name": "Мука рисовая",
+          "amount": "40.000",
+          "state": "dry",
+          "unit": "g",
+          "sourceKey": "20061"
+        },
+        {
+          "name": "Яйцо сырое без скорлупы",
+          "amount": "25.000",
+          "state": "raw",
+          "unit": "g",
+          "sourceKey": "01123"
+        },
+        {
+          "name": "Клубника замороженная",
+          "amount": "100.000",
+          "state": "frozen",
+          "unit": "g",
+          "sourceKey": "09318"
+        }
+      ],
+      "portionKind": "fixed",
+      "baseServings": "1.000",
+      "allowedGoals": [
+        "loss",
+        "maintain",
+        "gain",
+        "cut",
+        "recomposition"
+      ],
+      "proteinGroup": null,
+      "repeatFamily": "v59_dumplings",
+      "produceSource": true,
+      "proteinSource": true,
+      "referenceOnly": true,
+      "snackEligible": true,
+      "dominantFamily": "v59_dumplings",
+      "allowedMealTypes": [
+        "breakfast",
+        "snack"
+      ],
+      "breakfastCompanion": false
+    }
+  ],
+  "held": [
+    {
+      "item": "Творожная запеканка 143988",
+      "reason": "Творог 2%, сметана 15%, неопределённая горсть изюма; не строгая сушка. Не выдавать адаптацию за оригинал."
+    },
+    {
+      "item": "Белковый омлет Gastronom 37636; 1000.menu 10551",
+      "reason": "Масло и молоко соответственно; уже покрыта отдельная паровая адаптация без масла."
+    },
+    {
+      "item": "Котлеты Calorizator 26996",
+      "reason": "Масло, лук в описании отсутствует в расчёте; покрыто P03 и рецептом 1000.menu."
+    },
+    {
+      "item": "Тунец со шпинатом Gastronom 60040",
+      "reason": "Сочетание практически покрыто V59_TUNA_AVOCADO; у оригинала нет точного количества масла и веса овощей."
+    },
+    {
+      "item": "Ленивые вареники классические 51015",
+      "reason": "Не определена жирность творога, граммы сахара и муки в ложках; ПП-адаптация в приоритете."
+    },
+    {
+      "item": "Отварная грудка индейки и постная говядина",
+      "reason": "Пока нет точного источника соответствующего cooked- состояния; roasted turkey или сырая говядина не заменяют варёную."
+    }
+  ]
+}

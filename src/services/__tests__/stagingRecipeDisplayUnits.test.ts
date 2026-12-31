@@ -22,3 +22,8 @@ test('whole egg only with verified source or whitelisted exact legacy record; no
  assert.equal(recipeIngredientAmount(legacy,{...egg,state:'cooked'},12),'100 г');
  assert.equal(recipeIngredientAmount(legacy,{...egg,unit:'piece',amount:'2.000'},12),'2 шт.');
 });
+
+test('new exact white-only component expresses approximate egg whites and original grams',()=>{
+ assert.equal(recipeIngredientAmount({id:'V59_EGG_WHITE',referenceOnly:true},{...egg,sourceKey:'01124',amount:'132.000'},12),'≈ 4 белк. (132 г)');
+ assert.equal(recipeIngredientAmount({id:'V59_EGG_WHITE',referenceOnly:true},{...egg,sourceKey:'01124',amount:'132.000'},6),'≈ 2 белк. (66 г)');
+});
