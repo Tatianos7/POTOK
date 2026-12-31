@@ -26,6 +26,8 @@ const flexibleChoicesV47={fixed:rangeV47(6,18),grain:rangeV47(6,24),fruit:rangeV
 export function admittedPortionsV47(r:Pick<RefRecipeV4,'role'|'portionKind'>,catalogSize:number):readonly number[]{
  return r.role==='BEVERAGE'?[12]:[192,205,206,228].includes(catalogSize)?flexibleChoicesV47[r.portionKind]:portionChoices[r.portionKind];
 }
+/** Newly source-reviewed complete V59 dishes scale within existing admitted portions. Legacy complete recipes keep their original generation size. */
+export function completeGenerationPortionsV59(r:Pick<RefRecipeV4,'id'|'role'|'portionKind'>,catalogSize:number):readonly number[]{return catalogSize===228&&r.id.startsWith('V59_')?admittedPortionsV47(r,catalogSize):[12];}
 export type RefRecipeV4={
  id:string;name:string;allowedMealTypes:readonly string[];role:'MAIN_COMPONENT'|'CARB_SIDE'|'VEGETABLE_SIDE'|'SALAD'|'EXTRA'|'BEVERAGE';
  anchor:'COMPLETE'|'PARTIAL'|'NONE';reusable:boolean;repeatFamily:string;dominantFamily:string;specialty:boolean;expensive:boolean;
@@ -144,6 +146,10 @@ type Meal={p:PortionV4[];n:Numbers;signature:string;family:string;group:string|n
 function pools(c:Context,onlySlot?:number){
  const rs=[...c.map.values()].filter(c.eligible);
  const variants=(r:RefRecipeV4)=>portionChoices[r.portionKind].map(twelfths=>({id:r.id,twelfths}));
+ // V59 complete dishes are newly reviewed single-portion formulations. Unlike
+ // old fixed legacy meals, they must be able to scale to the admitted slot
+ // range in the initial generator and the replacement worker.
+ const completeVariants=(r:RefRecipeV4)=>completeGenerationPortionsV59(r,c.catalogSize).map(twelfths=>({id:r.id,twelfths}));
  const bs:PortionV4[][]=[],ms:PortionV4[][]=[],ss:PortionV4[][]=[];
  const eggs=rs.filter(r=>r.breakfastCompanion).map(r=>({id:r.id,twelfths:12}));
  const carbs=rs.filter(r=>r.role==='CARB_SIDE').flatMap(variants);
@@ -154,10 +160,10 @@ function pools(c:Context,onlySlot?:number){
   if((onlySlot===undefined||onlySlot===3)&&r.snackEligible)for(const p of variants(r)){if(r.companionRequired!==true)ss.push([p]);for(const salad of salads)if(canPairSnackSaladV35(r,salad))for(const v of variants(salad))ss.push([p,v]);for(const smoothie of smoothies)if(canPairSnackSmoothieV35(r,smoothie))for(const v of variants(smoothie))ss.push([p,v]);for(const fruit of fruits)if(canPairSnackFruitV44(r,fruit))for(const v of variants(fruit))ss.push([p,v]);for(const stick of sticks)if(canPairSnackVegetableV45(r,stick))for(const v of variants(stick))ss.push([p,v]);}
   if((onlySlot===undefined||onlySlot===0)&&r.allowedMealTypes.includes('breakfast')&&r.anchor==='COMPLETE'){
    if(r.porridge){for(const p of variants(r))for(const e of eggs)bs.push([p,e]);}
-   else {const main={id:r.id,twelfths:12};bs.push([main]);for(const salad of salads)if(canPairBreakfastSaladV35(r,salad))for(const v of variants(salad))bs.push([main,v]);}
+   else {for(const main of completeVariants(r)){bs.push([main]);for(const salad of salads)if(canPairBreakfastSaladV35(r,salad))for(const v of variants(salad))bs.push([main,v]);}}
   }
   if((onlySlot===undefined||onlySlot===1||onlySlot===2)&&r.role==='MAIN_COMPONENT'&&(r.allowedMealTypes.includes('lunch')||r.id===fishFormerSnack)){
-   if(r.anchor==='COMPLETE')ms.push([{id:r.id,twelfths:12}]);
+   if(r.anchor==='COMPLETE')for(const main of completeVariants(r))ms.push([main]);
    if(r.anchor==='PARTIAL')for(const p of variants(r)){
     for(const v of veg)ms.push([p,v]);
     for(const g of carbs){ms.push([p,g]);for(const v of veg)ms.push([p,g,v]);}

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {generateReferenceWeekV4,verifyReferenceWeekV4,swapReferenceSideV4,referenceGoalsV4,type WeekV4,type RefRecipeV4,type ReferenceGoalV4} from '../stagingMultiGoalVarietyV4';
+import {completeGenerationPortionsV59,admittedPortionsV47,generateReferenceWeekV4,verifyReferenceWeekV4,swapReferenceSideV4,referenceGoalsV4,type WeekV4,type RefRecipeV4,type ReferenceGoalV4} from '../stagingMultiGoalVarietyV4';
 import fixture from './fixtures/stagingMultiGoalReferenceV4.json';
 const catalog=fixture as RefRecipeV4[];
 const base=catalog.filter(r=>r.id!=='REFERENCE_SINGLE_WALNUT_30G');
@@ -43,4 +43,12 @@ test('unavailable whole week fails closed and rejected swap returns no partial s
 test('trusted catalog validation rejects duplicate ids and invalid role/portion metadata',()=>{
  assert.throws(()=>generateReferenceWeekV4([...base,base[0]],{goal:'loss'}),/V4_CATALOG/);
  const bad=structuredClone(base);bad[0].reusable=true;assert.throws(()=>generateReferenceWeekV4(bad,{goal:'loss'}),/V4_CATALOG_ROLE/);
+});
+
+test('known new complete V59 salad portions scale during generation, legacy sizes remain unchanged',()=>{
+ const candidate={id:'V59_TUNA_CABBAGE',role:'MAIN_COMPONENT',portionKind:'fixed'} as const;
+ assert.deepEqual(completeGenerationPortionsV59(candidate,228),admittedPortionsV47(candidate,228));
+ assert.ok(completeGenerationPortionsV59(candidate,228).includes(18));
+ assert.deepEqual(completeGenerationPortionsV59({...candidate,id:'OLD043'},228),[12]);
+ assert.deepEqual(completeGenerationPortionsV59(candidate,206),[12]);
 });
