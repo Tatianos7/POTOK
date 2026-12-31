@@ -5,6 +5,13 @@ import {premiumGoalPolicyV19,premiumCutPolicyV63,isSpecialGoalV19,isPremiumPolic
 import {canonicalJsonV1,adaptiveNutritionSha256HexV1} from '../utils/adaptiveNutritionWireV1';
 export type PersonalGoalModeV5='loss'|'maintain'|'gain'|'cut'|'recomposition';
 export type GoalValuesV5=readonly[number,number,number,number];
+/** Daily menu calories are permitted to vary by this amount around the
+ * confirmed target; the server enforces the same ±50 kcal contract. */
+export const personalMenuCalorieToleranceV5=50;
+export function personalMenuCalorieRangeV64(calories:number):readonly[number,number]|null{
+ if(!Number.isSafeInteger(calories)||calories-personalMenuCalorieToleranceV5<1000||calories>999999999)return null;
+ return [calories-personalMenuCalorieToleranceV5,calories+personalMenuCalorieToleranceV5];
+}
 export const personalGoalContractV5='potok-staging-personal-goal-target-v5';
 export const personalGoalPolicyRevisionV5='55b89e33-34dc-5ba9-a356-939de8f1b120';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -14,7 +21,7 @@ export type PersonalGoalSnapshotV5={contract:typeof personalGoalContractV5;goalR
 export type PersonalGoalTargetV5={snapshot:PersonalGoalSnapshotV5;targetDigest:string;values:GoalValuesV5};
 export function assertPersonalGoalValuesV5(values:GoalValuesV5){
  const [cal,b,f,c]=values;
- if(values.length!==4||!values.every(x=>Number.isSafeInteger(x)&&x>=0&&x<=999999999)||cal-50<1000||Math.abs(cal-4*b-9*f-4*c)>2)throw Error('GOAL_NUTRITION_TARGET_REVIEW_REQUIRED');
+ if(values.length!==4||!values.every(x=>Number.isSafeInteger(x)&&x>=0&&x<=999999999)||cal-personalMenuCalorieToleranceV5<1000||Math.abs(cal-4*b-9*f-4*c)>2)throw Error('GOAL_NUTRITION_TARGET_REVIEW_REQUIRED');
  return values;
 }
 export async function decodePersonalGoalTargetV5(raw:unknown):Promise<PersonalGoalTargetV5>{

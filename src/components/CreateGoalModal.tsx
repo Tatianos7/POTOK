@@ -1,3 +1,4 @@
+import StagingMenuCalorieRangeV64 from './StagingMenuCalorieRangeV64';
 import { useState, useEffect, useRef, type ReactNode } from 'react';
 import { X, Check } from 'lucide-react';
 import { ACTIVITY_HINTS } from '../constants/activityHints';
@@ -259,6 +260,7 @@ const CreateGoalModal = ({ isOpen, onClose, onCalculate, initialForm,premiumScop
             <div className="grid grid-cols-2 gap-3">
               {([['Калории',premiumPreview.preview.calories,'ккал'],['Белки',premiumPreview.preview.protein,'г'],['Жиры',premiumPreview.preview.fat,'г'],['Углеводы',premiumPreview.preview.carbs,'г']] as const).map(([label,value,unit])=><div key={label} className="rounded-xl border p-3"><p className="text-xs text-gray-500">{label}</p><p className="font-semibold">{value} {unit}</p></div>)}
             </div>
+            <StagingMenuCalorieRangeV64 calories={premiumPreview.preview.calories} enabled={!!premiumScope}/>
             <p className="text-xs text-gray-600 dark:text-gray-300">Тестовый расчёт для взрослых; не медицинская рекомендация. Цель не изменится до подтверждения.</p>
             <button type="button" className="min-h-11 text-sm text-emerald-700 underline" onClick={()=>clearPremiumPreview()}>Изменить параметры</button>
           </section>:<>
@@ -728,7 +730,7 @@ const CreateGoalModal = ({ isOpen, onClose, onCalculate, initialForm,premiumScop
             </fieldset>
 
             <p className="text-xs text-stone-600">Тестовый расчёт для взрослых; не медицинская рекомендация. При беременности, кормлении, заболеваниях, нарушениях пищевого поведения или высокой спортивной нагрузке необходима индивидуальная консультация. КБЖУ одинаковы во все дни.</p>
-            {premiumPreview&&<div role="status" className="rounded-xl bg-emerald-50 p-3 text-sm text-gray-900"><strong>Предварительный расчёт</strong>{cutOfferNotice&&<p className="mt-1 text-amber-900">{cutOfferNotice}</p>}<p>{premiumPreview.preview.calories} ккал · Б {premiumPreview.preview.protein} · Ж {premiumPreview.preview.fat} · У {premiumPreview.preview.carbs} г</p><p>Цель изменится только после подтверждения.</p></div>}
+            {premiumPreview&&<div role="status" className="rounded-xl bg-emerald-50 p-3 text-sm text-gray-900"><strong>Предварительный расчёт</strong>{cutOfferNotice&&<p className="mt-1 text-amber-900">{cutOfferNotice}</p>}<p>{premiumPreview.preview.calories} ккал · Б {premiumPreview.preview.protein} · Ж {premiumPreview.preview.fat} · У {premiumPreview.preview.carbs} г</p><StagingMenuCalorieRangeV64 calories={premiumPreview.preview.calories}/><p>Цель изменится только после подтверждения.</p></div>}
             {premiumNotice&&<p role="alert" className="text-sm text-red-600">{premiumNotice}</p>}
           </div>}
           {premiumScope&&<details className="text-xs min-[376px]:text-sm text-gray-600 dark:text-gray-400">

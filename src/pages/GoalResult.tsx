@@ -1,3 +1,4 @@
+import StagingMenuCalorieRangeV64 from '../components/StagingMenuCalorieRangeV64';
 import {isStagingPremiumGoalEnabledV19} from '../services/stagingPremiumGoalV19';
 import {readPremiumGoalScopeV19} from '../services/stagingPremiumGoalClientV19';
 import { useRef, useState, useEffect, useMemo } from 'react';
@@ -378,6 +379,7 @@ const GoalResult = () => {
                 </div>
               </div>
             </div>
+            <StagingMenuCalorieRangeV64 calories={result.calories} enabled={guided&&location.state?.guidedPremium===true}/>
             {result.macrosAdjusted && (
               <p className="mt-2 text-xs text-gray-600 dark:text-gray-400">
                 Соотношение БЖУ скорректировано с учётом возрастных диапазонов. Суточная калорийность не изменилась.

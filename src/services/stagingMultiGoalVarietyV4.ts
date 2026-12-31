@@ -1,7 +1,7 @@
 import {canPairBreakfastSaladV35,canPairSnackSaladV35,canPairLunchSoupV35,isLunchSoupV35,isLunchSoupSideV35,canPairLunchSoupSideV35,isOptionalSoupV35,isOptionalSmoothieV35,isSmoothieV35,canPairSnackSmoothieV35,isFreshFruitV44,canPairSnackFruitV44,isVegetableStickV45,canPairSnackVegetableV45} from './stagingMealCompatibilityV35';
 import {parseNutritionDate} from '../utils/nutritionWeek';
 import {premiumCutPolicyV63,isSpecialGoalV19,isPremiumPolicyForGoalV63} from './stagingPremiumGoalV19';
-import {assertPersonalGoalValuesV5,type PersonalGoalTargetV5,type GoalValuesV5} from './stagingPersonalGoalTargetV5';
+import {personalMenuCalorieToleranceV5,assertPersonalGoalValuesV5,type PersonalGoalTargetV5,type GoalValuesV5} from './stagingPersonalGoalTargetV5';
 /** Isolated reference generator. V4 control scenarios remain fixed. Never publishes
  * a source. The trusted caller must recompile/pin the source catalog. Portions
  * are exact rational weighed references, not claims about finished yield.
@@ -62,9 +62,9 @@ function context(catalog:readonly RefRecipeV4[],request:RequestV4,confirmedValue
  const unavailable=new Set(request.unavailable??[]);if([...unavailable].some(id=>!map.has(id)))throw Error('V4_UNAVAILABLE_UNKNOWN');
  if(request.includeSoup!==undefined&&typeof request.includeSoup!=='boolean'||request.includeSmoothies!==undefined&&typeof request.includeSmoothies!=='boolean')throw Error('V35_OPTION');
  const eligible=(r:RefRecipeV4)=>(request.includeSoup!==false||!isOptionalSoupV35(r))&&(request.includeSmoothies!==false||!isOptionalSmoothieV35(r))&&!r.specialty&&!r.expensive&&!unavailable.has(r.id)&&(request.goal!=='cut'||r.cutEligible)&&(!r.allowedGoals||r.allowedGoals.includes(request.personalGoal??request.goal));
- const target=confirmedValues??targets[request.goal];const low=[target[0]-50,target[1]*.9,target[2]*.9,target[3]*.85].map(x=>Math.ceil(x*units-1e-6));
+ const target=confirmedValues??targets[request.goal];const low=[target[0]-personalMenuCalorieToleranceV5,target[1]*.9,target[2]*.9,target[3]*.85].map(x=>Math.ceil(x*units-1e-6));
  if(request.adaptiveCutV63)low[3]=Math.max(low[3],130*units);
- const high=[target[0]+50,target[1]*1.1,target[2]*1.1,target[3]*1.15].map(x=>Math.floor(x*units+1e-6));
+ const high=[target[0]+personalMenuCalorieToleranceV5,target[1]*1.1,target[2]*1.1,target[3]*1.15].map(x=>Math.floor(x*units+1e-6));
  const ids=request.breakfastDrinkIds??(request.breakfastDrinkId?[request.breakfastDrinkId]:[]);
  if(ids.length>19||new Set(ids).size!==ids.length||ids.some(id=>!map.has(id)||map.get(id)!.role!=='BEVERAGE'||!eligible(map.get(id)!)))throw Error('V35_DRINK_UNAVAILABLE');
  const drinks=ids.map(id=>map.get(id)!);
