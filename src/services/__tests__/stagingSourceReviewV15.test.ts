@@ -59,3 +59,12 @@ test('V61 only five specific new test food identities',()=>{
  const raw={contract:'potok-staging-source-review-v61',total:5,identities:0,dossiers:0,nutrition:0,identityPending:keys,nutritionPending:[],items:keys.map(key=>({key,name:'[ТЕСТ POTOK] '+key,state:'dry',nutrition:{calories:'0.000',protein:'0.000',fat:'0.000',carbs:'0.000',fiber:'0.000'}}))};
  assert.equal(decodeSourceReviewV15(raw,'v61').total,5);assert.throws(()=>decodeSourceReviewV15({...raw,identityPending:['00000',...keys.slice(1)]},'v61'));assert.throws(()=>decodeSourceReviewV15(raw,'v60'));
 });
+
+test('V62 admits only the two exact raw seafood identities; V61 also rejects substituted items',()=>{
+ const keys=['15066','15175'];
+ const raw={contract:'potok-staging-source-review-v62',total:2,identities:0,dossiers:0,nutrition:0,identityPending:keys,nutritionPending:[],items:keys.map(key=>({key,name:'[ТЕСТ POTOK] '+key,state:'raw',nutrition:{calories:'0.000',protein:'0.000',fat:'0.000',carbs:'0.000',fiber:'0.000'}}))};
+ assert.equal(decodeSourceReviewV15(raw,'v62').total,2);
+ const bad={...raw,identityPending:['15065','15175'],items:[{...raw.items[0],key:'15065'},raw.items[1]]};
+ assert.throws(()=>decodeSourceReviewV15(bad,'v62'));
+ assert.throws(()=>decodeSourceReviewV15(raw,'v61'));
+});
