@@ -54,3 +54,8 @@ test('V60 beverage source review is exact to the seven prepared identities',()=>
  assert.throws(()=>decodeSourceReviewV15(payload,'v59'));
  assert.throws(()=>decodeSourceReviewV15({...payload,identityPending:['FDC777',...keys.slice(1)]},'v60'));
 });
+test('V61 only five specific new test food identities',()=>{
+ const keys=['20035','20124','05064','16050','09193'];
+ const raw={contract:'potok-staging-source-review-v61',total:5,identities:0,dossiers:0,nutrition:0,identityPending:keys,nutritionPending:[],items:keys.map(key=>({key,name:'[ТЕСТ POTOK] '+key,state:'dry',nutrition:{calories:'0.000',protein:'0.000',fat:'0.000',carbs:'0.000',fiber:'0.000'}}))};
+ assert.equal(decodeSourceReviewV15(raw,'v61').total,5);assert.throws(()=>decodeSourceReviewV15({...raw,identityPending:['00000',...keys.slice(1)]},'v61'));assert.throws(()=>decodeSourceReviewV15(raw,'v60'));
+});
