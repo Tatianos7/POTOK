@@ -79,3 +79,13 @@ test('goal and food are separate Premium sections and all goal controls remain i
  assert.doesNotMatch(free,/aria-label="Питание"|data-fixture-food/);
  assert.doesNotMatch(free,/<button[^>]*type="submit" disabled=""/);
 });
+
+test('accepted adaptive cut is shown as current intensity on reopening, never in Free or other goals',()=>{
+ const html=render({goal:'cut',intensity:'6.8',trainingPlace:'gym',trainingKind:'strength'});
+ assert.match(html,/Текущий дефицит 6,8%/);
+ const checked=[...html.matchAll(/<input[^>]*name="intensity"[^>]*>/g)].map(m=>m[0]).filter(v=>v.includes('checked=""'));
+ assert.equal(checked.length,1);assert.match(checked[0],/value="6.8"/);
+ const other=render({goal:'recomposition',intensity:'5',trainingPlace:'gym',trainingKind:'strength'});
+ assert.doesNotMatch(other,/Текущий дефицит/);
+ assert.doesNotMatch(render({goal:'weight-loss',intensity:'10'},false),/Текущий дефицит/);
+});

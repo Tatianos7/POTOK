@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {isStagingPremiumGoalEnabledV19,previewSpecialGoalV19,assertSpecialValuesV19,premiumGoalPolicyV19,type PremiumGoalInputV19} from '../stagingPremiumGoalV19';
+import {isStagingPremiumGoalEnabledV19,previewSpecialGoalV19,previewSpecialGoalOfferV60,assertSpecialValuesV19,premiumGoalPolicyV19,premiumGoalIssueTextV19,type PremiumGoalInputV19} from '../stagingPremiumGoalV19';
 import {decodePersonalGoalTargetV5,personalGoalContractV5} from '../stagingPersonalGoalTargetV5';
 import {canonicalJsonV1,adaptiveNutritionSha256HexV1} from '../../utils/adaptiveNutritionWireV1';
 import {generatePersonalReferenceWeekV5,verifyPersonalReferenceWeekV5} from '../stagingMultiGoalVarietyV4';
@@ -20,6 +20,34 @@ test('incompatible and unsafe proposals fail instead of changing target',()=>{
  for(const bad of [{goal:'recomposition',intensity:0,trainingKind:'cardio'},{goal:'recomposition',intensity:0,trainingKind:'none',trainingPlace:'none'},{intensity:20},{age:18},{age:80},{weight:45},{lifestyle:'very-high'},{bodyFat:101},{trainingKind:'none'}])assert.throws(()=>previewSpecialGoalV19({...input,...bad} as PremiumGoalInputV19),/V19_/);
  const good=previewSpecialGoalV19(input); assert.throws(()=>assertSpecialValuesV19(input,{calories:1000,protein:110,fat:40,carbs:50}),/V19_REVIEW/);
  assert.throws(()=>assertSpecialValuesV19(input,{...good,protein:0}),/V19_REVIEW/);
+});
+test('low-activity trial profile offers the nearest lower tenth, with unchanged guards',()=>{
+ const profile={...input,age:39,weight:72,height:164};
+ for(const intensity of [10,15]){
+  assert.throws(()=>previewSpecialGoalV19({...profile,intensity}),/V19_REVIEW/);
+  const p=previewSpecialGoalOfferV60({...profile,intensity});
+  assert.deepEqual(p,{goal:'cut',intensity:6.8,bmr:1453,tdee:1997,calories:1861,protein:144,fat:64,carbs:177});
+  assert.throws(()=>previewSpecialGoalV19({...profile,intensity:6.9}),/V19_REVIEW/);
+  assert.deepEqual(previewSpecialGoalV19({...profile,intensity:p.intensity}),p);
+  assert.equal(p.calories+50<=p.tdee,true);
+  assert(p.carbs*.85>=2*profile.weight);
+  assert(p.fat*.9>=.8*profile.weight);
+ }
+ assert.deepEqual(previewSpecialGoalOfferV60(input),previewSpecialGoalV19(input));
+ // Exact equality at the upper fat band: decimal SQL and JS must agree.
+ const boundary=previewSpecialGoalOfferV60({...profile,age:19,weight:110,lifestyle:'moderate'});
+ assert.equal(boundary.intensity,3.7);
+ assert.equal(990*boundary.fat,35*(boundary.calories-50));
+ for(const bad of [{age:18},{weight:45},{lifestyle:'very-high'},{intensity:6.84},{intensity:0},{intensity:20}]){
+  assert.throws(()=>previewSpecialGoalOfferV60({...profile,...bad} as PremiumGoalInputV19),/V19_/);
+ }
+ const accepted={...profile,intensity:6.8};
+ const p=previewSpecialGoalV19(accepted);
+ assert.throws(()=>assertSpecialValuesV19(accepted,{...p,calories:p.calories+4,carbs:p.carbs+1}),/V19_REVIEW/);
+ assert.match(premiumGoalIssueTextV19(Error('V19_REVIEW')),/ограничения по калориям или КБЖУ/);
+ assert.doesNotMatch(premiumGoalIssueTextV19(Error('V19_REVIEW')),/подключение/);
+ assert.match(premiumGoalIssueTextV19(Error('V19_SAVE')),/подключение/);
+ assert.match(premiumGoalIssueTextV19(Error('V19_SESSION')),/доступ/);
 });
 async function target(goal:'cut'|'recomposition',values:number[]){
  const snapshot={contract:personalGoalContractV5,goalRevision:'a1111111-1111-4111-8111-111111111111',goal,targetPolicyRevision:premiumGoalPolicyV19,calories:String(values[0]),protein:String(values[1]),fat:String(values[2]),carbs:String(values[3])};

@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, type ReactNode } from 'react';
 import { X, Check } from 'lucide-react';
 import { ACTIVITY_HINTS } from '../constants/activityHints';
-import {isSpecialGoalV19,strengthSelectedV19,type GoalScopeV19,type GoalPreviewV19,type PremiumGoalInputV19,type TrainingKindV19} from '../services/stagingPremiumGoalV19';
+import {isSpecialGoalV19,strengthSelectedV19,premiumGoalIssueTextV19,isCutIntensityV60,formatCutIntensityV60,type GoalScopeV19,type GoalPreviewV19,type PremiumGoalInputV19,type TrainingKindV19} from '../services/stagingPremiumGoalV19';
 import BaseInput from './ui/BaseInput';
 import { GOAL_LOSS_INTENSITIES, GOAL_TARGET_STEP, getGoalTargetRange, isGoalTargetStep, validateGoalInput, type GoalInputField } from '../utils/goalValidation';
 
@@ -53,6 +53,9 @@ const CreateGoalModal = ({ isOpen, onClose, onCalculate, initialForm,premiumScop
   const [premiumPreview,setPremiumPreview]=useState<{input:PremiumGoalInputV19;preview:GoalPreviewV19}|null>(null);
   const [premiumBusy,setPremiumBusy]=useState(false),[premiumNotice,setPremiumNotice]=useState('');
   const premiumFence=useRef(0);
+  const offeredCut=!!premiumPreview&&premiumPreview.input.goal==='cut'&&premiumPreview.preview.intensity<premiumPreview.input.intensity;
+  const savedCut=initialForm?.goal==='cut'&&isCutIntensityV60(Number(initialForm.intensity))&&!['10','15'].includes(initialForm.intensity)?initialForm.intensity:null;
+  const cutOfferNotice=offeredCut&&premiumPreview?`Дефицит ${formatCutIntensityV60(premiumPreview.input.intensity)}% не помещается в ограничения КБЖУ. Предлагаем меньший — ${formatCutIntensityV60(premiumPreview.preview.intensity)}%. Сохраните цель, только если согласны.`:null;
   const special=isSpecialGoalV19(formData.goal);
   const recompAvailable=formData.trainingPlace!=='none'&&strengthSelectedV19(formData.trainingKind??'none');
   const clearPremiumPreview=()=>{++premiumFence.current;setPremiumPreview(null);setPremiumBusy(false);setPremiumNotice('');};
@@ -200,9 +203,9 @@ const CreateGoalModal = ({ isOpen, onClose, onCalculate, initialForm,premiumScop
       }
       const input:PremiumGoalInputV19={goal:formData.goal,gender:formData.gender,age:Number(formData.age),weight:Number(formData.weight),height:Number(formData.height),lifestyle:formData.lifestyle,trainingPlace:formData.trainingPlace,trainingKind:formData.trainingKind,intensity:Number(formData.intensity),bodyFat:formData.bodyFat?.trim()?Number(formData.bodyFat):null};
       const token=++premiumFence.current;setPremiumBusy(true);setPremiumNotice('');
-      try{if(premiumPreview&&JSON.stringify(premiumPreview.input)===JSON.stringify(input)){await onPremiumSave(input,premiumPreview.preview);}
+      try{if(premiumPreview&&JSON.stringify(premiumPreview.input)===JSON.stringify(input)){await onPremiumSave({...input,intensity:premiumPreview.preview.intensity},premiumPreview.preview);}
       else{const preview=await onPremiumPreview(input);if(token===premiumFence.current)setPremiumPreview({input,preview});}}
-      catch(err){if(token===premiumFence.current){setPremiumPreview(null);setPremiumNotice(err instanceof Error&&err.message==='V19_STRENGTH_REQUIRED'?'Рекомпозиция доступна только при силовых тренировках.':err instanceof Error&&err.message==='V19_PROFILE'?'Проверьте параметры и тип тренировок.':'Расчёт или сохранение не подтверждены. Проверьте параметры; при необходимости выберите более мягкую интенсивность или обратитесь к специалисту.');}}
+      catch(err){if(token===premiumFence.current){setPremiumPreview(null);setPremiumNotice(premiumGoalIssueTextV19(err));}}
       finally{if(token===premiumFence.current)setPremiumBusy(false);}return;
     }
     if(premiumScope&&(!formData.trainingKind||formData.trainingPlace==='none'&&formData.trainingKind!=='none'||formData.trainingPlace!=='none'&&formData.trainingKind==='none')){
@@ -252,6 +255,7 @@ const CreateGoalModal = ({ isOpen, onClose, onCalculate, initialForm,premiumScop
           {guided&&premiumPreview?<section aria-label="Результат расчёта" className="space-y-4">
             <h2 className="text-lg font-semibold">{formData.goal==='cut'?'Сушка':'Рекомпозиция тела'}</h2>
             <p className="text-sm text-gray-600 dark:text-gray-300">Ваша расчётная суточная норма. Сохраните цель и переходите к меню.</p>
+            {cutOfferNotice&&<p role="status" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{cutOfferNotice}</p>}
             <div className="grid grid-cols-2 gap-3">
               {([['Калории',premiumPreview.preview.calories,'ккал'],['Белки',premiumPreview.preview.protein,'г'],['Жиры',premiumPreview.preview.fat,'г'],['Углеводы',premiumPreview.preview.carbs,'г']] as const).map(([label,value,unit])=><div key={label} className="rounded-xl border p-3"><p className="text-xs text-gray-500">{label}</p><p className="font-semibold">{value} {unit}</p></div>)}
             </div>
@@ -703,7 +707,7 @@ const CreateGoalModal = ({ isOpen, onClose, onCalculate, initialForm,premiumScop
               </legend>
               <div className="flex flex-wrap gap-x-4">
                 {(formData.goal==='cut'
-                  ? [{value:'10',label:'Дефицит 10%'},{value:'15',label:'Дефицит 15%'}]
+                  ? [{value:'10',label:'Дефицит 10%'},{value:'15',label:'Дефицит 15%'},...(savedCut?[{value:savedCut,label:`Текущий дефицит ${formatCutIntensityV60(Number(savedCut))}%`}]:[])]
                   : [{value:'0',label:'Поддержание (0%)'},{value:'5',label:'Дефицит 5%'}]
                 ).map(option=>{
                   const checked=formData.intensity===option.value;
@@ -718,13 +722,13 @@ const CreateGoalModal = ({ isOpen, onClose, onCalculate, initialForm,premiumScop
               </div>
               <p id="premium-nutrition-mode-hint" className="text-xs text-stone-600 dark:text-gray-400">
                 {formData.goal==='cut'
-                  ? 'На 10% или 15% меньше расчётной суточной нормы калорий.'
+                  ? 'На 10% или 15% меньше расчётной суточной нормы калорий. Если выбранный дефицит не подходит по КБЖУ, будет предложен меньший.'
                   : 'Поддержание — без дефицита калорий. Дефицит 5% — немного меньше расчётной суточной нормы.'}
               </p>
             </fieldset>
 
             <p className="text-xs text-stone-600">Тестовый расчёт для взрослых; не медицинская рекомендация. При беременности, кормлении, заболеваниях, нарушениях пищевого поведения или высокой спортивной нагрузке необходима индивидуальная консультация. КБЖУ одинаковы во все дни.</p>
-            {premiumPreview&&<div role="status" className="rounded-xl bg-emerald-50 p-3 text-sm text-gray-900"><strong>Предварительный расчёт</strong><p>{premiumPreview.preview.calories} ккал · Б {premiumPreview.preview.protein} · Ж {premiumPreview.preview.fat} · У {premiumPreview.preview.carbs} г</p><p>Цель изменится только после подтверждения.</p></div>}
+            {premiumPreview&&<div role="status" className="rounded-xl bg-emerald-50 p-3 text-sm text-gray-900"><strong>Предварительный расчёт</strong>{cutOfferNotice&&<p className="mt-1 text-amber-900">{cutOfferNotice}</p>}<p>{premiumPreview.preview.calories} ккал · Б {premiumPreview.preview.protein} · Ж {premiumPreview.preview.fat} · У {premiumPreview.preview.carbs} г</p><p>Цель изменится только после подтверждения.</p></div>}
             {premiumNotice&&<p role="alert" className="text-sm text-red-600">{premiumNotice}</p>}
           </div>}
           {premiumScope&&<details className="text-xs min-[376px]:text-sm text-gray-600 dark:text-gray-400">
@@ -747,7 +751,7 @@ const CreateGoalModal = ({ isOpen, onClose, onCalculate, initialForm,premiumScop
             className="disabled:opacity-50 w-full max-w-full py-3 min-[376px]:py-4 rounded-xl font-semibold text-xs min-[376px]:text-base uppercase bg-gray-900 text-white dark:bg-white dark:text-gray-900 hover:bg-gray-800 dark:hover:bg-gray-100 transition-colors"
             style={{ boxSizing: 'border-box' }}
           >
-            {premiumBusy?'Проверяем…':special&&premiumPreview?(guided?'СОХРАНИТЬ И ПРОДОЛЖИТЬ':'СОХРАНИТЬ ЦЕЛЬ'):'РАССЧИТАТЬ'}
+            {premiumBusy?'Проверяем…':special&&premiumPreview?(offeredCut?`ПРИНЯТЬ ${formatCutIntensityV60(premiumPreview.preview.intensity)}% И СОХРАНИТЬ`:guided?'СОХРАНИТЬ И ПРОДОЛЖИТЬ':'СОХРАНИТЬ ЦЕЛЬ'):'РАССЧИТАТЬ'}
           </button>
           </fieldset>
         </form>
