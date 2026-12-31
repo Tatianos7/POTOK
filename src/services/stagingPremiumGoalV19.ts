@@ -1,5 +1,6 @@
 import {calculateBMR,getActivityFactor,isGoalEnergyConsistent} from '../utils/goalProjection';
 import {isStagingGoalPreferencesEnabledV18} from './stagingGoalPreferencesV18';
+export const premiumCutPolicyV63='63d8b210-59c4-4ca6-962f-c4ac210fa6d3';
 export const premiumGoalPolicyV19='b793f6a4-d7aa-4ac4-86af-66c8001f9019';
 export const premiumSpecialGoalsV19=['cut','recomposition'] as const;
 export type PremiumSpecialGoalV19=typeof premiumSpecialGoalsV19[number];
@@ -73,4 +74,47 @@ export function assertSpecialValuesV19(x:PremiumGoalInputV19,p:Pick<GoalPreviewV
  if(!isGoalEnergyConsistent(calories,protein,fat,carbs)||calories-50<Math.max(1000,bmr)||tdee-(calories-50)>x.weight*.005*7700/7+1||calories>Math.round(tdee)||calories<Math.round(tdee*(1-x.intensity/100))||x.goal==='cut'&&(calories>Math.round(tdee*(1-([10,15].includes(x.intensity)?10:x.intensity)/100))||![10,15].includes(x.intensity)&&calories+50>tdee)||x.goal==='recomposition'&&x.intensity===0&&calories!==Math.round(tdee)
  ||protein<Math.ceil(2*x.weight)||protein>Math.round(2.2*x.weight)||fat*.9+1e-8<.8*x.weight||81*fat<2*(calories+50)||990*fat>35*(calories-50)||carbs*.85+1e-8<2*x.weight)throw Error('V19_REVIEW');
  return p;
+}
+
+/** Stage-only adaptive cut: retain conservative protein, minimum fat, energy and
+ * loss-rate guards. Adjust carbohydrate floor only for low-load adults; the
+ * actual day's carb and fat percentage constraints are enforced separately.
+ * 130 g is a population reference intake, not medical clearance; higher-load
+ * profiles retain the former 2 g/kg lower-band requirement. Sources: PMID
+ * 32148575; National Academies DRI, https://www.ncbi.nlm.nih.gov/books/NBK545442/.
+ * Clinical review still required before broad publication. */
+export function assertCutValuesV63(x:PremiumGoalInputV19,p:Pick<GoalPreviewV19,'calories'|'protein'|'fat'|'carbs'>){
+ if(x.goal!=='cut'){assertSpecialValuesV19(x,p);return;}
+ validateSpecialInputV19(x);
+ const bmr=calculateBMR(x.gender,x.weight,x.height,x.age),tdee=bmr*getActivityFactor(x.lifestyle);
+ const {calories,protein,fat,carbs}=p;
+ const lowLoad=['sedentary','light'].includes(x.lifestyle)&&['none','strength'].includes(x.trainingKind);
+ const lowerCarbs=Math.max(130,carbs*.85);
+ if(![calories,protein,fat,carbs].every(v=>Number.isSafeInteger(v)&&v>=0&&v<=99999)||!isGoalEnergyConsistent(calories,protein,fat,carbs)||
+ calories-50<Math.max(1000,bmr)||tdee-(calories-50)>x.weight*.005*7700/7+1||calories>Math.round(tdee)||calories<Math.round(tdee*(1-x.intensity/100))||
+ calories>Math.round(tdee*(1-([10,15].includes(x.intensity)?10:x.intensity)/100))||![10,15].includes(x.intensity)&&calories+50>tdee||
+ protein<Math.ceil(2*x.weight)||protein>Math.round(2.2*x.weight)||fat*.9+1e-8<.8*x.weight||
+ 9*fat<.20*calories||9*fat>.35*calories||carbs<130||(lowLoad?lowerCarbs+1e-8<1.5*x.weight:carbs*.85+1e-8<Math.max(130,2*x.weight)))throw Error('V19_REVIEW');
+}
+export function previewSpecialGoalV63(x:PremiumGoalInputV19):GoalPreviewV19{
+ if(x.goal!=='cut')return previewSpecialGoalV19(x);
+ validateSpecialInputV19(x);
+ const bmr=calculateBMR(x.gender,x.weight,x.height,x.age),tdee=bmr*getActivityFactor(x.lifestyle);
+ const calories=Math.round(tdee*(1-x.intensity/100)),protein=Math.ceil(2*x.weight),fat=Math.ceil(Math.max(.8*x.weight/.9,calories*.25/9));
+ const carbs=Math.round((calories-4*protein-9*fat)/4);
+ const p={goal:x.goal,intensity:x.intensity,bmr:Math.round(bmr),tdee:Math.round(tdee),calories,protein,fat,carbs};
+ assertCutValuesV63(x,p);return p;
+}
+export function previewSpecialGoalOfferV63(input:PremiumGoalInputV19):GoalPreviewV19{
+ if(input.goal!=='cut')return previewSpecialGoalOfferV60(input);
+ try{return previewSpecialGoalV63(input);}catch(err){
+  if(!(err instanceof Error)||err.message!=='V19_REVIEW')throw err;
+  for(let tenth=Math.round(input.intensity*10)-1;tenth>=10;tenth--){
+   try{return previewSpecialGoalV63({...input,intensity:tenth/10});}catch(e){if(!(e instanceof Error)||e.message!=='V19_REVIEW')throw e;}
+  }
+  throw err;
+ }
+}
+export function isPremiumPolicyForGoalV63(goal:unknown,policy:unknown){
+ return isSpecialGoalV19(goal)&&(policy===premiumGoalPolicyV19||goal==='cut'&&policy===premiumCutPolicyV63);
 }

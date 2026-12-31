@@ -1,6 +1,6 @@
 import {canPairBreakfastSaladV35,canPairSnackSaladV35,canPairLunchSoupV35,isLunchSoupV35,isLunchSoupSideV35,canPairLunchSoupSideV35,isOptionalSoupV35,isOptionalSmoothieV35,isSmoothieV35,canPairSnackSmoothieV35,isFreshFruitV44,canPairSnackFruitV44,isVegetableStickV45,canPairSnackVegetableV45} from './stagingMealCompatibilityV35';
 import {parseNutritionDate} from '../utils/nutritionWeek';
-import {premiumGoalPolicyV19,isSpecialGoalV19} from './stagingPremiumGoalV19';
+import {premiumCutPolicyV63,isSpecialGoalV19,isPremiumPolicyForGoalV63} from './stagingPremiumGoalV19';
 import {assertPersonalGoalValuesV5,type PersonalGoalTargetV5,type GoalValuesV5} from './stagingPersonalGoalTargetV5';
 /** Isolated reference generator. V4 control scenarios remain fixed. Never publishes
  * a source. The trusted caller must recompile/pin the source catalog. Portions
@@ -36,7 +36,7 @@ export type RefRecipeV4={
 };
 export type PortionV4={id:string;twelfths:number};
 export type WeekV4=PortionV4[][][];
-type RequestV4={goal:ReferenceGoalV4;unavailable?:readonly string[];seed?:number;maxSamples?:number;preferVariety?:boolean;previousWeek?:WeekV4;reserveExactRounding?:boolean;breakfastDrinkId?:string|null;breakfastDrinkIds?:readonly string[];includeSoup?:boolean;includeSmoothies?:boolean;personalGoal?:ReferenceGoalV4|'recomposition'};
+type RequestV4={goal:ReferenceGoalV4;unavailable?:readonly string[];seed?:number;maxSamples?:number;preferVariety?:boolean;previousWeek?:WeekV4;reserveExactRounding?:boolean;breakfastDrinkId?:string|null;breakfastDrinkIds?:readonly string[];includeSoup?:boolean;includeSmoothies?:boolean;personalGoal?:ReferenceGoalV4|'recomposition';adaptiveCutV63?:boolean};
 const re=/^(0|[1-9][0-9]{0,5})\.[0-9]{3}$/;
 const reportFlags={mayActivate:false,createsDiaryFact:false,createsCookEvent:false,claimsPreparedBatch:false} as const;
 const empty=():Numbers=>[0,0,0,0,0];
@@ -63,11 +63,12 @@ function context(catalog:readonly RefRecipeV4[],request:RequestV4,confirmedValue
  if(request.includeSoup!==undefined&&typeof request.includeSoup!=='boolean'||request.includeSmoothies!==undefined&&typeof request.includeSmoothies!=='boolean')throw Error('V35_OPTION');
  const eligible=(r:RefRecipeV4)=>(request.includeSoup!==false||!isOptionalSoupV35(r))&&(request.includeSmoothies!==false||!isOptionalSmoothieV35(r))&&!r.specialty&&!r.expensive&&!unavailable.has(r.id)&&(request.goal!=='cut'||r.cutEligible)&&(!r.allowedGoals||r.allowedGoals.includes(request.personalGoal??request.goal));
  const target=confirmedValues??targets[request.goal];const low=[target[0]-50,target[1]*.9,target[2]*.9,target[3]*.85].map(x=>Math.ceil(x*units-1e-6));
+ if(request.adaptiveCutV63)low[3]=Math.max(low[3],130*units);
  const high=[target[0]+50,target[1]*1.1,target[2]*1.1,target[3]*1.15].map(x=>Math.floor(x*units+1e-6));
  const ids=request.breakfastDrinkIds??(request.breakfastDrinkId?[request.breakfastDrinkId]:[]);
  if(ids.length>19||new Set(ids).size!==ids.length||ids.some(id=>!map.has(id)||map.get(id)!.role!=='BEVERAGE'||!eligible(map.get(id)!)))throw Error('V35_DRINK_UNAVAILABLE');
  const drinks=ids.map(id=>map.get(id)!);
- return {map,eligible,target,low,high,drinks,includeSoup:request.includeSoup,includeSmoothies:request.includeSmoothies,expandedCatalog:catalog.length>116,catalogSize:catalog.length};
+ return {map,eligible,target,low,high,drinks,adaptiveCutV63:request.adaptiveCutV63===true,includeSoup:request.includeSoup,includeSmoothies:request.includeSmoothies,expandedCatalog:catalog.length>116,catalogSize:catalog.length};
 }
 type Context=ReturnType<typeof context>;
 function resolve(c:Context,p:PortionV4){
@@ -112,13 +113,16 @@ function slot(c:Context,plate:readonly PortionV4[],j:number){
  if(!slotRange(n[0],c,j))throw Error('V4_SLOT_ENERGY');
  return n;
 }
+function adaptiveCutDay(c:Context,sums:readonly number[],margin=0){
+ return !c.adaptiveCutV63||9*(sums[2]-margin)>=.20*(sums[0]+margin)&&9*(sums[2]+margin)<=.35*(sums[0]-margin)&&sums[3]>=130*units+margin;
+}
 function validDay(c:Context,day:readonly (readonly PortionV4[])[]){
  if(day.length!==4)throw Error('V4_DAY');
  const ns=day.map((p,j)=>slot(c,p,j));const sums=ns.reduce(add,empty());
  if(c.map.get(mains(day[1]))!.repeatFamily===c.map.get(mains(day[2]))!.repeatFamily)throw Error('V4_SAME_MAIN');
  if(new Set(day.map(p=>sign(p,c.map))).size!==4)throw Error('V4_IDENTICAL_PLATE');
  const count=new Map<string,number>();for(const p of day.flat()){const n=(count.get(p.id)??0)+1;count.set(p.id,n);if(n>2||n>1&&!c.map.get(p.id)!.reusable)throw Error('V4_SAME_DAY_REPEAT');}
- if(!c.low.every((v,i)=>v<=sums[i]&&sums[i]<=c.high[i]))throw Error('V4_DAILY_KBJU');
+ if(!c.low.every((v,i)=>v<=sums[i]&&sums[i]<=c.high[i])||!adaptiveCutDay(c,sums))throw Error('V4_DAILY_KBJU');
  return sums;
 }
 /** Distinguish repeated finished plates from ingredients in differing plates.
@@ -210,7 +214,7 @@ function generateCore(catalog:readonly RefRecipeV4[],request:RequestV4,confirmed
   if(l.family===d.family)continue;
   const ms=[b,l,d,s];let good=true;
   for(let j=0;j<4;j++){const n=b.n[j]+l.n[j]+d.n[j]+s.n[j];if(n<c.low[j]+margin||n>c.high[j]-margin){good=false;break;}}
-  if(!good)continue;
+  if(!good||c.adaptiveCutV63&&!adaptiveCutDay(c,ms.reduce((n,m)=>add(n,m.n),empty()),margin))continue;
   const key=JSON.stringify(ms.map(m=>m.signature).sort());if(seen.has(key))continue;
   try{validDay(c,ms.map(m=>m.p));}catch{continue;}
   seen.add(key);
@@ -220,7 +224,9 @@ function generateCore(catalog:readonly RefRecipeV4[],request:RequestV4,confirmed
   const saladRows=ms.flatMap(m=>m.p).map(p=>c.map.get(p.id)!).filter(r=>r.role==='SALAD');
   const saladPreference=preferSalads?Math.max(0,2-saladRows.length)*.8:0;
   const optionalPreference=(request.includeSoup===true&&!l.p.some(p=>isOptionalSoupV35(c.map.get(p.id)!)) ? .3 : 0)+(request.includeSmoothies===true&&!s.p.some(p=>isOptionalSmoothieV35(c.map.get(p.id)!)) ? .3 : 0);
-  const score=optionalPreference+saladPreference+Number(!!l.group&&l.group===d.group)*4 + ms.reduce((n,m)=>n+m.p.reduce((s,p)=>s+Math.abs(p.twelfths-12)/12,0)*.05,0)+preference;
+  // Prefer slack for later component replacement; never make it an admission rule.
+  const adaptiveFlex=c.adaptiveCutV63? Number(s.p.some(p=>p.id==='REFERENCE_SINGLE_WALNUT_30G'))*1.5+ms.reduce((n,m)=>n+m.n[2],0)/(c.target[2]*units)*.3:0;
+  const score=adaptiveFlex+optionalPreference+saladPreference+Number(!!l.group&&l.group===d.group)*4 + ms.reduce((n,m)=>n+m.p.reduce((s,p)=>s+Math.abs(p.twelfths-12)/12,0)*.05,0)+preference;
   const softTokens=request.preferVariety?[softToken('breakfast:'+b.p[0].id,2),...(preferSalads?saladRows.map(r=>softToken('salad:'+r.repeatFamily,2)):[]),...(request.includeSoup===true&&l.p.some(p=>isOptionalSoupV35(c.map.get(p.id)!))?[softToken('soup:week',3)]:[]),...(request.includeSmoothies===true&&s.p.some(p=>isOptionalSmoothieV35(c.map.get(p.id)!))?[softToken('smoothie:week',4)]:[])]:[];
   days.push({meals:ms,key,tokens:ts,softTokens,score});
  }
@@ -277,8 +283,8 @@ export function swapReferenceSideV4(catalog:readonly RefRecipeV4[],request:Reque
  * independently recomputes the target from its locked owner row before save. */
 function personalRequest(target:PersonalGoalTargetV5,search:{seed?:number;maxSamples?:number;unavailable?:readonly string[]}={}){
  const s=target.snapshot,values=assertPersonalGoalValuesV5(target.values);
- if(!['loss','maintain','gain','cut','recomposition'].includes(s.goal)||isSpecialGoalV19(s.goal)&&s.targetPolicyRevision!==premiumGoalPolicyV19||values.some((v,i)=>v!==Number([s.calories,s.protein,s.fat,s.carbs][i])))throw Error('V5_GOAL_TARGET');
- return {goal:s.goal==='recomposition'?'maintain' as const:s.goal,personalGoal:s.goal,seed:search.seed,maxSamples:search.maxSamples,unavailable:[...new Set([...(s.goal==='cut'?[]:['REFERENCE_SINGLE_WALNUT_30G']),...(search.unavailable??[])])]};
+ if(!['loss','maintain','gain','cut','recomposition'].includes(s.goal)||isSpecialGoalV19(s.goal)&&!isPremiumPolicyForGoalV63(s.goal,s.targetPolicyRevision)||values.some((v,i)=>v!==Number([s.calories,s.protein,s.fat,s.carbs][i])))throw Error('V5_GOAL_TARGET');
+ return {goal:s.goal==='recomposition'?'maintain' as const:s.goal,personalGoal:s.goal,adaptiveCutV63:s.targetPolicyRevision===premiumCutPolicyV63,seed:search.seed,maxSamples:search.maxSamples,unavailable:[...new Set([...(s.goal==='cut'?[]:['REFERENCE_SINGLE_WALNUT_30G']),...(search.unavailable??[])])]};
 }
 export function generatePersonalReferenceWeekV5(catalog:readonly RefRecipeV4[],target:PersonalGoalTargetV5,search:{seed?:number;maxSamples?:number;unavailable?:readonly string[]}={}){
  return generateCore(catalog,personalRequest(target,search),target.values);
@@ -315,7 +321,7 @@ export function optionalMealReplacementsV36(catalog:readonly RefRecipeV4[],targe
  const current=week[day][meal],oldOptional=classify(current),wanted=!oldOptional;
  if(wanted&&(meal===1?prefs.excludeSoup:prefs.excludeSmoothie))return [];
  const oldN=slot(c,current,meal),rest=week[day].reduce((n,p,i)=>i===meal?n:add(n,slot(c,p,i)),empty());
- const candidates:Meal[]=pools(c,meal)[meal].filter(m=>classify(m.p)===wanted&&c.low.every((v,i)=>rest[i]+m.n[i]>=v+1800&&rest[i]+m.n[i]<=c.high[i]-1800));
+ const candidates:Meal[]=pools(c,meal)[meal].filter(m=>classify(m.p)===wanted&&c.low.every((v,i)=>rest[i]+m.n[i]>=v+1800&&rest[i]+m.n[i]<=c.high[i]-1800)&&adaptiveCutDay(c,add(rest,m.n),1800));
  const score=(m:Meal)=>m.n.slice(0,4).reduce((s:number,v:number,i:number)=>s+Math.abs(v-oldN[i])/(c.target[i]*units||1),0);
  candidates.sort((a,b)=>score(a)-score(b)||a.signature.localeCompare(b.signature));
  const seen=new Set<string>(),out:{id:string;name:string;plate:PortionV4[]}[]=[];
@@ -359,7 +365,7 @@ function collectMealReplacements(catalog:readonly RefRecipeV4[],target:PersonalG
   // Reserve the generator's exact source-recalculation margin: never offer a
   // new plate if rounded ingredient totals may push its day out of bounds.
   const margin=[192,205,206,228,236].includes(c.catalogSize)?2160:1800; // 0.18 protects up to 12 rounded exact portions
-  const allowed=candidates.filter(m=>m.signature!==currentSignature&&c.low.every((v,i)=>rest[i]+m.n[i]>=v+margin&&rest[i]+m.n[i]<=c.high[i]-margin));
+  const allowed=candidates.filter(m=>m.signature!==currentSignature&&c.low.every((v,i)=>rest[i]+m.n[i]>=v+margin&&rest[i]+m.n[i]<=c.high[i]-margin)&&adaptiveCutDay(c,add(rest,m.n),margin));
   const score=(m:Meal)=>m.n.slice(0,4).reduce((s:number,v:number,i:number)=>s+Math.abs(v-oldN[i])/(c.target[i]*units||1),0);
   allowed.sort((a,b)=>score(a)-score(b)||a.signature.localeCompare(b.signature)||JSON.stringify(a.p).localeCompare(JSON.stringify(b.p)));
   const seen=new Set<string>(),ordinary:MealSwapOptionV41[]=[],category:MealSwapOptionV41[]=[];
@@ -400,7 +406,7 @@ function collectMealReplacements(catalog:readonly RefRecipeV4[],target:PersonalG
    const rank=(a:{changed:number;delta:number;distance:number;portionDistance:number},b:typeof a)=>a.changed-b.changed||a.delta-b.delta||a.distance-b.distance||a.portionDistance-b.portionDistance;
    const evaluate=(plate:PortionV4[],replacement:RefRecipeV4,changed:number,delta:number)=>{
     const n=plate.reduce((acc,p)=>add(acc,nutrient(c.map.get(p.id)!,p)),empty());
-    if(!slotRange(n[0],c,j)||!c.low.every((v,i)=>rest[i]+n[i]>=v+margin&&rest[i]+n[i]<=c.high[i]-margin))return;
+    if(!slotRange(n[0],c,j)||!c.low.every((v,i)=>rest[i]+n[i]>=v+margin&&rest[i]+n[i]<=c.high[i]-margin)||!adaptiveCutDay(c,add(rest,n),margin))return;
     const m:Meal={p:plate,n,signature:sign(plate,c.map),family:c.map.get(plate[0].id)!.repeatFamily,group:c.map.get(plate[0].id)!.proteinGroup};
     const quality={changed,delta,distance:score(m),portionDistance:Math.abs(plate[at].twelfths-12)};
     const prev=best.get(replacement.id);if(prev&&rank(quality,prev)>=0)return;
@@ -453,7 +459,7 @@ function collectMealReplacements(catalog:readonly RefRecipeV4[],target:PersonalG
      }
      for(const plate of candidates){
       const n=plate.reduce((acc,p)=>add(acc,nutrient(c.map.get(p.id)!,p)),empty());
-      if(!slotRange(n[0],c,j)||!c.low.every((v,i)=>rest[i]+n[i]>=v+margin&&rest[i]+n[i]<=c.high[i]-margin))continue;
+      if(!slotRange(n[0],c,j)||!c.low.every((v,i)=>rest[i]+n[i]>=v+margin&&rest[i]+n[i]<=c.high[i]-margin)||!adaptiveCutDay(c,add(rest,n),margin))continue;
       const m:Meal={p:plate,n,signature:sign(plate,c.map),family:c.map.get(plate[0].id)!.repeatFamily,group:c.map.get(plate[0].id)!.proteinGroup};
       if(!valid(m))continue;
       const name=id?c.map.get(id)!.name+' · '+Math.round(nutrient(c.map.get(id)!,{id,twelfths:12})[0]/units)+' ккал':'Без напитка';
@@ -510,7 +516,7 @@ function collectMealReplacements(catalog:readonly RefRecipeV4[],target:PersonalG
     const adjustable=base.p.map((p,i)=>c.map.get(p.id)!.role==='BEVERAGE'?-1:i).filter(i=>i>=0);
     const evaluateWhole=(plate:PortionV4[])=>{
      const n=plate.reduce((acc,p)=>add(acc,nutrient(c.map.get(p.id)!,p)),empty());
-     if(!slotRange(n[0],c,j)||!c.low.every((v,i)=>rest[i]+n[i]>=v+margin&&rest[i]+n[i]<=c.high[i]-margin))return;
+     if(!slotRange(n[0],c,j)||!c.low.every((v,i)=>rest[i]+n[i]>=v+margin&&rest[i]+n[i]<=c.high[i]-margin)||!adaptiveCutDay(c,add(rest,n),margin))return;
      const m:Meal={...base,p:plate,n};const distance=score(m),delta=plate.reduce((sum,p)=>sum+Math.abs(p.twelfths-12),0);
      const previous=bestWhole.get(base.signature);if(previous&&(previous.distance<distance||previous.distance===distance&&previous.delta<=delta))return;
      try{slot(replacementContext,plate,j);}catch{return;}
@@ -525,6 +531,32 @@ function collectMealReplacements(catalog:readonly RefRecipeV4[],target:PersonalG
     }
    }
    whole.push(...[...bestWhole.values()].sort((a,b)=>a.distance-b.distance||a.delta-b.delta).slice(0,5).map(x=>x.option));
+  }
+  // Adaptive cut may narrow the feasible snack interval near the carbohydrate
+  // floor. The generation pool only contains its coarse initial portion grid.
+  // Search the full admitted snack identity/portion grid once before declaring
+  // that this particular slot has no safe replacement. All other meals stay put.
+  if(c.adaptiveCutV63&&j===3&&whole.length===0){
+   const best=new Map<string,{option:MealSwapOptionV41;distance:number}>();
+   const eligible=[...replacementContext.map.values()].filter(replacementContext.eligible);
+   const evaluate=(plate:PortionV4[])=>{
+    const signature=sign(plate,c.map);if(signature===currentSignature)return;
+    const n=plate.reduce((acc,p)=>add(acc,nutrient(c.map.get(p.id)!,p)),empty());
+    if(!slotRange(n[0],c,j)||!c.low.every((v,i)=>rest[i]+n[i]>=v+margin&&rest[i]+n[i]<=c.high[i]-margin)||!adaptiveCutDay(c,add(rest,n),margin))return;
+    const main=c.map.get(plate[0].id)!,m:Meal={p:plate,n,signature,family:main.repeatFamily,group:main.proteinGroup};
+    const distance=score(m);if((best.get(signature)?.distance??Infinity)<=distance)return;
+    try{slot(replacementContext,plate,j);}catch{return;}
+    if(!valid(m))return;
+    best.set(signature,{distance,option:{id:JSON.stringify(plate),name:plate.map(p=>c.map.get(p.id)!.name).join(' + ')+' · '+Math.round(n[0]/units)+' ккал',plate,group:groupOf(m)}});
+   };
+   for(const a of eligible.filter(r=>r.snackEligible&&r.allowedMealTypes.includes('snack'))){
+    const paired=eligible.filter(b=>a.id!==b.id&&(canPairSnackSaladV35(a,b)||canPairSnackSmoothieV35(a,b)||canPairSnackFruitV44(a,b)||canPairSnackVegetableV45(a,b)));
+    for(const f of admittedPortionsV47(a,c.catalogSize)){
+     const first={id:a.id,twelfths:f};if(!a.companionRequired)evaluate([first]);
+     for(const b of paired)for(const g of admittedPortionsV47(b,c.catalogSize))evaluate([first,{id:b.id,twelfths:g}]);
+    }
+   }
+   whole.push(...[...best.values()].sort((a,b)=>a.distance-b.distance).slice(0,5).map(x=>x.option));
   }
   return {whole:whole.slice(0,optionalSlot?10:5),components};
  });
