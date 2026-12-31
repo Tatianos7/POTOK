@@ -1,0 +1,1260 @@
+{
+  "baseRevision": "35c09d5ea3936842e5351833a6593be8beb313956ad01085b9f053ce6e44820e",
+  "candidateRevision": "c344e69fb0bcfcbde4b5d2abae7d70d1c4f01401c5d74c23da37175733b804c9",
+  "catalog": [
+    {
+      "allowedGoals": [
+        "cut"
+      ],
+      "allowedMealTypes": [
+        "breakfast"
+      ],
+      "anchor": "COMPLETE",
+      "baseServings": "1.000",
+      "breakfastCompanion": false,
+      "cutEligible": true,
+      "dominantFamily": "egg",
+      "expensive": false,
+      "id": "V62_SHAKSHUKA",
+      "ingredients": [
+        {
+          "amount": "100.000",
+          "name": "Яйцо целое сырое без скорлупы",
+          "sourceKey": "01123",
+          "state": "raw",
+          "unit": "g"
+        },
+        {
+          "amount": "132.000",
+          "name": "Белок сырого яйца",
+          "sourceKey": "01124",
+          "state": "raw",
+          "unit": "g"
+        },
+        {
+          "amount": "220.000",
+          "name": "Томат сырой",
+          "sourceKey": "11529",
+          "state": "raw",
+          "unit": "g"
+        },
+        {
+          "amount": "70.000",
+          "name": "Сладкий зелёный перец",
+          "sourceKey": "11333",
+          "state": "raw",
+          "unit": "g"
+        },
+        {
+          "amount": "40.000",
+          "name": "Лук репчатый сырой",
+          "sourceKey": "11282",
+          "state": "raw",
+          "unit": "g"
+        },
+        {
+          "amount": "3.000",
+          "name": "Чеснок сырой",
+          "sourceKey": "11215",
+          "state": "raw",
+          "unit": "g"
+        },
+        {
+          "amount": "1.000",
+          "name": "Паприка",
+          "sourceKey": "02028",
+          "state": "as-sold",
+          "unit": "g"
+        },
+        {
+          "amount": "40.000",
+          "name": "Вода",
+          "sourceKey": "14411",
+          "state": "as-sold",
+          "unit": "g"
+        },
+        {
+          "amount": "1.000",
+          "name": "Соль",
+          "sourceKey": "02047",
+          "state": "as-sold",
+          "unit": "g"
+        },
+        {
+          "amount": "80.000",
+          "name": "Хлеб цельнозерновой пшеничный",
+          "sourceKey": "18075",
+          "state": "as-sold",
+          "unit": "g"
+        }
+      ],
+      "method": "Нарежьте томат, перец, лук и чеснок. Потушите на антипригарной сковороде с водой до мягкости, добавьте паприку, соль. Сделайте углубления, добавьте яйца и белок; под крышкой доведите до полной готовности яиц. Подайте с сухим цельнозерновым тостом.",
+      "name": "Шакшука без масла с цельнозерновым тостом",
+      "nutrition": {
+        "calories": "490.130",
+        "carbs": "43.203",
+        "fat": "13.277",
+        "fiber": "9.722",
+        "protein": "40.218"
+      },
+      "porridge": false,
+      "portionKind": "fixed",
+      "produceSource": true,
+      "proteinGroup": "egg",
+      "proteinSource": true,
+      "referenceOnly": true,
+      "repeatFamily": "egg_shakshuka",
+      "reusable": false,
+      "role": "MAIN_COMPONENT",
+      "savoryBreakfast": true,
+      "snackEligible": false,
+      "specialty": false
+    },
+    {
+      "allowedGoals": [
+        "cut"
+      ],
+      "allowedMealTypes": [
+        "breakfast"
+      ],
+      "anchor": "COMPLETE",
+      "baseServings": "1.000",
+      "breakfastCompanion": false,
+      "cutEligible": true,
+      "dominantFamily": "egg",
+      "expensive": false,
+      "id": "V62_EGG_WHITE_TOAST",
+      "ingredients": [
+        {
+          "amount": "130.000",
+          "name": "Хлеб цельнозерновой пшеничный",
+          "sourceKey": "18075",
+          "state": "as-sold",
+          "unit": "g"
+        },
+        {
+          "amount": "200.000",
+          "name": "Белок сырого яйца",
+          "sourceKey": "01124",
+          "state": "raw",
+          "unit": "g"
+        },
+        {
+          "amount": "150.000",
+          "name": "Томат сырой",
+          "sourceKey": "11529",
+          "state": "raw",
+          "unit": "g"
+        },
+        {
+          "amount": "40.000",
+          "name": "Шпинат сырой",
+          "sourceKey": "11457",
+          "state": "raw",
+          "unit": "g"
+        },
+        {
+          "amount": "1.000",
+          "name": "Соль",
+          "sourceKey": "02047",
+          "state": "as-sold",
+          "unit": "g"
+        }
+      ],
+      "method": "Приготовьте белки со шпинатом на антипригарной сковороде без масла до полной готовности. Подсушите хлеб. Разложите белковый омлет и нарезанный помидор между ломтиками.",
+      "name": "Цельнозерновые тосты с белковым омлетом, томатом и шпинатом",
+      "nutrition": {
+        "calories": "467.800",
+        "carbs": "53.790",
+        "fat": "5.346",
+        "fiber": "10.480",
+        "protein": "40.449"
+      },
+      "porridge": false,
+      "portionKind": "fixed",
+      "produceSource": true,
+      "proteinGroup": "egg",
+      "proteinSource": true,
+      "referenceOnly": true,
+      "repeatFamily": "egg_white_sandwich",
+      "reusable": false,
+      "role": "MAIN_COMPONENT",
+      "savoryBreakfast": true,
+      "snackEligible": false,
+      "specialty": false
+    },
+    {
+      "allowedGoals": [
+        "cut"
+      ],
+      "allowedMealTypes": [
+        "snack"
+      ],
+      "anchor": "NONE",
+      "baseServings": "1.000",
+      "breakfastCompanion": false,
+      "cutEligible": true,
+      "dominantFamily": "poultry",
+      "expensive": false,
+      "id": "V62_CUCUMBER_CHICKEN_ROLL",
+      "ingredients": [
+        {
+          "amount": "110.000",
+          "name": "Куриная грудка, приготовленная в воде, готовое мясо",
+          "sourceKey": "05065",
+          "state": "cooked",
+          "unit": "g"
+        },
+        {
+          "amount": "150.000",
+          "name": "Огурец сырой с кожурой",
+          "sourceKey": "11205",
+          "state": "raw",
+          "unit": "g"
+        },
+        {
+          "amount": "1.000",
+          "name": "Соль",
+          "sourceKey": "02047",
+          "state": "as-sold",
+          "unit": "g"
+        }
+      ],
+      "method": "Отмерьте 110 г готовой отварной грудки и 150 г огурца. Нарежьте мясо тонкой соломкой; огурец нарежьте продольными полосками. Заверните мясо в огуречные ленты, при необходимости закрепите шпажкой.",
+      "name": "Огуречные рулетики с отварной куриной грудкой",
+      "nutrition": {
+        "calories": "188.600",
+        "carbs": "4.695",
+        "fat": "3.498",
+        "fiber": "0.750",
+        "protein": "32.853"
+      },
+      "porridge": false,
+      "portionKind": "fixed",
+      "produceSource": true,
+      "proteinGroup": null,
+      "proteinSource": true,
+      "referenceOnly": true,
+      "repeatFamily": "chicken_breast",
+      "reusable": true,
+      "role": "EXTRA",
+      "snackEligible": true,
+      "specialty": false
+    },
+    {
+      "allowedGoals": [
+        "cut"
+      ],
+      "allowedMealTypes": [
+        "lunch"
+      ],
+      "anchor": "COMPLETE",
+      "baseServings": "1.000",
+      "breakfastCompanion": false,
+      "cutEligible": true,
+      "dishKind": "SOUP",
+      "dominantFamily": "poultry",
+      "expensive": false,
+      "id": "V62_CHICKEN_BUCKWHEAT_SOUP",
+      "ingredients": [
+        {
+          "amount": "170.000",
+          "name": "Грудка куриная сырая без кожи",
+          "sourceKey": "05062",
+          "state": "raw",
+          "unit": "g"
+        },
+        {
+          "amount": "40.000",
+          "name": "Гречка сухая обжаренная",
+          "sourceKey": "20009",
+          "state": "dry",
+          "unit": "g"
+        },
+        {
+          "amount": "90.000",
+          "name": "Картофель сырой съедобный вес",
+          "sourceKey": "11352",
+          "state": "raw",
+          "unit": "g"
+        },
+        {
+          "amount": "25.000",
+          "name": "Лук репчатый сырой",
+          "sourceKey": "11282",
+          "state": "raw",
+          "unit": "g"
+        },
+        {
+          "amount": "8.000",
+          "name": "Лук зелёный",
+          "sourceKey": "11291",
+          "state": "raw",
+          "unit": "g"
+        },
+        {
+          "amount": "2.000",
+          "name": "Чеснок сырой",
+          "sourceKey": "11215",
+          "state": "raw",
+          "unit": "g"
+        },
+        {
+          "amount": "5.000",
+          "name": "Укроп свежий",
+          "sourceKey": "02045",
+          "state": "raw",
+          "unit": "g"
+        },
+        {
+          "amount": "0.500",
+          "name": "Перец чёрный",
+          "sourceKey": "02030",
+          "state": "as-sold",
+          "unit": "g"
+        },
+        {
+          "amount": "350.000",
+          "name": "Вода",
+          "sourceKey": "14411",
+          "state": "as-sold",
+          "unit": "g"
+        },
+        {
+          "amount": "1.000",
+          "name": "Соль",
+          "sourceKey": "02047",
+          "state": "as-sold",
+          "unit": "g"
+        }
+      ],
+      "method": "Нарежьте сырую грудку и картофель. В отмеренной воде отварите грудку, снимите пену, добавьте картофель и промытую гречневую крупу. Добавьте лук, после готовности — укроп и чеснок. Доведите курицу до 74 °C внутри. Отвар не сливайте; подайте всё одной порцией.",
+      "name": "Куриный суп с гречкой и картофелем без зажарки",
+      "nutrition": {
+        "calories": "430.645",
+        "carbs": "43.059",
+        "fat": "5.742",
+        "fiber": "6.917",
+        "protein": "45.561"
+      },
+      "porridge": false,
+      "portionKind": "fixed",
+      "produceSource": true,
+      "proteinGroup": "poultry",
+      "proteinSource": true,
+      "referenceOnly": true,
+      "repeatFamily": "chicken_buckwheat_soup",
+      "reusable": false,
+      "role": "MAIN_COMPONENT",
+      "snackEligible": false,
+      "specialty": false
+    },
+    {
+      "allowedGoals": [
+        "cut"
+      ],
+      "allowedMealTypes": [
+        "lunch",
+        "dinner"
+      ],
+      "anchor": "PARTIAL",
+      "baseServings": "1.000",
+      "breakfastCompanion": false,
+      "cutEligible": true,
+      "dominantFamily": "poultry",
+      "expensive": false,
+      "id": "V62_TURKEY_MEATBALLS",
+      "ingredients": [
+        {
+          "amount": "175.000",
+          "name": "Грудка индейки сырая без кожи",
+          "sourceKey": "05219",
+          "state": "raw",
+          "unit": "g"
+        },
+        {
+          "amount": "37.500",
+          "name": "Лук репчатый сырой",
+          "sourceKey": "11282",
+          "state": "raw",
+          "unit": "g"
+        },
+        {
+          "amount": "10.000",
+          "name": "Овсяные хлопья сухие",
+          "sourceKey": "08120",
+          "state": "dry",
+          "unit": "g"
+        },
+        {
+          "amount": "0.500",
+          "name": "Перец чёрный",
+          "sourceKey": "02030",
+          "state": "as-sold",
+          "unit": "g"
+        },
+        {
+          "amount": "1.000",
+          "name": "Соль",
+          "sourceKey": "02047",
+          "state": "as-sold",
+          "unit": "g"
+        }
+      ],
+      "method": "Измельчите филе грудки, лук и овсяные хлопья. Смешайте с солью и перцем, дайте постоять 20 минут. Влажными руками сформируйте небольшие фрикадельки. Готовьте в пароварке без масла до 74 °C в центре. В составе указано сырьё; готовый выход не заявлен.",
+      "name": "Фрикадельки из грудки индейки на пару с овсяными хлопьями",
+      "nutrition": {
+        "calories": "253.655",
+        "carbs": "9.063",
+        "fat": "3.296",
+        "fiber": "1.774",
+        "protein": "43.184"
+      },
+      "porridge": false,
+      "portionKind": "fixed",
+      "produceSource": false,
+      "proteinGroup": "poultry",
+      "proteinSource": true,
+      "referenceOnly": true,
+      "repeatFamily": "turkey_patties",
+      "reusable": true,
+      "role": "MAIN_COMPONENT",
+      "snackEligible": false,
+      "specialty": false
+    },
+    {
+      "allowedGoals": [
+        "cut"
+      ],
+      "allowedMealTypes": [
+        "lunch",
+        "dinner"
+      ],
+      "anchor": "NONE",
+      "baseServings": "1.000",
+      "breakfastCompanion": false,
+      "cutEligible": true,
+      "dominantFamily": "vegetable",
+      "expensive": false,
+      "id": "V62_ROAST_VEG_MIX",
+      "ingredients": [
+        {
+          "amount": "120.000",
+          "name": "Кабачок сырой",
+          "sourceKey": "11477",
+          "state": "raw",
+          "unit": "g"
+        },
+        {
+          "amount": "100.000",
+          "name": "Сладкий зелёный перец",
+          "sourceKey": "11333",
+          "state": "raw",
+          "unit": "g"
+        },
+        {
+          "amount": "130.000",
+          "name": "Брокколи сырая",
+          "sourceKey": "11090",
+          "state": "raw",
+          "unit": "g"
+        },
+        {
+          "amount": "0.500",
+          "name": "Перец чёрный",
+          "sourceKey": "02030",
+          "state": "as-sold",
+          "unit": "g"
+        },
+        {
+          "amount": "0.500",
+          "name": "Соль",
+          "sourceKey": "02047",
+          "state": "as-sold",
+          "unit": "g"
+        }
+      ],
+      "method": "Нарежьте кабачок и сладкий перец, разделите брокколи на соцветия. Выложите овощи на пергамент без масла, приправьте солью и перцем. Запекайте около 20 минут при 180–200 °C до мягкости. Готовый выход не заявляется.",
+      "name": "Запечённые кабачок, сладкий перец и брокколи без масла",
+      "nutrition": {
+        "calories": "85.855",
+        "carbs": "10.917",
+        "fat": "1.051",
+        "fiber": "6.407",
+        "protein": "6.030"
+      },
+      "porridge": false,
+      "portionKind": "fixed",
+      "produceSource": true,
+      "proteinGroup": null,
+      "proteinSource": false,
+      "referenceOnly": true,
+      "repeatFamily": "roast_veg_mix",
+      "reusable": true,
+      "role": "VEGETABLE_SIDE",
+      "snackEligible": false,
+      "specialty": false
+    },
+    {
+      "allowedGoals": [
+        "cut"
+      ],
+      "allowedMealTypes": [
+        "lunch",
+        "dinner"
+      ],
+      "anchor": "PARTIAL",
+      "baseServings": "1.000",
+      "breakfastCompanion": false,
+      "cutEligible": true,
+      "dominantFamily": "fish",
+      "expensive": false,
+      "id": "V62_POLLOCK_PATTIES",
+      "ingredients": [
+        {
+          "amount": "200.000",
+          "name": "Минтай аляскинский сырой, съедобная мякоть",
+          "sourceKey": "15066",
+          "state": "raw",
+          "unit": "g"
+        },
+        {
+          "amount": "40.000",
+          "name": "Лук репчатый сырой",
+          "sourceKey": "11282",
+          "state": "raw",
+          "unit": "g"
+        },
+        {
+          "amount": "35.000",
+          "name": "Морковь сырая",
+          "sourceKey": "11124",
+          "state": "raw",
+          "unit": "g"
+        },
+        {
+          "amount": "15.000",
+          "name": "Овсяные хлопья сухие",
+          "sourceKey": "08120",
+          "state": "dry",
+          "unit": "g"
+        },
+        {
+          "amount": "25.000",
+          "name": "Яйцо целое сырое без скорлупы",
+          "sourceKey": "01123",
+          "state": "raw",
+          "unit": "g"
+        },
+        {
+          "amount": "5.000",
+          "name": "Петрушка свежая",
+          "sourceKey": "11297",
+          "state": "raw",
+          "unit": "g"
+        },
+        {
+          "amount": "2.000",
+          "name": "Чеснок сырой",
+          "sourceKey": "11215",
+          "state": "raw",
+          "unit": "g"
+        },
+        {
+          "amount": "10.000",
+          "name": "Мука пшеничная белая",
+          "sourceKey": "20481",
+          "state": "as-sold",
+          "unit": "g"
+        },
+        {
+          "amount": "0.500",
+          "name": "Перец чёрный",
+          "sourceKey": "02030",
+          "state": "as-sold",
+          "unit": "g"
+        },
+        {
+          "amount": "1.000",
+          "name": "Соль",
+          "sourceKey": "02047",
+          "state": "as-sold",
+          "unit": "g"
+        }
+      ],
+      "method": "Разморозьте очищенное филе в холодильнике, дайте стечь воде и взвесьте съедобную мякоть. Измельчите рыбу и лук, добавьте мелко тёртую морковь, хлопья, яйцо, зелень и чеснок; оставьте на 10–15 минут. Сформируйте котлеты, обваляйте в заранее взвешенной муке, готовьте на пару на перфорированном пергаменте без масла до готовности рыбы (63 °C в центре).",
+      "name": "Паровые котлеты из минтая с овсяными хлопьями",
+      "nutrition": {
+        "calories": "277.385",
+        "carbs": "22.574",
+        "fat": "4.463",
+        "fiber": "3.779",
+        "protein": "31.619"
+      },
+      "porridge": false,
+      "portionKind": "fixed",
+      "produceSource": false,
+      "proteinGroup": "fish",
+      "proteinSource": true,
+      "referenceOnly": true,
+      "repeatFamily": "pollock_main",
+      "reusable": true,
+      "role": "MAIN_COMPONENT",
+      "snackEligible": false,
+      "specialty": false
+    },
+    {
+      "allowedGoals": [
+        "cut"
+      ],
+      "allowedMealTypes": [
+        "lunch",
+        "dinner"
+      ],
+      "anchor": "PARTIAL",
+      "baseServings": "1.000",
+      "breakfastCompanion": false,
+      "cutEligible": true,
+      "dominantFamily": "seafood",
+      "expensive": false,
+      "id": "V62_SQUID_STEAM",
+      "ingredients": [
+        {
+          "amount": "200.000",
+          "name": "Кальмар сырой, смесь видов, съедобная мякоть",
+          "sourceKey": "15175",
+          "state": "raw",
+          "unit": "g"
+        },
+        {
+          "amount": "1.000",
+          "name": "Соль",
+          "sourceKey": "02047",
+          "state": "as-sold",
+          "unit": "g"
+        }
+      ],
+      "method": "Разморозьте в холодильнике очищенную тушку, дайте стечь воде, удалите остатки плёнки и хряща. Взвесьте 200 г сырой съедобной мякоти, приправьте солью. Готовьте в пароварке около 3–5 минут до готовности. Подайте с овощным салатом как отдельным компонентом, при необходимости с гарниром.",
+      "name": "Кальмар на пару",
+      "nutrition": {
+        "calories": "184.000",
+        "carbs": "6.160",
+        "fat": "2.760",
+        "fiber": "0.000",
+        "protein": "31.160"
+      },
+      "porridge": false,
+      "portionKind": "fixed",
+      "produceSource": false,
+      "proteinGroup": "seafood",
+      "proteinSource": true,
+      "referenceOnly": true,
+      "repeatFamily": "squid_main",
+      "reusable": true,
+      "role": "MAIN_COMPONENT",
+      "snackEligible": false,
+      "specialty": false
+    }
+  ],
+  "contract": "potok-v62-cut-catalog-candidate",
+  "mayPublish": false,
+  "recipes": [
+    {
+      "allowedGoals": [
+        "cut"
+      ],
+      "allowedMealTypes": [
+        "breakfast"
+      ],
+      "anchor": "COMPLETE",
+      "baseServings": "1.000",
+      "cutEligible": true,
+      "dominantFamily": "egg",
+      "id": "V62_SHAKSHUKA",
+      "ingredients": [
+        {
+          "grams": "100.000",
+          "name": "Яйцо целое сырое без скорлупы",
+          "sourceKey": "01123",
+          "state": "raw"
+        },
+        {
+          "grams": "132.000",
+          "name": "Белок сырого яйца",
+          "sourceKey": "01124",
+          "state": "raw"
+        },
+        {
+          "grams": "220.000",
+          "name": "Томат сырой",
+          "sourceKey": "11529",
+          "state": "raw"
+        },
+        {
+          "grams": "70.000",
+          "name": "Сладкий зелёный перец",
+          "sourceKey": "11333",
+          "state": "raw"
+        },
+        {
+          "grams": "40.000",
+          "name": "Лук репчатый сырой",
+          "sourceKey": "11282",
+          "state": "raw"
+        },
+        {
+          "grams": "3.000",
+          "name": "Чеснок сырой",
+          "sourceKey": "11215",
+          "state": "raw"
+        },
+        {
+          "grams": "1.000",
+          "name": "Паприка",
+          "sourceKey": "02028",
+          "state": "as-sold"
+        },
+        {
+          "grams": "40.000",
+          "name": "Вода",
+          "sourceKey": "14411",
+          "state": "as-sold"
+        },
+        {
+          "grams": "1.000",
+          "name": "Соль",
+          "sourceKey": "02047",
+          "state": "as-sold"
+        },
+        {
+          "grams": "80.000",
+          "name": "Хлеб цельнозерновой пшеничный",
+          "sourceKey": "18075",
+          "state": "as-sold"
+        }
+      ],
+      "method": "Нарежьте томат, перец, лук и чеснок. Потушите на антипригарной сковороде с водой до мягкости, добавьте паприку, соль. Сделайте углубления, добавьте яйца и белок; под крышкой доведите до полной готовности яиц. Подайте с сухим цельнозерновым тостом.",
+      "name": "Шакшука без масла с цельнозерновым тостом",
+      "notes": "Адаптация под сушку: часть яиц заменена белком; приправы ограничены проверенными, тост взвешен и входит в состав.",
+      "nutrition": {
+        "calories": "490.130",
+        "carbs": "43.203",
+        "fat": "13.277",
+        "fiber": "9.722",
+        "protein": "40.218"
+      },
+      "produceSource": true,
+      "proteinGroup": "egg",
+      "proteinSource": true,
+      "repeatFamily": "egg_shakshuka",
+      "role": "MAIN_COMPONENT",
+      "savoryBreakfast": true,
+      "sourceOriginal": "3 яйца, 2 помидора, 1/2 перца, 2 зубчика чеснока, 1/2 луковицы, зира, кориандр, гвоздика; сухая сковорода допустима; хлеб/пита при подаче.",
+      "sourceUrl": "https://xn----8sbehgcimb3cfabqj3b.xn--p1ai/recipes/selection/shakshuka_so_svezhimi_tomatami/",
+      "status": "REFERENCE_REVIEW_ONLY",
+      "testEnabled": true
+    },
+    {
+      "allowedGoals": [
+        "cut"
+      ],
+      "allowedMealTypes": [
+        "breakfast"
+      ],
+      "anchor": "COMPLETE",
+      "baseServings": "1.000",
+      "cutEligible": true,
+      "dominantFamily": "egg",
+      "id": "V62_EGG_WHITE_TOAST",
+      "ingredients": [
+        {
+          "grams": "130.000",
+          "name": "Хлеб цельнозерновой пшеничный",
+          "sourceKey": "18075",
+          "state": "as-sold"
+        },
+        {
+          "grams": "200.000",
+          "name": "Белок сырого яйца",
+          "sourceKey": "01124",
+          "state": "raw"
+        },
+        {
+          "grams": "150.000",
+          "name": "Томат сырой",
+          "sourceKey": "11529",
+          "state": "raw"
+        },
+        {
+          "grams": "40.000",
+          "name": "Шпинат сырой",
+          "sourceKey": "11457",
+          "state": "raw"
+        },
+        {
+          "grams": "1.000",
+          "name": "Соль",
+          "sourceKey": "02047",
+          "state": "as-sold"
+        }
+      ],
+      "method": "Приготовьте белки со шпинатом на антипригарной сковороде без масла до полной готовности. Подсушите хлеб. Разложите белковый омлет и нарезанный помидор между ломтиками.",
+      "name": "Цельнозерновые тосты с белковым омлетом, томатом и шпинатом",
+      "notes": "Адаптация: цельнозерновой хлеб вместо булочки; без авокадо, сыра и соуса, без масла. Один завтрак — два сэндвича (четыре небольших ломтика хлеба).",
+      "nutrition": {
+        "calories": "467.800",
+        "carbs": "53.790",
+        "fat": "5.346",
+        "fiber": "10.480",
+        "protein": "40.449"
+      },
+      "produceSource": true,
+      "proteinGroup": "egg",
+      "proteinSource": true,
+      "repeatFamily": "egg_white_sandwich",
+      "role": "MAIN_COMPONENT",
+      "savoryBreakfast": true,
+      "sourceOriginal": "Сэндвич с яичными белками, шпинатом, томатом, авокадо, моцареллой и tomatillo salsa.",
+      "sourceUrl": "https://www.sixsistersstuff.com/recipe/egg-white-breakfast-sandwich/",
+      "status": "REFERENCE_REVIEW_ONLY",
+      "testEnabled": true
+    },
+    {
+      "allowedGoals": [
+        "cut"
+      ],
+      "allowedMealTypes": [
+        "snack"
+      ],
+      "anchor": "NONE",
+      "baseServings": "1.000",
+      "cutEligible": true,
+      "dominantFamily": "poultry",
+      "id": "V62_CUCUMBER_CHICKEN_ROLL",
+      "ingredients": [
+        {
+          "grams": "110.000",
+          "name": "Куриная грудка, приготовленная в воде, готовое мясо",
+          "sourceKey": "05065",
+          "state": "cooked"
+        },
+        {
+          "grams": "150.000",
+          "name": "Огурец сырой с кожурой",
+          "sourceKey": "11205",
+          "state": "raw"
+        },
+        {
+          "grams": "1.000",
+          "name": "Соль",
+          "sourceKey": "02047",
+          "state": "as-sold"
+        }
+      ],
+      "method": "Отмерьте 110 г готовой отварной грудки и 150 г огурца. Нарежьте мясо тонкой соломкой; огурец нарежьте продольными полосками. Заверните мясо в огуречные ленты, при необходимости закрепите шпажкой.",
+      "name": "Огуречные рулетики с отварной куриной грудкой",
+      "notes": "Выбрана только отварная грудка, без копчения, масло и соусы не добавляются. Взвешивается готовое мясо, огурец сырой.",
+      "nutrition": {
+        "calories": "188.600",
+        "carbs": "4.695",
+        "fat": "3.498",
+        "fiber": "0.750",
+        "protein": "32.853"
+      },
+      "produceSource": true,
+      "proteinGroup": null,
+      "proteinSource": true,
+      "repeatFamily": "chicken_breast",
+      "role": "EXTRA",
+      "sourceOriginal": "4 порции: 1 варёное или копчёное филе куриной грудки, 1 огурец.",
+      "sourceUrl": "https://lifehacker.ru/recipe/ruletiki-iz-ogurcov-s-kuricej/",
+      "status": "REFERENCE_REVIEW_ONLY",
+      "testEnabled": true
+    },
+    {
+      "allowedGoals": [
+        "cut"
+      ],
+      "allowedMealTypes": [
+        "lunch"
+      ],
+      "anchor": "COMPLETE",
+      "baseServings": "1.000",
+      "cutEligible": true,
+      "dishKind": "SOUP",
+      "dominantFamily": "poultry",
+      "id": "V62_CHICKEN_BUCKWHEAT_SOUP",
+      "ingredients": [
+        {
+          "grams": "170.000",
+          "name": "Грудка куриная сырая без кожи",
+          "sourceKey": "05062",
+          "state": "raw"
+        },
+        {
+          "grams": "40.000",
+          "name": "Гречка сухая обжаренная",
+          "sourceKey": "20009",
+          "state": "dry"
+        },
+        {
+          "grams": "90.000",
+          "name": "Картофель сырой съедобный вес",
+          "sourceKey": "11352",
+          "state": "raw"
+        },
+        {
+          "grams": "25.000",
+          "name": "Лук репчатый сырой",
+          "sourceKey": "11282",
+          "state": "raw"
+        },
+        {
+          "grams": "8.000",
+          "name": "Лук зелёный",
+          "sourceKey": "11291",
+          "state": "raw"
+        },
+        {
+          "grams": "2.000",
+          "name": "Чеснок сырой",
+          "sourceKey": "11215",
+          "state": "raw"
+        },
+        {
+          "grams": "5.000",
+          "name": "Укроп свежий",
+          "sourceKey": "02045",
+          "state": "raw"
+        },
+        {
+          "grams": "0.500",
+          "name": "Перец чёрный",
+          "sourceKey": "02030",
+          "state": "as-sold"
+        },
+        {
+          "grams": "350.000",
+          "name": "Вода",
+          "sourceKey": "14411",
+          "state": "as-sold"
+        },
+        {
+          "grams": "1.000",
+          "name": "Соль",
+          "sourceKey": "02047",
+          "state": "as-sold"
+        }
+      ],
+      "method": "Нарежьте сырую грудку и картофель. В отмеренной воде отварите грудку, снимите пену, добавьте картофель и промытую гречневую крупу. Добавьте лук, после готовности — укроп и чеснок. Доведите курицу до 74 °C внутри. Отвар не сливайте; подайте всё одной порцией.",
+      "name": "Куриный суп с гречкой и картофелем без зажарки",
+      "notes": "Адаптация: вместо бёдер используется сырое филе грудки без кожи. Исходные штучные количества заменены взвешенной порцией. Отвар не сливается.",
+      "nutrition": {
+        "calories": "430.645",
+        "carbs": "43.059",
+        "fat": "5.742",
+        "fiber": "6.917",
+        "protein": "45.561"
+      },
+      "produceSource": true,
+      "proteinGroup": "poultry",
+      "proteinSource": true,
+      "repeatFamily": "chicken_buckwheat_soup",
+      "role": "MAIN_COMPONENT",
+      "sourceOriginal": "2 куриных бедра, 5 картофелин, лук, зелёный лук, чеснок, укроп, 1/2 стакана гречки, вода и специи; без зажарки.",
+      "sourceUrl": "https://ovkuse.ru/recipes/76268655",
+      "status": "REFERENCE_REVIEW_ONLY",
+      "testEnabled": true
+    },
+    {
+      "allowedGoals": [
+        "cut"
+      ],
+      "allowedMealTypes": [
+        "lunch",
+        "dinner"
+      ],
+      "anchor": "PARTIAL",
+      "baseServings": "1.000",
+      "cutEligible": true,
+      "dominantFamily": "poultry",
+      "id": "V62_TURKEY_MEATBALLS",
+      "ingredients": [
+        {
+          "grams": "175.000",
+          "name": "Грудка индейки сырая без кожи",
+          "sourceKey": "05219",
+          "state": "raw"
+        },
+        {
+          "grams": "37.500",
+          "name": "Лук репчатый сырой",
+          "sourceKey": "11282",
+          "state": "raw"
+        },
+        {
+          "grams": "10.000",
+          "name": "Овсяные хлопья сухие",
+          "sourceKey": "08120",
+          "state": "dry"
+        },
+        {
+          "grams": "0.500",
+          "name": "Перец чёрный",
+          "sourceKey": "02030",
+          "state": "as-sold"
+        },
+        {
+          "grams": "1.000",
+          "name": "Соль",
+          "sourceKey": "02047",
+          "state": "as-sold"
+        }
+      ],
+      "method": "Измельчите филе грудки, лук и овсяные хлопья. Смешайте с солью и перцем, дайте постоять 20 минут. Влажными руками сформируйте небольшие фрикадельки. Готовьте в пароварке без масла до 74 °C в центре. В составе указано сырьё; готовый выход не заявлен.",
+      "name": "Фрикадельки из грудки индейки на пару с овсяными хлопьями",
+      "notes": "Адаптация: фарш из грудки без кожи, семолина заменена измельчёнными овсяными хлопьями (семолина не подтверждена), состав и степень готовности уточнены; масло не добавлять.",
+      "nutrition": {
+        "calories": "253.655",
+        "carbs": "9.063",
+        "fat": "3.296",
+        "fiber": "1.774",
+        "protein": "43.184"
+      },
+      "produceSource": false,
+      "proteinGroup": "poultry",
+      "proteinSource": true,
+      "repeatFamily": "turkey_patties",
+      "role": "MAIN_COMPONENT",
+      "sourceOriginal": "700 г фарша индейки, 150 г лука, 2 ст. л. семолины, соль/перец, на пару 30–35 мин.",
+      "sourceUrl": "https://www.iamcook.ru/showrecipe/32766",
+      "status": "REFERENCE_REVIEW_ONLY",
+      "testEnabled": true
+    },
+    {
+      "allowedGoals": [
+        "cut"
+      ],
+      "allowedMealTypes": [
+        "lunch",
+        "dinner"
+      ],
+      "anchor": "NONE",
+      "baseServings": "1.000",
+      "cutEligible": true,
+      "dominantFamily": "vegetable",
+      "id": "V62_ROAST_VEG_MIX",
+      "ingredients": [
+        {
+          "grams": "120.000",
+          "name": "Кабачок сырой",
+          "sourceKey": "11477",
+          "state": "raw"
+        },
+        {
+          "grams": "100.000",
+          "name": "Сладкий зелёный перец",
+          "sourceKey": "11333",
+          "state": "raw"
+        },
+        {
+          "grams": "130.000",
+          "name": "Брокколи сырая",
+          "sourceKey": "11090",
+          "state": "raw"
+        },
+        {
+          "grams": "0.500",
+          "name": "Перец чёрный",
+          "sourceKey": "02030",
+          "state": "as-sold"
+        },
+        {
+          "grams": "0.500",
+          "name": "Соль",
+          "sourceKey": "02047",
+          "state": "as-sold"
+        }
+      ],
+      "method": "Нарежьте кабачок и сладкий перец, разделите брокколи на соцветия. Выложите овощи на пергамент без масла, приправьте солью и перцем. Запекайте около 20 минут при 180–200 °C до мягкости. Готовый выход не заявляется.",
+      "name": "Запечённые кабачок, сладкий перец и брокколи без масла",
+      "notes": "Выбран набор из трёх указанных в источнике овощей, исходные граммы задаются на одну порцию. Без масла.",
+      "nutrition": {
+        "calories": "85.855",
+        "carbs": "10.917",
+        "fat": "1.051",
+        "fiber": "6.407",
+        "protein": "6.030"
+      },
+      "produceSource": true,
+      "proteinGroup": null,
+      "proteinSource": false,
+      "repeatFamily": "roast_veg_mix",
+      "role": "VEGETABLE_SIDE",
+      "sourceOriginal": "Автор разрешает выбрать овощи (кабачок, перец, брокколи и другие), готовить без масла на пару или запекать около 20 минут.",
+      "sourceUrl": "https://xn----8sbehgcimb3cfabqj3b.xn--p1ai/recipes/selection/ovoshchi-zapechennye/",
+      "status": "REFERENCE_REVIEW_ONLY",
+      "testEnabled": true
+    },
+    {
+      "allowedGoals": [
+        "cut"
+      ],
+      "allowedMealTypes": [
+        "lunch",
+        "dinner"
+      ],
+      "anchor": "PARTIAL",
+      "baseServings": "1.000",
+      "breakfastCompanion": false,
+      "cutEligible": true,
+      "dominantFamily": "fish",
+      "expensive": false,
+      "id": "V62_POLLOCK_PATTIES",
+      "ingredients": [
+        {
+          "grams": "200.000",
+          "name": "Минтай аляскинский сырой, съедобная мякоть",
+          "sourceKey": "15066",
+          "state": "raw"
+        },
+        {
+          "grams": "40.000",
+          "name": "Лук репчатый сырой",
+          "sourceKey": "11282",
+          "state": "raw"
+        },
+        {
+          "grams": "35.000",
+          "name": "Морковь сырая",
+          "sourceKey": "11124",
+          "state": "raw"
+        },
+        {
+          "grams": "15.000",
+          "name": "Овсяные хлопья сухие",
+          "sourceKey": "08120",
+          "state": "dry"
+        },
+        {
+          "grams": "25.000",
+          "name": "Яйцо целое сырое без скорлупы",
+          "sourceKey": "01123",
+          "state": "raw"
+        },
+        {
+          "grams": "5.000",
+          "name": "Петрушка свежая",
+          "sourceKey": "11297",
+          "state": "raw"
+        },
+        {
+          "grams": "2.000",
+          "name": "Чеснок сырой",
+          "sourceKey": "11215",
+          "state": "raw"
+        },
+        {
+          "grams": "10.000",
+          "name": "Мука пшеничная белая",
+          "sourceKey": "20481",
+          "state": "as-sold"
+        },
+        {
+          "grams": "0.500",
+          "name": "Перец чёрный",
+          "sourceKey": "02030",
+          "state": "as-sold"
+        },
+        {
+          "grams": "1.000",
+          "name": "Соль",
+          "sourceKey": "02047",
+          "state": "as-sold"
+        }
+      ],
+      "method": "Разморозьте очищенное филе в холодильнике, дайте стечь воде и взвесьте съедобную мякоть. Измельчите рыбу и лук, добавьте мелко тёртую морковь, хлопья, яйцо, зелень и чеснок; оставьте на 10–15 минут. Сформируйте котлеты, обваляйте в заранее взвешенной муке, готовьте на пару на перфорированном пергаменте без масла до готовности рыбы (63 °C в центре).",
+      "name": "Паровые котлеты из минтая с овсяными хлопьями",
+      "notes": "На одну порцию — половина исходных граммов рыбы, лука, моркови и яйца; ложки овсянки/муки заменены взвешенным количеством. Масло для подставки заменено перфорированным пергаментом. Только после подтверждения raw 15066.",
+      "nutrition": {
+        "calories": "277.385",
+        "carbs": "22.574",
+        "fat": "4.463",
+        "fiber": "3.779",
+        "protein": "31.619"
+      },
+      "porridge": false,
+      "portionKind": "fixed",
+      "produceSource": false,
+      "proteinGroup": "fish",
+      "proteinSource": true,
+      "referenceOnly": true,
+      "repeatFamily": "pollock_main",
+      "reusable": true,
+      "role": "MAIN_COMPONENT",
+      "snackEligible": false,
+      "sourceOriginal": "400 г филе рыбы, 80 г лука, 70 г моркови, 3 ст.л. овсянки, яйцо, петрушка 10 г, чеснок, 2 ст.л. муки, 0,5 ч.л. масла для подставки.",
+      "sourceUrl": "https://www.gastronom.ru/recipe/59312/rybnye-kotlety-na-paru",
+      "specialty": false,
+      "status": "REFERENCE_REVIEW_ONLY",
+      "testEnabled": true
+    },
+    {
+      "allowedGoals": [
+        "cut"
+      ],
+      "allowedMealTypes": [
+        "lunch",
+        "dinner"
+      ],
+      "anchor": "PARTIAL",
+      "baseServings": "1.000",
+      "breakfastCompanion": false,
+      "cutEligible": true,
+      "dominantFamily": "seafood",
+      "expensive": false,
+      "id": "V62_SQUID_STEAM",
+      "ingredients": [
+        {
+          "grams": "200.000",
+          "name": "Кальмар сырой, смесь видов, съедобная мякоть",
+          "sourceKey": "15175",
+          "state": "raw"
+        },
+        {
+          "grams": "1.000",
+          "name": "Соль",
+          "sourceKey": "02047",
+          "state": "as-sold"
+        }
+      ],
+      "method": "Разморозьте в холодильнике очищенную тушку, дайте стечь воде, удалите остатки плёнки и хряща. Взвесьте 200 г сырой съедобной мякоти, приправьте солью. Готовьте в пароварке около 3–5 минут до готовности. Подайте с овощным салатом как отдельным компонентом, при необходимости с гарниром.",
+      "name": "Кальмар на пару",
+      "notes": "Автор предлагает кальмара с овощным салатом; в каталоге кальмар — основа белка, салат и гарнир отдельные компоненты с отдельным КБЖУ. Не заявляется вес готовой тушки. Только после подтверждения raw 15175.",
+      "nutrition": {
+        "calories": "184.000",
+        "carbs": "6.160",
+        "fat": "2.760",
+        "fiber": "0.000",
+        "protein": "31.160"
+      },
+      "porridge": false,
+      "portionKind": "fixed",
+      "produceSource": false,
+      "proteinGroup": "seafood",
+      "proteinSource": true,
+      "referenceOnly": true,
+      "repeatFamily": "squid_main",
+      "reusable": true,
+      "role": "MAIN_COMPONENT",
+      "snackEligible": false,
+      "sourceOriginal": "400 г свежего кальмара и соль, готовить на пару 3–5 минут; автор рекомендует подать с овощным салатом.",
+      "sourceUrl": "https://www.iamcook.ru/showrecipe/32177",
+      "specialty": false,
+      "status": "REFERENCE_REVIEW_ONLY",
+      "testEnabled": true
+    }
+  ],
+  "stageOnly": true,
+  "status": "LOCAL_PROPOSAL_NOT_PUBLISHED"
+}

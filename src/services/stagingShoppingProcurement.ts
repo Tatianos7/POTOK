@@ -30,12 +30,12 @@ const rules:readonly Rule[]=[
  {id:r('11099'),recipeIds:['D10'],purchase:'Брюссельская капуста свежая, очищенная',yieldNumerator:109,yieldDenominator:100,source:AH+' №426',note:'Подготовленные кочанчики; при варке возможен прирост воды.'},
  {id:r('11125'),recipeIds:['D11','V46_TUNA_TOAST'],purchase:'Морковь сырая, очищенная',yieldNumerator:92,yieldDenominator:100,source:AH+' №484',note:'Очищенная морковь перед варкой.',direct:raw(c('02f0b241-ab4a-4f8f-86f5-fbbcf24a729d'))},
  {id:r('11478'),recipeIds:['D12'],purchase:'Кабачок сырой с кожицей, подготовленный',yieldNumerator:86,yieldDenominator:95,source:FBG+' 2-40',note:'Отношение массы готовых кубиков 86% к массе подготовленных сырых 95%; без концов.',direct:raw(c('4a5abfb0-8c91-4457-a598-b3a7863fd63f'))},
- {id:r('05065'),recipeIds:['D13','Q6','V35_USAL17'],purchase:'Куриная грудка, сырое филе без кожи и костей',yieldNumerator:81,yieldDenominator:100,source:TEXAS,note:'Филе, влажный способ готовки (тушение как ориентир для варки); без кожи и костей.',direct:raw(c('b2a26e9d-8c1c-476b-971f-36d9bdd92187'))},
+ {id:r('05065'),recipeIds:['D13','Q6','V35_USAL17','V62_CUCUMBER_CHICKEN_ROLL'],purchase:'Куриная грудка, сырое филе без кожи и костей',yieldNumerator:81,yieldDenominator:100,source:TEXAS,note:'Филе, влажный способ готовки (тушение как ориентир для варки); без кожи и костей.',direct:raw(c('b2a26e9d-8c1c-476b-971f-36d9bdd92187'))},
  {id:r('05064'),recipeIds:['V59_CHICKEN_ROAST'],purchase:'Куриная грудка, сырое филе без кожи и костей',yieldNumerator:73,yieldDenominator:100,source:TEXAS,note:'Филе, запекание; исходный справочный выход 73%.',direct:raw(c('b2a26e9d-8c1c-476b-971f-36d9bdd92187'))},
  {id:r('16050'),recipeIds:['V59_TUNA_BEAN'],purchase:'Фасоль белая сухая',yieldNumerator:238,yieldDenominator:100,source:AH+' №171–173',note:'Средний выход сухой фасоли после замачивания и варки; сорта белой фасоли различаются.'},
  {id:r('01129'),recipeIds:['D18','Q11','V35_USAL14','V35_USAL19A','V35_USAL19C','V46_TUNA_TOAST','V59_TUNA_EGG'],purchase:'Яйца куриные, целые',yieldNumerator:1,yieldDenominator:1,source:'USDA SR28 01123; FDC 173424',note:'По справочнику одно крупное яйцо — 50 г съедобной части сырым или вкрутую; размер бывает разным.',direct:raw(directEgg),pieces:true},
  {id:r('05711'),recipeIds:['D21'],purchase:'Грудка индейки, сырое филе без кожи и костей',yieldNumerator:75,yieldDenominator:100,source:TURKEY,note:'Средний выход бескостной индейки без кожи (4 порции по 3 унции из 1 фунта), не измерение именно грудки в фольге.',direct:raw(c('7a24c241-1915-5b05-9b99-21e8aed3adcf'))},
- fish('15067','D22','Минтай, сырое филе'),
+ fish('15067','D22','Минтай, сырое филе',raw(r('15066'))),
  fish('15016','D23','Треска атлантическая, сырое филе',raw(c('57244e3d-045e-5495-a2bb-632f8ec3cd4f'))),
  fish('15047','D24','Скумбрия атлантическая, сырое филе',raw(r('15046'))),
  fish('15040','D25','Сельдь атлантическая, сырое филе'),
@@ -60,7 +60,7 @@ const dryNames=new Map<string,string>([
  [r('20124'),'Макароны цельнозерновые сухие'],
  [c('cdbc008d-e78a-5140-b939-3ec843ca9306'),'Чечевица сухая'],
 ]);
-const rawNames=new Map<string,string>([[c('59fc8866-1444-51b0-a78e-d276f3f60dc5'),'Говядина, верхняя часть бедра, без видимого жира']]);
+const rawNames=new Map<string,string>([[r('15066'),'Минтай аляскинский, очищенное филе без глазури'],[r('15175'),'Кальмар, очищенная сырая мякоть без глазури'],[c('59fc8866-1444-51b0-a78e-d276f3f60dc5'),'Говядина, верхняя часть бедра, без видимого жира']]);
 export const shoppingPurchaseName=(line:ShoppingLineV6)=>line.kind==='food'&&line.unit==='g'?(line.state==='dry'?dryNames.get(line.identity):line.state==='raw'?rawNames.get(line.identity):undefined)??line.name:line.name;
 
 export const procurementRuleIds=rules.map(x=>x.id);

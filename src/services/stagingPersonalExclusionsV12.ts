@@ -1,3 +1,4 @@
+import additionsV62 from './stagingExclusionCatalogV62.json';
 import additionsV59 from './stagingExclusionCatalogV59.json';
 import menuChanges from './stagingExclusionCatalogV35.json';
 import oldGroups from './stagingExclusionCatalogV12.json';
@@ -25,7 +26,9 @@ const drinkExpandedV49=snackExpandedV46.map(g=>drinkIdsV49[g.key]?{...g,recipeId
 const teaExpandedV51=drinkExpandedV49.map(g=>g.key==='tea'?{...g,recipeIds:[...g.recipeIds,'V51_GREEN_TEA'].sort(),additionalRecipeIds:[...g.additionalRecipeIds,'V51_GREEN_TEA'].sort()}:g);
 const d59=additionsV59.existing as Record<string,{identities:string[];recipeIds:string[]}>;
 const expandedV59=[...teaExpandedV51.map(g=>{const d=d59[g.key];if(!d)return g;return {...g,identities:[...new Set([...g.identities,...d.identities])].sort(),recipeIds:[...new Set([...g.recipeIds,...d.recipeIds])].sort(),additionalRecipeIds:[...new Set([...g.additionalRecipeIds,...d.recipeIds])].sort()};}),...additionsV59.newGroups];
-export const exclusionGroupsV12=expandedV59.map(g=>Object.freeze({...g,identities:Object.freeze(g.identities),recipeIds:Object.freeze(g.recipeIds),additionalRecipeIds:Object.freeze(g.additionalRecipeIds)}));
+const d62=additionsV62.existing as Record<string,{identities:string[];recipeIds:string[]}>;
+const expandedV62=[...expandedV59.map(g=>{const d=d62[g.key];if(!d)return g;return {...g,identities:[...new Set([...g.identities,...d.identities])].sort(),recipeIds:[...new Set([...g.recipeIds,...d.recipeIds])].sort(),additionalRecipeIds:[...new Set([...g.additionalRecipeIds,...d.recipeIds])].sort()};}),...additionsV62.newGroups];
+export const exclusionGroupsV12=expandedV62.map(g=>Object.freeze({...g,identities:Object.freeze(g.identities),recipeIds:Object.freeze(g.recipeIds),additionalRecipeIds:Object.freeze(g.additionalRecipeIds)}));
 export type ExclusionsV12={revision:number;keys:string[];blocked:string[]};
 const by=new Map(exclusionGroupsV12.map(g=>[g.key,g]));
 const oldBy=new Map(oldGroups.map(g=>[g.key,g]));
@@ -35,8 +38,8 @@ export function normalizeExclusionsV12(keys:unknown):string[]{
 }
 export function blockedRecipeIdsV12(keys:unknown,catalog?:readonly {id:string}[]):string[]{
  const normalized=normalizeExclusionsV12(keys);
- const mapping=catalog?.length===99?oldBy:catalog?.length===104?new Map(groups.map(g=>[g.key,g])):catalog?.length===110?new Map(expanded.map(g=>[g.key,g])):catalog?.length===116?new Map(full.map(g=>[g.key,g])):catalog?.length===173?new Map(menuExpanded.map(g=>[g.key,g])):catalog?.length===182?new Map(fruitExpanded.map(g=>[g.key,g])):catalog?.length===188?new Map(snackExpanded.map(g=>[g.key,g])):catalog?.length===192?new Map(snackExpandedV46.map(g=>[g.key,g])):catalog?.length===205?new Map(drinkExpandedV49.map(g=>[g.key,g])):catalog?.length===206?new Map(teaExpandedV51.map(g=>[g.key,g])):by;
- if(normalized.some(k=>!mapping.has(k)&&!additionsV59.newGroups.some(g=>g.key===k)))throw Error('V12_CATALOG');
+ const mapping=catalog?.length===99?oldBy:catalog?.length===104?new Map(groups.map(g=>[g.key,g])):catalog?.length===110?new Map(expanded.map(g=>[g.key,g])):catalog?.length===116?new Map(full.map(g=>[g.key,g])):catalog?.length===173?new Map(menuExpanded.map(g=>[g.key,g])):catalog?.length===182?new Map(fruitExpanded.map(g=>[g.key,g])):catalog?.length===188?new Map(snackExpanded.map(g=>[g.key,g])):catalog?.length===192?new Map(snackExpandedV46.map(g=>[g.key,g])):catalog?.length===205?new Map(drinkExpandedV49.map(g=>[g.key,g])):catalog?.length===206?new Map(teaExpandedV51.map(g=>[g.key,g])):catalog?.length===228?new Map(expandedV59.map(g=>[g.key,g])):by;
+ if(normalized.some(k=>!mapping.has(k)&&![...additionsV59.newGroups,...additionsV62.newGroups].some(g=>g.key===k)))throw Error('V12_CATALOG');
  const ids=[...new Set(normalized.flatMap(k=>mapping.get(k)?.recipeIds??[]))].sort();
  if(catalog&&ids.some(id=>!catalog.some(c=>c.id===id)))throw Error('V12_CATALOG');
  return ids;

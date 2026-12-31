@@ -1,0 +1,199 @@
+{
+  "existing": {
+    "egg": {
+      "identities": [],
+      "recipeIds": [
+        "V62_EGG_WHITE_TOAST",
+        "V62_POLLOCK_PATTIES",
+        "V62_SHAKSHUKA"
+      ]
+    },
+    "chicken": {
+      "identities": [],
+      "recipeIds": [
+        "V62_CHICKEN_BUCKWHEAT_SOUP",
+        "V62_CUCUMBER_CHICKEN_ROLL"
+      ]
+    },
+    "turkey": {
+      "identities": [],
+      "recipeIds": [
+        "V62_TURKEY_MEATBALLS"
+      ]
+    },
+    "fish": {
+      "identities": [
+        "reference:15066"
+      ],
+      "recipeIds": [
+        "V62_POLLOCK_PATTIES"
+      ]
+    },
+    "pollock": {
+      "identities": [
+        "reference:15066"
+      ],
+      "recipeIds": [
+        "V62_POLLOCK_PATTIES"
+      ]
+    },
+    "buckwheat": {
+      "identities": [],
+      "recipeIds": [
+        "V62_CHICKEN_BUCKWHEAT_SOUP"
+      ]
+    },
+    "oats": {
+      "identities": [],
+      "recipeIds": [
+        "V62_POLLOCK_PATTIES",
+        "V62_TURKEY_MEATBALLS"
+      ]
+    },
+    "wheat": {
+      "identities": [],
+      "recipeIds": [
+        "V62_EGG_WHITE_TOAST",
+        "V62_POLLOCK_PATTIES",
+        "V62_SHAKSHUKA"
+      ]
+    },
+    "flour": {
+      "identities": [],
+      "recipeIds": [
+        "V62_POLLOCK_PATTIES"
+      ]
+    },
+    "potato": {
+      "identities": [],
+      "recipeIds": [
+        "V62_CHICKEN_BUCKWHEAT_SOUP"
+      ]
+    },
+    "carrot": {
+      "identities": [],
+      "recipeIds": [
+        "V62_POLLOCK_PATTIES"
+      ]
+    },
+    "tomato": {
+      "identities": [],
+      "recipeIds": [
+        "V62_EGG_WHITE_TOAST",
+        "V62_SHAKSHUKA"
+      ]
+    },
+    "cucumber": {
+      "identities": [],
+      "recipeIds": [
+        "V62_CUCUMBER_CHICKEN_ROLL"
+      ]
+    },
+    "onion": {
+      "identities": [],
+      "recipeIds": [
+        "V62_CHICKEN_BUCKWHEAT_SOUP",
+        "V62_POLLOCK_PATTIES",
+        "V62_SHAKSHUKA",
+        "V62_TURKEY_MEATBALLS"
+      ]
+    },
+    "garlic": {
+      "identities": [],
+      "recipeIds": [
+        "V62_CHICKEN_BUCKWHEAT_SOUP",
+        "V62_POLLOCK_PATTIES",
+        "V62_SHAKSHUKA"
+      ]
+    },
+    "broccoli": {
+      "identities": [],
+      "recipeIds": [
+        "V62_ROAST_VEG_MIX"
+      ]
+    },
+    "zucchini": {
+      "identities": [],
+      "recipeIds": [
+        "V62_ROAST_VEG_MIX"
+      ]
+    },
+    "sweet_pepper": {
+      "identities": [],
+      "recipeIds": [
+        "V62_ROAST_VEG_MIX",
+        "V62_SHAKSHUKA"
+      ]
+    },
+    "salt": {
+      "identities": [],
+      "recipeIds": [
+        "V62_CHICKEN_BUCKWHEAT_SOUP",
+        "V62_CUCUMBER_CHICKEN_ROLL",
+        "V62_EGG_WHITE_TOAST",
+        "V62_POLLOCK_PATTIES",
+        "V62_ROAST_VEG_MIX",
+        "V62_SHAKSHUKA",
+        "V62_SQUID_STEAM",
+        "V62_TURKEY_MEATBALLS"
+      ]
+    },
+    "black_pepper": {
+      "identities": [],
+      "recipeIds": [
+        "V62_CHICKEN_BUCKWHEAT_SOUP",
+        "V62_POLLOCK_PATTIES",
+        "V62_ROAST_VEG_MIX",
+        "V62_TURKEY_MEATBALLS"
+      ]
+    },
+    "dill": {
+      "identities": [],
+      "recipeIds": [
+        "V62_CHICKEN_BUCKWHEAT_SOUP"
+      ]
+    },
+    "parsley": {
+      "identities": [],
+      "recipeIds": [
+        "V62_POLLOCK_PATTIES"
+      ]
+    },
+    "wholegrain_bread": {
+      "identities": [],
+      "recipeIds": [
+        "V62_EGG_WHITE_TOAST",
+        "V62_SHAKSHUKA"
+      ]
+    },
+    "spinach": {
+      "identities": [],
+      "recipeIds": [
+        "V62_EGG_WHITE_TOAST"
+      ]
+    },
+    "seafood": {
+      "identities": [
+        "reference:15175"
+      ],
+      "recipeIds": [
+        "V62_SQUID_STEAM"
+      ]
+    }
+  },
+  "newGroups": [
+    {
+      "key": "squid",
+      "label": "Кальмар",
+      "identities": [
+        "reference:15175"
+      ],
+      "recipeIds": [
+        "V62_SQUID_STEAM"
+      ],
+      "additionalRecipeIds": [
+        "V62_SQUID_STEAM"
+      ]
+    }
+  ]
+}

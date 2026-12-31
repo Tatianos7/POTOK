@@ -67,3 +67,11 @@ test('new white bean and lentil purchase quantities account for absorption',()=>
  const x=deriveShoppingProcurement([l('reference:16050','cooked',238,['V59_TUNA_BEAN']),l('canonical:bac0fbf6-9be4-5020-8239-230656b2c180','cooked',261,['9a15ba0f-d03a-5a1a-a60f-eb837adc85bb']),l('canonical:cdbc008d-e78a-5140-b939-3ec843ca9306','dry',60,['V59_LENTILS'])]);
  assert.deepEqual(x.estimates.map(y=>y.estimatedRawGrams),[100,160]);assert.equal(x.held.length,0);assert.equal(x.direct.length,0);
 });
+
+test('raw seafood from the new recipes merges with the same species only; cooked chicken roll uses existing yield',()=>{
+ const items=[l('reference:15067','cooked',140,['D22']),l('reference:15066','raw',200,['V62_POLLOCK_PATTIES']),l('reference:15175','raw',200,['V62_SQUID_STEAM']),l('reference:05065','cooked',81,['V62_CUCUMBER_CHICKEN_ROLL'])];
+ const x=deriveShoppingProcurement(items);
+ assert.equal(x.held.length,0);assert.equal(x.estimates.find(e=>e.identity==='reference:15067')?.estimatedRawGrams,400);
+ assert.equal(x.estimates.find(e=>e.identity==='reference:05065')?.estimatedRawGrams,100);
+ assert.deepEqual(x.direct.map(e=>e.identity),['reference:15175']);
+});

@@ -52,3 +52,11 @@ test('known new complete V59 salad portions scale during generation, legacy size
  assert.deepEqual(completeGenerationPortionsV59({...candidate,id:'OLD043'},228),[12]);
  assert.deepEqual(completeGenerationPortionsV59(candidate,206),[12]);
 });
+
+test('V62 retains exact V59 flexible portions and admits new complete breakfast portions only in V62',()=>{
+ const candidate={id:'V62_SHAKSHUKA',role:'MAIN_COMPONENT',portionKind:'fixed'} as const;
+ assert.deepEqual(completeGenerationPortionsV59(candidate,236),admittedPortionsV47(candidate,236));
+ assert.deepEqual(completeGenerationPortionsV59({...candidate,id:'V59_TUNA_CABBAGE'},236),admittedPortionsV47(candidate,236));
+ assert.deepEqual(completeGenerationPortionsV59(candidate,228),[12]);
+ assert.deepEqual(completeGenerationPortionsV59({...candidate,id:'OLD043'},236),[12]);
+});
